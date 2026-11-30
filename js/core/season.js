@@ -272,7 +272,7 @@ const CSSeason = (() => {
     const log = E.autoVeto([A, B], bo, rng);
     const plan = E.seriesMaps(log, [A, B], rng);
     const mods = [fatigueMod(st, a) + CH.chemMod(ch[0]), fatigueMod(st, b) + CH.chemMod(ch[1])].map(x => Math.round(x * 1000) / 1000);
-    const res = E.simulateSeries(A, B, db.players, plan, { seed, mods });
+    const res = E.simulateSeries(A, B, db.players, plan, { seed, mods, lite: true });
     const wi = res.winner, draw = wi === -1, win = draw ? null : wi === 0 ? a : b, lose = draw ? null : wi === 0 ? b : a;
     // ELO (empate de MD2 vale 0,5)
     const ra = st.elo[a], rb = st.elo[b];

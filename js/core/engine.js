@@ -48,10 +48,11 @@ const CSEngine = (() => {
     for (const [k, v] of Object.entries(overrides)) a[k] = clamp(Math.round(v), 0, 99);
     return a;
   }
+  const OVR_W = {}; for (const r in OVR_WEIGHTS) OVR_W[r] = Object.entries(OVR_WEIGHTS[r]);
   function ovr(p) {
-    const w = OVR_WEIGHTS[p.role] || OVR_WEIGHTS.Rifler;
+    const w = OVR_W[p.role] || OVR_W.Rifler, at = p.attrs;
     let s = 0, t = 0;
-    for (const [k, v] of Object.entries(w)) { s += p.attrs[k] * v; t += v; }
+    for (let i = 0; i < w.length; i++) { const v = w[i][1]; s += at[w[i][0]] * v; t += v; }
     let o = s / t;
     if (p.igl) o = o * 0.75 + (p.attrs.leadership * 0.6 + p.attrs.gamesense * 0.4) * 0.25;
     return Math.round(o);
@@ -93,7 +94,7 @@ const CSEngine = (() => {
 
   // ---------- Estatísticas ----------
   const STAT_KEYS = ["k", "d", "a", "fa", "hs", "dmg", "rp", "kast", "fk", "fd", "mk2", "mk3", "mk4", "mk5", "cw", "ca", "awpk", "plants", "defuses", "trades", "rw"];
-  const blankStats = () => Object.fromEntries(STAT_KEYS.map(k => [k, 0]));
+  const blankStats = () => { const o = {}; for (let i = 0; i < STAT_KEYS.length; i++) o[STAT_KEYS[i]] = 0; return o; };
   function addStats(t, s) { for (const k of STAT_KEYS) t[k] += s[k] || 0; return t; }
   function derive(s) {
     const rp = Math.max(1, s.rp);
@@ -220,7 +221,8 @@ const CSEngine = (() => {
 
   // ---------- Duelo ----------
   const TUNE = { skill: 0.08, ind: 0.35, temp: 13, teamForm: 1.5, roundForm: 2.5, ctx: 0.35, util: 0.4, tactics: 0.3, map: 0.04, numbers: 0.9 };
-  function utilScore(t) { return t.players.filter(p => p.alive).reduce((s, p) => s + p.gear.nades.length * p.a.utility / 99, 0); }
+  function utilScore(t) { let s = 0; const ps = t.players; for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (p.alive) s = s + p.gear.nades.length * p.a.utility / 99; } return s; }
+  function aliveCount(t) { let n = 0; const ps = t.players; for (let i = 0; i < ps.length; i++) if (ps[i].alive) n++; return n; }
   function strength(p, t, o, ctx, oppWeapon) {
     const a = p.a, w = W[p.gear.primary || p.gear.pistol];
     const sniper = w.cls === "awp";
@@ -232,7 +234,7 @@ const CSEngine = (() => {
     if (!p.gear.armor) s -= oppWeapon.cls === "pistol" ? 1.6 : 2.4;
     else if (!p.gear.helmet && oppWeapon.cls !== "awp") s -= 1;
     s -= (100 - p.hp) / 9;
-    const aliveMe = t.players.filter(x => x.alive).length, aliveOp = o.players.filter(x => x.alive).length;
+    const aliveMe = aliveCount(t), aliveOp = aliveCount(o);
     s += (aliveMe - aliveOp) * TUNE.numbers;
     if (aliveMe === 1 && aliveOp >= 1) s += ((a.clutch - 70) / 6 + (a.composure - 70) / 10) * TUNE.ctx;
     if (ctx.opening && t.side === "T") s += (a.entry - 70) / 10 * TUNE.ctx;
@@ -267,9 +269,11 @@ const CSEngine = (() => {
     const aliveOf = t => t.players.filter(p => p.alive);
     const teamOf = p => (A.players.includes(p) ? A : B);
     const markClutch = () => {
-      for (const t of [T, CT]) {
-        const me = aliveOf(t), op = aliveOf(t === T ? CT : T);
-        if (me.length === 1 && op.length >= 1 && !clutch[t.side]) clutch[t.side] = { p: me[0], vs: op.length };
+      for (let i = 0; i < 2; i++) {
+        const t = i ? CT : T;
+        if (clutch[t.side] || aliveCount(t) !== 1) continue;
+        const op = aliveCount(i ? T : CT);
+        if (op >= 1) clutch[t.side] = { p: t.players.find(x => x.alive), vs: op };
       }
     };
     const kill = (killer, victim, kt, vt, trade) => {
@@ -299,7 +303,7 @@ const CSEngine = (() => {
       const now = deaths.get(victim).t;
       for (const [dead, info] of deaths) if (info.killer === victim && now - info.t <= 5) { info.traded = true; }
       if (trade) ks.trades++;
-      ev.push({ type: "kill", killer: killer.id, kn: killer.nick, victim: victim.id, vn: victim.nick, w: w.name, hs, ks: kt.side, assist: assister ? assister.nick : null, flash, t: Math.round(planted ? bomb : time), planted });
+      if (!ctx.lite) ev.push({ type: "kill", killer: killer.id, kn: killer.nick, victim: victim.id, vn: victim.nick, w: w.name, hs, ks: kt.side, assist: assister ? assister.nick : null, flash, t: Math.round(planted ? bomb : time), planted });
       lastKill = { killer, kt, vt, at: now };
       markClutch();
     };
@@ -308,8 +312,9 @@ const CSEngine = (() => {
       if (trade && lastKill && lastKill.killer.alive && aliveOf(lastKill.vt).length) {
         x = lastKill.killer; xt = lastKill.kt; yt = lastKill.vt; y = pickFighter(yt, ctx, rng);
       } else {
-        x = pickFighter(T, { ...ctx, opening: firstKill }, rng); xt = T;
-        y = pickFighter(CT, { ...ctx, opening: firstKill }, rng); yt = CT;
+        const pc = { opening: firstKill };
+        x = pickFighter(T, pc, rng); xt = T;
+        y = pickFighter(CT, pc, rng); yt = CT;
       }
       const wx = W[x.gear.primary || x.gear.pistol], wy = W[y.gear.primary || y.gear.pistol];
       const c = { ...ctx, planted, opening: firstKill };
@@ -340,14 +345,15 @@ const CSEngine = (() => {
     let result = null;
     let trade = false;
     for (let guard = 0; guard < 40 && !result; guard++) {
-      const tA = aliveOf(T).length, cA = aliveOf(CT).length;
+      const tA = aliveCount(T), cA = aliveCount(CT);
       if (!tA) { if (!planted) result = { winSide: "CT", reason: "elim" }; break; }
       if (!cA) { result = { winSide: "T", reason: "elim" }; break; }
       if (!planted && time <= 0) { result = { winSide: "CT", reason: "time" }; break; }
       if (planted && bomb <= 0) { result = { winSide: "T", reason: "bomb" }; break; }
       // Saves
-      for (const [t, o] of [[T, CT], [CT, T]]) {
-        const me = aliveOf(t).length, op = aliveOf(o).length;
+      for (let si = 0; si < 2; si++) {
+        const t = si ? CT : T, o = si ? T : CT;
+        const me = aliveCount(t), op = aliveCount(o);
         const key = t.side + me + "v" + op + planted;
         if (saved[t.side] || me > 2 || op < me + 2 || saveChecked.has(key)) continue;
         saveChecked.add(key);
@@ -410,7 +416,8 @@ const CSEngine = (() => {
       if (winT.side === side) { c.p.st[side].cw++; ev.push({ type: "clutch", p: c.p.nick, vs: c.vs }); }
     }
     let mvp = null, best = -1;
-    for (const p of winT.players) { const v = (roundK.get(p) || 0) * 10 + (p === plantedBy ? 4 : 0) + (ev.some(e => e.type === "defuse" && e.p === p.nick) ? 6 : 0) + p.hp / 100; if (v > best) { best = v; mvp = p; } }
+    const defuser = ev.find(e => e.type === "defuse");
+    for (const p of winT.players) { const v = (roundK.get(p) || 0) * 10 + (p === plantedBy ? 4 : 0) + (defuser && defuser.p === p.nick ? 6 : 0) + p.hp / 100; if (v > best) { best = v; mvp = p; } }
     return { ...result, planted, events: ev, winTeam: winT, loseTeam: loseT, mvp: mvp && mvp.nick, clutch: clutch[winT.side] ? { p: clutch[winT.side].p.nick, vs: clutch[winT.side].vs } : null };
   }
 
@@ -429,7 +436,7 @@ const CSEngine = (() => {
     const resetMoney = amount => { for (const t of [A, B]) { t.lossCount = 1; t.players.forEach(p => { p.money = amount; p.gear = null; }); } };
     resetMoney(rules.startMoney);
     A.timeouts = B.timeouts = rules.timeouts;
-    let r = 0;
+    let r = 0, maxOT = 0;
     while (true) {
       r++;
       const inOT = r > regTotal;
@@ -464,9 +471,9 @@ const CSEngine = (() => {
         buys.push(type);
         equip.push(teamBuy(t, type, rng));
       }
-      const loadout = [A, B].map(t => t.players.map(p => ({ id: p.id, w: W[p.gear.primary || p.gear.pistol].name, m: p.money, eq: gearValue(p.gear), kit: p.gear.kit, ar: p.gear.helmet ? 2 : p.gear.armor ? 1 : 0 })));
+      const loadout = opts.lite ? null : [A, B].map(t => t.players.map(p => ({ id: p.id, w: W[p.gear.primary || p.gear.pistol].name, m: p.money, eq: gearValue(p.gear), kit: p.gear.kit, ar: p.gear.helmet ? 2 : p.gear.armor ? 1 : 0 })));
       A.rform = rng.normal() * TUNE.roundForm; B.rform = rng.normal() * TUNE.roundForm;
-      const res = playRound(A, B, { map }, rng);
+      const res = playRound(A, B, { map, lite: !!opts.lite }, rng);
       const wi = res.winTeam === A ? 0 : 1;
       score[wi]++; halfScore[wi]++;
       // Dinheiro de fim de rodada
@@ -487,12 +494,13 @@ const CSEngine = (() => {
       winT.mom = Math.min(3, Math.max(0, winT.mom) + 1);
       loseT.mom = Math.max(-3, Math.min(0, loseT.mom) - 1);
       prevWinner = wi;
-      rounds.push({
+      if (inOT && otIdx + 1 > maxOT) maxOT = otIdx + 1;
+      if (!opts.lite) rounds.push({
         n: r, winner: wi, winSide: res.winSide, reason: res.reason, sides: [A.side, B.side],
         buys, equip, moneyStart, loadout, score: [...score], events: [...notes, ...res.events], mvp: res.mvp, clutch: res.clutch, ot: inOT ? otIdx + 1 : 0,
         alive: [A.players.filter(p => p.alive).length, B.players.filter(p => p.alive).length]
       });
-      if (opts.onRound) opts.onRound(rounds[rounds.length - 1]);
+      if (opts.onRound && !opts.lite) opts.onRound(rounds[rounds.length - 1]);
       // Fim de jogo
       if (score[wi] === target) break;
       if (r > 300) break;
@@ -502,7 +510,7 @@ const CSEngine = (() => {
     for (const t of [A, B]) for (const p of t.players) stats[p.id] = { team: t.id, nick: p.nick, role: p.role, CT: p.st.CT, T: p.st.T };
     return {
       map: mapId, mapName: map.name, seed, teams: [teamA.id, teamB.id], teamNames: [teamA.name, teamB.name], startSides: [opts.startSideA || "CT", (opts.startSideA || "CT") === "CT" ? "T" : "CT"],
-      score, halves, rounds, stats, winner: score[0] > score[1] ? 0 : 1, ot: Math.max(0, ...rounds.map(x => x.ot))
+      score, halves, rounds, stats, winner: score[0] > score[1] ? 0 : 1, ot: maxOT
     };
   }
 
