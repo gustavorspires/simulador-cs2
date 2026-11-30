@@ -831,7 +831,7 @@ async function gz(bytes, dir) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(cs)).arrayBuffer());
 }
 async function exportSave() {
-  if (typeof saveSeason === "function") saveSeason();
+  if (typeof flushSave === "function") await flushSave();
   saveDb();
   const keys = {};
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (SAVE_KEYS(k)) keys[k] = localStorage.getItem(k); }
@@ -865,6 +865,7 @@ async function readSaveFile(file) {
   return x;
 }
 function importSave(x) {
+  if (typeof cancelSaves === "function") cancelSaves();
   const old = {};
   for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (SAVE_KEYS(k)) { old[k] = localStorage.getItem(k); localStorage.removeItem(k); } }
   try { for (let [k, v] of Object.entries(x.keys)) if (SAVE_KEYS(k) && typeof v === "string") { const m = /^U1(P\d+)?:/.exec(v); if (m) v = `Z1${m[1] || ""}:` + CSLZ.pack(v.slice(m[0].length)); localStorage.setItem(k, v); } }

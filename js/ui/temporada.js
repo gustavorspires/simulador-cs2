@@ -11,22 +11,6 @@ const SS = { gmTeam: null, gmF: { status: "livre" }, gmOpen: null, gmMsg: null, 
 const LIVE = { gen: null, snap: null, cursor: 0, peek: null, lastRound: null, roundSeen: false, last: null };
 // Salvamento comprimido (o localStorage tem limite de uns 5 MB por site; a temporada passava disso no fim do semestre).
 // Durante a semana, o estado do começo dela não muda: a versão comprimida é reaproveitada e só o cursor muda.
-const SKEY = "cssim-season-v1", ZC = { snap: null, z: null };
-const packSnap = snap => { if (ZC.snap !== snap) { ZC.snap = snap; ZC.z = CSLZ.pack(snap); } return ZC.z; };
-const saveSeason = () => {
-  if (!SS.st) return;
-  try {
-    const raw = LIVE.gen ? `Z1P${LIVE.cursor}:${packSnap(LIVE.snap)}` : `Z1:${CSLZ.pack(JSON.stringify(SS.st))}`;
-    localStorage.setItem(SKEY, raw);
-  } catch (e) { toast("Não foi possível salvar a temporada neste navegador (sem espaço ou armazenamento bloqueado)."); }
-};
-function loadStored() {
-  const raw = localStorage.getItem(SKEY);
-  if (!raw) return null;
-  if (raw.startsWith("Z1:")) return JSON.parse(CSLZ.unpack(raw.slice(3)));
-  if (raw.startsWith("Z1P")) { const i = raw.indexOf(":"); return { v: 3, pending: { cursor: +raw.slice(3, i), snap: CSLZ.unpack(raw.slice(i + 1)) } }; }
-  return JSON.parse(raw);   // formato antigo, sem compressão
-}
 function pull() { const r = LIVE.gen.next(); if (r.done) { LIVE.gen = null; LIVE.peek = null; LIVE.snap = null; SS.hold = r.value && r.value.semesterEnded ? null : SS.st.week - 1; if (r.value && r.value.semesterEnded) { SS.tab = "hist"; const m = r.value.semesterEnded.major; toast(`Semestre encerrado. Campeão do Major: ${m && ST(m) ? ST(m).name : "—"}.`); } } return r; }
 function ensureWeek() { if (!LIVE.gen) { LIVE.snap = JSON.stringify(SS.st); LIVE.gen = S.weekGen(SS.st, SD()); LIVE.cursor = 0; LIVE.peek = null; LIVE.lastRound = null; } }
 function peekNext() { // avança sem efeito até o próximo jogo (ou até a semana fechar)
@@ -53,8 +37,8 @@ function stepGame() { // joga exatamente um jogo; atravessa semanas sem jogos, m
 }
 function finishWeek() { if (!LIVE.gen) { if (SS.st.week > 26) { ensureWeek(); while (LIVE.gen) pull(); return; } ensureWeek(); } while (LIVE.gen) { if (LIVE.peek) { const r = pull(); if (!r.done && r.value.type === "played") LIVE.cursor++; LIVE.peek = null; } peekNext(); } }
 { // carregar
-  let stored = null; try { stored = loadStored(); } catch (e) { console.error(e); stored = null; }
-  if (stored && stored.v !== 3) { try { localStorage.removeItem("cssim-season-v1"); } catch (e) { } setTimeout(() => toast("A temporada salva era de uma versão antiga do formato e foi apagada."), 800); }
+  let stored = null; try { stored = loadSeason(); } catch (e) { console.error(e); stored = null; }
+  if (stored && stored.v !== 3) { try { localStorage.removeItem(SKEY); } catch (e) { } setTimeout(() => toast("A temporada salva era de uma versão antiga do formato e foi apagada."), 800); }
   else if (stored && stored.pending) {
     try {
       SS.st = JSON.parse(stored.pending.snap); S.ensureWorld(SS.st, db); applyOvrFix(SS.st); repairDoubleFix(SS.st); applyHome(SS.st); LIVE.snap = JSON.stringify(SS.st); LIVE.gen = S.weekGen(SS.st, SD());
@@ -63,7 +47,7 @@ function finishWeek() { if (!LIVE.gen) { if (SS.st.week > 26) { ensureWeek(); wh
     } catch (e) { SS.st = null; LIVE.gen = null; }
   } else if (stored && stored.v === 3) SS.st = stored;
   if (SS.st) { try { S.ensureWorld(SS.st, db); applyOvrFix(SS.st); repairDoubleFix(SS.st); applyHome(SS.st); } catch (e) { console.error(e); } }
-  if (SS.st && SS.st._repaired) { delete SS.st._repaired; if (LIVE.gen && LIVE.snap) { const o = JSON.parse(LIVE.snap); delete o._repaired; LIVE.snap = JSON.stringify(o); } saveSeason(); }
+  if (SS.st && SS.st._repaired) { delete SS.st._repaired; if (LIVE.gen && LIVE.snap) { const o = JSON.parse(LIVE.snap); delete o._repaired; LIVE.snap = JSON.stringify(o); } scheduleSave(); }
 }
 function openSeries(evId, idx, live) {
   const st = SS.st, e = st.events.find(x => x.id === evId), c = e && e.series[idx]; if (!c) return;
@@ -179,7 +163,7 @@ function renderTemporada() {
       SS.st = S.newSeason(db, y, sd ? +sd : undefined);
       // A base já vem com as correções de OVR: a temporada nova nasce marcada para não receber o ajuste de novo.
       SS.st.ovrFix1 = true; SS.st.ovrFixB = Math.max(1, ...Object.values(CS_DATA.ovrFix || {}).map(f => f[2] || 1)); SS.st.ovrRepair1 = true;
-      saveSeason(); renderTemporada();
+      scheduleSave(); renderTemporada();
     };
     return;
   }
@@ -208,16 +192,16 @@ function renderTemporada() {
   if (SS.tab === "gestao") bindManager(el);
   const mm = el.querySelector("#t-minmaps"); if (mm) mm.onchange = e => { SS.minMaps = Math.max(1, +e.target.value || 1); renderTemporada(); };
   el.querySelector("#t-save").onclick = () => exportSave().catch(e => toast("Não foi possível exportar: " + e.message));
-  el.querySelector("#t-reset").onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = "Clique de novo para apagar a temporada"; return; } SS.st = null; try { localStorage.removeItem("cssim-season-v1"); } catch (e) { } SS.event = null; renderTemporada(); };
+  el.querySelector("#t-reset").onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = "Clique de novo para apagar a temporada"; return; } SS.st = null; cancelSaves(); PERSIST.off = false; try { localStorage.removeItem(SKEY); } catch (e) { } SS.event = null; renderTemporada(); };
   el.querySelectorAll("[data-rev]").forEach(b => b.onclick = () => { SS.rEv = b.dataset.rev; renderTemporada(); });
   el.querySelectorAll("[data-rnav]").forEach(b => b.onclick = () => { const [ev, i] = b.dataset.rnav.split("|"); SS.rIdx[ev] = +i; renderTemporada(); });
   el.querySelectorAll("[data-mser]").forEach(b => b.onclick = () => { const [ev, i] = b.dataset.mser.split("|"); openSeries(ev, +i, false); });
   el.querySelectorAll("[data-wser]").forEach(b => b.onclick = () => { const [ev, i] = b.dataset.wser.split("|"); openSeries(ev, +i, false); });
-  const wl = el.querySelector("#t-watch"); if (wl) wl.onclick = () => { stepGame(); saveSeason(); if (LIVE.last) openSeries(LIVE.last.ev, LIVE.last.idx, true); };
+  const wl = el.querySelector("#t-watch"); if (wl) wl.onclick = () => { stepGame(); scheduleSave(); if (LIVE.last) openSeries(LIVE.last.ev, LIVE.last.idx, true); };
   if (!SS.busy) {
     el.querySelector("#t-w1").onclick = () => runWeeks(1);
-    const g1 = el.querySelector("#t-g1"); if (g1) g1.onclick = () => { stepGame(); saveSeason(); renderTemporada(); };
-    const r1 = el.querySelector("#t-r1"); if (r1) r1.onclick = () => { LIVE.roundSeen = false; let n = 0; do { if (!stepGame()) break; n++; } while (!LIVE.roundSeen && LIVE.gen && n < 200); saveSeason(); renderTemporada(); };
+    const g1 = el.querySelector("#t-g1"); if (g1) g1.onclick = () => { stepGame(); scheduleSave(); renderTemporada(); };
+    const r1 = el.querySelector("#t-r1"); if (r1) r1.onclick = () => { LIVE.roundSeen = false; let n = 0; do { if (!stepGame()) break; n++; } while (!LIVE.roundSeen && LIVE.gen && n < 200); scheduleSave(); renderTemporada(); };
     const nx = el.querySelector("#t-next"); if (nx) nx.onclick = () => runWeeks("event");
     const sm = el.querySelector("#t-sem"); if (sm) sm.onclick = () => runWeeks("sem");
   }
@@ -237,7 +221,7 @@ function runWeeks(mode) {
       SS.busy = false;
       const fresh = SS.st.events.filter(e => e.status === "done" && e.tier !== "qual" && !doneIds.has(e.id));
       if (mode === "event" && fresh.length && !semChanged) { const f = fresh.sort((a, b) => b.prize - a.prize)[0]; SS.rEv = f.id; delete SS.rIdx[f.id]; SS.tab = "rodada"; }
-      saveSeason(); renderTemporada();
+      scheduleSave(); renderTemporada();
     } else setTimeout(step, 0);
   };
   setTimeout(step, 30);
@@ -262,7 +246,7 @@ function livePanel(st) {
 }
 // ---------- Painel da rodada ----------
 function weekHasGames(st, w) { return st.events.some(e => e.phases.some(p => p.week === w)); }
-function autoStartWeek(st) { if (SS.hold == null && !LIVE.gen && st.week <= 26 && weekHasGames(st, st.week)) { ensureWeek(); peekNext(); saveSeason(); } }
+function autoStartWeek(st) { if (SS.hold == null && !LIVE.gen && st.week <= 26 && weekHasGames(st, st.week)) { ensureWeek(); peekNext(); scheduleSave(); } }
 function teamSpan(id, cls, right) { const n = `<span class="nm ${cls || ""}">${tlink(id)}</span>`; return right ? `${n}${tbadge(id)}` : `${tbadge(id)}${n}`; }
 function matchRow(e, slot) {
   const c = slot.idx != null ? e.series[slot.idx] : null;
@@ -495,7 +479,7 @@ function bindManager(el) {
   // Toda ação passa por aqui: descarta a semana só preparada e usa o estado atual.
   const act = f => { if (!gmIdle()) return; gmPrep(); done(f(SS.st, SD())); };
   const ctx = { news: (s, w, txt, k) => { s.news.push({ y: s.year, s: s.sem, w, text: txt, kind: k || "info" }); }, provisional: (s, x, n) => { s.prov = s.prov || {}; s.prov[x] = Math.min(16, Math.max(s.prov[x] || 0, n)); } };
-  const done = r => { SS.gmMsg = r.msg; SS.gmSure = null; if (r.ok) SS.gmOpen = null; saveSeason(); renderTemporada(); };
+  const done = r => { SS.gmMsg = r.msg; SS.gmSure = null; if (r.ok) SS.gmOpen = null; scheduleSave(); renderTemporada(); };
   const q = s => el.querySelector(s), num = s => { const v = q(s) && q(s).value; return v === "" || v == null ? undefined : +v; };
   el.querySelectorAll("[data-gmsel]").forEach(b => b.onclick = () => { SS.gmTeam = b.dataset.gmsel; SS.gmOpen = null; SS.gmMsg = null; renderTemporada(); });
   el.querySelectorAll("[data-gmdel]").forEach(b => b.onclick = () => act((st, W) => { GM.setTeam(st, W, b.dataset.gmdel, null, false); return { ok: true, msg: `${W.teams[b.dataset.gmdel].name} volta para a IA.` }; }));

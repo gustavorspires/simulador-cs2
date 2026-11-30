@@ -1,0 +1,33 @@
+# Save: nenhum clique trava mais de 100 ms; o save no meio da semana volta no mesmo jogo; save antigo abre.
+import os
+from _lib import run, page, fresh, ready, check, ROOT
+FIX = os.path.join(ROOT, "tests", "fixtures", "season-z1p5.txt")
+async def main(p, base):
+    pg = await page(p)
+    await fresh(pg, base, "#temporada")
+    await pg.evaluate("()=>document.querySelector('#t-start').click()"); await pg.wait_for_timeout(300)
+    await pg.evaluate("()=>document.querySelector('#t-sem').click()")
+    await pg.wait_for_function("()=>!document.querySelector('#t-prog') && document.querySelector('#t-w1')", timeout=120000)
+    ms = await pg.evaluate("()=>{const t=performance.now(); document.querySelector('#t-w1').click(); return performance.now()-t}")
+    check(ms < 100, f"'Encerrar semestre' abaixo de 100 ms ({ms:.0f} ms)")
+    await pg.wait_for_timeout(300)
+    worst = 0
+    for i in range(5):
+        ms = await pg.evaluate("()=>{const t=performance.now(); document.querySelector('#t-g1').click(); return performance.now()-t}")
+        worst = max(worst, ms); await pg.wait_for_timeout(50)
+    check(worst < 100, f"cliques em 'Próximo jogo' abaixo de 100 ms (pior {worst:.0f} ms)")
+    await pg.evaluate("()=>typeof flushSave==='function' ? flushSave() : (typeof saveSeason==='function' && saveSeason())")
+    head = await pg.evaluate("()=>localStorage.getItem('cssim-season-v1').slice(0,5)")
+    title = await pg.evaluate("()=>document.querySelector('#v-temporada h1, #view h1').textContent")
+    await pg.reload(); await ready(pg); await pg.wait_for_timeout(300)
+    head2 = await pg.evaluate("()=>localStorage.getItem('cssim-season-v1').slice(0,5)")
+    check(head.startswith("Z1P") and head == head2, f"cursor do meio da semana preservado ({head} → {head2})")
+    if not os.path.exists(FIX):   # primeira execução: grava o save no formato atual como fixture
+        open(FIX, "w").write(await pg.evaluate("()=>localStorage.getItem('cssim-season-v1')"))
+    old = open(FIX).read()
+    await pg.evaluate("v=>localStorage.setItem('cssim-season-v1', v)", old); await pg.reload(); await ready(pg); await pg.wait_for_timeout(300)
+    t = await pg.evaluate("()=>document.body.innerText")
+    check("Temporada 2027" in t, "save da versão anterior abre")
+    check(not pg.errors, f"sem erros no console {pg.errors[:3]}")
+    await pg.browser_.close()
+run(main)
