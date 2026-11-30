@@ -6,5 +6,6 @@ function getTheme() { try { const t = localStorage.getItem(THEME_KEY); if (t ===
 function setTheme(t) {
   try { if (t === "dark" || t === "light") localStorage.setItem(THEME_KEY, t); else localStorage.removeItem(THEME_KEY); } catch (e) { }
   document.documentElement.setAttribute("data-theme", getTheme());
+  window.dispatchEvent(new Event("themechange"));
 }
 document.documentElement.setAttribute("data-theme", getTheme());

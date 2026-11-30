@@ -37,6 +37,7 @@ document.addEventListener("click", ev => {
   else if (t.closest("#sb-stop")) stopSim();
 });
 document.addEventListener("click", ev => { if (!ev.target.closest || ev.target.closest("#app-bar details")) return; document.querySelectorAll("#app-bar details[open]").forEach(d => d.removeAttribute("open")); });
+window.addEventListener("themechange", () => renderShell());
 // Telas antigas: mostram a própria <section> e usam o render antigo.
 function showSection(id) { document.querySelectorAll("#view > section").forEach(s => s.classList.toggle("on", s.id === id)); }
 function legacy(id, render) { return () => { showSection(id); render(); }; }
