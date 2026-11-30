@@ -4,7 +4,7 @@ const SKEY = "cssim-season-v1";
 const PERSIST = { dirty: false, timer: null, seq: 0, lastText: null, lastZ: null, worker: null, broken: false, jobs: new Map(), nextId: 1 };
 
 function lzWorker() {
-  if (PERSIST.worker || PERSIST.broken || typeof Worker === "undefined" || location.protocol === "file:") return PERSIST.worker;
+  if (PERSIST.worker || PERSIST.broken || window.__noWorker || typeof Worker === "undefined" || location.protocol === "file:") return PERSIST.worker;
   try {
     const w = new Worker("js/worker/lz-worker.js");
     w.onmessage = ev => { const j = PERSIST.jobs.get(ev.data.id); if (j) { PERSIST.jobs.delete(ev.data.id); j.resolve(ev.data.z); } };

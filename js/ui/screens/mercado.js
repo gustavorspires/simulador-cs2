@@ -27,7 +27,8 @@ function renderMercado(el, q) {
     <div class="mk-feed">${items.slice((pg - 1) * MK_PAGE, pg * MK_PAGE).map(x => { const [l] = MKIND[x.k] || [x.k]; const ts = x.teams || [];
       const move = x.k === "contrata" && ts[1] ? `${K.team(ts[1], { short: true })}<span class="arrow" aria-label="para">›</span>${K.team(ts[0])}` : ts[0] ? K.team(ts[0]) : "";
       return `<div class="mk-row"><span class="mk-when">${x.y} · ${x.s}º sem · sem. ${x.w}</span><span class="chip">${esc(l)}</span><span class="mk-move">${move}</span><span class="mk-txt">${esc(x.txt)}</span>${x.fee ? `<span class="mk-fee">${fmt$(x.fee)}</span>` : '<span class="mk-fee"></span>'}</div>`; }).join("") || K.empty("Nada com esse filtro.")}</div>
-    ${K.pager(pg, pages, "data-mk-page")}`;
+    ${K.pager(pg, pages, "data-mk-page")}
+    <div class="legacy sec">${youthPanel(st, W)}</div>`;
   el.dataset.mkBase = JSON.stringify({ tipo, regiao: reg, equipe: team });
 }
 document.addEventListener("click", ev => {

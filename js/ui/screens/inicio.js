@@ -43,7 +43,7 @@ function gameRow(e, { slot, c }) {
   if (c && c.ed) elo = `${K.elo(c.ed[0])} <span class="mute">ELO</span> ${K.elo(c.ed[1])}`;
   else if (!c && st.elo[slot.a] != null && st.elo[slot.b] != null) { const k = S.stakes(st, e, slot.a, slot.b, slot.bo); elo = `${st.elo[slot.a]} ${K.elo(k[0][0])}/${K.elo(k[0][1])} <span class="mute">ELO</span> ${st.elo[slot.b]} ${K.elo(k[1][0])}/${K.elo(k[1][1])}`; }
   const sc = c ? `<span class="sc">${c.w[0]}<span class="mute">–</span>${c.w[1]}</span>` : `<span class="sc pend">MD${slot.bo}</span>`;
-  const maps = c ? `<span class="maps">${c.maps.map(m => `${esc(mapById(m.m).name)} ${m.s[0]}–${m.s[1]}`).join(" · ")}</span>` : next ? `<span class="nextg">Próximo jogo</span><button type="button" class="btn sm primary" data-watch>Assistir ao vivo</button>` : "";
+  const maps = c ? `<span class="g-maps">${c.maps.map(m => `${esc(mapById(m.m).name)} ${m.s[0]}–${m.s[1]}`).join(" · ")}</span>` : next ? `<span class="nextg">Próximo jogo</span><button type="button" class="btn sm primary" data-watch>Assistir ao vivo</button>` : "";
   return `<div class="g ${c ? "done" : "pend"}${next ? " next" : ""}"${c ? ` data-ser="${slot.idx}" data-ev="${esc(e.id)}" role="button" tabindex="0"` : ""}>
     <span class="ga ${w === 0 ? "w" : w === 1 ? "l" : ""}">${K.team(slot.a, { link: false })}</span>${sc}<span class="gb ${w === 1 ? "w" : w === 0 ? "l" : ""}">${K.team(slot.b, { link: false })}</span>
     <span class="gx"><span class="elo">${elo}</span>${maps}</span></div>`;

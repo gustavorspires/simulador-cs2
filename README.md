@@ -5,34 +5,33 @@ Simulador de partidas e temporadas de CS2, com mercado, entrosamento, prêmios, 
 ## Estrutura
 
 ```
-index.html            página única; carrega js/boot.js
-css/style.css         todo o visual
-data/                 o banco padrão, em JSON
-  meta.json           fonte dos elencos
-  teams.json          equipes e elencos (um jogador por linha)
-  bio.json            país e ano de nascimento por nick
-  free-agents.json    agentes livres
-  prospects.json      jovens promessas
-  countries.json      países, região e idioma
-  maps.json           mapa a mapa: vantagem CT e afins
-  ovr-fix.json        correções pontuais de OVR
-js/boot.js            lê data/*.json e carrega os scripts na ordem
-js/core/              motor (roda no navegador e no Node)
-  engine.js           partida, rodada a rodada
-  season.js           calendário, torneios, ELO, Major
-  market.js           transferências e modo gestor
-  chem.js             entrosamento e idioma
-  youth.js            novas gerações
-  awards.js           MVP, EVP, Top 20, time do ano
-  press.js            matérias da imprensa
-  lz.js               compressão dos saves
-js/ui/                interface
-  base.js             partida, equipes, jogadores, editor, dados
-  temporada.js        tela da temporada
-  main.js             inicia o app
-js/data-node.js       monta o banco a partir de data/ no Node
-tools/smoke.js        teste: simula um semestre no Node
-tools/build-single.js gera dist/simulador.html, tudo num arquivo só
+index.html              página única; carrega js/app/theme.js (tema antes da pintura) e js/boot.js
+css/
+  tokens.css            cores dos temas escuro e claro, letra
+  base.css              reset, tipografia, utilitários
+  components.css        botões, abas, tabelas, equipe, painel lateral, paginação
+  shell.css             barra superior e menu do celular
+  bracket.css           chaves, suíço e classificados
+  screens.css           telas novas (Início, Torneios, Calendário, Gestão, Mercado, Mundo)
+  legacy.css            telas que mantêm o conteúdo antigo (partida ao vivo, editor, páginas de equipe e jogador)
+data/                   o banco padrão, em JSON (veja "Editar o banco")
+js/boot.js              lê data/*.json e carrega os scripts na ordem
+js/app/                 infraestrutura da interface
+  theme.js              tema escuro/claro
+  router.js             rotas por hash (#/torneios/<id>?aba=...)
+  persist.js            save agrupado e compactado fora do clique
+  sim.js                simulação no worker, com reserva na thread da tela
+js/worker/              sim-worker.js (semanas) e lz-worker.js (compressão do save)
+js/core/                motor (navegador e Node): partida, temporada, mercado, entrosamento, base, prêmios, imprensa, simrun, lz
+js/ui/
+  kit.js                helpers de HTML (K.team, K.tabs, K.drawer...)
+  formats.js            modelo dos formatos de torneio (chave, suíço, tabela), puro e testado no Node
+  bracket.js            desenho das chaves com conectores
+  shell.js              barra superior e rotas das telas antigas
+  screens/              Início, Torneios, Calendário, Gestão, Mercado, Mundo
+  base.js, temporada.js telas antigas ainda usadas (partida, editor, dados, páginas de equipe e jogador)
+tools/                  testes e scripts (veja "Testes")
+docs/                   design, plano e capturas de tela
 ```
 
 ## Rodar no computador
@@ -72,6 +71,12 @@ Tudo fica no `localStorage` do navegador. Para levar a outro aparelho, use "Baix
 ## Testes
 
 ```
-node tools/smoke.js          # simula um semestre e confere o básico
-node tools/build-single.js   # gera dist/simulador.html, que abre sem servidor
+npm test                       # Node: smoke, replay, golden (resultados idênticos), simrun, formatos
+node tools/bench.js            # tempo de um semestre
+node tools/golden.js --record  # regrava as referências (só quando uma mudança de regra for intencional)
+python3 tools/e2e/all.py       # navegador (Playwright + Chrome): todas as telas, save, worker, ferramentas
+python3 tools/e2e/shots.py     # capturas em docs/shots/
+node tools/build-single.js     # gera dist/simulador.html, que abre sem servidor
 ```
+
+Os testes de navegador usam Python com `playwright` e o Chrome em `/usr/bin/google-chrome` (ou na variável `CHROME`).

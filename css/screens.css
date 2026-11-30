@@ -17,7 +17,7 @@
 .g .sc{font-weight:800;font-variant-numeric:tabular-nums;font-size:16px;min-width:48px;text-align:center}
 .g .sc.pend{font-weight:600;font-size:13px;color:var(--mute)}
 .g .gx{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:13px;color:var(--mute)}
-.g .elo{white-space:nowrap}.g .maps{white-space:normal;text-align:center}
+.g .elo{white-space:nowrap}.g .g-maps{white-space:normal;text-align:center}
 .g .nextg{color:var(--accent);font-weight:650}
 .wk-quals{margin-top:8px}.wk-quals>summary{cursor:pointer;font-weight:700;font-stretch:88%;font-size:17px;padding:10px 0}
 .home-side{display:grid;gap:28px;position:sticky;top:72px}

@@ -132,7 +132,6 @@ function applyOvrFix(st) {
   st.ovrFix1 = true; st.ovrFixB = last;
 }
 function eventWeeks(e) { const ws = e.phases.map(p => p.week); return [Math.min(...ws), Math.max(...ws)]; }
-function eventDates(st, e) { const [a, b] = eventWeeks(e); return `${fmtDay(S.weekDates(st.year, st.sem, a)[0])} a ${fmtDay(S.weekDates(st.year, st.sem, b)[1])}`; }
 const REGN = r => r === "Ásia" ? "Ásia-Pacífico" : r;
 const FORMAT_TXT = {
   qual: "Classificatório regional online.",
@@ -145,64 +144,13 @@ const FORMAT_TXT = {
   major: "32 equipes, regras da Valve. Stage 3 (8 convites) e Stage 2 (8 convites) pelo ranking regional no corte da semana 21. As vagas de cada região começam em 5 para a Europa, 2 para as Américas e 1 para a Ásia, e depois seguem o Major anterior: o Stage 3 de cada região é o número de equipes dela nos playoffs, e o Stage 2, o número das que passaram do Stage 2. O Stage 1 (16 equipes) vem dos RMRs da semana 22: Europa 6, Américas 6, Ásia 4. Três fases suíças de 16 equipes em MD3 e playoffs de 8 (MD3, final MD5). Sede em rodízio: Europa (Nexus), América do Norte (MLG), América do Sul (CSL) e Ásia/Oceania (Vertex).",
 };
 
+// Páginas da temporada que ainda usam o conteúdo antigo: equipe e jogador. O resto tem tela própria (js/ui/screens).
 function renderTemporada() {
-  const el = $("#v-temporada");
-  const st = SS.st;
-  if (!st) {
-    el.innerHTML = `<div style="margin-bottom:16px"><h1>Temporada</h1><p class="mute" style="margin:6px 0 0">Um circuito fechado de 88 equipes (48 na Europa, 24 nas Américas e 16 na Ásia-Pacífico, com 8 organizações novas): torneios tier 1, 2 e 3 em blocos, RMRs e um Major a cada semestre. O ranking é por ELO.</p></div>
-    <div class="panel" style="display:grid;gap:14px;max-width:720px">
-      <h2>Como funciona</h2>
-      <p style="margin:0">Cada semestre tem 26 semanas. Das semanas 1 a 21 são 7 blocos de 3 semanas, cada um com um torneio tier 1, um tier 2 e um tier 3 ao mesmo tempo: na 1ª semana, classificatórios online em cascata (quem cai no de tier 1 tenta o de tier 2, e quem cai no de tier 2 tenta o de tier 3); na 2ª e na 3ª, grupos ou suíço e playoffs. Tier 1: 12 convidadas pelo ranking e 4 classificadas (2 Europa, 1 Américas, 1 Ásia). Tier 2: as 8 melhores fora do tier 1 e 8 classificadas (4, 2 e 2). Tier 3: 16 classificadas (8, 4 e 4). Semana 22: RMRs; semanas 23 a 26: Major. Organizadoras: Nexus, ESA, CSL, Vertex (com CORTEX e CTC) e MLG. Jogar semanas seguidas cansa e tira um pouco da força.</p>
-      <p style="margin:0">Durante a temporada o mercado roda sozinho: as equipes têm caixa, folha salarial e contratos, contratam e vendem jogadores, mandam gente para o banco (até 3), renovam ou deixam contratos acabarem, e veteranos se aposentam. As mudanças valem só dentro da temporada; as abas Equipes e Jogadores continuam com a base original.</p>
-      <div class="row" style="align-items:flex-end"><label>Ano inicial<input type="number" id="t-year" value="2027" min="2000" max="2100" style="width:110px"></label><label>Seed (opcional)<input type="text" id="t-seed" inputmode="numeric" placeholder="aleatória" style="width:140px"></label><button class="btn go" id="t-start">Começar temporada</button></div>
-    </div>`;
-    el.querySelector("#t-start").onclick = () => {
-      const y = +el.querySelector("#t-year").value || 2027, sd = el.querySelector("#t-seed").value.replace(/\D/g, "");
-      SS.st = S.newSeason(db, y, sd ? +sd : undefined);
-      // A base já vem com as correções de OVR: a temporada nova nasce marcada para não receber o ajuste de novo.
-      SS.st.ovrFix1 = true; SS.st.ovrFixB = Math.max(1, ...Object.values(CS_DATA.ovrFix || {}).map(f => f[2] || 1)); SS.st.ovrRepair1 = true;
-      scheduleSave(); renderTemporada();
-    };
-    return;
-  }
+  if (!SS.st) return navigate("/inicio");
   if (SS.player) return renderJogadorTemp();
   if (SS.team) return renderEquipeTemp();
-  if (SS.event) return renderEvento();
-  if (SS.tab === "rodada" && !SS.busy) autoStartWeek(st);
-  const ended = st.week > 26 && !LIVE.gen;
-  const [d0, d1] = S.weekDates(st.year, st.sem, Math.min(st.week, 26));
-  const curAll = st.events.filter(e => e.phases.some(p => p.week === st.week)), nQ = curAll.filter(e => e.tier === "qual").length;
-  const curEvents = curAll.filter(e => e.tier !== "qual");
-  el.innerHTML = `<div class="row sp" style="margin-bottom:14px;align-items:flex-end"><div><h1>Temporada ${st.year} · ${st.sem}º semestre</h1>
-      <p class="mute" style="margin:6px 0 0">${ended ? `Semestre encerrado: janela de transferências aberta para as equipes geridas.${(() => { const n = ((st.gm && st.gm.inbox) || []).filter(o => o.status === "pendente").length; return n ? ` <b style="color:var(--t)">${n} ${n > 1 ? "propostas" : "proposta"} da IA esperando resposta na aba Gestão.</b>` : ""; })()} Avance para ver o resumo e abrir o próximo.` : `Próxima: semana ${st.week} de 26 · ${fmtDay(d0)} a ${fmtDay(d1)}${curAll.length ? " · " + curEvents.map(e => esc(e.short || e.name)).join(", ") + (nQ ? ` + ${nQ} classificatórios` : "") : " · sem jogos"}`}</p></div>
-    <div class="row acts">${SS.busy ? `<span class="mute" id="t-prog">Simulando…</span>` : ended ? `<button class="btn go" id="t-w1">Encerrar semestre</button>` : `<button class="btn ctb" id="t-g1">Próximo jogo</button><button class="btn" id="t-r1">Próxima rodada</button><button class="btn" id="t-w1">Terminar a semana</button><button class="btn" id="t-next">Até o fim do próximo torneio</button><button class="btn go" id="t-sem">Até o fim do semestre</button>`}</div></div>
-  ${SS.tab === "rodada" ? "" : livePanel(st)}
-  <div class="tabs" id="t-tabs">${[["rodada", "Rodada"], ["calendario", "Calendário"], ["ranking", "Ranking ELO"], ["stats", "Estatísticas"], ["mercado", "Mercado"], ["premios", "Prêmios"], ["gestao", "Gestão"], ["news", "Notícias"], ["hist", "Histórico"]].map(([k, l]) => `<button type="button" data-t="${k}" class="${SS.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>
-  <div id="t-body">${({ rodada: st => seasonRound(st) + pressFeed(st, 3), calendario: seasonCalendar, ranking: seasonRanking, stats: seasonStats, mercado: seasonMarket, premios: seasonAwards, gestao: seasonManager, news: seasonNews, hist: seasonHistory })[SS.tab](st)}</div>
-  <div class="row" style="margin-top:20px"><button class="btn sm" id="t-save">Baixar save</button><button class="btn sm" id="t-reset">Apagar temporada e começar outra</button></div>`;
-  el.querySelector("#t-tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; SS.tab = b.dataset.t; renderTemporada(); };
-  { const pa = el.querySelector("#pr-all"); if (pa) pa.onclick = () => { SS.tab = "news"; renderTemporada(); }; }
-  el.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { SS.event = b.dataset.ev; renderTemporada(); window.scrollTo({ top: 0 }); });
-  const rg = el.querySelector("#t-region"); if (rg) rg.onclick = e => { const b = e.target.closest("button"); if (!b) return; SS.region = b.dataset.v; renderTemporada(); };
-  const mf = el.querySelector("#t-mf"); if (mf) mf.onclick = e => { const b = e.target.closest("button"); if (!b) return; SS.mf = b.dataset.v; renderTemporada(); };
-  const mq = el.querySelector("#t-mq"); if (mq) mq.onchange = e => { SS.mq = e.target.value; renderTemporada(); };
-  const ay = el.querySelector("#aw-y"); if (ay) ay.onclick = e => { const b = e.target.closest("button"); if (!b) return; AWS.y = +b.dataset.y; renderTemporada(); };
-  if (SS.tab === "gestao") bindManager(el);
-  const mm = el.querySelector("#t-minmaps"); if (mm) mm.onchange = e => { SS.minMaps = Math.max(1, +e.target.value || 1); renderTemporada(); };
-  el.querySelector("#t-save").onclick = () => exportSave().catch(e => toast("Não foi possível exportar: " + e.message));
-  el.querySelector("#t-reset").onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = "Clique de novo para apagar a temporada"; return; } SS.st = null; cancelSaves(); PERSIST.off = false; try { localStorage.removeItem(SKEY); } catch (e) { } SS.event = null; renderTemporada(); };
-  el.querySelectorAll("[data-rev]").forEach(b => b.onclick = () => { SS.rEv = b.dataset.rev; renderTemporada(); });
-  el.querySelectorAll("[data-rnav]").forEach(b => b.onclick = () => { const [ev, i] = b.dataset.rnav.split("|"); SS.rIdx[ev] = +i; renderTemporada(); });
-  el.querySelectorAll("[data-mser]").forEach(b => b.onclick = () => { const [ev, i] = b.dataset.mser.split("|"); openSeries(ev, +i, false); });
-  el.querySelectorAll("[data-wser]").forEach(b => b.onclick = () => { const [ev, i] = b.dataset.wser.split("|"); openSeries(ev, +i, false); });
-  const wl = el.querySelector("#t-watch"); if (wl) wl.onclick = () => { stepGame(); scheduleSave(); if (LIVE.last) openSeries(LIVE.last.ev, LIVE.last.idx, true); };
-  if (!SS.busy) {
-    el.querySelector("#t-w1").onclick = () => runWeeks(1);
-    const g1 = el.querySelector("#t-g1"); if (g1) g1.onclick = () => { stepGame(); scheduleSave(); renderTemporada(); };
-    const r1 = el.querySelector("#t-r1"); if (r1) r1.onclick = () => { LIVE.roundSeen = false; let n = 0; do { if (!stepGame()) break; n++; } while (!LIVE.roundSeen && LIVE.gen && n < 200); scheduleSave(); renderTemporada(); };
-    const nx = el.querySelector("#t-next"); if (nx) nx.onclick = () => runWeeks("event");
-    const sm = el.querySelector("#t-sem"); if (sm) sm.onclick = () => runWeeks("sem");
-  }
+  if (SS.event) return navigate("/torneios/" + SS.event);
+  navigate("/inicio");
 }
 function runWeeks(mode) {
   const st = SS.st; SS.hold = null; SS.busy = true; rerender();
@@ -221,152 +169,9 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-wmore]"); if (!b) return;
   const w = b.previousElementSibling; if (w) { w.classList.toggle("open"); b.textContent = w.classList.contains("open") ? "Mostrar menos" : `Ver todos os ${w.children.length} jogos`; }
 });
-function livePanel(st) {
-  const wk = LIVE.gen ? st.week : st.week - 1;
-  const played = [];
-  for (const e of st.events) e.series.forEach((c, i) => { if (c.wk === wk) played.push({ e, c, i }); });
-  if (!LIVE.gen && !played.length) return "";
-  const pk = LIVE.peek;
-  const card = ({ e, c, i }) => `<button type="button" class="btn sm wcard" data-wser="${e.id}|${i}" style="display:flex;gap:8px;align-items:center;text-align:left">${tbadge(c.a)} <b class="nw">${c.w[0]}–${c.w[1]}</b> ${tbadge(c.b)} <span class="mute small">${esc(e.short || e.name)} · ${esc(c.stage)}</span></button>`;
-  return `<div class="panel" style="margin-bottom:12px;display:grid;gap:10px">
-    ${pk ? `<div class="row sp"><div class="row" style="gap:10px"><span class="mute small">Próximo jogo</span>${tierChip(pk.tier)}<b>${esc(pk.name)}</b><span class="mute small">${esc(pk.stage)} · MD${pk.bo}</span></div>
-      <div class="row" style="gap:10px">${tbadge(pk.a)} <b>${tname(pk.a)}</b> <span class="mute">x</span> <b>${tname(pk.b)}</b> ${tbadge(pk.b)} <span class="mute small">ELO ${st.elo[pk.a]} x ${st.elo[pk.b]}</span><button class="btn sm go" id="t-watch">Assistir ao vivo</button></div></div>` : `<div class="mute small">${LIVE.gen ? "Semana em andamento." : `Semana ${wk} encerrada.`}</div>`}
-    ${LIVE.lastRound ? `<div class="small" style="color:var(--good)">${esc(LIVE.lastRound)}</div>` : ""}
-    ${played.length ? `<div class="mute small">Jogos da semana ${wk} (${played.length}), do mais recente:</div><div class="row wcards" style="gap:6px">${played.slice(-12).reverse().map(card).join("")}</div>${Math.min(12, played.length) > 4 ? `<button type="button" class="btn sm wmore" data-wmore>Ver todos os ${Math.min(12, played.length)} jogos</button>` : ""}` : ""}
-  </div>`;
-}
 // ---------- Painel da rodada ----------
 function weekHasGames(st, w) { return st.events.some(e => e.phases.some(p => p.week === w)); }
 function autoStartWeek(st) { if (SS.hold == null && !LIVE.gen && st.week <= 26 && weekHasGames(st, st.week)) { ensureWeek(); peekNext(); scheduleSave(); } }
-function teamSpan(id, cls, right) { const n = `<span class="nm ${cls || ""}">${tlink(id)}</span>`; return right ? `${n}${tbadge(id)}` : `${tbadge(id)}${n}`; }
-function matchRow(e, slot) {
-  const c = slot.idx != null ? e.series[slot.idx] : null;
-  const pk = LIVE.peek, isNext = !c && pk && pk.ev === e.id && pk.a === slot.a && pk.b === slot.b;
-  const wa = c && c.w[0] > c.w[1], draw = c && c.w[0] === c.w[1];
-  const ca = c && !draw ? (wa ? "w" : "l") : "", cb = c && !draw ? (!wa ? "w" : "l") : "";
-  // ELO: antes do jogo, quanto cada lado ganha (vitória) ou perde (derrota); depois, quanto mudou de fato.
-  const sg = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v);
-  const tg = id => ST(id) ? esc(ST(id).tag) : "?";
-  let eloTxt = "";
-  if (c && c.ed) eloTxt = `ELO <span class="${c.ed[0] >= 0 ? "good" : "bad"}">${tg(slot.a)} ${sg(c.ed[0])}</span> · <span class="${c.ed[1] >= 0 ? "good" : "bad"}">${tg(slot.b)} ${sg(c.ed[1])}</span>`;
-  else if (!c && SS.st.elo[slot.a] != null && SS.st.elo[slot.b] != null) { const k = S.stakes(SS.st, e, slot.a, slot.b, slot.bo); eloTxt = `ELO ${SS.st.elo[slot.a]} <span class="small">(<span class="good">${sg(k[0][0])}</span>/<span class="bad">${sg(k[0][1])}</span>)</span> x ${SS.st.elo[slot.b]} <span class="small">(<span class="good">${sg(k[1][0])}</span>/<span class="bad">${sg(k[1][1])}</span>)</span>`; }
-  if (eloTxt) eloTxt = `<span style="display:inline-block">${eloTxt}</span>`;
-  const extra = `${slot.t ? slot.t : ""}${slot.g != null ? `${slot.t ? " · " : ""}${e.tier === "league" ? "Conferência " : "Grupo "}${"ABCD"[slot.g]}` : ""}`;
-  const sub = c ? c.maps.map(m => `${mapById(m.m).name} ${m.s[0]}–${m.s[1]}`).join(" · ") + (draw ? ' · <span style="color:var(--t)">empate</span>' : "") + (eloTxt ? `<br>${eloTxt}` : "")
-    : isNext ? `<span style="color:var(--t)">próximo jogo</span>${extra ? " · " + extra : ""} · ${eloTxt} <button class="btn sm go" id="t-watch" style="min-height:28px;padding:2px 10px">Assistir ao vivo</button>`
-      : `${extra ? extra + " · " : ""}${eloTxt}`;
-  return `<div class="mt ${isNext ? "next" : ""} ${c ? "click" : ""}" ${c ? `data-mser="${e.id}|${slot.idx}" role="button" tabindex="0"` : ""}>
-    <div class="match"><span class="h">${teamSpan(slot.a, ca, true)}</span><span class="sc ${c ? "" : "pend"}">${c ? `${c.w[0]}–${c.w[1]}` : `MD${slot.bo}`}</span><span>${teamSpan(slot.b, cb)}</span></div>
-    <div class="sub">${sub}</div></div>`;
-}
-function liveSwiss(e, rd) { // Swiss da fase a que a rodada pertence (inclui fases do Major)
-  if (e.kind !== "major") return e.swiss ? { sw: e.swiss, order: S.swissStandings(e), seedOwner: e } : null;
-  const n = +((rd && rd.label.match(/Fase (\d)/)) || [0, 0])[1] || (e.stages ? e.stages.length : 0);
-  const stg = e.stages && e.stages[n - 1]; if (!stg) return null;
-  if (stg.rec) return { sw: { rec: stg.rec }, order: stg.order, label: `Fase ${n}` };
-  if (e.liveStage && e.liveStage.swiss) return { sw: e.liveStage.swiss, order: S.swissStandings(e.liveStage), label: `Fase ${n}` };
-  return null;
-}
-function leagueTables(st, e, full) {
-  if (!e.conf) return `<p class="mute" style="margin:0">A tabela aparece quando a liga começar.</p>`;
-  const T = e.table, two = e.conf.length > 1, done = e.status === "done";
-  const nRounds = e.rr ? e.rr.next : 0;
-  return e.conf.map((_, ci) => {
-    const order = S.leagueStandings(st, e, ci);
-    return `${two ? `<div class="grp-title">Conferência ${"AB"[ci]}</div>` : ""}<table class="tb"><thead><tr><th>#</th><th>Equipe</th><th class="n" title="Jogos">J</th><th class="n" title="Vitórias 2–0">V</th><th class="n" title="Empates 1–1">E</th><th class="n" title="Derrotas 0–2">D</th><th class="n" title="Saldo de mapas">SM</th><th class="n" title="Pontos = mapas vencidos">Pts</th>${full ? '<th>Colocação</th>' : '<th class="n">ELO</th>'}</tr></thead><tbody>${order.map((id, i) => {
-      const r = T[id], sm = r.mw - r.ml;
-      return `<tr class="${i < 4 ? "z-q" : ""}"><td class="pos">${i + 1}</td><td>${tbadge(id)} ${tlink(id)}</td><td class="n">${r.j}</td><td class="n">${r.w}</td><td class="n">${r.d}</td><td class="n">${r.l}</td><td class="n">${sm > 0 ? "+" : ""}${sm}</td><td class="n"><b>${r.mw}</b></td>${full ? `<td class="small">${e.place[id] || ""}</td>` : `<td class="n small mute">${st.elo[id]}</td>`}</tr>`;
-    }).join("")}</tbody></table>`;
-  }).join("") + `<div class="legend"><span style="--c:var(--ct)">Playoffs (${two ? "top 4 de cada conferência, cruzados" : "top 4"})</span><span style="--c:transparent">MD2: cada mapa vencido vale 1 ponto. Desempate: saldo de mapas, vitórias, ELO.${done ? "" : ` ${nRounds} de ${e.rr.total} rodadas jogadas.`}</span></div>`;
-}
-function phaseTable(st, e, rd) {
-  if (e.tier === "league" && !(rd && rd.ko)) return `<div class="panel scroll"><div class="card-h"><h3>Classificação</h3><span class="mute small">Todos contra todos · MD2${e.excluded ? ` · ${e.excluded.length} melhores da região fora` : ""}</span></div>${leagueTables(st, e, false)}</div>`;
-  if (rd && rd.ko || (!rd && e.bracket)) {
-    const ko = (e.rounds || []).filter(r => r.ko);
-    return `<div class="panel"><div class="card-h"><h3>Chaveamento</h3><span class="mute small">${esc(e.name)}</span></div>${ko.map(r => `<div class="grp-title">${esc(r.label.split(" · ").pop())}</div>${r.list.map(sl => { const c = sl.idx != null ? e.series[sl.idx] : null; const wa = c && c.w[0] > c.w[1];
-      return `<div class="tie"><span class="a ${c && wa ? "w" : ""}">${tlink(sl.a)} ${tbadge(sl.a)}</span><b class="n">${c ? `${c.w[0]}–${c.w[1]}` : "x"}</b><span class="${c && !wa ? "w" : ""}">${tbadge(sl.b)} ${tlink(sl.b)}</span></div>`; }).join("")}`).join("")}
-      ${e.winner ? `<p style="margin:10px 0 0">Campeã: ${tbadge(e.winner)} <b>${tname(e.winner)}</b>${e.mvp ? ` · MVP ${esc(e.mvp.nick)}` : ""}</p>` : ""}</div>`;
-  }
-  if (e.kind === "gsl16" || e.kind === "gsl8" || e.kind === "de16") {
-    const G = e.groups || [];
-    const tables = G.map((g, gi) => {
-      const rec = {}; g.seeds.forEach(id => rec[id] = [0, 0]);
-      (e.rounds || []).forEach(r => r.list.forEach(sl => { if (sl.g === gi && sl.idx != null) { const c = e.series[sl.idx]; const wa = c.w[0] > c.w[1]; rec[wa ? sl.a : sl.b][0]++; rec[wa ? sl.b : sl.a][1]++; } }));
-      const order = g.order.length ? g.order : [...g.seeds].sort((x, y) => (rec[y][0] - rec[y][1]) - (rec[x][0] - rec[x][1]) || g.seeds.indexOf(x) - g.seeds.indexOf(y));
-      const done = g.order.length, adv = g.adv || 2;
-      return `<div class="grp-title">Grupo ${g.name}</div><table class="tb"><thead><tr><th>#</th><th>Equipe</th><th class="n">V</th><th class="n">D</th></tr></thead><tbody>${order.map((id, i) => `<tr class="${done ? (i < adv ? "z-up" : "z-down") : (i < adv ? "z-qx" : "")}"><td class="pos">${i + 1}</td><td>${tbadge(id)} ${tlink(id)}</td><td class="n">${rec[id][0]}</td><td class="n">${rec[id][1]}</td></tr>`).join("")}</tbody></table>`;
-    }).join("");
-    return `<div class="panel"><div class="card-h"><h3>Fase de grupos</h3><span class="mute small">${G[0] && G[0].de ? "Eliminação dupla: 1º vai à semifinal, 2º e 3º às quartas" : "GSL, 2 classificam por grupo"}</span></div>${tables || '<p class="mute">Os grupos são sorteados quando o torneio começa.</p>'}
-      <div class="legend"><span style="--c:var(--good)">Classificada</span><span class="lg-qx">Na zona de classificação</span><span style="--c:var(--bad)">Eliminada</span></div></div>`;
-  }
-  const L = liveSwiss(e, rd);
-  if (!L) return `<div class="panel"><p class="mute" style="margin:0">A tabela aparece quando a fase começar.</p></div>`;
-  const isLeague = e.tier === "league";
-  const maps = {};
-  if (isLeague) e.series.forEach(c => { if (!c.stage.startsWith("Fase de liga")) return; const d = c.w[0] - c.w[1]; maps[c.a] = (maps[c.a] || 0) + d; maps[c.b] = (maps[c.b] || 0) - d; });
-  const rows = L.order.map((id, i) => {
-    const [w, l] = L.sw.rec[id];
-    let z = "";
-    if (isLeague) z = i < 8 ? "z-q" : "";
-    else z = w >= 3 ? "z-up" : l >= 3 ? "z-down" : (i < 8 ? "z-qx" : "");
-    return `<tr class="${z}"><td class="pos">${i + 1}</td><td>${tbadge(id)} ${tlink(id)}</td><td class="n">${w}</td><td class="n">${l}</td>${isLeague ? `<td class="n">${(maps[id] || 0) > 0 ? "+" : ""}${maps[id] || 0}</td>` : ""}<td class="n small mute">${st.elo[id]}</td></tr>`;
-  }).join("");
-  const legend = isLeague ? `<span style="--c:var(--ct)">Playoffs (top 8)</span>` : `<span style="--c:var(--good)">Classificada (3 vitórias)</span><span class="lg-qx">Na zona de classificação</span><span style="--c:var(--bad)">Eliminada (3 derrotas)</span>`;
-  return `<div class="panel scroll"><div class="card-h"><h3>${isLeague ? "Fase de liga" : L.label || "Fase suíça"}</h3><span class="mute small">${isLeague ? `5 rodadas MD3 · ${e.excluded ? e.excluded.length + " melhores da região fora" : ""}` : "3 vitórias classificam, 3 derrotas eliminam"}</span></div>
-    <table class="tb"><thead><tr><th>#</th><th>Equipe</th><th class="n">V</th><th class="n">D</th>${isLeague ? '<th class="n">Mapas</th>' : ""}<th class="n">ELO</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="legend">${legend}</div></div>`;
-}
-function seasonRound(st) {
-  const held = SS.hold != null && !LIVE.gen;
-  const w = held ? SS.hold : st.week;
-  let evs = st.events.filter(e => e.phases.some(p => p.week === w));
-  let label = held ? `Semana ${w} (encerrada)` : `Semana ${w}`;
-  if (!held && (!evs.length || w > 26)) { evs = st.events.filter(e => e.series.some(c => c.wk === w - 1)); label = `Semana ${w - 1} (encerrada)`; }
-  const nextEv = st.events.filter(e => e.status !== "done" && Math.min(...e.phases.map(p => p.week)) > (w > 26 ? 99 : w)).sort((a, b) => Math.min(...a.phases.map(p => p.week)) - Math.min(...b.phases.map(p => p.week)))[0];
-  const banner = `<div class="next-date"><div><span class="nd-when">${w > 26 ? "Semestre encerrado" : label}</span> <span class="mute small">${w <= 26 ? (() => { const [a, b] = S.weekDates(st.year, st.sem, w); return `${fmtDay(a)} a ${fmtDay(b)}`; })() : ""}</span></div>
-    <div class="small">${held && st.week <= 26 ? `<span class="mute">"Próximo jogo" abre a semana ${st.week}.</span> ` : ""}${nextEv ? `Próximo torneio: ${tierChip(nextEv.tier)} <b>${esc(nextEv.name)}</b> na semana ${Math.min(...nextEv.phases.map(p => p.week))}${nextEv.status === "invited" ? " · convites enviados" : ""}` : ""}</div></div>`;
-  if (!evs.length) return banner + `<div class="panel"><p class="mute" style="margin:0">Semana sem jogos. Use "Próximo jogo" para ir direto à próxima partida.</p></div>`;
-  const e = evs.find(x => x.id === SS.rEv) || (LIVE.peek && evs.find(x => x.id === LIVE.peek.ev)) || evs[0];
-  SS.rEv = e.id; // fica no torneio escolhido até o usuário trocar ou ele sair da semana
-  const pills = evs.length > 1 ? `<div class="pills">${evs.map(x => `<button type="button" class="pill ${x.id === e.id ? "on" : ""}" data-rev="${x.id}">${esc(x.short || x.name)}${LIVE.peek && LIVE.peek.ev === x.id ? '<span class="dot"></span>' : ""}</button>`).join("")}</div>` : "";
-  const rounds = e.rounds || [];
-  let idx = SS.rIdx[e.id]; if (idx == null || idx >= rounds.length) idx = rounds.length - 1;
-  const rd = rounds[idx];
-  const roundCard = rd ? `<div class="panel"><div class="round-nav"><button class="btn sm" ${idx > 0 ? `data-rnav="${e.id}|${idx - 1}"` : "disabled"} aria-label="Rodada anterior">‹</button><h3>${esc(rd.label)}</h3><button class="btn sm" ${idx < rounds.length - 1 ? `data-rnav="${e.id}|${idx + 1}"` : "disabled"} aria-label="Próxima rodada">›</button></div>
-      <div class="mute small" style="text-align:center;margin-bottom:6px">${tierChip(e.tier)} ${esc(e.name)} · ${esc(e.city)}${rd.wk ? ` · semana ${rd.wk}` : ""} · ${rd.list.filter(x => x.idx != null).length}/${rd.list.length} jogos</div>
-      ${rd.list.map(sl => matchRow(e, sl)).join("")}${rd.bye ? `<div class="mt"><div class="sub">Folga nesta rodada: ${tname(rd.bye)} (conta como vitória)</div></div>` : ""}
-      <div class="row" style="margin-top:10px;justify-content:center"><button class="btn sm" data-ev="${e.id}">Página do torneio</button></div></div>`
-    : `<div class="panel"><h3>${esc(e.name)}</h3><p class="mute">Os confrontos aparecem quando a rodada começar.${e.teams.length ? ` ${e.teams.length} equipes ${e.tier === "league" ? "na liga" : "convidadas"}.` : ""}</p><button class="btn sm" data-ev="${e.id}">Página do torneio</button></div>`;
-  const other = LIVE.peek && LIVE.peek.ev !== e.id ? st.events.find(x => x.id === LIVE.peek.ev) : null;
-  const champ = e.status === "done" && e.qualified && !e.winner ? `<div class="champ"><div><div class="k">Classificadas · ${esc(e.name)}</div><div class="row" style="gap:10px;margin-top:6px;font-size:18px;font-weight:700">${e.qualified.map(id => `<span>${tbadge(id)} ${tlink(id)}</span>`).join("")}</div><div class="small" style="margin-top:4px">${e.rmr ? "Vão para a fase 1 do Major." : (() => { const p = st.events.find(x => x.id === e.parent); return p ? `Vão para ${esc(p.name)}.` : ""; })()}</div></div>
-      <div class="row" style="gap:8px">${other ? `<button type="button" class="btn sm" data-rev="${other.id}">Ver ${esc(other.short || other.name)} (próximo jogo)</button>` : ""}<button class="btn sm" data-ev="${e.id}">Página do torneio</button></div></div>` : e.status === "done" && e.winner ? `<div class="champ"><div class="row" style="gap:14px">${badge(ST(e.winner) || { tag: "?", color: "#888" }, "lg")}<div><div class="k">Campeã · ${esc(e.name)}</div><div class="ct">${tlink(e.winner)}</div>
-      <div class="small">${e.order && e.order[1] ? `Vice: ${tlink(e.order[1])}` : ""}${e.mvp ? ` · MVP <b>${esc(e.mvp.nick)}</b> (${f2(e.mvp.rating)})` : ""} · ${fmt$(Math.round(e.prize * 0.4))} em prêmio</div></div></div>
-      <div class="row" style="gap:8px">${other ? `<button type="button" class="btn sm" data-rev="${other.id}">Ver ${esc(other.short || other.name)} (próximo jogo)</button>` : ""}<button class="btn sm" data-ev="${e.id}">Página do torneio</button></div></div>` : "";
-  return banner + pills + champ + `<div class="two rdf">${phaseTable(st, e, rd)}${roundCard}</div>`;
-}
-function seasonCalendar(st) {
-  const rows = [];
-  for (let w = 1; w <= 26; w++) {
-    const [a, b] = S.weekDates(st.year, st.sem, w);
-    const inv = e => e.tier !== "league" && e.tier !== "qual" && (e.inviteWeek ? e.inviteWeek === w : Math.min(...e.phases.map(p => p.week)) - 1 === w);
-    const all = st.events.filter(e => e.phases.some(p => p.week === w) || inv(e));
-    // Classificatórios do calendário em blocos ficam agrupados numa linha que abre.
-    const bq = all.filter(e => e.tier === "qual" && e.block), evs = all.filter(e => !(e.tier === "qual" && e.block));
-    const items = evs.map(e => {
-      const phases = e.phases.filter(p => p.week === w).map(p => ({ qualifier: "chave", rmrClose: "", leagueRR: e.rr ? `rodadas ${e.rr.per[w] ? "(" + e.rr.per[w] + ")" : ""}` : "rodadas", leagueRound: "rodada", leaguePlayoffs: "playoffs", gslGroups: e.rmr ? "grupos" : "grupos + playoffs", swiss: e.rmr || e.block ? "suíço" : "suíço + playoffs", deGroups: "grupos (eliminação dupla)", playoffs6: "playoffs", playoffs8: e.kind === "major" || e.block ? "playoffs" : "", playoffs4: "", majorStage: `fase ${p.stage}` })[p.run]).filter(Boolean);
-      const label = inv(e) ? (e.tier === "major" ? "corte do ranking e convites diretos" : "convites") : phases.join(", ");
-      const result = e.status === "done" && eventWeeks(e)[1] === w ? (e.winner ? ` · <b>${tname(e.winner)}</b> campeã` : e.qualified ? ` · ${e.qualified.map(id => ST(id) ? esc(ST(id).tag) : id).join(", ")}` : "") : "";
-      return `<button type="button" class="btn sm" data-ev="${e.id}" style="text-align:left;min-height:38px">${tierChip(e.tier)} ${esc(e.name)} <span class="mute small">${esc(e.city)}${label ? " · " + label : ""}</span>${result}</button>`;
-    });
-    if (bq.length) {
-      const done = bq.filter(e => e.status === "done").length;
-      items.unshift(`<details style="width:100%"><summary class="small" style="cursor:pointer">${tierChip("qual")} <b>${bq.length} classificatórios</b> do bloco ${bq[0].block} <span class="mute">online, em cascata · ${done ? `${done} encerrados` : "tier 1, depois tier 2, depois tier 3"}</span></summary><div class="row" style="gap:6px;margin-top:6px">${bq.map(e => `<button type="button" class="btn sm" data-ev="${e.id}" style="text-align:left">${esc(e.name)}${e.qualified ? ` · <span class="small">${e.qualified.map(id => ST(id) ? esc(ST(id).tag) : id).join(", ")}</span>` : ""}</button>`).join("")}</div></details>`);
-    }
-    const cur = w === st.week;
-    rows.push(`<tr style="${cur ? "background:#1e222a" : ""}"><td class="n" style="vertical-align:top"><b>${w}</b></td><td class="small mute" style="vertical-align:top">${fmtDay(a)} a ${fmtDay(b)}</td><td><div class="row" style="gap:6px">${items.join("") || `<span class="mute small">${w === 1 ? "Pré-temporada" : "Semana livre"}</span>`}${cur ? ' <span class="role" style="background:#3a2f17;color:var(--t)">próxima</span>' : ""}</div></td></tr>`);
-  }
-  return `<div class="panel scroll"><table class="cal"><thead><tr><th class="n">Sem.</th><th>Datas</th><th>Competições</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
-}
 function spark(arr) {
   if (!arr || arr.length < 2) return "";
   const lo = Math.min(...arr), hi = Math.max(...arr), W = 90, H = 24, r = hi - lo || 1;
@@ -405,99 +210,9 @@ const GM = MK.GM;
 const gmIdle = () => !isSimBusy() && (!LIVE.gen || LIVE.cursor === 0);
 function gmPrep() { if (LIVE.gen && LIVE.cursor === 0 && LIVE.snap) { SS.st = JSON.parse(LIVE.snap); LIVE.gen = null; LIVE.peek = null; LIVE.snap = null; LIVE.lastRound = null; } }
 const ROLES_G = ["Rifler", "Entry", "Lurker", "AWPer", "Suporte"];
-function seasonManager(st) {
-  const W = SD(), teams = st.gm && st.gm.teams ? Object.entries(st.gm.teams) : [];
-  if (SS.gmTeam && !(st.gm && st.gm.teams[SS.gmTeam])) SS.gmTeam = null;
-  if (!SS.gmTeam && teams.length) SS.gmTeam = teams[0][0];
-  const idle = gmIdle(), win = GM.inWindow(st);
-  const all = st.teams.filter(id => W.teams[id]).sort((a, b) => W.teams[a].name.localeCompare(W.teams[b].name));
-  const head = `<div class="panel" style="margin-bottom:12px"><div class="row sp"><h2>Equipes geridas</h2><span class="small ${win ? "good" : "mute"}">${win ? "Janela de transferências aberta: dá para comprar e pagar multa até avançar para o próximo semestre." : "Durante o semestre: só livres e banco. Compras na janela (depois do Major)."}</span></div>
-    ${!idle ? `<p class="small" style="color:var(--t)">Há uma semana em andamento. Termine a semana para agir (as ações só valem entre semanas).</p>` : ""}
-    ${SS.gmMsg ? `<p class="small" style="margin:8px 0;padding:8px 10px;border-radius:8px;background:var(--line)">${esc(SS.gmMsg)}</p>` : ""}
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">${teams.map(([id, g]) => `<span class="row" style="gap:4px"><button type="button" class="btn sm ${SS.gmTeam === id ? "go" : ""}" data-gmsel="${id}">${tbadge(id)} ${esc(W.teams[id] ? W.teams[id].name : id)} <span class="mute small">· ${esc(g.who)}</span>${(() => { const n = ((st.gm && st.gm.inbox) || []).filter(o => o.to === id && o.status === "pendente").length; return n ? ` <span class="role" style="background:#3a2f17;color:var(--t)">${n} ${n > 1 ? "propostas" : "proposta"}</span>` : ""; })()}</button><button type="button" class="btn sm" data-gmdel="${id}" title="Devolver à IA">✕</button></span>`).join("") || '<span class="mute small">Nenhuma equipe gerida ainda. A IA cuida de todas.</span>'}</div>
-    <div class="row" style="gap:8px;margin-top:10px;align-items:flex-end;flex-wrap:wrap"><label>Equipe<select id="gm-add-t">${all.filter(id => !(st.gm && st.gm.teams[id])).map(id => `<option value="${id}">${esc(W.teams[id].name)}</option>`).join("")}</select></label><label>Gestor (Discord)<input id="gm-add-w" placeholder="nome no Discord" style="width:160px"></label><button type="button" class="btn" id="gm-add" ${idle ? "" : "disabled"}>Passar para gestor</button></div>
-    <p class="note">Equipe gerida: a IA não contrata, não vende, não renova, não manda para o banco e não dá disband. Outras equipes da IA não compram jogadores dela. Se faltar titular no começo de uma semana, o sistema sobe alguém do banco ou faz uma contratação de emergência de um livre por 1 semestre.</p></div>`;
-  if (!SS.gmTeam) return head;
-  const t = W.teams[SS.gmTeam], id = SS.gmTeam, Sx = MK.si(st);
-  const pay = MK.payroll(W, t), rank = S.rankList(st, W).indexOf(id) + 1;
-  const row = (pid, starter) => { const p = W.players[pid]; if (!p) return ""; const left = p.ct ? p.ct.end - Sx + 1 : 0, canRenew = p.ct && p.ct.end - Sx <= 1;
-    const swapSel = !starter ? `<select data-gmswapto="${pid}"><option value="">${t.players.length < 5 ? "subir para os titulares" : "no lugar de…"}</option>${t.players.map(x => `<option value="${x}">${esc(W.players[x].nick)}</option>`).join("")}</select>` : "";
-    const sure = SS.gmSure === pid;
-    return `<tr><td>${ccChip(p.country)} ${plink(p.id)}${p.igl ? ' <span class="role">IGL</span>' : ""}${starter ? "" : ' <span class="mute small">banco</span>'}</td><td class="small">${esc(p.role)}</td><td class="n">${E.ovr(p)}</td><td class="n">${ageOf(p)}</td><td class="n small">${p.ct ? fmt$(p.ct.sal) : "—"}</td><td class="small ${left <= 1 ? "bad" : ""}">${p.ct ? `${MK.semLabel(p.ct.end)} (${left} sem.)` : "—"}</td>
-      <td class="small"><div class="row" style="gap:4px;flex-wrap:wrap">${starter ? `<button type="button" class="btn sm" data-gmbench="${pid}" ${idle ? "" : "disabled"}>Banco</button>` : `${swapSel}<button type="button" class="btn sm" data-gmup="${pid}" ${idle ? "" : "disabled"}>Subir</button>`}
-      ${canRenew ? `<input type="number" data-gmrsal="${pid}" value="${p.ct.sal}" step="500" style="width:110px" title="Salário por semestre"><input type="number" data-gmrlen="${pid}" value="2" min="1" max="10" style="width:52px" title="Semestres"><button type="button" class="btn sm" data-gmrenew="${pid}" ${idle ? "" : "disabled"}>Renovar</button>` : ""}
-      <button type="button" class="btn sm" data-gmrel="${pid}" ${idle ? "" : "disabled"}>${sure ? "Confirmar dispensa" : "Dispensar"}</button></div></td></tr>`; };
-  const F = SS.gmF;
-  const res = GM.filter(st, W, id, F);
-  const opt = (v, l, cur) => `<option value="${v}" ${String(cur ?? "") === String(v) ? "selected" : ""}>${l}</option>`;
-  const resRows = res.map(x => { const open = SS.gmOpen === x.pid;
-    return `<tr><td>${ccChip(x.country)} ${plink(x.pid)}${x.igl ? ' <span class="role">IGL</span>' : ""}</td><td class="small">${x.team ? `${tbadge(x.team)}${x.bench ? " banco" : ""}` : '<span class="mute">livre</span>'}</td><td class="small">${esc(x.role)}</td><td class="n">${x.age}</td><td class="n">${x.ovr}</td><td class="n">${x.pa}</td><td class="n small">${fmt$(x.sal)}</td><td class="n small">${x.team ? fmt$(x.fee) : "—"}</td><td class="n small">${x.clause ? fmt$(x.clause) : "—"}</td><td class="small">${x.chanceLabel}</td>
-      <td class="small">${x.blocked ? `<span class="mute">${esc(x.blocked)}</span>` : `<button type="button" class="btn sm" data-gmopen="${x.pid}" ${idle ? "" : "disabled"}>${open ? "Fechar" : "Propor"}</button>`}</td></tr>
-      ${open && !x.blocked ? `<tr><td colspan="11"><div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap"><label>Salário por semestre<input type="number" id="gm-o-sal" value="${x.sal}" step="500" style="width:120px"></label><label>Semestres<input type="number" id="gm-o-len" value="2" min="1" max="10" style="width:70px"></label>${x.team ? `<label>Transferência<input type="number" id="gm-o-fee" value="${x.fee}" step="1000" style="width:130px"></label>` : ""}<button type="button" class="btn go" data-gmsend="${x.pid}">Enviar proposta</button>${x.team && x.clause ? `<button type="button" class="btn" data-gmclause="${x.pid}">Pagar multa (${fmt$(x.clause)})</button>` : ""}<span class="small mute">Caixa: ${fmt$(t.budget || 0)}. O jogador decide pelo salário, pelo nível da equipe e por mudar de região ou de idioma; o clube vende se a oferta chegar ao que ele pede.</span></div></td></tr>` : ""}`; }).join("");
-  const others = teams.filter(([x]) => x !== id);
-  const log = (st.mkt.feed || []).filter(x => (x.teams || []).includes(id) && x.k === "gestor").slice(-12).reverse();
-  return head + `<div class="panel" style="margin-bottom:12px"><div class="row sp"><h2>${tbadge(id)} ${esc(t.name)}</h2><span class="small mute">gestor: ${esc(st.gm.teams[id].who)}</span></div>
-    <div class="kpis" style="margin-top:8px">${[[fmt$(t.budget || 0), "caixa"], [fmt$(pay), "folha por semestre"], [`${rank}º`, "ranking global"], [Math.round(CSChem.chem(W, t)), "entrosamento"], [`${t.players.length}+${(t.bench || []).length}`, `titulares + banco (máx. ${MK.BENCH_MAX})`], [esc(t.home || t.region), "região (trava: até 2 de fora)"]].map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("")}</div>
-    <div class="scroll" style="margin-top:10px"><table class="tw"><thead><tr><th>Jogador</th><th>Função</th><th class="n">OVR</th><th class="n">Idade</th><th class="n">Salário</th><th>Contrato até</th><th>Ações</th></tr></thead><tbody>${t.players.map(x => row(x, true)).join("")}${(t.bench || []).map(x => row(x, false)).join("")}</tbody></table></div>
-    <p class="note">Renovação abre no último ano de contrato. Contrato que acaba sem renovação: o jogador sai livre na virada do semestre. Dispensar custa 30% do salário que falta pagar.</p></div>
-  ${(() => { const inbox = ((st.gm && st.gm.inbox) || []).filter(o => o.to === id).slice().reverse(); if (!inbox.length) return "";
-    const pend = inbox.filter(o => o.status === "pendente"), old = inbox.filter(o => o.status !== "pendente").slice(0, 10);
-    return `<div class="panel" style="margin-bottom:12px"><div class="row sp"><h2>Propostas recebidas</h2><span class="small mute">${pend.length ? `${pend.length} em aberto até a virada do semestre` : "nenhuma em aberto"}</span></div>
-      ${pend.length ? `<div class="scroll" style="margin-top:8px"><table class="tw"><thead><tr><th>De</th><th>Jogador</th><th class="n">Oferta</th><th class="n">Multa</th><th>Interesse do jogador</th><th>Resposta</th></tr></thead><tbody>${pend.map(o => { const p = W.players[o.pid]; return `<tr><td>${tbadge(o.from)} ${esc(W.teams[o.from].name)}</td><td>${plink(o.pid)} <span class="mute small">${p ? esc(p.role) + " · " + E.ovr(p) : ""}</span></td><td class="n"><b>${fmt$(o.fee)}</b></td><td class="n small">${p && p.ct ? fmt$(MK.clause(st, p)) : "—"}</td><td class="small">${esc(o.interest)}</td>
-        <td><div class="row" style="gap:4px;flex-wrap:wrap"><button type="button" class="btn sm go" data-gmacc="${o.id}" ${idle ? "" : "disabled"}>Aceitar</button><button type="button" class="btn sm" data-gmrej="${o.id}" ${idle ? "" : "disabled"}>Recusar</button><input type="number" data-gmcv="${o.id}" value="${Math.round(o.fee * 1.25)}" step="10000" style="width:120px"><button type="button" class="btn sm" data-gmctr="${o.id}" ${idle ? "" : "disabled"}>Contraproposta</button></div></td></tr>`; }).join("")}</tbody></table></div>` : ""}
-      ${old.length ? `<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Anteriores (${old.length})</summary>${old.map(o => `<p class="small" style="margin:4px 0"><span class="mute">${o.y} · ${o.s}º sem.</span> ${esc(W.teams[o.from] ? W.teams[o.from].name : o.from)} · ${esc(o.nick)} · ${fmt$(o.fee)}${o.kind === "multa" ? " (multa)" : ""} · <b>${esc(o.status)}</b></p>`).join("")}</details>` : ""}
-      <p class="note">As propostas chegam quando a janela abre, no fim do Major. Equipes da IA vão atrás de quem melhora o time delas, respeitando a trava de região e o perfil de contratação. Aceitar fecha o acordo entre os clubes, mas o jogador ainda decide se vai. Na contraproposta, a equipe aceita se o valor couber no que ela está disposta a pagar; se não couber, desiste. O que ficar sem resposta expira na virada do semestre. Uma equipe rica pode pagar a multa rescisória direto, sem negociar, quando ela é barata para o nível do jogador. Renovar o contrato aumenta a multa.</p></div>`; })()}
-  <div class="panel" style="margin-bottom:12px"><h2>Mercado</h2>
-    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
-      <label>Nome<input id="gmf-q" value="${esc(F.q || "")}" style="width:120px"></label>
-      <label>Situação<select id="gmf-status">${opt("", "todos", F.status)}${opt("livre", "livres", F.status)}${opt("contratado", "com contrato", F.status)}</select></label>
-      <label>Função<select id="gmf-role">${opt("", "todas", F.role)}${ROLES_G.map(r => opt(r, r, F.role)).join("")}</select></label>
-      <label>IGL<select id="gmf-igl">${opt("", "tanto faz", F.igl ? "1" : "")}${opt("1", "só IGL", F.igl ? "1" : "")}</select></label>
-      <label>Região<select id="gmf-region">${opt("", "todas", F.region)}${S.REGIONS.map(r => opt(r, r, F.region)).join("")}</select></label>
-      <label>País<input id="gmf-country" value="${esc(F.country || "")}" placeholder="BR" style="width:56px"></label>
-      <label>Idade<span class="row" style="gap:4px"><input type="number" id="gmf-amin" value="${F.ageMin || ""}" style="width:56px"><input type="number" id="gmf-amax" value="${F.ageMax || ""}" style="width:56px"></span></label>
-      <label>OVR mín.<input type="number" id="gmf-ovr" value="${F.ovrMin || ""}" style="width:64px"></label>
-      <label>Potencial mín.<input type="number" id="gmf-pot" value="${F.potMin || ""}" style="width:64px"></label>
-      <label>Transferência máx.<input type="number" id="gmf-fee" value="${F.feeMax || ""}" step="10000" style="width:120px"></label>
-      <button type="button" class="btn go" id="gmf-go">Filtrar</button></div>
-    <div class="scroll" style="margin-top:10px"><table class="tw"><thead><tr><th>Jogador</th><th>Equipe</th><th>Função</th><th class="n">Idade</th><th class="n">OVR</th><th class="n">Pot.</th><th class="n">Pede (sem.)</th><th class="n">Transferência</th><th class="n">Multa</th><th>Chance</th><th></th></tr></thead><tbody>${resRows || '<tr><td colspan="11" class="mute">Ninguém nesse filtro.</td></tr>'}</tbody></table></div>
-    <p class="note">Mostra até 60 jogadores, do maior OVR para o menor. "Pede" é o salário que o jogador espera nesta equipe; "Transferência" é o que o clube pede (o dobro se ele chegou há menos de 2 semestres); "Chance" é a estimativa de o jogador topar com esse salário. Quem recusa só aceita conversar de novo na semana seguinte. Contratado entra como titular se houver vaga (respeitando a trava de região) ou vai para o banco.</p></div>
-  ${others.length ? `<div class="panel" style="margin-bottom:12px"><h3>Transferência entre equipes geridas</h3><div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><label>Jogador da ${esc(t.name)}<select id="gmt-p">${[...t.players, ...(t.bench || [])].map(x => `<option value="${x}">${esc(W.players[x].nick)}</option>`).join("")}</select></label><label>Para<select id="gmt-to">${others.map(([x]) => `<option value="${x}">${esc(W.teams[x].name)}</option>`).join("")}</select></label><label>Valor<input type="number" id="gmt-fee" value="0" step="10000" style="width:120px"></label><label>Salário<input type="number" id="gmt-sal" value="" placeholder="automático" style="width:110px"></label><label>Semestres<input type="number" id="gmt-len" value="2" min="1" max="10" style="width:60px"></label><button type="button" class="btn" id="gmt-go" ${idle && win ? "" : "disabled"}>Transferir</button></div><p class="note">Acerto feito entre os gestores (no Discord). Só na janela entre semestres.</p></div>` : ""}
-  <div class="panel"><h3 style="margin-bottom:8px">Ações da gestão</h3>${log.length ? log.map(x => `<p class="small" style="margin:4px 0"><span class="mute">${x.y} · ${x.s}º sem · sem. ${x.w}</span> ${esc(x.txt)}</p>`).join("") : '<p class="mute small">Nada ainda.</p>'}</div>`;
-}
-function bindManager(el) {
-  const id = SS.gmTeam;
-  // Toda ação passa por aqui: descarta a semana só preparada e usa o estado atual.
-  const act = f => { if (!gmIdle()) return; gmPrep(); done(f(SS.st, SD())); };
-  const ctx = { news: (s, w, txt, k) => { s.news.push({ y: s.year, s: s.sem, w, text: txt, kind: k || "info" }); }, provisional: (s, x, n) => { s.prov = s.prov || {}; s.prov[x] = Math.min(16, Math.max(s.prov[x] || 0, n)); } };
-  const done = r => { SS.gmMsg = r.msg; SS.gmSure = null; if (r.ok) SS.gmOpen = null; scheduleSave(); renderTemporada(); };
-  const q = s => el.querySelector(s), num = s => { const v = q(s) && q(s).value; return v === "" || v == null ? undefined : +v; };
-  el.querySelectorAll("[data-gmsel]").forEach(b => b.onclick = () => { SS.gmTeam = b.dataset.gmsel; SS.gmOpen = null; SS.gmMsg = null; renderTemporada(); });
-  el.querySelectorAll("[data-gmdel]").forEach(b => b.onclick = () => act((st, W) => { GM.setTeam(st, W, b.dataset.gmdel, null, false); return { ok: true, msg: `${W.teams[b.dataset.gmdel].name} volta para a IA.` }; }));
-  const add = q("#gm-add"); if (add) add.onclick = () => { const tid = q("#gm-add-t").value, who = q("#gm-add-w").value.trim() || "Gestor"; if (!tid) return; act((st, W) => { GM.setTeam(st, W, tid, who, true); SS.gmTeam = tid; return { ok: true, msg: `${W.teams[tid].name} agora é gerida por ${who}.` }; }); };
-  if (!id || !gmIdle()) { const fg = q("#gmf-go"); if (fg) fg.onclick = () => readFilter(); return; }
-  function readFilter() {
-    SS.gmF = { q: q("#gmf-q").value.trim() || undefined, status: q("#gmf-status").value || undefined, role: q("#gmf-role").value || undefined, igl: q("#gmf-igl").value === "1" || undefined, region: q("#gmf-region").value || undefined, country: q("#gmf-country").value.trim() || undefined,
-      ageMin: num("#gmf-amin"), ageMax: num("#gmf-amax"), ovrMin: num("#gmf-ovr"), potMin: num("#gmf-pot"), feeMax: num("#gmf-fee") };
-    SS.gmOpen = null; renderTemporada();
-  }
-  q("#gmf-go").onclick = readFilter;
-  el.querySelectorAll("[data-gmbench]").forEach(b => b.onclick = () => act((st, W) => GM.swap(st, W, id, b.dataset.gmbench, null, ctx)));
-  el.querySelectorAll("[data-gmup]").forEach(b => b.onclick = () => { const pid = b.dataset.gmup, sel = el.querySelector(`[data-gmswapto="${pid}"]`), out = sel && sel.value || null; act((st, W) => GM.swap(st, W, id, out, pid, ctx)); });
-  el.querySelectorAll("[data-gmrenew]").forEach(b => b.onclick = () => { const pid = b.dataset.gmrenew, o = { sal: +el.querySelector(`[data-gmrsal="${pid}"]`).value, len: +el.querySelector(`[data-gmrlen="${pid}"]`).value }; act((st, W) => GM.renew(st, W, id, pid, o, ctx)); });
-  el.querySelectorAll("[data-gmrel]").forEach(b => b.onclick = () => { const pid = b.dataset.gmrel; if (SS.gmSure !== pid) { SS.gmSure = pid; renderTemporada(); return; } act((st, W) => GM.release(st, W, id, pid, ctx)); });
-  el.querySelectorAll("[data-gmopen]").forEach(b => b.onclick = () => { SS.gmOpen = SS.gmOpen === b.dataset.gmopen ? null : b.dataset.gmopen; renderTemporada(); });
-  el.querySelectorAll("[data-gmsend]").forEach(b => b.onclick = () => { const o = { sal: num("#gm-o-sal"), len: num("#gm-o-len"), fee: num("#gm-o-fee") }; act((st, W) => GM.offer(st, W, id, b.dataset.gmsend, o, ctx)); });
-  el.querySelectorAll("[data-gmclause]").forEach(b => b.onclick = () => { const o = { sal: num("#gm-o-sal"), len: num("#gm-o-len"), clause: true }; act((st, W) => GM.offer(st, W, id, b.dataset.gmclause, o, ctx)); });
-  el.querySelectorAll("[data-gmacc]").forEach(b => b.onclick = () => act((st, W) => GM.respond(st, W, b.dataset.gmacc, "aceitar", null, ctx)));
-  el.querySelectorAll("[data-gmrej]").forEach(b => b.onclick = () => act((st, W) => GM.respond(st, W, b.dataset.gmrej, "recusar", null, ctx)));
-  el.querySelectorAll("[data-gmctr]").forEach(b => b.onclick = () => { const v = +el.querySelector(`[data-gmcv="${b.dataset.gmctr}"]`).value; act((st, W) => GM.respond(st, W, b.dataset.gmctr, "contra", v, ctx)); });
-  const tg = q("#gmt-go"); if (tg) tg.onclick = () => { const to = q("#gmt-to").value, pid = q("#gmt-p").value, fee = num("#gmt-fee") || 0, sal = num("#gmt-sal"), len = num("#gmt-len") || 2; act((st, W) => GM.transfer(st, W, id, to, pid, fee, sal, len, ctx)); };
-}
 
 // ---------- Prêmios ----------
 const AWS = { y: null };
-const evpLine = e => (e.evps && e.evps.length ? `EVPs: ${e.evps.map(x => plink(x.pid)).join(", ")}` : "");
 function honorChips(st, pid, y) {
   const h = ((st.honors || {})[pid] || []).filter(x => y == null || x.y === y);
   const m = h.filter(x => x.k === "mvp").length, v = h.filter(x => x.k === "evp").length;
@@ -541,11 +256,6 @@ function pressCard(a, open) {
     <div class="meta">${esc(a.tag || "")} · ${a.y} · ${a.s}º semestre · semana ${a.w}</div><h3>${esc(a.title)}</h3><p class="lead">${pressTxt(a.lead)}</p>
     ${a.body && a.body.length ? `<details${open ? " open" : ""}><summary class="small mute" style="cursor:pointer;margin-top:6px">Ler matéria</summary><div class="body">${a.body.map(p => `<p>${pressTxt(p)}</p>`).join("")}</div></details>` : ""}</div></div></div>`;
 }
-function pressFeed(st, n) {
-  const l = [...(st.press || [])].reverse().slice(0, n);
-  if (!l.length) return "";
-  return `<div class="panel" style="margin-bottom:14px"><div class="row sp"><h2>Últimas notícias</h2><button class="btn sm" id="pr-all">Ver todas</button></div>${l.map((a, i) => pressCard(a, false)).join("")}</div>`;
-}
 function seasonNews(st) {
   const arts = [...(st.press || [])].reverse();
   const head = arts.length ? `<div class="panel" style="margin-bottom:14px">${arts.map(a => pressCard(a, false)).join("")}</div>` : `<div class="panel" style="margin-bottom:14px"><p class="mute" style="margin:0">As matérias aparecem aqui ao fim de cada bloco de torneios, dos RMRs e do Major, e no começo de cada semestre, com o resumo da janela.</p></div>`;
@@ -564,50 +274,6 @@ function seasonHistory(st) {
 }
 
 // ---------- Página de torneio ----------
-function seriesCard(e, i) {
-  const c = e.series[i]; if (!c) return "";
-  const wA = c.w[0] > c.w[1], dr = c.w[0] === c.w[1];
-  return `<button type="button" class="btn sm" data-ser="${i}" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;min-width:190px">
-    <span style="${wA || dr ? "font-weight:700" : "opacity:.7"}">${ST(c.a) ? esc(ST(c.a).tag) : c.a}</span><span class="n">${c.w[0]}</span>
-    <span style="${!wA || dr ? "font-weight:700" : "opacity:.7"}">${ST(c.b) ? esc(ST(c.b).tag) : c.b}</span><span class="n">${c.w[1]}</span>
-    <span class="mute small" style="grid-column:1/3">${c.maps.map(m => `${mapById(m.m).name} ${m.s[0]}–${m.s[1]}`).join(", ")}</span></button>`;
-}
-function swissTable(rec, order, adv, elim, fixed) {
-  return `<table><thead><tr><th class="n">#</th><th>Equipe</th><th class="n">V–D</th><th>Situação</th></tr></thead><tbody>${order.map((id, i) => {
-    const [w, l] = rec[id]; const stt = fixed ? (i < 8 ? '<span class="good">Playoffs</span>' : '<span class="mute">Fora</span>') : w >= adv ? '<span class="good">Classificada</span>' : l >= elim ? '<span class="bad">Eliminada</span>' : "";
-    return `<tr><td class="n">${i + 1}</td><td>${tbadge(id)} ${tname(id)}</td><td class="n">${w}–${l}</td><td class="small">${stt}</td></tr>`;
-  }).join("")}</tbody></table>`;
-}
-function renderEvento() {
-  const el = $("#v-temporada"), st = SS.st, e = st.events.find(x => x.id === SS.event);
-  if (!e) { SS.event = null; return renderTemporada(); }
-  const sections = [];
-  if (e.groups) sections.push(`<h3 style="margin:16px 0 8px">Grupos</h3><div class="cards">${e.groups.map(g => `<div class="panel" style="padding:12px"><h3 style="margin-bottom:6px">Grupo ${g.name}</h3><table><tbody>${(g.order.length ? g.order : g.seeds).map((id, i) => `<tr><td class="n">${i + 1}</td><td>${tbadge(id)} ${tname(id)}</td><td class="small">${!g.order.length ? '<span class="mute">em disputa</span>' : g.de ? (i === 0 ? '<span class="good">semifinal</span>' : i < 3 ? '<span class="good">quartas</span>' : '<span class="mute">fora</span>') : i < 2 ? '<span class="good">avança</span>' : '<span class="mute">fora</span>'}</td></tr>`).join("")}</tbody></table></div>`).join("")}</div>`);
-  if (e.tier === "league" && e.conf) sections.push(`<h3 style="margin:16px 0 8px">Classificação</h3><div class="panel scroll">${leagueTables(st, e, true)}</div>`);
-  if (e.swiss) sections.push(`<h3 style="margin:16px 0 8px">${e.tier === "league" ? "Fase de liga" : "Fase suíça"}</h3><div class="panel scroll">${swissTable(e.swiss.rec, S.swissStandings(e), 3, 3, e.tier === "league")}</div>`);
-  if (e.stages) for (const s of e.stages) { const live = !s.rec && e.liveStage && e.liveStage.swiss; const rec = s.rec || (live ? e.liveStage.swiss.rec : null); if (!rec) continue; sections.push(`<h3 style="margin:16px 0 8px">Fase ${s.n}${live ? " (em andamento)" : ""}</h3><div class="panel scroll">${swissTable(rec, live ? S.swissStandings(e.liveStage) : s.order, 3, 3, false)}</div>`); }
-  if (e.bracket) sections.push(`<h3 style="margin:16px 0 8px">Playoffs</h3><div class="scroll"><div class="row" style="align-items:center;gap:18px;flex-wrap:nowrap">${e.bracket.map(r => `<div class="bkcol" style="display:grid;gap:10px"><div class="mute small">${r.name}</div>${r.matches.map(i => seriesCard(e, i)).join("")}</div>`).join("")}</div></div>`);
-  const top = Object.entries(e.pstats).map(([pid, p]) => ({ pid, ...p, d: E.derive(p.s) })).filter(p => p.maps >= 3).sort((a, b) => b.d.rating - a.d.rating).slice(0, 8);
-  const byStage = {};
-  e.series.forEach((c, i) => (byStage[c.stage] = byStage[c.stage] || []).push(i));
-  el.innerHTML = `<div class="row sp" style="margin-bottom:12px"><button class="btn" id="ev-back">Voltar ao calendário</button></div>
-  <div class="panel"><div class="row sp"><div><div class="row" style="gap:8px">${tierChip(e.tier)}<span class="mute small">${e.org ? `${esc(e.org)} · ` : ""}${e.block ? `bloco ${e.block} · ` : ""}${e.host ? `${esc(e.host)} · ` : ""}${esc(e.city)} · ${eventDates(st, e)} · ${fmt$(e.prize)}</span></div><h1 style="margin-top:6px">${esc(e.name)}</h1></div>
-    ${e.winner ? `<div class="mvp">${badge(ST(e.winner) || { tag: "?", color: "#888" }, "lg")}<div><div class="mute small">Campeã</div><div class="cond" style="font-size:28px;font-weight:700">${tlink(e.winner)}</div>${e.mvp ? `<div class="small">MVP <b>${e.mvp.pid ? plink(e.mvp.pid) : esc(e.mvp.nick)}</b> · rating ${f2(e.mvp.rating)}</div>` : ""}${evpLine(e) ? `<div class="small" style="margin-top:2px">${evpLine(e)}</div>` : ""}</div></div>` : e.qualified ? `<div><div class="mute small">${e.rmr ? "Classificadas para a fase 1 do Major" : "Classificadas"}</div><div class="row" style="gap:8px;margin-top:6px">${e.qualified.map(id => `${tbadge(id)} ${tlink(id)}`).join(" · ")}</div></div>` : `<span class="role">${e.status === "upcoming" ? "A disputar" : e.status === "invited" ? "Convites enviados" : "Em andamento"}</span>`}</div>
-    <p class="mute" style="margin:10px 0 0">${e.parent ? (() => { const p = st.events.find(x => x.id === e.parent); if (e.block) return `Classificatório online de ${esc(REGN(e.region))} para ${p ? esc(p.name) : "o torneio"}: ${e.slots} ${e.slots > 1 ? "vagas" : "vaga"}, até ${e.size} equipes. Roda em cascata na semana do bloco: primeiro o de tier 1 (convidadas do tier 2 podem tentar; se passarem, a vaga delas no tier 2 vai para o próximo do ranking), depois o de tier 2 e por fim o de tier 3, só com quem não joga nenhum torneio maior no bloco. Eliminação simples em MD1, com MD3 na rodada que vale a vaga; as melhores seeds ganham bye.`;
-      return `Qualifier online de ${esc(REGN(e.region))} para ${p ? esc(p.name) : "o torneio"}: ${e.slots} ${e.slots > 1 ? "vagas" : "vaga"}. Inscrição aberta a todas as equipes da região que não foram convidadas nem têm torneio presencial naquela semana${p && p.tier === "t2" ? " (o top 12 global não joga qualifier de tier 2)" : ""}, até ${e.size} equipes; as melhores seeds ganham bye. Eliminação simples em MD1, com MD3 na rodada que vale a vaga.`; })() : e.rmr ? `Classificatório regional do Major. Convida as ${e.size} melhores da região que não receberam vaga direta; ${e.slots} vão para a fase 1. ${e.kind === "gsl8" ? "Dois grupos GSL de 4 (MD3): as 2 primeiras de cada grupo se classificam." : "Suíço de 16 (MD1, com MD3 nos jogos de classificação ou eliminação). Das 8 que chegam a 3 vitórias, as ${e.slots - 1} primeiras da classificação se classificam direto; a última vaga sai de uma escada em MD3: ${e.slots + 1}º x ${e.slots + 2}º, e quem vence enfrenta o ${e.slots}º."}` : e.tier === "league" ? FORMAT_TXT.league : e.tier === "t3" ? `Copa online da Vertex para equipes de ${esc(REGN(e.region))} fora da elite da região (ficam de fora as ${({ "Europa": 12, "Américas": 5, "Ásia": 4 })[e.region]} melhores). ${e.size} equipes por ranking, tudo numa semana: ${e.kind === "gsl8" ? "dois grupos GSL de 4 em MD3 e playoffs de 4" : "suíço de 16 (3 vitórias avança) e playoffs de 8"}. Vale menos ELO e prêmio que o tier 2, mas dá jogos contra equipes do mesmo nível.` : FORMAT_TXT[e.kind]}</p></div>
-  ${sections.join("")}
-  <div class="livegrid">
-    <div class="panel scroll"><h3 style="margin-bottom:8px">Participantes</h3>${e.teams.length ? `<table><thead><tr><th>Equipe</th><th class="n">ELO atual</th><th>Colocação</th></tr></thead><tbody>${(e.order || e.teams).map(id => `<tr><td>${tbadge(id)} ${tlink(id)}</td><td class="n">${st.elo[id] ?? ""}</td><td class="small">${e.place[id] || ""}</td></tr>`).join("")}</tbody></table>` : '<p class="mute" style="margin:0">Os convites saem na semana do torneio, pelo ranking ELO.</p>'}
-      ${e.excluded && e.excluded.length ? `<p class="small mute" style="margin:10px 0 0">Fora da liga por estarem entre as melhores da região: ${e.excluded.map(id => tname(id)).join(", ")}.</p>` : ""}
-      ${e.qslots ? `<p class="small mute" style="margin:10px 0 0">${e.invSize} vagas por convite e ${e.size - e.invSize} por qualifier regional (Europa ${e.qslots["Europa"]}, Américas ${e.qslots["Américas"]}, Ásia ${e.qslots["Ásia"]}).${e.qualified && e.qualified.length ? ` Vieram do qualifier: ${e.qualified.map(id => tlink(id)).join(", ")}.` : ""} ${st.events.filter(x => x.parent === e.id).map(x => `<button class="btn sm" data-ev="${x.id}" style="min-height:28px">${esc(x.short)}</button>`).join(" ")}</p>` : ""}
-      ${e.guaranteed && e.guaranteed.length ? `<p class="small mute" style="margin:10px 0 0">Vagas garantidas por campanha nas ligas regionais: ${e.guaranteed.map(id => tname(id)).join(", ")}.</p>` : ""}
-      ${e.declined.length ? `<h3 style="margin:14px 0 6px">Recusaram</h3><ul style="margin:0;padding-left:18px">${e.declined.map(d => `<li>${tname(d.id)} <span class="mute small">(${esc(d.why)})</span></li>`).join("")}</ul>` : ""}</div>
-    <div class="panel scroll"><h3 style="margin-bottom:8px">Destaques (3+ mapas)</h3><table><thead><tr><th>Jogador</th><th class="n">Mapas</th><th class="n">ADR</th><th class="n">Rating</th></tr></thead><tbody>${top.map(p => `<tr><td><b>${plink(p.pid)}</b>${e.mvp && e.mvp.pid === p.pid ? ' <span class="role" style="color:var(--t)">MVP</span>' : (e.evps || []).some(x => x.pid === p.pid) ? ' <span class="role">EVP</span>' : ""} <span class="mute small">${ST(p.team) ? esc(ST(p.team).tag) : ""}</span></td><td class="n">${p.maps}</td><td class="n">${f1(p.d.adr)}</td><td class="n rt ${ratingCls(p.d.rating)}">${f2(p.d.rating)}</td></tr>`).join("") || '<tr><td colspan="4" class="mute">Sem jogos ainda.</td></tr>'}</tbody></table></div></div>
-  ${e.series.length ? `<details style="margin-top:16px" ${e.tier === "league" ? "" : "open"}><summary class="cond" style="font-size:20px;cursor:pointer">Todas as séries (${e.series.length})</summary>${Object.entries(byStage).map(([stg, idx]) => `<h3 style="margin:14px 0 8px" class="small">${esc(stg)}</h3><div class="row" style="gap:8px">${idx.map(i => seriesCard(e, i)).join("")}</div>`).join("")}</details>` : ""}`;
-  el.querySelector("#ev-back").onclick = () => { SS.event = null; renderTemporada(); };
-  el.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { SS.event = b.dataset.ev; renderTemporada(); });
-  el.querySelectorAll("[data-ser]").forEach(b => b.onclick = () => openSeries(e.id, +b.dataset.ser, false));
-}
 
 // ---------- Página da equipe ----------
 function eloChart(h) {
@@ -684,30 +350,6 @@ const kindChip = k => { const [l, c] = MKIND[k] || [k, "var(--mute)"]; return `<
 const mPct = st => MK.rankPct(st, SD(), { rankList: S.rankList });
 function feedRows(items) {
   return items.map(x => `<div><span class="small mute" style="min-width:120px">${x.y} · ${x.s}º sem · sem. ${x.w}</span><span>${kindChip(x.k)} ${esc(x.txt)}${x.pid && SP(x.pid) ? ` <a class="tl small" href="#" data-player="${esc(x.pid)}">ver jogador</a>` : ""}</span></div>`).join("");
-}
-function seasonMarket(st) {
-  if (!st.mkt) return '<div class="panel"><p class="mute" style="margin:0">Esta temporada começou antes do mercado existir.</p></div>';
-  const W = SD(), pct = mPct(st);
-  const grp = MGROUP[SS.mf];
-  let items = st.mkt.feed.filter(x => (!grp || grp.includes(x.k)) && (!SS.mq || (x.teams || []).includes(SS.mq)));
-  items = items.slice(-300).reverse();
-  const cur = st.mkt.feed.filter(x => x.y === st.year && x.s === st.sem);
-  const deals = cur.filter(x => x.fee).sort((a, b) => b.fee - a.fee).slice(0, 10);
-  const fas = Object.values(W.players).filter(p => !p.team && !p.ret).map(p => ({ p, v: MK.value(st, W, p, pct) })).sort((a, b) => b.v - a.v).slice(0, 14);
-  const rich = st.teams.map(id => W.teams[id]).filter(Boolean).sort((a, b) => b.budget - a.budget);
-  const nDeals = cur.filter(x => x.k === "contrata" || x.k === "livre").length;
-  const teamsSel = st.teams.map(id => W.teams[id]).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
-  return `<div class="panel row" style="margin-bottom:12px;align-items:flex-end"><label>Mostrar${seg("t-mf", SS.mf, [["all", "Tudo"], ["deals", "Contratações"], ["talks", "Buscas sem acordo"], ["gm", "Gestão"], ["ct", "Contratos"], ["out", "Saídas"], ["teams", "Equipes"], ["evol", "Evolução e base"]])}</label>
-    <label>Equipe<select id="t-mq"><option value="">Todas</option>${teamsSel.map(t => `<option value="${esc(t.id)}" ${SS.mq === t.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
-    <p class="note" style="margin:0;flex-basis:100%">${nDeals} contratações neste semestre. Cada equipe filtra o mercado pelo que precisa, monta uma lista e testa de 3 a 6 nomes (a busca completa fica na página da equipe). Jogador com menos de 2 semestres no clube só sai com proposta irrecusável ou se estiver jogando muito mal. Três titulares novos zeram o ELO em 1.350.</p></div>
-  <div class="livegrid" style="margin-top:0"><div class="panel"><div class="feed" style="max-height:none">${feedRows(items) || '<p class="mute">Nada por aqui ainda.</p>'}</div></div>
-  <div style="display:grid;gap:12px;align-content:start">
-    <div class="panel scroll"><h3 style="margin-bottom:8px">Maiores transferências do semestre</h3><table class="tw"><tbody>${deals.map(x => `<tr><td class="n"><b>${fmt$(x.fee)}</b></td><td>${x.pid ? plink(x.pid) : ""}</td><td class="small">${(x.teams || []).slice(1).map(tname).join("")} → ${tname((x.teams || [])[0])}</td></tr>`).join("") || '<tr><td class="mute">Nenhuma venda ainda.</td></tr>'}</tbody></table></div>
-    ${youthPanel(st, W)}
-    <div class="panel scroll"><h3 style="margin-bottom:8px">Agentes livres mais valiosos</h3><table><thead><tr><th>Jogador</th><th class="n">Idade</th><th class="n">OVR</th><th class="n">Valor</th></tr></thead><tbody>${fas.map(({ p, v }) => `<tr><td>${ccChip(p.country)} ${plink(p.id)} <span class="mute small">${esc(p.role)}${p.igl ? " · IGL" : ""}</span></td><td class="n">${ageOf(p) ?? ""}</td><td class="n ovr">${E.ovr(p)}</td><td class="n small">${fmt$(v)}</td></tr>`).join("")}</tbody></table></div>
-    <div class="panel scroll"><h3 style="margin-bottom:8px">Maiores orçamentos</h3><table><thead><tr><th>Equipe</th><th class="n">Caixa</th><th class="n">Folha/sem.</th></tr></thead><tbody>${rich.slice(0, 10).map(t => `<tr><td>${tbadge(t.id)} ${tlink(t.id)}</td><td class="n">${fmt$(t.budget)}</td><td class="n small mute">${fmt$(MK.payroll(W, t))}</td></tr>`).join("")}</tbody></table>
-      <p class="note">Entram patrocínio (conforme o ranking), ${Math.round(MK.ORG_PRIZE_SHARE * 100)}% das premiações, stickers do Major e vendas. Saem salários, custos fixos e compras.</p></div>
-  </div></div>`;
 }
 // Entrosamento: idioma da equipe, comunicação, tempo junto e crise.
 function chemPanel(st, id) {
