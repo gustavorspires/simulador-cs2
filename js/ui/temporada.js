@@ -208,23 +208,16 @@ function renderTemporada() {
 }
 function runWeeks(mode) {
   const st = SS.st; SS.hold = null; SS.busy = true; renderTemporada();
-  const doneBefore = st.events.filter(e => e.status === "done" && e.tier !== "qual").length;
   const doneIds = new Set(st.events.filter(e => e.status === "done").map(e => e.id));
   const semBefore = st.sem, yearBefore = st.year;
-  const step = () => {
-    finishWeek();
-    const prog = $("#t-prog"); if (prog) prog.textContent = `Simulando semana ${Math.min(SS.st.week, 26)}…`;
-    const doneNow = SS.st.events.filter(e => e.status === "done" && e.tier !== "qual").length;
+  const m = mode === 1 ? "week" : mode === "event" ? "event" : "semester";
+  simulate(m, w => { const prog = $("#t-prog"); if (prog) prog.textContent = `Simulando semana ${w}…`; }).then(() => {
+    SS.busy = false;
     const semChanged = SS.st.sem !== semBefore || SS.st.year !== yearBefore;
-    const stop = mode === 1 || semChanged || SS.st.week > 26 || (mode === "event" && doneNow > doneBefore);
-    if (stop) {
-      SS.busy = false;
-      const fresh = SS.st.events.filter(e => e.status === "done" && e.tier !== "qual" && !doneIds.has(e.id));
-      if (mode === "event" && fresh.length && !semChanged) { const f = fresh.sort((a, b) => b.prize - a.prize)[0]; SS.rEv = f.id; delete SS.rIdx[f.id]; SS.tab = "rodada"; }
-      scheduleSave(); renderTemporada();
-    } else setTimeout(step, 0);
-  };
-  setTimeout(step, 30);
+    const fresh = SS.st.events.filter(e => e.status === "done" && e.tier !== "qual" && !doneIds.has(e.id));
+    if (mode === "event" && fresh.length && !semChanged) { const f = fresh.sort((a, b) => b.prize - a.prize)[0]; SS.rEv = f.id; delete SS.rIdx[f.id]; SS.tab = "rodada"; }
+    scheduleSave(); renderTemporada();
+  }, e => { SS.busy = false; console.error(e); toast("A simulação falhou: " + e.message); renderTemporada(); });
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-wmore]"); if (!b) return;
@@ -411,7 +404,7 @@ function seasonStats(st) {
 const GM = MK.GM;
 // Ações só entre semanas: o replay da semana parte do estado do começo dela. Se a semana foi só preparada (nenhum jogo
 // disputado), ela é descartada e volta ao começo antes da ação.
-const gmIdle = () => !LIVE.gen || LIVE.cursor === 0;
+const gmIdle = () => !isSimBusy() && (!LIVE.gen || LIVE.cursor === 0);
 function gmPrep() { if (LIVE.gen && LIVE.cursor === 0 && LIVE.snap) { SS.st = JSON.parse(LIVE.snap); LIVE.gen = null; LIVE.peek = null; LIVE.snap = null; LIVE.lastRound = null; } }
 const ROLES_G = ["Rifler", "Entry", "Lurker", "AWPer", "Suporte"];
 function seasonManager(st) {

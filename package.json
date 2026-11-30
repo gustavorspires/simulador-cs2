@@ -5,7 +5,7 @@
   "description": "Simulador de partidas e temporadas de CS2",
   "scripts": {
     "dev": "npx --yes serve -l 5173 .",
-    "test": "node tools/smoke.js && node tools/replay.js && node tools/golden.js",
+    "test": "node tools/smoke.js && node tools/replay.js && node tools/golden.js && node tools/simrun.test.js",
     "single": "node tools/build-single.js",
     "replay": "node tools/replay.js",
     "golden": "node tools/golden.js",

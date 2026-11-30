@@ -24,7 +24,7 @@ async def page(p, width=1360, height=1000, url=None):
     return pg
 async def fresh(pg, base, hashpath=""):
     await pg.goto(base + hashpath); await pg.wait_for_timeout(300)
-    await pg.evaluate("()=>localStorage.clear()"); await pg.reload()
+    await pg.evaluate("()=>{if(typeof cancelSaves==='function')cancelSaves();localStorage.clear()}"); await pg.reload()
     await pg.wait_for_function("()=>window.__cs !== undefined", timeout=15000)
 async def ready(pg):
     await pg.wait_for_function("()=>window.__cs !== undefined", timeout=15000)
