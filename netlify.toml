@@ -1,0 +1,10 @@
+# Site estático: sem build, publica a raiz do repositório.
+[build]
+  publish = "."
+  command = ""
+
+# Os JSON do banco e os scripts levam ?v=... no endereço, então podem ficar em cache por mais tempo.
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300"

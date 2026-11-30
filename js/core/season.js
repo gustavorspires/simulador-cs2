@@ -1,0 +1,853 @@
+// Modo temporada: circuito fictício com ligas regionais, torneios tier 1 e 2, last chance e Major.
+// Lógica pura (sem DOM). Depende de CSEngine. Funciona no navegador e no Node.
+const CSSeason = (() => {
+  const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
+  const MK = (typeof CSMarket !== "undefined") ? CSMarket : require("./market.js");
+  const AW = (typeof CSAwards !== "undefined") ? CSAwards : require("./awards.js");
+  const CH = (typeof CSChem !== "undefined") ? CSChem : require("./chem.js");
+  const PR = (typeof CSPress !== "undefined") ? CSPress : require("./press.js");
+  if (typeof CS_DATA !== "undefined") MK.setCountries(CS_DATA.countries);
+  const REGIONS = ["Américas", "Ásia", "Europa"];
+  const TIERS = {
+    major: { label: "Major", k: 40, w: 10, color: "#eab448" },
+    t1: { label: "Tier 1", k: 32, w: 7, color: "#5ab0f0" },
+    t2: { label: "Tier 2", k: 24, w: 4, color: "#4cc38a" },
+    t3: { label: "Tier 3", k: 18, w: 0.6, color: "#b5a96a" },
+    rmr: { label: "RMR", k: 20, w: 3, color: "#c77dff" },
+    qual: { label: "Classificatório", k: 16, w: 1, color: "#d08a5c" },
+    league: { label: "Liga regional", k: 16, w: 2, color: "#9aa3b1" }
+  };
+  const CITIES = ["Lisboa", "Copenhague", "Estocolmo", "Dallas", "Rio de Janeiro", "Melbourne", "Xangai", "Belgrado", "Bucareste", "Hamburgo",
+    "Paris", "Austin", "Seul", "Riad", "Astana", "Budapeste", "Varsóvia", "Montreal", "Sydney", "Tóquio", "Bangkok", "Atlanta", "Buenos Aires",
+    "São Paulo", "Istambul", "Valência", "Malta", "Roterdã", "Abu Dhabi", "Chengdu", "Belo Horizonte", "Antuérpia", "Berlim", "Nova York"];
+  const MAJOR_CITIES = ["Estocolmo", "Antuérpia", "Paris", "Rio de Janeiro", "Copenhague", "Xangai", "Austin", "Budapeste", "Sydney", "Singapura", "Berlim", "Londres", "Boston", "Atlanta", "Katowice"];
+  // Ligas regionais são para quem está fora da elite: as melhores de cada região ficam de fora.
+  const LEAGUE_SKIP = { "Américas": 8, "Ásia": 3, "Europa": 13 };
+  // Organizadoras fictícias. Nexus (com a marca Arena para ligas e tier 2), Vertex (com a Vertex Rising) e Meridian.
+  const MAJOR_ORGS = ["Nexus", "Vertex", "Meridian"];
+  const LEAGUE_RUNS = [{ n: 1, rr: [2, 3, 4, 5, 6, 7], po: 8 }, { n: 2, rr: [11, 12, 13, 14, 15, 16], po: 17 }];
+  const REG_LABEL = { "Américas": "Américas", "Ásia": "Ásia-Pacífico", "Europa": "Europa" };
+  // Vagas diretas no Major (fases 2 e 3): definidas pelo top 16 do Major anterior. Valor inicial:
+  const DEFAULT_QUOTA = { "Europa": 10, "Américas": 4, "Ásia": 2 };
+  // RMRs: quantas equipes cada uma convida e quantas vão à fase 1 do Major.
+  // Qualifiers regionais (online, na semana anterior): vagas por região e tamanho da chave.
+  const QUAL = {
+    t1: { slots: { "Europa": 1, "Américas": 1, "Ásia": 1 }, size: { "Europa": 32, "Américas": 16, "Ásia": 16 } },
+    t2: { slots: { "Europa": 4, "Américas": 2, "Ásia": 2 }, size: { "Europa": 32, "Américas": 16, "Ásia": 16 } }
+  };
+  const RMR = { "Europa": { size: 16, kind: "swiss16", slots: 6 }, "Américas": { size: 16, kind: "swiss16", slots: 6 }, "Ásia": { size: 8, kind: "gsl8", slots: 4 } };
+  // ---------- Calendário em blocos ----------
+  // 7 blocos de 3 semanas (1 a 21): classificatórios em cascata, depois grupos/suíço e playoffs de um tier 1, um tier 2 e
+  // um tier 3 ao mesmo tempo. Semana 22: RMRs. Semanas 23 a 26: Major.
+  // Vagas: tier 1 = 12 pelo ranking + classificatórios (2 EU, 1 AM, 1 AS); tier 2 = 8 melhores fora do tier 1 + abertos
+  // (4 EU, 2 AM, 2 AS); tier 3 = só abertos (8 EU, 4 AM, 4 AS), com quem não joga tier 1 nem 2 no bloco.
+  const BQ = {
+    t1: { inv: 12, slots: { "Europa": 2, "Américas": 1, "Ásia": 1 }, size: { "Europa": 16, "Américas": 8, "Ásia": 8 } },
+    t2: { inv: 8, slots: { "Europa": 4, "Américas": 2, "Ásia": 2 }, size: { "Europa": 32, "Américas": 16, "Ásia": 16 } },
+    t3: { inv: 0, slots: { "Europa": 8, "Américas": 4, "Ásia": 4 }, size: { "Europa": 32, "Américas": 16, "Ásia": 16 } }
+  };
+  const ORG_CITIES = {
+    Nexus: ["Colônia", "Katowice", "Paris", "Copenhague", "Estocolmo", "Hamburgo", "Xangai", "Pequim"],
+    ESA: ["Dallas", "Toronto", "Chengdu", "Hangzhou", "Antuérpia", "Lyon", "Malmö", "Wrocław", "Jönköping", "Leipzig", "Atenas", "Bucareste"],
+    CSL: ["Riad", "Bangcoc", "Singapura", "Seul", "Tóquio", "São Paulo", "Buenos Aires", "Belgrado", "Sófia", "Jacarta", "Kuala Lumpur", "Santiago"],
+    Vertex: ["Valeta", "Estocolmo", "Oslo", "Helsinque", "Varsóvia", "Bucareste", "Kuala Lumpur", "Manila", "Riga", "Tallinn"],
+    CORTEX: ["Brno", "Tartu", "Novi Sad", "Poznań", "Cluj-Napoca", "Košice", "Plovdiv", "Kaunas", "Debrecen", "Split", "Ljubljana", "Ostrava"],
+    CTC: ["Brno", "Tartu", "Novi Sad", "Poznań", "Cluj-Napoca", "Košice", "Plovdiv", "Kaunas", "Debrecen", "Split", "Ljubljana", "Ostrava"],
+    MLG: ["Columbus", "Atlanta", "Las Vegas", "Toronto", "Cidade do México", "Dallas", "Orlando", "Anaheim"]
+  };
+  // Grade de cada bloco: [organizadora, nome, formato, premiação]. {c} = cidade, {n} = número da temporada CSL.
+  const GRID = {
+    t1: [["Nexus", "Nexus Kickoff {c}", "de16", 750000], ["CSL", "CSL Season {n} · {c}", "swiss16", 1000000], ["Vertex", "Vertex {v} {c}", "de16", 750000],
+      ["MLG", "MLG {c}", "swiss16", 1000000], ["CSL", "CSL Season {n} · {c}", "de16", 1000000], ["Nexus", "Nexus Masters {c}", "de16", 1250000], ["Vertex", "Vertex Finals {c}", "swiss16", 1000000]],
+    t2: [["ESA", "ESA Challenger {c}", "swiss16", 250000], ["CORTEX", "CORTEX Series {c}", "de16", 200000], ["CSL", "CSL Rising Season {n} · {c}", "swiss16", 250000],
+      ["ESA", "ESA Challenger {c}", "de16", 250000], ["MLG", "MLG Pro Circuit {c}", "swiss16", 300000], ["CORTEX", "CORTEX Series {c}", "de16", 200000], ["CSL", "CSL Rising Season {n} · {c}", "de16", 250000]],
+    t3: [["CTC", "CTC Cup {c}", "de16", 60000], ["ESA", "ESA Open {c}", "de16", 80000], ["CTC", "CTC Cup {c}", "de16", 60000],
+      ["MLG", "MLG Open {c}", "swiss16", 100000], ["CTC", "CTC Cup {c}", "de16", 60000], ["ESA", "ESA Open {c}", "de16", 80000], ["MLG", "MLG Open {c}", "swiss16", 100000]]
+  };
+  // Major: rodízio de regiões alinhado com as organizadoras.
+  const MAJOR_ROT = [
+    { reg: "Europa", org: "Nexus", cities: ["Colônia", "Katowice", "Paris", "Copenhague", "Estocolmo", "Budapeste", "Antuérpia", "Berlim"] },
+    { reg: "América do Norte", org: "MLG", cities: ["Austin", "Boston", "Atlanta", "Columbus", "Las Vegas", "Toronto"] },
+    { reg: "América do Sul", org: "CSL", cities: ["Rio de Janeiro", "São Paulo", "Buenos Aires", "Santiago"] },
+    { reg: "Ásia/Oceania", org: "Vertex", cities: ["Xangai", "Singapura", "Sydney", "Bangcoc", "Kuala Lumpur"] }
+  ];
+  // Vagas diretas no Major (regras da Valve): base 5/2/1 nos Stages 3 e 2; depois, o Stage 3 de cada região = equipes
+  // dela nos playoffs do Major anterior, e o Stage 2 = equipes dela que passaram do Stage 2. Stage 1: 6/6/4 pelos RMRs.
+  const MAJOR_BASE = { s3: { "Europa": 5, "Américas": 2, "Ásia": 1 }, s2: { "Europa": 5, "Américas": 2, "Ásia": 1 } };
+
+  // ---------- Utilidades ----------
+  const hash = (...xs) => E.hashStr(xs.join("|"));
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  function weekDates(year, sem, week) {
+    // Semana 1 do 1º semestre começa na primeira segunda-feira de janeiro; do 2º, na primeira de julho.
+    const d = new Date(Date.UTC(year, sem === 1 ? 0 : 6, 1));
+    while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
+    d.setUTCDate(d.getUTCDate() + (week - 1) * 7);
+    const end = new Date(d); end.setUTCDate(end.getUTCDate() + 6);
+    return [d, end];
+  }
+  const initialElo = t => t.vrsPts ? Math.round(1350 + (t.vrsPts - 935) / 1025 * 450) : 1400;
+  const regionOf = t => REGIONS.includes(t && t.region) ? t.region : "Europa";
+
+  // ---------- Estado ----------
+  // A temporada tem um mundo próprio (elencos, contratos, dinheiro): o mercado mexe nele, nunca na base global.
+  const cloneWorld = db => JSON.parse(JSON.stringify({ players: db.players, teams: db.teams }));
+  function newSeason(gdb, year = 2027, seedBase) {
+    const db = cloneWorld(gdb);
+    const teams = Object.values(db.teams).filter(t => t.players.length === 5).map(t => t.id);
+    const st = {
+      v: 3, year, firstYear: year, majorQuota: { ...DEFAULT_QUOTA }, sem: 1, week: 1, seedBase: seedBase ?? Math.floor(Math.random() * 1e9),
+      teams, elo: {}, eloHist: {}, eloPrev: {}, fatigue: {}, earnings: {}, titles: {}, played: {},
+      events: [], news: [], pstats: {}, history: [], lastNo1: null
+    };
+    for (const id of teams) { st.elo[id] = initialElo(db.teams[id]); st.eloHist[id] = [st.elo[id]]; st.fatigue[id] = 0; st.earnings[id] = 0; st.titles[id] = []; }
+    st.db = db;
+    MK.init(st, db, CTX);
+    MK.addFranchise(st, db, CTX);
+    setupSemester(st, db);
+    return st;
+  }
+  function ensureWorld(st, gdb) {
+    // Temporadas salvas antes do mercado: ganham uma cópia da base atual e contratos novos.
+    if (!st.db) st.db = cloneWorld(gdb);
+    if (!st.mkt) MK.init(st, st.db, CTX);
+    return st.db;
+  }
+  const alive = (st, db) => st.teams.filter(id => db.teams[id] && db.teams[id].players.length === 5 && db.teams[id].players.every(p => db.players[p]));
+  function rankList(st, db, region) {
+    return alive(st, db).filter(id => !region || regionOf(db.teams[id]) === region).sort((a, b) => st.elo[b] - st.elo[a]);
+  }
+
+  // ---------- Calendário ----------
+  function setupSemester(st, db) {
+    const { year, sem } = st;
+    const r = E.rngFrom(hash(st.seedBase, year, sem, "cal"));
+    const ev = [];
+    const add = (o) => { o.id = `${year}-${sem}-${ev.length}`; o.status = "upcoming"; o.series = []; o.teams = []; o.declined = []; o.place = {}; o.pstats = {}; ev.push(o); return o; };
+    const y0 = st.firstYear || year;
+    const nSem = (year - y0) * 2 + sem - 1;                      // semestres desde o começo
+    const usedCity = new Set();
+    const cityOf = org => { const l = ORG_CITIES[org].filter(c => !usedCity.has(c)); const c = (l.length ? l : ORG_CITIES[org])[Math.floor(r() * (l.length || ORG_CITIES[org].length))]; usedCity.add(c); return c; };
+    const phasesOf = (kind, w) => kind === "de16" ? [{ week: w, run: "deGroups" }, { week: w + 1, run: "playoffs6" }] : [{ week: w, run: "swiss" }, { week: w + 1, run: "playoffs8" }];
+    const csl = { t1: nSem * 2, t2: nSem * 2 };
+    const mains = [], quals = { t1: [], t2: [], t3: [] };
+    for (let b = 0; b < 7; b++) {
+      const qw = 3 * b + 1;
+      for (const tier of ["t1", "t2", "t3"]) {
+        const [org, tpl, kind, prize] = GRID[tier][b];
+        const c = cityOf(org);
+        const n = org === "CSL" ? ++csl[tier] : 0;
+        const name = tpl.replace("{c}", c).replace("{n}", n).replace("{v}", sem === 1 ? "Showdown" : "Gauntlet") + (org === "CSL" ? "" : ` ${year}`);
+        const Q = BQ[tier];
+        const e = add({ name, short: tpl.replace(" · {c}", "").replace(" {c}", "").replace("{n}", n).replace("{v}", sem === 1 ? "Showdown" : "Gauntlet"), tier, kind, size: 16, prize, org, city: c, block: b + 1,
+          phases: phasesOf(kind, qw + 1), invSize: Q.inv, qslots: Q.slots });
+        mains.push(e);
+        for (const reg of REGIONS) quals[tier].push({ name: `Classificatório ${REG_LABEL[reg]} · ${name}`, short: `Classificatório ${reg === "Ásia" ? "Ásia" : reg}`, parent: e.id, region: reg, slots: Q.slots[reg], size: Q.size[reg],
+          tier: "qual", qtier: tier, kind: "qual", city: "Online", prize: 0, block: b + 1, phases: [{ week: qw, run: "qualifier" }] });
+      }
+    }
+    // Ordem importa: na semana do classificatório rodam primeiro os de tier 1, depois os de tier 2, depois os de tier 3 (cascata).
+    for (const tier of ["t1", "t2", "t3"]) for (const q of quals[tier]) add(q);
+    // Major e RMRs (convites no corte da semana 21, RMRs na 22, Major de 23 a 26)
+    const rot = MAJOR_ROT[nSem % 4];
+    const mc = rot.cities[Math.floor(r() * rot.cities.length)];
+    const mname = `${rot.org} Major ${mc} ${year}`;
+    const RCITY = { "Europa": ["Malta", "Belgrado", "Varsóvia", "Copenhague"], "Américas": ["Atlanta", "São Paulo", "Cidade do México", "Toronto"], "Ásia": ["Xangai", "Sydney", "Singapura", "Ulan Bator"] };
+    for (const reg of REGIONS) {
+      const R = RMR[reg], rc = RCITY[reg][Math.floor(r() * RCITY[reg].length)];
+      add({ name: `RMR ${REG_LABEL[reg]} · ${mname}`, short: `RMR ${REG_LABEL[reg]}`, rmr: reg, slots: R.slots, city: rc, tier: "rmr", kind: R.kind, size: R.size, prize: 0, inviteWeek: 21,
+        phases: [{ week: 22, run: R.kind === "gsl8" ? "gslGroups" : "swiss" }, { week: 22, run: "rmrClose" }] });
+    }
+    add({ name: mname, short: `Major ${mc}`, org: rot.org, city: mc, host: rot.reg, tier: "major", kind: "major", size: 16, prize: 1250000, inviteWeek: 21, keepOrder: true,
+      phases: [{ week: 23, run: "majorStage", stage: 1 }, { week: 24, run: "majorStage", stage: 2 }, { week: 25, run: "majorStage", stage: 3 }, { week: 26, run: "playoffs8", final: 5 }] });
+    st.events = ev;
+    news(st, 1, `Começa o ${sem}º semestre de ${year}: 7 blocos com tier 1, tier 2 e tier 3, RMRs na semana 22 e o ${mname} (${rot.reg}) no fim.`);
+  }
+  // Vagas diretas do Major: lista do Stage 3 e do Stage 2, por região.
+  function majorDirect(st, db) {
+    const ms = st.majorSlots || MAJOR_BASE;
+    const reg = (r, skip) => rankList(st, db, r).filter(id => !skip.has(id));
+    const used = new Set();
+    const s3 = REGIONS.flatMap(r => reg(r, used).slice(0, ms.s3[r] || 0)); s3.forEach(id => used.add(id));
+    const s2 = REGIONS.flatMap(r => reg(r, used).slice(0, ms.s2[r] || 0)); s2.forEach(id => used.add(id));
+    const byElo = (a, b) => st.elo[b] - st.elo[a];
+    return { s3: s3.sort(byElo), s2: s2.sort(byElo), all: used };
+  }
+  function news(st, week, text, kind = "info") { st.news.push({ y: st.year, s: st.sem, w: week, text, kind }); if (st.news.length > 400) st.news.splice(0, st.news.length - 400); }
+
+  // ---------- Convites ----------
+  function poolFor(st, db, e) {
+    const g = rankList(st, db);
+    const top = n => g.slice(0, n);
+    const reg = (r, skip = new Set()) => rankList(st, db, r).filter(id => !skip.has(id));
+    if (e.block) {
+      // Calendário em blocos: tier 1 convida os 12 melhores; tier 2 os 8 melhores fora do tier 1; tier 3 só classificatório.
+      if (e.tier === "t1") return { list: top(12), reserve: g.slice(12) };
+      if (e.tier === "t2") { const l = g.slice(12); return { list: l.slice(0, 8), reserve: l.slice(8) }; }
+      return { list: [], reserve: [] };
+    }
+    if (e.tier === "rmr" && st.events.some(x => x.block)) {
+      const direct = majorDirect(st, db).all;
+      const rest = reg(e.rmr, direct);
+      return { list: rest.slice(0, e.size), reserve: rest.slice(e.size) };
+    }
+    if (e.tier === "major" && e.keepOrder) { const d = majorDirect(st, db); return { list: [...d.s3, ...d.s2], reserve: [] }; }
+    if (e.tier === "t3") {
+      const l = reg(e.region).slice({ "Europa": 12, "Américas": 5, "Ásia": 4 }[e.region] || 0);
+      return { list: l.slice(0, e.size), reserve: l.slice(e.size) };
+    }
+    if (e.tier === "rmr") {
+      const major = st.events.find(x => x.tier === "major"), q = st.majorQuota || DEFAULT_QUOTA;
+      const direct = new Set(reg(e.rmr).slice(0, q[e.rmr] || 0));
+      const rest = reg(e.rmr, direct);
+      return { list: rest.slice(0, e.size), reserve: rest.slice(e.size) };
+    }
+    if (e.kind === "gsl16" || e.kind === "de16" || (e.tier === "t1" && e.kind === "swiss16")) {
+      const nb = e.qslots ? 11 : 12, ne = e.qslots ? 1 : 2;
+      const base = top(nb), s = new Set(base);
+      const extra = [...reg("Américas", s).slice(0, ne), ...reg("Ásia", s).slice(0, ne)];
+      return { list: [...base, ...extra], reserve: g.filter(id => !s.has(id) && !extra.includes(id)) };
+    }
+    if (e.kind === "gsl8") return { list: top(8), reserve: g.slice(8) };
+    if (e.tier === "t2") {
+      const s = new Set(top(12));
+      // Frontier I: campeão e vice de cada liga regional têm vaga garantida.
+      const fixed = e.leagueSlots ? st.events.filter(x => x.tier === "league" && x.run === e.leagueSlots && x.order).flatMap(x => x.order.slice(0, 2)) : [];
+      fixed.forEach(id => s.add(id));
+      const quota = e.qslots ? { "Europa": 4, "Américas": 2, "Ásia": 2 } : { "Europa": 8, "Américas": 4, "Ásia": 4 };
+      for (const id of fixed) quota[regionOf(db.teams[id])]--;
+      const list = [...fixed, ...reg("Europa", s).slice(0, Math.max(0, quota["Europa"])), ...reg("Américas", s).slice(0, Math.max(0, quota["Américas"])), ...reg("Ásia", s).slice(0, Math.max(0, quota["Ásia"]))];
+      e.guaranteed = fixed;
+      return { list, reserve: g.filter(id => !s.has(id) && !list.includes(id)) };
+    }
+    if (e.tier === "major") {
+      const q = st.majorQuota || DEFAULT_QUOTA;
+      return { list: REGIONS.flatMap(r => reg(r).slice(0, q[r] || 0)), reserve: [] };
+    }
+    return { list: [], reserve: [] };
+  }
+  function eventValue(e, pos, size) { return TIERS[e.tier].w * (1 - 0.6 * (pos / Math.max(1, size - 1))); }
+  function doInvites(st, db, events, week) {
+    // Convites de todos os eventos da semana são resolvidos juntos: quem é chamado para dois escolhe um.
+    const pools = events.map(e => poolFor(st, db, e));
+    const offers = {};
+    events.forEach((e, i) => pools[i].list.forEach((id, pos) => (offers[id] = offers[id] || []).push({ i, v: eventValue(e, pos, pools[i].list.length) })));
+    const committed = {};
+    const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, week, "inv"));
+    const gRank = rankList(st, db);
+    for (const [id, os] of Object.entries(offers)) {
+      os.sort((a, b) => b.v - a.v);
+      let choice = os[0];
+      const e = events[choice.i];
+      // Descanso: equipes do topo cansadas podem pular tier 2 e last chance.
+      if (e.tier === "t2" && !MK.GM.isManaged(st, id) && ((st.fatigue[id] >= 3 && gRank.indexOf(id) < 10 && r() < 0.6) || (st.fatigue[id] >= 4 && r() < 0.5))) { e.declined.push({ id, why: "descanso" }); news(st, week, `${db.teams[id].name} recusou o convite para ${e.name} para descansar.`, "decline"); continue; }
+      committed[id] = choice.i;
+      for (const o of os.slice(1)) { events[o.i].declined.push({ id, why: `preferiu ${e.name}` }); news(st, week, `${db.teams[id].name} recusou ${events[o.i].name} e vai jogar ${e.name}.`, "decline"); }
+    }
+    events.forEach((e, i) => {
+      const want = e.invSize != null ? e.invSize : e.size;
+      const chosen = pools[i].list.filter(id => committed[id] === i);
+      for (const id of pools[i].reserve) { if (chosen.length >= want) break; if (committed[id] === undefined) { committed[id] = i; chosen.push(id); } }
+      e.teams = e.keepOrder ? pools[i].list.filter(id => chosen.includes(id)) : chosen.slice(0, want).sort((a, b) => st.elo[b] - st.elo[a]);
+    });
+  }
+
+  // ELO em jogo numa série que ainda não aconteceu: [ganho com vitória, perda com derrota] de cada lado (placar normal).
+  function stakes(st, e, a, b, bo) {
+    const ra = st.elo[a], rb = st.elo[b], ea = 1 / (1 + 10 ** ((rb - ra) / 400));
+    const pm = id => ((st.prov || {})[id] || 0) > 0 ? 1.8 : 1, kb = TIERS[e.tier].k * (bo === 1 ? 0.8 : 1);
+    return [[Math.round(kb * (1 - ea) * pm(a)), -Math.round(kb * ea * pm(a))], [Math.round(kb * ea * pm(b)), -Math.round(kb * (1 - ea) * pm(b))]];
+  }
+  // ---------- Séries ----------
+  function fatigueMod(st, id) { return -0.35 * Math.max(0, (st.fatigue[id] || 0) - 2); }
+  function playSeries(st, db, e, a, b, bo, stage) {
+    const T0 = db.teams[a], T1 = db.teams[b];
+    if (st.mkt) { CH.initTeam(st, db, T0, MK.si(st)); CH.initTeam(st, db, T1, MK.si(st)); }
+    // Entrosamento: muda a força da equipe e a vantagem dela nos mapas (line nova ainda não domina o mapa).
+    const ch = [CH.chem(db, T0), CH.chem(db, T1)];
+    const A = { ...T0, maps: CH.mapsOf(db, T0) }, B = { ...T1, maps: CH.mapsOf(db, T1) };
+    const idx = e.series.length;
+    const seed = hash(st.seedBase, e.id, idx);
+    const rng = E.rngFrom(seed);
+    const log = E.autoVeto([A, B], bo, rng);
+    const plan = E.seriesMaps(log, [A, B], rng);
+    const mods = [fatigueMod(st, a) + CH.chemMod(ch[0]), fatigueMod(st, b) + CH.chemMod(ch[1])].map(x => Math.round(x * 1000) / 1000);
+    const res = E.simulateSeries(A, B, db.players, plan, { seed, mods });
+    const wi = res.winner, draw = wi === -1, win = draw ? null : wi === 0 ? a : b, lose = draw ? null : wi === 0 ? b : a;
+    // ELO (empate de MD2 vale 0,5)
+    const ra = st.elo[a], rb = st.elo[b];
+    const ea = 1 / (1 + 10 ** ((rb - ra) / 400));
+    const margin = bo === 1 ? 0.8 : (Math.max(...res.wins) - Math.min(...res.wins) >= 2 ? 1.15 : 1);
+    // ELO provisório: equipe nova ou com titulares novos ganha/perde mais por série até o ranking se acertar.
+    st.prov = st.prov || {};
+    const pm = id => (st.prov[id] || 0) > 0 ? 1.8 : 1;
+    const base = TIERS[e.tier].k * margin * ((draw ? 0.5 : wi === 0 ? 1 : 0) - ea);
+    const delta = Math.round(base * pm(a)), deltaB = Math.round(base * pm(b));
+    // O que estava em jogo (antes da série): ganho com vitória e perda com derrota de cada lado, no placar normal.
+    const kb = TIERS[e.tier].k * (bo === 1 ? 0.8 : 1);
+    const stk = [[Math.round(kb * (1 - ea) * pm(a)), -Math.round(kb * ea * pm(a))], [Math.round(kb * ea * pm(b)), -Math.round(kb * (1 - ea) * pm(b))]];
+    st.elo[a] += delta; st.elo[b] -= deltaB;
+    for (const id of [a, b]) if (st.prov[id] > 0) st.prov[id]--;
+    // Zebra: quem vence tinha ELO menor que o perdedor antes do jogo.
+    const wElo = wi === 0 ? ra : rb, lElo = wi === 0 ? rb : ra;
+    const upset = draw ? 0 : Math.max(0, lElo - wElo);
+    if (upset > 130 && e.tier !== "league") news(st, st.week, `Zebra em ${e.name}: ${db.teams[win].name} (ELO ${wi === 0 ? ra : rb}) venceu ${db.teams[lose].name} (ELO ${wi === 0 ? rb : ra}) por ${Math.max(...res.wins)}-${Math.min(...res.wins)}.`, "upset");
+    // Estatísticas
+    const big = st.topSet || [], ko = typeof stage === "string" && stage.startsWith("Playoffs");
+    for (const m of res.maps) for (const [pid, s] of Object.entries(m.stats)) {
+      for (const bag of [st.pstats, e.pstats]) {
+        const x = bag[pid] = bag[pid] || { team: s.team, nick: s.nick, maps: 0, s: E.blankStats() };
+        x.team = s.team; x.nick = s.nick; x.maps++; E.addStats(x.s, s.CT); E.addStats(x.s, s.T);
+        x.oe = (x.oe || 0) + (s.team === a ? rb : ra);           // ELO do adversário (nível de oposição)
+      }
+      // Recortes para os prêmios: mapas contra o top 20 do ranking (no ano) e mapas de playoffs (no evento).
+      const opp = s.team === a ? b : a;
+      if (big.includes(opp)) { const x = st.pstats[pid], y = x.big = x.big || AW.bagOf(); y.maps++; E.addStats(y.s, s.CT); E.addStats(y.s, s.T); }
+      if (ko) { const x = e.pstats[pid], y = x.ko = x.ko || AW.bagOf(); y.maps++; E.addStats(y.s, s.CT); E.addStats(y.s, s.T); }
+    }
+    st.played[a] = st.played[b] = st.week;
+    if (!draw) { const sweep = Math.min(...res.wins) === 0 && res.maps.length >= 2; CH.afterSeries(T0, T0.players, res.maps.length, wi === 0, sweep); CH.afterSeries(T1, T1.players, res.maps.length, wi === 1, sweep); }
+    else { CH.addPairs(T0, T0.players, res.maps.length); CH.addPairs(T1, T1.players, res.maps.length); }
+    // Carga da semana: presencial cansa o dobro do online (qualifier, liga, copa); MD1 cansa menos, MD5 mais.
+    st.wload = st.wload || {};
+    const L = (e.city === "Online" ? 0.2 : 0.42) * (bo === 1 ? 0.6 : bo === 5 ? 1.4 : 1);
+    st.wload[a] = (st.wload[a] || 0) + L; st.wload[b] = (st.wload[b] || 0) + L;
+    const c = { a, b, bo, ro: [A.players.slice(), B.players.slice()], tm: [A.maps, B.maps], ch: ch.map(Math.round), w: res.wins, maps: res.maps.map(m => ({ m: m.map, s: m.score })), seed, mods, stage, wk: st.week, ed: [delta, -deltaB], el: [ra, rb], stk, sw: bo >= 3 };
+    e.series.push(c);
+    return { win, lose, draw, c };
+  }
+
+  // ---------- Formatos ----------
+  // Buchholz (como no Major): soma do saldo (vitórias − derrotas) dos adversários já enfrentados.
+  const buchholz = (sw, id) => sw.opp[id].reduce((s, o) => s + sw.rec[o][0] - sw.rec[o][1], 0);
+  function swissPair(st, e, active, rec, opp) {
+    const sw = e.swiss || { rec, opp };
+    const seedOf = id => e.seed.indexOf(id);
+    // Rodada 1: metade de cima contra a de baixo (1x9, 2x10, ..., 8x16).
+    if (active.every(id => rec[id][0] === 0 && rec[id][1] === 0)) {
+      const o = [...active].sort((x, y) => seedOf(x) - seedOf(y)), h = Math.floor(o.length / 2), pairs = [];
+      for (let i = 0; i < h; i++) pairs.push([o[i], o[i + h]]);
+      return { pairs, bye: o.length % 2 ? o[o.length - 1] : undefined };
+    }
+    // Depois: grupos pela campanha; dentro do grupo, ordem por Buchholz e seed; o mais alto pega o mais baixo possível sem repetir confronto.
+    const groups = {};
+    for (const id of active) { const k = rec[id].join("-"); (groups[k] = groups[k] || []).push(id); }
+    const keys = Object.keys(groups).sort((x, y) => { const [wx, lx] = x.split("-").map(Number), [wy, ly] = y.split("-").map(Number); return (wy - ly) - (wx - lx) || wy - wx; });
+    const pairs = []; let carry = [];
+    const match = list => {   // emparelhamento completo sem revanche, preferindo alto x baixo (backtracking)
+      if (!list.length) return [];
+      const [top, ...rest] = list;
+      for (let j = rest.length - 1; j >= 0; j--) {
+        if (opp[top].includes(rest[j])) continue;
+        const sub = match(rest.filter((_, k) => k !== j));
+        if (sub) return [[top, rest[j]], ...sub];
+      }
+      return null;
+    };
+    for (const k of keys) {
+      const g = [...carry, ...groups[k].sort((x, y) => buchholz(sw, y) - buchholz(sw, x) || seedOf(x) - seedOf(y))]; carry = [];
+      if (g.length % 2) carry.push(g.pop());
+      const m = match(g);
+      if (m) { pairs.push(...m); continue; }
+      // sem emparelhamento perfeito: aceita uma revanche no fim, como antes
+      while (g.length) { const top = g.shift(); let j = g.length - 1; while (j > 0 && opp[top].includes(g[j])) j--; pairs.push([top, g.splice(j, 1)[0]]); }
+    }
+    return { pairs, bye: carry[0] };
+  }
+  // Cada série é precedida por um aviso "pending" (sem efeito) e seguida por "played".
+  // Isso permite avançar jogo a jogo, ver o próximo jogo antes de ele acontecer e reproduzir a semana a partir de um ponto salvo.
+  // Rodada: lista de confrontos conhecida antes do primeiro jogo; cada slot recebe o índice da série quando é jogado.
+  function openRound(e, label, list) { const rd = { label, wk: null, list: list.map(x => ({ ...x, idx: null })) }; (e.rounds = e.rounds || []).push(rd); return rd; }
+  function* match(st, db, e, a, b, bo, stage, slot) {
+    yield { type: "pending", ev: e.id, name: e.name, tier: e.tier, a, b, bo, stage };
+    const r = playSeries(st, db, e, a, b, bo, stage);
+    if (slot) slot.idx = e.series.length - 1;
+    yield { type: "played", ev: e.id, idx: e.series.length - 1 };
+    return r;
+  }
+  function* runSwiss(st, db, e, teams, { adv = 3, elim = 3, rounds = 0, boFixed = 0, label = "Swiss" } = {}) {
+    // Swiss com eliminação (adv/elim) ou com número fixo de rodadas (liga: uma rodada por chamada).
+    const sw = e.swiss = e.swiss || { teams: [...teams], rec: {}, opp: {}, round: 0, log: [] };
+    if (!e.seed) e.seed = [...teams];
+    for (const id of teams) { sw.rec[id] = sw.rec[id] || [0, 0]; sw.opp[id] = sw.opp[id] || []; }
+    const done = id => rounds ? false : (sw.rec[id][0] >= adv || sw.rec[id][1] >= elim);
+    while (true) {
+      const active = sw.teams.filter(id => !done(id));
+      if (active.length < 2) break;
+      sw.round++;
+      const { pairs, bye } = swissPair(st, e, active, sw.rec, sw.opp);
+      const roundLog = { n: sw.round, matches: [] };
+      sw.log.push(roundLog);
+      const rd = openRound(e, `${label} · rodada ${sw.round}`, pairs.map(([a, b]) => {
+        const decisive = !rounds && (sw.rec[a][0] === adv - 1 || sw.rec[a][1] === elim - 1 || sw.rec[b][0] === adv - 1 || sw.rec[b][1] === elim - 1);
+        return { a, b, bo: boFixed || (decisive ? 3 : 1) };
+      }));
+      rd.wk = st.week; if (bye) rd.bye = bye;
+      for (const slot of rd.list) {
+        const { a, b, bo } = slot;
+        const { win, lose } = yield* match(st, db, e, a, b, bo, `${label} · rodada ${sw.round}`, slot);
+        sw.rec[win][0]++; sw.rec[lose][1]++; sw.opp[a].push(b); sw.opp[b].push(a);
+        roundLog.matches.push(e.series.length - 1);
+      }
+      if (bye) { sw.rec[bye][0]++; roundLog.bye = bye; }
+      yield { type: "round", ev: e.id, label: `${e.name}: ${label} · rodada ${sw.round} concluída` };
+      if (rounds) break;
+    }
+    return sw;
+  }
+  function swissStandings(e) {
+    const sw = e.swiss; if (!sw) return [];
+    const buch = id => buchholz(sw, id);
+    return [...sw.teams].sort((x, y) => (sw.rec[y][0] - sw.rec[y][1]) - (sw.rec[x][0] - sw.rec[x][1]) || sw.rec[y][0] - sw.rec[x][0] || buch(y) - buch(x) || e.seed.indexOf(x) - e.seed.indexOf(y));
+  }
+  // Sorteio por potes: equipes ordenadas por ELO formam potes do tamanho do número de grupos e cada pote é sorteado
+  // entre os grupos. Dentro do grupo, a seed segue a ordem dos potes.
+  function drawGroups(st, e, teams, g) {
+    const r = E.rngFrom(hash(st.seedBase, e.id, "sorteio"));
+    const groups = Array.from({ length: g }, () => []);
+    const sorted = [...teams].sort((a, b) => st.elo[b] - st.elo[a]);
+    for (let i = 0; i < sorted.length; i += g) {
+      const pot = sorted.slice(i, i + g);
+      for (let k = pot.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [pot[k], pot[j]] = [pot[j], pot[k]]; }
+      pot.forEach((id, k) => groups[k].push(id));
+    }
+    return groups;
+  }
+  // Grupo de 8 em eliminação dupla (como no IEM): chave superior 1x8, 4x5, 2x7, 3x6; quem perde cai para a inferior.
+  // Vencedor da final da superior vai direto à semifinal; o vice da superior e o vencedor da inferior vão às quartas.
+  function* deGroups(st, db, e) {
+    const G = drawGroups(st, e, e.teams, 2).map((s, gi) => ({ name: "AB"[gi], seeds: s, order: [], de: true, adv: 3 }));
+    e.groups = G;
+    const L = gi => `Grupo ${G[gi].name}`;
+    function* play(R) { const out = []; for (const sl of R.list) out.push(yield* match(st, db, e, sl.a, sl.b, 3, `${L(sl.g)} · ${sl.t}`, sl)); return out; }
+    const R1 = openRound(e, "Grupos · chave superior, rodada 1", G.flatMap((g, gi) => [[0, 7], [3, 4], [1, 6], [2, 5]].map(([x, y]) => ({ a: g.seeds[x], b: g.seeds[y], bo: 3, g: gi, t: "superior, rodada 1" })))); R1.wk = st.week;
+    const r1 = yield* play(R1);
+    yield { type: "round", ev: e.id, label: `${e.name}: primeira rodada dos grupos concluída` };
+    const R2 = openRound(e, "Grupos · semifinais da superior e 1ª rodada da inferior", G.flatMap((g, gi) => { const m = r1.slice(gi * 4, gi * 4 + 4); return [
+      { a: m[0].win, b: m[1].win, bo: 3, g: gi, t: "semifinal da superior" }, { a: m[2].win, b: m[3].win, bo: 3, g: gi, t: "semifinal da superior" },
+      { a: m[0].lose, b: m[1].lose, bo: 3, g: gi, t: "inferior, rodada 1" }, { a: m[2].lose, b: m[3].lose, bo: 3, g: gi, t: "inferior, rodada 1" }]; })); R2.wk = st.week;
+    const r2 = yield* play(R2);
+    yield { type: "round", ev: e.id, label: `${e.name}: semifinais da superior e 1ª rodada da inferior concluídas` };
+    const R3 = openRound(e, "Grupos · final da superior e 2ª rodada da inferior", G.flatMap((g, gi) => { const m = r2.slice(gi * 4, gi * 4 + 4); return [
+      { a: m[0].win, b: m[1].win, bo: 3, g: gi, t: "final da superior" },
+      { a: m[2].win, b: m[1].lose, bo: 3, g: gi, t: "inferior, rodada 2" }, { a: m[3].win, b: m[0].lose, bo: 3, g: gi, t: "inferior, rodada 2" }]; })); R3.wk = st.week;
+    const r3 = yield* play(R3);
+    yield { type: "round", ev: e.id, label: `${e.name}: finais da superior concluídas` };
+    const R4 = openRound(e, "Grupos · final da inferior", G.map((g, gi) => { const m = r3.slice(gi * 3, gi * 3 + 3); return { a: m[1].win, b: m[2].win, bo: 3, g: gi, t: "final da inferior" }; })); R4.wk = st.week;
+    const r4 = yield* play(R4);
+    G.forEach((g, gi) => {
+      const m2 = r2.slice(gi * 4, gi * 4 + 4), m3 = r3.slice(gi * 3, gi * 3 + 3), f = r4[gi];
+      const byElo = (a, b) => st.elo[b] - st.elo[a];
+      g.order = [m3[0].win, m3[0].lose, f.win, f.lose, ...[m3[1].lose, m3[2].lose].sort(byElo), ...[m2[2].lose, m2[3].lose].sort(byElo)];
+    });
+    yield { type: "round", ev: e.id, label: `${e.name}: fase de grupos encerrada` };
+  }
+  // Playoffs de 6: quartas 2ºA x 3ºB e 2ºB x 3ºA; os primeiros esperam na semifinal.
+  function* bracket6(st, db, e, A, B, finalBo) {
+    const rounds = []; e.bracket = rounds;
+    const run = function* (name, list) {
+      const rd = { name, matches: [] }; rounds.push(rd);
+      const RR = openRound(e, `Playoffs · ${name}`, list); RR.wk = st.week; RR.ko = true;
+      const out = []; for (const sl of RR.list) { out.push(yield* match(st, db, e, sl.a, sl.b, sl.bo, `Playoffs · ${name}`, sl)); rd.matches.push(e.series.length - 1); }
+      yield { type: "round", ev: e.id, label: `${e.name}: ${name.toLowerCase()} concluída${name === "Quartas" ? "s" : ""}` };
+      return out;
+    };
+    const q = yield* run("Quartas", [{ a: A[1], b: B[2], bo: 3 }, { a: B[1], b: A[2], bo: 3 }]);
+    const sf = yield* run("Semifinal", [{ a: A[0], b: q[1].win, bo: 3 }, { a: B[0], b: q[0].win, bo: 3 }]);
+    const f = yield* run("Final", [{ a: sf[0].win, b: sf[1].win, bo: finalBo }]);
+    return [[f[0].win], [f[0].lose], [sf[0].lose, sf[1].lose], [q[0].lose, q[1].lose]];
+  }
+  function* gslAll(st, db, e, groups) {
+    // Todos os grupos avançam juntos: aberturas, depois vencedores e eliminação, depois decisivas.
+    const L = gi => `Grupo ${"ABCD"[gi]}`;
+    const G = groups.map((g, gi) => ({ name: "ABCD"[gi], seeds: g, order: [] }));
+    e.groups = G;
+    const r1 = [];
+    const R1 = openRound(e, "Grupos · aberturas", groups.flatMap(([s1, s2, s3, s4], gi) => [{ a: s1, b: s4, bo: 3, g: gi }, { a: s2, b: s3, bo: 3, g: gi }])); R1.wk = st.week;
+    for (let gi = 0; gi < groups.length; gi++) { r1.push([yield* match(st, db, e, R1.list[gi * 2].a, R1.list[gi * 2].b, 3, `${L(gi)} · abertura`, R1.list[gi * 2]), yield* match(st, db, e, R1.list[gi * 2 + 1].a, R1.list[gi * 2 + 1].b, 3, `${L(gi)} · abertura`, R1.list[gi * 2 + 1])]); }
+    yield { type: "round", ev: e.id, label: `${e.name}: aberturas dos grupos concluídas` };
+    const r2 = [];
+    const R2 = openRound(e, "Grupos · vencedores e eliminação", r1.flatMap(([m1, m2], gi) => [{ a: m1.win, b: m2.win, bo: 3, g: gi, t: "vencedores" }, { a: m1.lose, b: m2.lose, bo: 3, g: gi, t: "eliminação" }])); R2.wk = st.week;
+    for (let gi = 0; gi < groups.length; gi++) { const s1 = R2.list[gi * 2], s2 = R2.list[gi * 2 + 1]; r2.push([yield* match(st, db, e, s1.a, s1.b, 3, `${L(gi)} · vencedores`, s1), yield* match(st, db, e, s2.a, s2.b, 3, `${L(gi)} · eliminação`, s2)]); }
+    yield { type: "round", ev: e.id, label: `${e.name}: jogos de vencedores e de eliminação concluídos` };
+    const R3 = openRound(e, "Grupos · decisivas", r2.map(([w, l], gi) => ({ a: w.lose, b: l.win, bo: 3, g: gi, t: "decisiva" }))); R3.wk = st.week;
+    for (let gi = 0; gi < groups.length; gi++) { const [w, l] = r2[gi]; const d = yield* match(st, db, e, R3.list[gi].a, R3.list[gi].b, 3, `${L(gi)} · decisiva`, R3.list[gi]); G[gi].order = [w.win, d.win, d.lose, l.lose]; }
+    yield { type: "round", ev: e.id, label: `${e.name}: fase de grupos encerrada` };
+  }
+  function* bracket(st, db, e, seeds, { finalBo = 3, label = "Playoffs" } = {}) {
+    const rounds = [];
+    e.bracket = rounds;
+    let cur = seeds.length === 8 ? [[seeds[0], seeds[7]], [seeds[3], seeds[4]], [seeds[1], seeds[6]], [seeds[2], seeds[5]]] : [[seeds[0], seeds[3]], [seeds[1], seeds[2]]];
+    const names = seeds.length === 8 ? ["Quartas", "Semifinal", "Final"] : ["Semifinal", "Final"];
+    const out = [];
+    for (let r = 0; r < names.length; r++) {
+      const isFinal = r === names.length - 1;
+      const rd = { name: names[r], matches: [] }; rounds.push(rd);
+      const RR = openRound(e, `${label} · ${names[r]}`, cur.map(([a, b]) => ({ a, b, bo: isFinal ? finalBo : 3 }))); RR.wk = st.week; RR.ko = true;
+      const res = [];
+      for (const slot of RR.list) { res.push(yield* match(st, db, e, slot.a, slot.b, slot.bo, `${label} · ${names[r]}`, slot)); rd.matches.push(e.series.length - 1); }
+      yield { type: "round", ev: e.id, label: `${e.name}: ${names[r].toLowerCase()} concluída${names[r] === "Quartas" ? "s" : ""}` };
+      out.push(res.map(x => x.lose));
+      if (isFinal) { out.push([res[0].win]); break; }
+      const nxt = []; for (let i = 0; i < res.length; i += 2) nxt.push([res[i].win, res[i + 1].win]); cur = nxt;
+    }
+    return out.reverse(); // [ [campeão], [vice], [semis], [quartas] ]
+  }
+
+  // ---------- Liga em todos contra todos (MD2, pontos por mapa) ----------
+  function circle(ids) {
+    const t = [...ids]; if (t.length % 2) t.push(null);
+    const n = t.length, rounds = [];
+    for (let r = 0; r < n - 1; r++) {
+      const pairs = [];
+      for (let i = 0; i < n / 2; i++) { const a = t[i], b = t[n - 1 - i]; if (a && b) pairs.push(r % 2 ? [b, a] : [a, b]); }
+      rounds.push(pairs);
+      t.splice(1, 0, t.pop());
+    }
+    return rounds;
+  }
+  function setupLeague(st, db, e) {
+    const all = rankList(st, db, e.region);
+    e.excluded = all.slice(0, e.skip || 0);
+    const list = all.slice(e.skip || 0);
+    e.teams = list; e.seed = [...list]; e.status = "live";
+    const confs = (e.confs || 1) > 1 ? [[], []] : [list.slice()];
+    if (confs.length > 1) list.forEach((id, i) => confs[(Math.floor(i / 2) % 2 === 0 ? i % 2 : 1 - i % 2)].push(id)); // serpentina por ELO
+    e.conf = confs;
+    const sched = confs.map(circle);
+    const total = Math.max(...sched.map(x => x.length));
+    const LW = e.lw, per = {}; LW.forEach((w, i) => per[w] = Math.floor(total / LW.length) + (i < total % LW.length ? 1 : 0));
+    e.rr = { sched, total, next: 0, per };
+    e.table = {}; list.forEach(id => e.table[id] = { j: 0, w: 0, d: 0, l: 0, mw: 0, ml: 0 });
+    news(st, st.week, `${e.name} começa: ${list.length} equipes em todos contra todos (MD2, ${total} rodadas)${confs.length > 1 ? " em duas conferências" : ""}. Ficam de fora as ${e.excluded.length} melhores da região: ${e.excluded.map(id => db.teams[id].tag).join(", ")}.`, "info");
+  }
+  function leagueStandings(st, e, ci = 0) {
+    const T = e.table || {};
+    return [...(e.conf ? e.conf[ci] : [])].sort((x, y) => T[y].mw - T[x].mw || (T[y].mw - T[y].ml) - (T[x].mw - T[x].ml) || T[y].w - T[x].w || (st.elo[y] || 0) - (st.elo[x] || 0));
+  }
+  function* runLeagueRounds(st, db, e) {
+    const n = e.rr.per[st.week] || 0;
+    for (let k = 0; k < n && e.rr.next < e.rr.total; k++) {
+      const r = e.rr.next++;
+      const list = e.rr.sched.flatMap((sc, ci) => (sc[r] || []).map(([a, b]) => ({ a, b, bo: 2, g: e.conf.length > 1 ? ci : null })));
+      const rd = openRound(e, `Rodada ${r + 1} de ${e.rr.total}`, list); rd.wk = st.week; rd.league = true;
+      for (const slot of rd.list) {
+        const res = yield* match(st, db, e, slot.a, slot.b, 2, `Rodada ${r + 1}`, slot);
+        const c = res.c, T = e.table;
+        for (const [id, me, op] of [[slot.a, c.w[0], c.w[1]], [slot.b, c.w[1], c.w[0]]]) {
+          T[id].j++; T[id].mw += me; T[id].ml += op;
+          if (me > op) T[id].w++; else if (me < op) T[id].l++; else T[id].d++;
+        }
+      }
+      yield { type: "round", ev: e.id, label: `${e.name}: rodada ${r + 1} de ${e.rr.total} concluída` };
+    }
+  }
+
+  // ---------- Qualifier regional ----------
+  function* runQualifier(st, db, e) {
+    const parent = st.events.find(x => x.id === e.parent);
+    const pw = firstWeek(parent);
+    // Quem já tem compromisso presencial na semana do torneio não joga o qualifier.
+    const TR = { t1: 3, t2: 2, t3: 1 };
+    // Em blocos: só conta como ocupado quem está num torneio de tier igual ou maior (convidado do tier 2 pode tentar o tier 1).
+    const busy = new Set(st.events.filter(x => x !== parent && x.tier !== "league" && x.tier !== "qual" && x.phases.some(ph => ph.week === pw) && (!parent.block || (TR[x.tier] || 0) >= TR[parent.tier])).flatMap(x => x.teams));
+    const elite = new Set(parent.tier === "t2" && !parent.block ? rankList(st, db).slice(0, 12) : []);
+    // Equipe muito desgastada (4,5+) não se inscreve: prefere descansar.
+    const pool = rankList(st, db, e.region).filter(id => !parent.teams.includes(id) && !busy.has(id) && !elite.has(id) && ((st.fatigue[id] || 0) < 4.5 || MK.GM.isManaged(st, id)));
+    // Inscrição aberta: entram todas as elegíveis da região (até o tamanho da chave); as melhores seeds ganham bye.
+    const ent = pool.slice(0, e.size);
+    e.teams = [...ent]; e.seed = [...ent]; e.status = "live";
+    if (ent.length <= Math.max(1, e.slots)) {
+      // poucas inscritas: todas passam sem jogar
+      e.qualified = [...ent]; e.status = "done"; e.order = [...ent]; e.place = {}; ent.forEach(id => e.place[id] = "Classificada");
+      parent.qualified = [...(parent.qualified || []), ...ent];
+      parent.teams = [...parent.teams, ...ent].sort((a, b) => st.elo[b] - st.elo[a]);
+      if (ent.length) news(st, st.week, `${e.name}: ${ent.map(id => db.teams[id].name).join(", ")} ${ent.length > 1 ? "garantem vaga" : "garante a vaga"} sem jogar (poucas inscritas).`, "info");
+      return;
+    }
+    let P = 1; while (P < ent.length) P *= 2;
+    const slots = Math.min(e.slots, Math.max(1, Math.floor(ent.length / 2)));
+    let cur = [...ent]; while (cur.length < P) cur.push(null);
+    const out = [];
+    const nRounds = Math.max(1, Math.round(Math.log2(P / slots)));
+    for (let k = 0; k < nRounds; k++) {
+      const last = k === nRounds - 1;
+      const pairs = [], next = new Array(cur.length / 2).fill(null);
+      for (let i = 0; i < cur.length / 2; i++) {
+        const a = cur[i], b = cur[cur.length - 1 - i];
+        if (a && b) pairs.push({ a, b, bo: last ? 3 : 1, t: last ? "vale vaga" : "", pos: i }); else next[i] = a || b;
+      }
+      const label = last ? "Rodada decisiva" : `Rodada ${k + 1}`;
+      if (pairs.length) {
+        const rd = openRound(e, `Chave · ${label}`, pairs); rd.wk = st.week; rd.ko = true;
+        for (const sl of rd.list) { const res = yield* match(st, db, e, sl.a, sl.b, sl.bo, label, sl); next[sl.pos] = res.win; out.unshift(res.lose); }
+        yield { type: "round", ev: e.id, label: `${e.name}: ${label.toLowerCase()} concluída` };
+      }
+      cur = next;
+    }
+    cur = cur.filter(Boolean);
+    e.qualified = cur; e.status = "done";
+    e.order = [...cur, ...out];
+    e.place = {}; cur.forEach(id => e.place[id] = "Classificada"); out.forEach(id => e.place[id] = "Eliminada");
+    parent.qualified = [...(parent.qualified || []), ...cur];
+    parent.teams = [...parent.teams, ...cur].sort((a, b) => st.elo[b] - st.elo[a]);
+    news(st, st.week, `${e.name}: ${cur.map(id => db.teams[id].name).join(", ")} ${cur.length > 1 ? "garantem vaga" : "garante a vaga"}.`, "info");
+    if (parent.block) for (const id of cur) promoteFrom(st, db, parent, id);
+  }
+
+  // Convidado do tier 2 que passou no classificatório do tier 1: sai do tier 2, e a vaga vai para o próximo do ranking.
+  function promoteFrom(st, db, parent, id) {
+    const TR = { t1: 3, t2: 2, t3: 1 };
+    for (const x of st.events) {
+      if (x === parent || x.block !== parent.block || x.tier === "qual" || TR[x.tier] >= TR[parent.tier] || !x.teams.includes(id)) continue;
+      x.teams = x.teams.filter(t => t !== id);
+      const inBlock = new Set(st.events.filter(y => y.block === parent.block && y.tier !== "qual").flatMap(y => y.teams));
+      const rep = rankList(st, db).find(t => !inBlock.has(t) && (st.fatigue[t] || 0) < 4.5);
+      if (rep) { x.teams = [...x.teams, rep].sort((a, b) => st.elo[b] - st.elo[a]); news(st, st.week, `${db.teams[id].name} passou no classificatório e vai jogar ${parent.name}; a vaga no ${x.name} fica com ${db.teams[rep].name}.`, "info"); }
+    }
+  }
+  // Vagas que sobraram (poucas inscritas numa região): completam pelo ranking geral com quem não joga nada no bloco.
+  function fillBlock(st, db, e) {
+    if (!e.block || e.teams.length >= e.size) return;
+    const inBlock = new Set(st.events.filter(y => y.block === e.block && y.tier !== "qual").flatMap(y => y.teams));
+    const add = rankList(st, db).filter(t => !inBlock.has(t)).slice(0, e.size - e.teams.length);
+    if (!add.length) return;
+    e.teams = [...e.teams, ...add].sort((a, b) => st.elo[b] - st.elo[a]);
+    news(st, st.week, `${e.name}: ${add.length} ${add.length > 1 ? "vagas sobraram nos classificatórios e foram completadas" : "vaga sobrou nos classificatórios e foi completada"} pelo ranking (${add.map(id => db.teams[id].tag).join(", ")}).`, "info");
+  }
+
+  // ---------- Execução de fases ----------
+  function* runPhase(st, db, e, ph) {
+    if (ph.run === "qualifier") { yield* runQualifier(st, db, e); return; }
+    if (e.size && e.teams.length < e.size && e.tier !== "league" && e.tier !== "major" && e.tier !== "rmr" && e.tier !== "qual" && ph === e.phases[0]) {
+      // Vaga de qualifier que não foi preenchida: vai para a próxima do ranking.
+      for (const id of rankList(st, db)) { if (e.teams.length >= e.size) break; if (!e.teams.includes(id) && !st.events.some(x => x !== e && x.tier !== "league" && x.tier !== "qual" && x.teams.includes(id) && x.phases.some(p => p.week === st.week))) e.teams.push(id); }
+      e.teams.sort((a, b) => st.elo[b] - st.elo[a]);
+    }
+    if (ph.run === "leagueRR") { yield* runLeagueRounds(st, db, e); return; }
+    if (ph.run === "leaguePlayoffs") {
+      // Uma conferência: top 4 em semifinais. Duas conferências: top 4 de cada, quartas cruzadas (1A x 4B, 2B x 3A, 1B x 4A, 2A x 3B).
+      const tabs = e.conf.map((_, ci) => leagueStandings(st, e, ci));
+      const seeds = tabs.length > 1 ? [tabs[0][0], tabs[1][0], tabs[0][1], tabs[1][1], tabs[0][2], tabs[1][2], tabs[0][3], tabs[1][3]] : tabs[0].slice(0, 4);
+      const rest = tabs.flatMap(t => t.slice(4)).sort((x, y) => e.table[y].mw - e.table[x].mw || st.elo[y] - st.elo[x]);
+      const res = yield* bracket(st, db, e, seeds, { finalBo: 5 });
+      finish(st, db, e, res, rest);
+      return;
+    }
+    if (ph.run === "gslGroups") {
+      const n = e.teams.length, g = n === 16 ? 4 : 2;
+      yield* gslAll(st, db, e, drawGroups(st, e, e.teams, g));
+      return;
+    }
+    if (ph.run === "deGroups") { yield* deGroups(st, db, e); return; }
+    if (ph.run === "playoffs6") {
+      const [A, B] = e.groups;
+      const res = yield* bracket6(st, db, e, A.order, B.order, ph.final || 5);
+      const rest = [A.order[3], B.order[3], A.order[4], A.order[5], B.order[4], B.order[5], A.order[6], A.order[7], B.order[6], B.order[7]];
+      finish(st, db, e, res, rest, ["7º-8º", "7º-8º", "9º-12º", "9º-12º", "9º-12º", "9º-12º", "13º-16º", "13º-16º", "13º-16º", "13º-16º"]);
+      return;
+    }
+    if (ph.run === "swiss") { e.seed = [...e.teams]; yield* runSwiss(st, db, e, e.teams, { label: "Swiss" }); return; }
+    if (ph.run === "rmrClose") {
+      let q, out;
+      if (e.groups) { q = e.groups.flatMap(g => g.order.slice(0, 2)); out = e.groups.flatMap(g => g.order.slice(2)); }
+      else {
+        const o = swissStandings(e), adv = o.filter(id => e.swiss.rec[id][0] >= 3);
+        if (adv.length >= e.slots + 2) {
+          // Última vaga em escada (MD3): 7º x 8º, e quem vence enfrenta o 6º. O 6º joga uma partida só.
+          const n = e.slots;
+          const ladder = function* (name, a, b) {
+            const RR = openRound(e, `Desempate · ${name}`, [{ a, b, bo: 3 }]); RR.wk = st.week; RR.ko = true;
+            const res = yield* match(st, db, e, a, b, 3, `Desempate · ${name}`, RR.list[0]);
+            yield { type: "round", ev: e.id, label: `${e.name}: desempate (${name}) concluído` };
+            return res;
+          };
+          const m1 = yield* ladder(`${n + 1}º x ${n + 2}º`, adv[n], adv[n + 1]);
+          const m2 = yield* ladder(`${n}º x vencedor, última vaga`, adv[n - 1], m1.win);
+          q = [...adv.slice(0, n - 1), m2.win];
+          out = [m2.lose, m1.lose, ...o.filter(id => !adv.includes(id))];
+          news(st, st.week, `${e.name}: ${db.teams[m2.win].name} fica com a última vaga no desempate (${db.teams[m2.lose].name} e ${db.teams[m1.lose].name} ficam de fora).`, "major");
+        } else { q = adv.slice(0, e.slots); out = o.filter(id => !q.includes(id)); }
+      }
+      q.sort((a, b) => st.elo[b] - st.elo[a]);
+      e.qualified = q; e.order = [...q, ...out]; e.status = "done";
+      e.place = {}; q.forEach(id => e.place[id] = "Classificada"); out.forEach(id => e.place[id] = "Eliminada");
+      const major = st.events.find(x => x.tier === "major");
+      if (major) { major.rmrQ = major.rmrQ || []; major.rmrQ.push(...q); }
+      news(st, st.week, `${e.name}: ${q.map(id => db.teams[id].name).join(", ")} garantem vaga na fase 1 do Major.`, "major");
+      yield { type: "round", ev: e.id, label: `${e.short || e.name} encerrado` };
+      return;
+    }
+    if (ph.run === "majorStage") {
+      if (ph.stage === 1 && e.teams.length <= 16) {
+        // Fase 1: classificados dos RMRs; vagas não preenchidas vão para o próximo do ranking.
+        const q = [...(e.rmrQ || [])];
+        for (const id of rankList(st, db)) { if (q.length >= 16) break; if (!e.teams.includes(id) && !q.includes(id)) q.push(id); }
+        e.teams = [...e.teams.slice(0, 16), ...q.slice(0, 16).sort((a, b) => st.elo[b] - st.elo[a])];
+      }
+      const s = ph.stage, seeds = e.teams;
+      e.stages = e.stages || [];
+      const prev = s > 1 ? e.stages[s - 2] : null;
+      const advPrev = prev ? prev.order.filter(id => prev.rec[id][0] >= 3) : [];
+      const entrants = s === 1 ? seeds.slice(16, 32) : s === 2 ? [...seeds.slice(8, 16), ...advPrev] : [...seeds.slice(0, 8), ...advPrev];
+      e.rounds = e.rounds || [];
+      const tmp = { swiss: null, seed: entrants, series: e.series, pstats: e.pstats, tier: e.tier, name: e.name, id: e.id, rounds: e.rounds };
+      const stage = { n: s, rec: null, log: null, order: entrants };
+      e.stages.push(stage);
+      e.liveStage = tmp;
+      yield* runSwiss(st, db, tmp, entrants, { label: `Fase ${s}`, boFixed: 3 });   // Major: tudo em MD3
+      stage.rec = tmp.swiss.rec; stage.log = tmp.swiss.log; stage.order = swissStandings(tmp);
+      delete e.liveStage;
+      return;
+    }
+    if (ph.run === "playoffs8" || ph.run === "playoffs4") {
+      let seeds, eliminated;
+      if (e.kind === "major") { const last = e.stages[2]; seeds = last.order.filter(id => last.rec[id][0] >= 3); }
+      else if (e.groups) {
+        const first = e.groups.map(g => g.order[0]), second = e.groups.map(g => g.order[1]);
+        // Chaveamento sem reencontro do mesmo grupo: 1A x 2B, 1D x 2C, 1B x 2A, 1C x 2D (4 grupos); 1A x 2B, 1B x 2A (2 grupos)
+        seeds = e.groups.length === 4 ? [first[0], first[1], first[2], first[3], second[2], second[3], second[0], second[1]] : [first[0], first[1], second[0], second[1]];
+        eliminated = [...e.groups.map(g => g.order[2]), ...e.groups.map(g => g.order[3])];
+      } else if (e.swiss) { const o = swissStandings(e); seeds = o.filter(id => e.swiss.rec[id][0] >= 3).slice(0, 8); eliminated = o.filter(id => !seeds.includes(id)); }
+      else { seeds = e.teams.slice(0, 8); eliminated = []; }
+      const res = yield* bracket(st, db, e, seeds, { finalBo: ph.final || (e.tier === "t1" || e.tier === "major" || e.tier === "t2" ? 5 : 3) });
+      if (e.kind === "major") eliminated = [3, 2, 1].flatMap(n => e.stages[n - 1].order.filter(id => e.stages[n - 1].rec[id][1] >= 3).reverse());
+      finish(st, db, e, res, eliminated);
+    }
+  }
+  const SHARE = [0.40, 0.17, 0.08, 0.08, 0.035, 0.035, 0.035, 0.035];
+  function finish(st, db, e, res, rest, restLabels) {
+    const [champ, vice, semis = [], quarters = []] = res;
+    const order = [...champ, ...vice, ...semis, ...quarters, ...rest];
+    const labels = {};
+    champ.forEach(id => labels[id] = "1º"); vice.forEach(id => labels[id] = "2º");
+    semis.forEach(id => labels[id] = "3º-4º"); quarters.forEach(id => labels[id] = `5º-${4 + quarters.length}º`);
+    const base = order.length - rest.length;
+    rest.forEach((id, i) => labels[id] = restLabels ? restLabels[i] : e.tier === "league" ? `${base + i + 1}º` : `${base + 1 + Math.floor(i / 4) * 4}º-${Math.min(order.length, base + 4 + Math.floor(i / 4) * 4)}º`);
+    const restShare = Math.max(0, 1 - SHARE.slice(0, Math.min(8, order.length)).reduce((a, b) => a + b, 0)) / Math.max(1, rest.length);
+    order.forEach((id, i) => { const amt = Math.round(e.prize * (i < 8 ? SHARE[i] : restShare)); st.earnings[id] = (st.earnings[id] || 0) + amt; MK.prize(st, db, id, amt, e.name); });
+    if (e.tier === "major") { e.order = order; MK.stickers(st, db, e); }
+    e.place = labels; e.order = order; e.winner = champ[0]; e.status = "done";
+    st.titles[champ[0]] = st.titles[champ[0]] || []; st.titles[champ[0]].push({ y: st.year, s: st.sem, name: e.name, tier: e.tier });
+    const { mvp: best, evps } = AW.eventAwards(st, db, e, res);
+    news(st, st.week, `${db.teams[champ[0]].name} é campeã de ${e.name}, vencendo ${db.teams[vice[0]].name} na final.${best ? ` MVP: ${best.nick} (rating ${best.rating.toFixed(2)}).` : ""}${evps.length ? ` EVPs: ${evps.map(x => x.nick).join(", ")}.` : ""}`, e.tier === "major" ? "major" : "title");
+  }
+
+  // ---------- Semana ----------
+  const firstWeek = e => Math.min(...e.phases.map(p => p.week));
+  // Gerador da semana: convites (1 semana antes), jogos um a um, e o fechamento da semana.
+  function* weekGen(st, db) {
+    if (st.week > 26) return endSemester(st, db);
+    const w = st.week;
+    st.topSet = rankList(st, db).slice(0, 20);
+    st.wload = {};   // "contra o top 20" usa o ranking do começo da semana
+    // Convites saem na semana anterior ao torneio (o Major, no corte da semana 21).
+    const inviting = st.events.filter(e => e.status === "upcoming" && e.tier !== "league" && e.tier !== "qual" && (e.inviteWeek ? e.inviteWeek === w : firstWeek(e) - 1 === w));
+    if (inviting.length) {
+      doInvites(st, db, inviting, w);
+      for (const e of inviting) {
+        e.status = "invited";
+        if (e.tier === "rmr") { news(st, w, `${e.name}: ${e.teams.length} equipes convidadas para ${e.slots} vagas na fase 1 do Major.`, "info"); continue; }
+        if (e.block && !e.teams.length) continue;   // tier 3: todas as vagas saem dos classificatórios
+        news(st, w, e.tier === "major"
+          ? `Corte do ranking: saem os convites do ${e.name}. Direto na fase 3: ${e.teams.slice(0, 8).map(id => db.teams[id].tag).join(", ")}. Na fase 2: ${e.teams.slice(8, 16).map(id => db.teams[id].tag).join(", ")}. A fase 1 sai dos RMRs.`
+          : `Saem os convites para ${e.name} (semana ${firstWeek(e)}): ${e.teams.slice(0, 4).map(id => db.teams[id].tag).join(", ")} e mais ${e.teams.length - 4}${e.qslots ? `; as outras ${e.size - e.teams.length} vagas saem dos classificatórios` : ""}.`, e.tier === "major" ? "major" : "info");
+      }
+      yield { type: "invites", events: inviting.map(e => e.id) };
+    }
+    // Ligas: todas as divisões são montadas antes da primeira rodada, com o mesmo ranking.
+    for (const e of st.events) if (e.tier === "league" && !e.teams.length && e.phases[0].week === w) setupLeague(st, db, e);
+    // Equipe gerida que ficou com menos de 5 titulares: completa (banco primeiro, depois livre de emergência) antes dos jogos.
+    if (st.gm && st.gm.teams) for (const id of Object.keys(st.gm.teams)) { const t = db.teams[id]; if (t && t.players.length < 5) MK.GM.ensure(st, db, t, CTX); }
+    for (const e of st.events) if (e.block && e.tier !== "qual" && firstWeek(e) === w) fillBlock(st, db, e);
+    for (const e of st.events) for (const ph of e.phases) if (ph.week === w && e.status !== "done") { if (e.status === "invited") e.status = "live"; yield* runPhase(st, db, e, ph); }
+    for (const id of st.teams) {
+      // Desgaste: sobe com a carga da semana (até 2) menos 0,3 de recuperação; semana parada recupera 1.
+      const f0 = st.fatigue[id] || 0, ld = (st.wload || {})[id] || 0;
+      st.fatigue[id] = Math.round((ld > 0 ? Math.min(6, Math.max(0, f0 + Math.min(2, ld) - 0.3)) : Math.max(0, f0 - 1)) * 100) / 100;
+      (st.eloHist[id] = st.eloHist[id] || []).push(st.elo[id]);
+    }
+    MK.weekly(st, db, CTX);
+    if (w === 26) MK.GM.incoming(st, db, CTX);   // janela abre: propostas da IA pelos jogadores das equipes geridas
+    PR.afterWeek(st, db, w);                     // matérias: fim de bloco, RMRs e Major
+    const no1 = rankList(st, db)[0];
+    if (no1 && no1 !== st.lastNo1) { if (st.lastNo1) news(st, w, `${db.teams[no1].name} assume o 1º lugar do ranking ELO (${st.elo[no1]}).`, "rank"); st.lastNo1 = no1; }
+    st.week++;
+    return { week: w };
+  }
+  function advanceWeek(st, db) { const g = weekGen(st, db); let r; do { r = g.next(); } while (!r.done); return r.value; }
+  function topPlayers(st, minMaps) {
+    return Object.entries(st.pstats).filter(([, p]) => p.maps >= minMaps).map(([pid, p]) => ({ pid, ...p, d: E.derive(p.s) })).sort((a, b) => b.d.rating - a.d.rating);
+  }
+  function endSemester(st, db) {
+    const major = st.events.find(e => e.tier === "major");
+    const summary = {
+      y: st.year, s: st.sem,
+      champions: st.events.filter(e => e.status === "done" && e.winner).map(e => ({ name: e.name, tier: e.tier, winner: e.winner, mvp: e.mvp && e.mvp.nick })),
+      major: major && major.winner, ranking: rankList(st, db).slice(0, 20).map(id => ({ id, elo: st.elo[id] })),
+      top: topPlayers(st, 20).slice(0, 20).map(p => ({ nick: p.nick, team: p.team, rating: +p.d.rating.toFixed(2), maps: p.maps }))
+    };
+    st.history.push(summary);
+    // Vagas diretas do próximo Major (regras da Valve): Stage 3 = equipes da região nos playoffs; Stage 2 = equipes da região
+    // que passaram do Stage 2.
+    if (major && major.keepOrder && major.order && major.stages && major.stages[1]) {
+      const s3 = { "Europa": 0, "Américas": 0, "Ásia": 0 }, s2 = { "Europa": 0, "Américas": 0, "Ásia": 0 };
+      major.order.slice(0, 8).forEach(id => s3[regionOf(db.teams[id])]++);
+      const st2 = major.stages[1]; st2.order.filter(id => st2.rec[id][0] >= 3).forEach(id => s2[regionOf(db.teams[id])]++);
+      st.majorSlots = { s3, s2 };
+      summary.slots = st.majorSlots;
+      news(st, 26, `Vagas diretas no próximo Major: Stage 3 com Europa ${s3["Europa"]}, Américas ${s3["Américas"]} e Ásia ${s3["Ásia"]}; Stage 2 com Europa ${s2["Europa"]}, Américas ${s2["Américas"]} e Ásia ${s2["Ásia"]}. Stage 1: 6, 6 e 4 pelos RMRs.`, "major");
+    } else if (major && major.order && major.order.length >= 16) {
+      const q = { "Europa": 0, "Américas": 0, "Ásia": 0 };
+      major.order.slice(0, 16).forEach(id => q[regionOf(db.teams[id])]++);
+      const cap = { "Europa": 14, "Américas": 10, "Ásia": 6 };
+      for (const r of REGIONS) q[r] = clamp(q[r], 1, cap[r]);
+      let tot = REGIONS.reduce((a, r) => a + q[r], 0);
+      while (tot > 16) { const r = REGIONS.filter(x => q[x] > 1).sort((a, b) => q[b] - q[a])[0]; q[r]--; tot--; }
+      while (tot < 16) { q["Europa"]++; tot++; }
+      st.majorQuota = q;
+      summary.quota = q;
+      news(st, 26, `Vagas diretas no próximo Major pelo desempenho regional: Europa ${q["Europa"]}, Américas ${q["Américas"]}, Ásia ${q["Ásia"]}.`, "major");
+    }
+    // Mercado do fim de semestre: aposentadorias, contratos, fechamentos, equipes novas e a janela de transferências.
+    for (const id of st.teams) if (db.teams[id]) db.teams[id].core = [...db.teams[id].players];
+    MK.GM.expire(st);
+    MK.develop(st, db, CTX);
+    MK.semesterEnd(st, db, CTX);
+    MK.addFranchise(st, db, CTX);   // temporadas antigas recebem as organizações novas na virada
+    const newYear = st.sem === 2;
+    // Regressão à média entre semestres: o ranking não carrega todo o passado.
+    const k = newYear ? 0.2 : 0.1;
+    for (const id of st.teams) { st.elo[id] = Math.round(st.elo[id] - (st.elo[id] - 1500) * k); st.eloHist[id] = [st.elo[id]]; st.fatigue[id] = 0; }
+    if (newYear) { summary.top20 = AW.closeYear(st, db, news).map(x => ({ pid: x.pid, nick: x.nick, team: x.team, rank: x.rank, total: x.total })); for (const a of PR.yearArticles(st, db, st.year)) PR.push(st, a); }
+    const py = st.year, ps = st.sem;
+    if (newYear) { st.year++; st.sem = 1; st.pstats = {}; }
+    else st.sem = 2;
+    st.week = 1;
+    // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.
+    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; }
+    setupSemester(st, db);
+    PR.push(st, PR.windowArticle(st, db, py, ps));   // começo do semestre: resumo da janela
+    return { semesterEnded: summary };
+  }
+
+  // Reconstrói uma série completa (com rodadas) a partir da semente, para o box score.
+  function rebuildSeries(st, db, c) {
+    let A = db.teams[c.a], B = db.teams[c.b];
+    if (!A || !B) return null;
+    if (c.ro) { A = { ...A, players: c.ro[0] }; B = { ...B, players: c.ro[1] }; } // elenco da época do jogo
+    if (c.tm) { A = { ...A, maps: c.tm[0] }; B = { ...B, maps: c.tm[1] }; }    // mapas com o entrosamento da época
+    const rng = E.rngFrom(c.seed);
+    const log = E.autoVeto([A, B], c.bo, rng);
+    const plan = E.seriesMaps(log, [A, B], rng);
+    const res = E.simulateSeries(A, B, db.players, plan, { seed: c.seed, mods: c.mods });
+    res.veto = log; res.plan = plan; res.rules = "MR12";
+    res.snap = [A, B].map(t => ({ id: t.id, name: t.name, tag: t.tag, color: t.color }));
+    res.matchesStored = res.maps.length === c.maps.length && res.maps.every((m, i) => m.score[0] === c.maps[i].s[0] && m.score[1] === c.maps[i].s[1]);
+    return res;
+  }
+
+  const CTX = { rankList, news, regionOf, provisional: (st, id, n) => { st.prov = st.prov || {}; st.prov[id] = Math.min(16, Math.max(st.prov[id] || 0, n)); } };
+  return { stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf };
+})();
+if (typeof module !== "undefined") module.exports = CSSeason;

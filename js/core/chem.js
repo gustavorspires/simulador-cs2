@@ -1,0 +1,124 @@
+// Entrosamento: idioma de cada jogador, idioma da equipe, tempo jogando junto e crise de resultados.
+const CSChem = (() => {
+  const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  // Idioma nativo pelo país (mesmos grupos do mercado; quem não está aqui fala a própria língua).
+  const LANG = { RU: "ru", UA: "ru", BY: "ru", KZ: "ru", UZ: "ru", KG: "ru", AM: "ru", AZ: "ru", BR: "pt", PT: "pt",
+    AR: "es", CL: "es", UY: "es", PE: "es", BO: "es", PY: "es", MX: "es", CO: "es", GT: "es", ES: "es",
+    US: "en", CA: "en", GB: "en", AU: "en", NZ: "en", IE: "en", ZA: "en", DK: "scan", SE: "scan", NO: "scan",
+    FR: "fr", BE: "fr", DE: "de", AT: "de", CH: "de", CZ: "cs", SK: "cs", RS: "yu", BA: "yu", HR: "yu", ME: "yu", SI: "yu", MK: "yu" };
+  const NAME = { ru: "Russo", pt: "Português", es: "Espanhol", en: "Inglês", scan: "Escandinavo", fr: "Francês", de: "Alemão", cs: "Tcheco/eslovaco", yu: "Servo-croata",
+    tr: "Turco", pl: "Polonês", mn: "Mongol", cn: "Chinês", fi: "Finlandês", hu: "Húngaro", ro: "Romeno", bg: "Búlgaro", lt: "Lituano", lv: "Letão", ee: "Estoniano",
+    il: "Hebraico", xk: "Albanês", al: "Albanês", id: "Indonésio", my: "Malaio", gr: "Grego", it: "Italiano", nl: "Holandês", jp: "Japonês", kr: "Coreano", th: "Tailandês", vn: "Vietnamita", ph: "Filipino", pk: "Urdu", in: "Hindi", jo: "Árabe", lb: "Árabe", iq: "Árabe", ps: "Árabe", sg: "Inglês" };
+  const native = cc => LANG[cc] || String(cc || "en").toLowerCase();
+  const langName = l => NAME[l] || l.toUpperCase();
+  // Inglês de base por idioma nativo (média do cenário; varia ±10 por jogador).
+  const EN_BASE = { en: 100, scan: 85, de: 72, nl: 85, fi: 80, il: 78, cs: 65, yu: 65, pl: 65, lt: 70, lv: 70, ee: 72, hu: 62, ro: 65, bg: 60, xk: 62, al: 60,
+    fr: 55, tr: 55, gr: 60, it: 55, pt: 45, es: 45, ru: 40, mn: 45, cn: 30, id: 55, my: 65, ph: 75, sg: 100, kr: 40, jp: 35, th: 45, vn: 40, pk: 60, in: 70 };
+  // Línguas próximas: começam com alguma noção.
+  const NEAR = { "pt|es": 35, "es|pt": 35, "cs|pl": 25, "pl|cs": 25, "ru|pl": 15, "ru|cs": 10, "ru|yu": 15, "yu|ru": 15, "ru|bg": 30, "bg|ru": 30, "xk|al": 100, "al|xk": 100, "scan|de": 20, "de|nl": 40, "nl|de": 40 };
+
+  // Proficiência do jogador (0 a 100) em cada idioma; criada na primeira vez que é pedida.
+  function langs(p) {
+    if (p.lang) return p.lang;
+    const n = native(p.country), h = (E.hashStr("lang|" + p.nick) % 1000) / 1000;
+    p.lang = { [n]: 100 };
+    if (n !== "en") p.lang.en = Math.round(clamp((EN_BASE[n] ?? 55) + (h - 0.5) * 20, 10, 95));
+    return p.lang;
+  }
+  function prof(p, l) {
+    const L = langs(p);
+    if (L[l] != null) return L[l];
+    return NEAR[native(p.country) + "|" + l] || 5;
+  }
+  // Comunicação: média e pior nota dos titulares num idioma.
+  function commIn(db, t, l) {
+    const v = t.players.map(id => db.players[id]).filter(Boolean).map(p => prof(p, l));
+    if (!v.length) return 0;
+    return 0.6 * v.reduce((a, b) => a + b, 0) / v.length + 0.4 * Math.min(...v);
+  }
+  // Idioma da equipe: converge para a língua da maioria (3+ titulares) ou para o inglês, o que comunicar melhor.
+  // Para não trocar toda semana, só muda quando o outro idioma for claramente melhor (5 pontos).
+  function teamLang(db, t) {
+    const c = {};
+    for (const id of t.players) { const p = db.players[id]; if (p) { const n = native(p.country); c[n] = (c[n] || 0) + 1; } }
+    const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+    const opts = top && top[1] >= 3 && top[0] !== "en" ? [top[0], "en"] : ["en"];
+    if (opts.length === 1) return "en";
+    if (!opts.includes(t.lang)) return commIn(db, t, "en") > commIn(db, t, opts[0]) ? "en" : opts[0];   // primeira escolha: o melhor
+    const cur = t.lang, other = opts.find(x => x !== cur);
+    return commIn(db, t, other) > commIn(db, t, cur) + 5 ? other : cur;
+  }
+  const comm = (db, t) => commIn(db, t, teamLang(db, t));
+
+  // Tempo junto: "mapas" por dupla (jogos oficiais + treino). Duplas com o IGL pesam 1,5x.
+  const pk = (a, b) => a < b ? a + "|" + b : b + "|" + a;
+  function fam(db, t) {
+    const ids = t.players; let s = 0, w = 0;
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const m = (t.pairs || {})[pk(ids[i], ids[j])] || 0;
+      const pi = db.players[ids[i]], pj = db.players[ids[j]];
+      const wt = (pi && pi.igl) || (pj && pj.igl) ? 1.5 : 1;
+      s += wt * (1 - Math.exp(-m / 150)); w += wt;
+    }
+    return w ? s / w : 0;
+  }
+  function addPairs(t, ids, maps) {
+    t.pairs = t.pairs || {};
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const k = pk(ids[i], ids[j]); t.pairs[k] = Math.round(((t.pairs[k] || 0) + maps) * 10) / 10; }
+  }
+  // Entrosamento (0 a 100): o idioma define o teto, o tempo junto leva até ele, a crise derruba.
+  function chem(db, t) {
+    if (!t || !t.players || !t.players.length) return 0;
+    const c = comm(db, t), f = fam(db, t);
+    return clamp((35 + 0.65 * c) * (0.3 + 0.7 * f) - (t.crisis || 0), 0, 100);
+  }
+  // Na partida: soma na força da equipe (o mesmo lugar do desgaste). 30 pontos de diferença valem uns 4 de OVR médio (≈ 57% dos mapas entre equipes iguais).
+  const chemMod = ch => (ch - 65) * 0.02;
+  // Nota de mapa efetiva: com a line nova, a vantagem da equipe no mapa encolhe e volta com o tempo junto.
+  function mapsOf(db, t) {
+    const f = fam(db, t), out = {};
+    for (const [m, v] of Object.entries(t.maps || {})) out[m] = Math.round(75 + (v - 75) * (0.4 + 0.6 * f));
+    return out;
+  }
+
+  // Começo da temporada: duplas que já jogam juntas ganham o tempo de casa (o menor contrato da dupla).
+  function initTeam(st, db, t, si) {
+    if (t.pairs) return;
+    t.pairs = {};
+    const ids = [...t.players, ...(t.bench || [])];
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const a = db.players[ids[i]], b = db.players[ids[j]]; if (!a || !b) continue;
+      const ten = Math.min(a.ct && a.ct.since != null ? si - a.ct.since : 1, b.ct && b.ct.since != null ? si - b.ct.since : 1);
+      t.pairs[pk(a.id, b.id)] = Math.max(0, ten) * 45;
+    }
+    t.lang = teamLang(db, t);
+  }
+  // Depois de cada série: duplas de titulares somam os mapas; sequência de derrotas vira crise.
+  function afterSeries(t, ids, maps, won, sweep) {
+    addPairs(t, ids, maps);
+    if (won) { t.streak = 0; t.crisis = Math.max(0, (t.crisis || 0) - 2); }
+    else { t.streak = (t.streak || 0) + 1; if (t.streak >= 4) t.crisis = Math.min(30, (t.crisis || 0) + 3 + (sweep ? 1 : 0)); }
+  }
+  // Toda semana: treino (1 "mapa" por dupla, incluindo o banco), aprendizado de idioma e alívio da crise.
+  function weekly(st, db, t, ageOf, extra = 0) {
+    const ids = [...t.players, ...(t.bench || [])];
+    addPairs(t, ids, 1 + extra);
+    t.lang = teamLang(db, t);
+    for (const id of ids) {
+      const p = db.players[id]; if (!p) continue;
+      const L = langs(p), age = ageOf(p), r = 0.015 * (age <= 22 ? 1.3 : age >= 30 ? 0.7 : 1);
+      if (native(p.country) !== t.lang) { const cur = prof(p, t.lang); L[t.lang] = Math.round((cur + r * (92 - cur)) * 10) / 10; }
+      if (L.en != null && L.en < 90 && t.lang !== "en") L.en = Math.round((L.en + 0.003 * (90 - L.en)) * 10) / 10;   // o inglês do cenário sobe devagar
+    }
+    t.crisis = Math.max(0, Math.round(((t.crisis || 0) - 1) * 10) / 10);
+  }
+  // Fim de semestre: esquece duplas de quem não está mais no elenco (mantém o arquivo pequeno).
+  function prune(t) {
+    if (!t.pairs) return;
+    const ids = new Set([...t.players, ...(t.bench || [])]);
+    for (const k of Object.keys(t.pairs)) { const [a, b] = k.split("|"); if (!ids.has(a) || !ids.has(b)) delete t.pairs[k]; }
+  }
+  return { native, langName, langs, prof, teamLang, comm, fam, chem, chemMod, mapsOf, initTeam, afterSeries, weekly, prune, addPairs };
+})();
+if (typeof module !== "undefined") module.exports = CSChem;

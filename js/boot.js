@@ -1,0 +1,23 @@
+// Carrega o banco (data/*.json) e depois os scripts do simulador, nesta ordem.
+(() => {
+  const DATA = { "meta": null, "maps": "maps", "teams": "teams", "bio": "bio", "prospects": "prospects", "free-agents": "freeAgents", "countries": "countries", "ovr-fix": "ovrFix" };
+  const SCRIPTS = ["js/core/lz.js", "js/core/engine.js", "js/core/youth.js", "js/core/chem.js", "js/core/market.js", "js/core/awards.js", "js/core/press.js", "js/core/season.js", "js/ui/base.js", "js/ui/temporada.js", "js/ui/main.js"];
+  const VERSION = "202611292103";   // muda a cada geração para o navegador não usar cache velho
+  const fail = msg => { document.querySelector("main").innerHTML = `<div class="panel" style="margin-top:20px"><h2>Não foi possível abrir o simulador</h2><p class="mute">${msg}</p></div>`; };
+  Promise.all(Object.keys(DATA).map(f => fetch(`data/${f}.json?v=${VERSION}`).then(r => { if (!r.ok) throw new Error(`data/${f}.json: HTTP ${r.status}`); return r.json(); })))
+    .then(parts => {
+      const CS = {};
+      Object.keys(DATA).forEach((f, i) => { if (DATA[f]) CS[DATA[f]] = parts[i]; else Object.assign(CS, parts[i]); });
+      window.CS_DATA = CS;
+      const next = i => {
+        if (i >= SCRIPTS.length) return;
+        const s = document.createElement("script");
+        s.src = `${SCRIPTS[i]}?v=${VERSION}`;
+        s.onload = () => next(i + 1);
+        s.onerror = () => fail(`Falhou ao carregar ${SCRIPTS[i]}.`);
+        document.body.appendChild(s);
+      };
+      next(0);
+    })
+    .catch(e => fail(location.protocol === "file:" ? "Aberto direto do disco o navegador bloqueia a leitura dos JSON. Rode um servidor local na pasta (veja o README) ou use o site no Netlify." : `Erro ao ler o banco: ${e.message}`));
+})();

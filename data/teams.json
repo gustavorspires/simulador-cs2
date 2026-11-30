@@ -1,0 +1,562 @@
+[
+  {"name": "FURIA", "tag": "FUR", "region": "Américas", "vrsRank": 1, "vrsPts": 1912, "color": "#e8e8e8", "maps": {"cache": 90, "dust2": 86, "nuke": 84, "mirage": 82, "ancient": 80, "inferno": 78, "anubis": 74}, "players": [
+      ["FalleN", "Rifler", true, 78, {"leadership": 95, "awp": 82, "composure": 92}, "c"],
+      ["KSCERATO", "Rifler", false, 88, {"consistency": 95, "clutch": 90}, "c"],
+      ["molodoy", "AWPer", false, 87, {}, "c"],
+      ["YEKINDAR", "Entry", false, 86, {"aggression": 96, "entry": 95}, "c"],
+      ["yuurih", "Lurker", false, 85, {}, "c"]
+    ]},
+  {"name": "Legacy", "tag": "LGC", "region": "Américas", "vrsRank": 2, "vrsPts": 1662, "color": "#2bb3a7", "maps": {"mirage": 85, "anubis": 84, "dust2": 82, "inferno": 79, "ancient": 77, "nuke": 74, "cache": 78}, "players": [
+      ["arT", "Entry", true, 76, {"leadership": 84, "aggression": 97}, "c"],
+      ["dumau", "Rifler", false, 83, {}, "c"],
+      ["latto", "Rifler", false, 80, {}, "c"],
+      ["try", "AWPer", false, 80, {}, "c"],
+      ["ksloks", "Rifler", false, 78, {}, "n"]
+    ]},
+  {"name": "MIBR", "tag": "MIBR", "region": "Américas", "vrsRank": 3, "vrsPts": 1546, "color": "#3c8dde", "maps": {"mirage": 81, "dust2": 81, "inferno": 79, "anubis": 78, "ancient": 76, "nuke": 72, "cache": 77}, "players": [
+      ["LNZ", "Suporte", true, 74, {}, "c"],
+      ["nqz", "AWPer", false, 79, {}, "c"],
+      ["insani", "Rifler", false, 80, {}, "c"],
+      ["tomaszin", "Lurker", false, 77, {}, "c"],
+      ["venomzera", "Entry", false, 78, {}, "c"]
+    ]},
+  {"name": "Team Liquid", "tag": "TL", "region": "Américas", "vrsRank": 4, "vrsPts": 1528, "color": "#1f3a6b", "maps": {"mirage": 82, "ancient": 69, "cache": 83, "nuke": 69, "anubis": 68, "inferno": 69, "dust2": 68}, "players": [
+      ["JT", "Suporte", true, 72, {}, "c"],
+      ["Jorko", "AWPer", false, 77, {}, "c"],
+      ["EliGE", "Rifler", false, 81, {}, "c"],
+      ["malbsMd", "Rifler", false, 85, {}, "c"],
+      ["NAF", "Lurker", false, 80, {}, "c"]
+    ]},
+  {"name": "9z Team", "tag": "9Z", "region": "Américas", "vrsRank": 5, "vrsPts": 1490, "color": "#d9d9d9", "maps": {"mirage": 80, "ancient": 69, "cache": 81, "nuke": 75, "anubis": 82, "inferno": 67, "dust2": 75}, "players": [
+      ["max", "Suporte", true, 73, {}, "c"],
+      ["history", "AWPer", false, 76, {}, "n"],
+      ["dgt", "Entry", false, 77, {}, "c"],
+      ["HUASOPEEK", "Rifler", false, 78, {}, "c"],
+      ["luchov", "Rifler", false, 78, {}, "c"]
+    ]},
+  {"name": "M80", "tag": "M80", "region": "Américas", "vrsRank": 6, "vrsPts": 1489, "color": "#e4572e", "maps": {"mirage": 74, "ancient": 73, "cache": 76, "nuke": 81, "anubis": 70, "inferno": 74, "dust2": 70}, "players": [
+      ["s1n", "Suporte", true, 72, {}, "c"],
+      ["slaxz-", "AWPer", false, 77, {}, "c"],
+      ["JBa", "Rifler", false, 76, {}, "c"],
+      ["Lake", "Entry", false, 76, {}, "c"],
+      ["Swisher", "Rifler", false, 76, {}, "c"]
+    ]},
+  {"name": "DENDELE", "tag": "DDL", "region": "Américas", "vrsRank": 7, "vrsPts": 1466, "color": "#7d3cff", "maps": {"mirage": 73, "ancient": 73, "cache": 82, "nuke": 68, "anubis": 77, "inferno": 82, "dust2": 73}, "players": [
+      ["doc", "Rifler", false, 75, {}, "c"],
+      ["gafolo", "Entry", false, 77, {}, "e"],
+      ["koala", "Rifler", false, 76, {}, "e"],
+      ["maxxkor", "AWPer", false, 76, {}, "e"],
+      ["rdnzao", "Suporte", true, 73, {}, "e"]
+    ]},
+  {"name": "Imperial Esports", "tag": "IMP", "region": "Américas", "vrsRank": 8, "vrsPts": 1406, "color": "#f0c419", "maps": {"mirage": 68, "ancient": 78, "cache": 76, "nuke": 72, "anubis": 77, "inferno": 69, "dust2": 77}, "players": [
+      ["VINI", "Suporte", true, 71, {}, "c"],
+      ["saadzin", "AWPer", false, 76, {}, "c"],
+      ["chelo", "Rifler", false, 78, {}, "c"],
+      ["decenty", "Entry", false, 75, {}, "c"],
+      ["noway", "Rifler", false, 74, {}, "c"]
+    ]},
+  {"name": "Wildcard", "tag": "WC", "region": "Américas", "vrsRank": 9, "vrsPts": 1391, "color": "#00b3a4", "maps": {"mirage": 78, "ancient": 78, "cache": 66, "nuke": 72, "anubis": 81, "inferno": 82, "dust2": 81}, "players": [
+      ["nEMANHA", "Suporte", true, 71, {}, "c"],
+      ["fr3nd", "AWPer", false, 75, {}, "c"],
+      ["HexT", "Rifler", false, 76, {}, "c"],
+      ["reck", "Rifler", false, 75, {}, "c"],
+      ["Cxzi", "Entry", false, 74, {}, "e"]
+    ]},
+  {"name": "NRG", "tag": "NRG", "region": "Américas", "vrsRank": 10, "vrsPts": 1322, "color": "#ff5e00", "maps": {"mirage": 80, "ancient": 71, "cache": 69, "nuke": 72, "anubis": 75, "inferno": 76, "dust2": 72}, "players": [
+      ["nitr0", "Suporte", true, 68, {}, "c"],
+      ["hallzerk", "AWPer", false, 74, {}, "c"],
+      ["Grim", "Rifler", false, 74, {}, "c"],
+      ["Jeorge", "Rifler", false, 73, {}, "c"],
+      ["Sonic", "Entry", false, 73, {}, "c"]
+    ]},
+  {"name": "BESTIA", "tag": "BST", "region": "Américas", "vrsRank": 11, "vrsPts": 1312, "color": "#e94e77", "maps": {"mirage": 79, "ancient": 81, "cache": 77, "nuke": 66, "anubis": 67, "inferno": 76, "dust2": 80}, "players": [
+      ["buda", "Rifler", false, 73, {}, "c"],
+      ["timo", "Rifler", false, 73, {}, "c"],
+      ["cass1n", "Suporte", true, 70, {}, "e"],
+      ["drop", "AWPer", false, 73, {}, "e"],
+      ["kauez", "Entry", false, 72, {}, "e"]
+    ]},
+  {"name": "paiN Gaming", "tag": "paiN", "region": "Américas", "vrsRank": 12, "vrsPts": 1295, "color": "#ff3b30", "maps": {"nuke": 82, "anubis": 81, "mirage": 79, "dust2": 78, "inferno": 77, "ancient": 75, "cache": 76}, "players": [
+      ["biguzera", "Suporte", true, 69, {}, "c"],
+      ["saffee", "AWPer", false, 74, {}, "c"],
+      ["snow", "Rifler", false, 74, {}, "c"],
+      ["Rkzinho", "Entry", false, 72, {}, "e"],
+      ["Tatu", "Lurker", false, 71, {}, "e"]
+    ]},
+  {"name": "Vivo Keyd Stars", "tag": "VKS", "region": "Américas", "vrsRank": 13, "vrsPts": 1249, "color": "#8a3ffc", "maps": {"mirage": 76, "ancient": 73, "cache": 73, "nuke": 76, "anubis": 80, "inferno": 74, "dust2": 70}, "players": [
+      ["exit", "Suporte", true, 69, {}, "c"],
+      ["zevy", "AWPer", false, 72, {}, "c"],
+      ["dav1deuS", "Rifler", false, 72, {}, "c"],
+      ["kye", "Entry", false, 72, {}, "c"],
+      ["Ltz", "Rifler", false, 71, {}, "e"]
+    ]},
+  {"name": "Nouns Esports", "tag": "NOUNS", "region": "Américas", "vrsRank": 14, "vrsPts": 1164, "color": "#f5d000", "maps": {"mirage": 74, "ancient": 67, "cache": 78, "nuke": 67, "anubis": 79, "inferno": 73, "dust2": 79}, "players": [
+      ["Peeping", "Rifler", false, 70, {}, "c"],
+      ["consti", "Rifler", false, 69, {}, "e"],
+      ["Infinite", "AWPer", false, 70, {}, "e"],
+      ["motm", "Suporte", true, 67, {}, "e"],
+      ["shane", "Entry", false, 69, {}, "e"]
+    ]},
+  {"name": "LOUD", "tag": "LOUD", "region": "Américas", "vrsRank": 15, "vrsPts": 1141, "color": "#2bd94a", "maps": {"mirage": 78, "ancient": 79, "cache": 65, "nuke": 76, "anubis": 71, "inferno": 65, "dust2": 80}, "players": [
+      ["Alisson", "Rifler", false, 69, {}, "e"],
+      ["divine", "AWPer", false, 69, {}, "e"],
+      ["happ", "Suporte", true, 66, {}, "e"],
+      ["pancc", "Entry", false, 68, {}, "e"],
+      ["zmb", "Rifler", false, 69, {}, "e"]
+    ]},
+  {"name": "TSM", "tag": "TSM", "region": "Américas", "vrsRank": 16, "vrsPts": 1127, "color": "#a8a8a8", "maps": {"mirage": 70, "ancient": 70, "cache": 72, "nuke": 79, "anubis": 77, "inferno": 73, "dust2": 79}, "players": [
+      ["junior", "Rifler", false, 69, {}, "e"],
+      ["dare", "AWPer", false, 69, {}, "e"],
+      ["MarKE", "Suporte", true, 66, {}, "e"],
+      ["nosraC", "Entry", false, 68, {}, "e"],
+      ["snav", "Rifler", false, 68, {}, "e"]
+    ]},
+  {"name": "ShindeN", "tag": "SHD", "region": "Américas", "vrsRank": 17, "vrsPts": 1096, "color": "#8d99ae", "maps": {"mirage": 70, "ancient": 67, "cache": 66, "nuke": 77, "anubis": 80, "inferno": 73, "dust2": 64}, "players": [
+      ["abizz", "Rifler", false, 68, {}, "e"],
+      ["guty", "AWPer", false, 68, {}, "e"],
+      ["naz", "Suporte", true, 65, {}, "e"],
+      ["reNTU", "Entry", false, 67, {}, "e"],
+      ["tom1jed", "Rifler", false, 67, {}, "e"]
+    ]},
+  {"name": "Galorys", "tag": "GAL", "region": "Américas", "vrsRank": 18, "vrsPts": 1092, "color": "#ffb703", "maps": {"mirage": 75, "ancient": 72, "cache": 64, "nuke": 72, "anubis": 76, "inferno": 68, "dust2": 70}, "players": [
+      ["destiny", "Rifler", false, 68, {}, "e"],
+      ["detr0ittJ", "AWPer", false, 68, {}, "e"],
+      ["gbb", "Entry", false, 67, {}, "e"],
+      ["PKL", "Suporte", true, 65, {}, "e"],
+      ["tomate", "Rifler", false, 67, {}, "e"]
+    ]},
+  {"name": "Evil Geniuses", "tag": "EG", "region": "Américas", "vrsRank": 19, "vrsPts": 1071, "color": "#2a6ebb", "maps": {"mirage": 67, "ancient": 63, "cache": 73, "nuke": 79, "anubis": 72, "inferno": 75, "dust2": 76}, "players": [
+      ["Stewie2K", "Entry", true, 65, {"aggression": 92}, "e"],
+      ["autimatic", "Rifler", false, 68, {}, "c"],
+      ["Brehze", "Rifler", false, 68, {}, "c"],
+      ["CeRq", "AWPer", false, 68, {}, "e"],
+      ["FaNg", "Lurker", false, 67, {}, "c"]
+    ]},
+  {"name": "Bounty Hunters", "tag": "BH", "region": "Américas", "vrsRank": 20, "vrsPts": 1057, "color": "#c1121f", "maps": {"mirage": 79, "ancient": 79, "cache": 69, "nuke": 68, "anubis": 79, "inferno": 74, "dust2": 63}, "players": [
+      ["KAISER", "Suporte", true, 65, {}, "e"],
+      ["pepe", "Rifler", false, 68, {}, "e"],
+      ["ponter", "AWPer", false, 68, {}, "e"],
+      ["urban0", "Entry", false, 67, {}, "e"],
+      ["zock", "Rifler", false, 67, {}, "e"]
+    ]},
+  {"name": "The MongolZ", "tag": "MGLZ", "region": "Ásia", "vrsRank": 1, "vrsPts": 1554, "color": "#c8102e", "maps": {"mirage": 85, "ancient": 84, "anubis": 82, "dust2": 80, "inferno": 78, "nuke": 76, "cache": 74}, "players": [
+      ["bLitz", "Suporte", true, 77, {"leadership": 87}, "c"],
+      ["910", "AWPer", false, 82, {}, "c"],
+      ["Techno", "Rifler", false, 82, {}, "c"],
+      ["cobrazera", "Lurker", false, 77, {}, "c"],
+      ["nin9", "Entry", false, 76, {}, "c"]
+    ]},
+  {"name": "GODSENT", "tag": "GODS", "region": "Ásia", "vrsRank": 2, "vrsPts": 1337, "color": "#e8c547", "maps": {"mirage": 69, "ancient": 78, "cache": 70, "nuke": 72, "anubis": 69, "inferno": 70, "dust2": 75}, "players": [
+      ["Magisk", "Suporte", true, 75, {}, "e"],
+      ["s1mple", "AWPer", false, 77, {"awp": 97, "aim": 95, "reflexes": 95}, "e"],
+      ["Senzu", "Rifler", false, 85, {}, "c"],
+      ["mzinho", "Rifler", false, 81, {}, "c"],
+      ["asap", "Entry", false, 71, {}, "n"]
+    ]},
+  {"name": "FlyQuest", "tag": "FLY", "region": "Ásia", "vrsRank": 3, "vrsPts": 1318, "color": "#2ec4b6", "maps": {"mirage": 70, "ancient": 82, "cache": 81, "nuke": 69, "anubis": 77, "inferno": 82, "dust2": 69}, "players": [
+      ["INS", "Suporte", true, 69, {}, "c"],
+      ["aliStair", "AWPer", false, 73, {}, "c"],
+      ["jks", "Rifler", false, 80, {}, "c"],
+      ["nettik", "Rifler", false, 73, {}, "c"],
+      ["Vexite", "Entry", false, 73, {}, "c"]
+    ]},
+  {"name": "Chinggis Warriors", "tag": "CW", "region": "Ásia", "vrsRank": 4, "vrsPts": 1272, "color": "#3a86ff", "maps": {"mirage": 76, "ancient": 70, "cache": 72, "nuke": 78, "anubis": 65, "inferno": 65, "dust2": 65}, "players": [
+      ["cool4st", "Suporte", true, 69, {}, "c"],
+      ["ROUX", "Rifler", false, 72, {}, "c"],
+      ["sk0R", "Rifler", false, 72, {}, "c"],
+      ["fury5k", "AWPer", false, 72, {}, "e"],
+      ["tikuak", "Entry", false, 71, {}, "e"]
+    ]},
+  {"name": "Lynn Vision", "tag": "LVG", "region": "Ásia", "vrsRank": 5, "vrsPts": 1267, "color": "#ef476f", "maps": {"mirage": 69, "ancient": 80, "cache": 80, "nuke": 80, "anubis": 65, "inferno": 81, "dust2": 69}, "players": [
+      ["Westmelon", "Suporte", true, 68, {}, "c"],
+      ["z4KR", "AWPer", false, 73, {}, "c"],
+      ["C4LLM3SU3", "Rifler", false, 73, {}, "c"],
+      ["EmiliaQAQ", "Rifler", false, 72, {}, "c"],
+      ["Starry", "Entry", false, 71, {}, "c"]
+    ]},
+  {"name": "TYLOO", "tag": "TYL", "region": "Ásia", "vrsRank": 6, "vrsPts": 1264, "color": "#e63946", "maps": {"mirage": 71, "ancient": 67, "cache": 72, "nuke": 75, "anubis": 79, "inferno": 79, "dust2": 68}, "players": [
+      ["Moseyuh", "Suporte", true, 68, {}, "c"],
+      ["Jee", "AWPer", false, 73, {}, "c"],
+      ["JamYoung", "Rifler", false, 72, {}, "c"],
+      ["Mercury", "Rifler", false, 70, {}, "c"],
+      ["Zero", "Entry", false, 70, {}, "e"]
+    ]},
+  {"name": "Paper Rex", "tag": "PRX", "region": "Ásia", "vrsRank": 7, "vrsPts": 1169, "color": "#ff4fa8", "maps": {"mirage": 71, "ancient": 76, "cache": 79, "nuke": 75, "anubis": 75, "inferno": 76, "dust2": 72}, "players": [
+      ["ariucle", "Rifler", false, 70, {}, "e"],
+      ["clouden", "AWPer", false, 70, {}, "e"],
+      ["hoolig4n", "Entry", false, 69, {}, "e"],
+      ["NEUZ", "Suporte", true, 67, {}, "e"],
+      ["rate", "Rifler", false, 70, {}, "e"]
+    ]},
+  {"name": "Team Secret", "tag": "Secret", "region": "Ásia", "vrsRank": 8, "vrsPts": 1158, "color": "#d9d9d9", "maps": {"mirage": 65, "ancient": 71, "cache": 68, "nuke": 66, "anubis": 74, "inferno": 73, "dust2": 74}, "players": [
+      ["erkaSt", "Suporte", true, 66, {}, "c"],
+      ["AccuracyTG", "AWPer", false, 70, {}, "c"],
+      ["MiQ", "Rifler", false, 69, {}, "c"],
+      ["Zesta", "Rifler", false, 69, {}, "c"],
+      ["xerolte", "Entry", false, 68, {}, "e"]
+    ]},
+  {"name": "Alter Ego", "tag": "AE", "region": "Ásia", "vrsRank": 9, "vrsPts": 1069, "color": "#ff9f1c", "maps": {"mirage": 78, "ancient": 79, "cache": 73, "nuke": 76, "anubis": 77, "inferno": 71, "dust2": 69}, "players": [
+      ["adeX", "Rifler", false, 68, {}, "e"],
+      ["Bloody", "AWPer", false, 68, {}, "e"],
+      ["laxiee", "Entry", false, 67, {}, "e"],
+      ["PokemoN", "Suporte", true, 65, {}, "e"],
+      ["shadiy", "Rifler", false, 68, {}, "e"]
+    ]},
+  {"name": "The Huns", "tag": "HUNS", "region": "Ásia", "vrsRank": 10, "vrsPts": 1032, "color": "#9d0208", "maps": {"mirage": 66, "ancient": 79, "cache": 63, "nuke": 63, "anubis": 72, "inferno": 79, "dust2": 75}, "players": [
+      ["Bart4k", "Suporte", true, 64, {}, "e"],
+      ["bexyz", "Rifler", false, 67, {}, "e"],
+      ["controlez", "AWPer", false, 75, {}, "e"],
+      ["Cozen", "Entry", false, 67, {}, "e"],
+      ["DarkMeister", "Rifler", false, 66, {}, "e"]
+    ]},
+  {"name": "Sashi", "tag": "SASHI", "region": "Ásia", "vrsRank": 11, "vrsPts": 1030, "color": "#4cc9f0", "maps": {"mirage": 65, "ancient": 64, "cache": 74, "nuke": 64, "anubis": 66, "inferno": 79, "dust2": 71}, "players": [
+      ["acoR", "Rifler", false, 68, {}, "e"],
+      ["Zyphon", "AWPer", false, 67, {}, "e"],
+      ["Hatz", "Entry", false, 66, {}, "e"],
+      ["TjP", "Suporte", true, 64, {}, "e"],
+      ["alexsomfan", "Rifler", false, 65, {}, "e"]
+    ]},
+  {"name": "DEPO", "tag": "DEPO", "region": "Ásia", "vrsRank": 12, "vrsPts": 977, "color": "#80b918", "maps": {"mirage": 62, "ancient": 76, "cache": 63, "nuke": 77, "anubis": 68, "inferno": 68, "dust2": 63}, "players": [
+      ["buster", "Rifler", false, 66, {}, "e"],
+      ["Krad", "Suporte", true, 63, {}, "e"],
+      ["sh1seido", "AWPer", false, 66, {}, "e"],
+      ["shoxs", "Entry", false, 65, {}, "e"],
+      ["wetfy", "Rifler", false, 65, {}, "e"]
+    ]},
+  {"name": "Rare Atom", "tag": "RA", "region": "Ásia", "vrsRank": 13, "vrsPts": 956, "color": "#f15bb5", "maps": {"mirage": 77, "ancient": 75, "cache": 70, "nuke": 65, "anubis": 75, "inferno": 67, "dust2": 69}, "players": [
+      ["kaze", "Suporte", true, 62, {}, "e"],
+      ["3gl", "AWPer", false, 65, {}, "e"],
+      ["ChildKing", "Rifler", false, 65, {}, "e"],
+      ["L1haNg", "Rifler", false, 65, {}, "e"],
+      ["Summer", "Entry", false, 64, {}, "e"]
+    ]},
+  {"name": "Chiefs Esports Club", "tag": "CHF", "region": "Ásia", "vrsRank": 14, "vrsPts": 949, "color": "#e8742c", "maps": {"mirage": 65, "ancient": 72, "cache": 78, "nuke": 63, "anubis": 67, "inferno": 71, "dust2": 72}, "players": [
+      ["blood", "Rifler", false, 65, {}, "e"],
+      ["dangeR", "AWPer", false, 65, {}, "e"],
+      ["Forleks", "Entry", false, 64, {}, "e"],
+      ["vinhy", "Suporte", true, 62, {}, "e"],
+      ["zune", "Rifler", false, 64, {}, "e"]
+    ]},
+  {"name": "Renegades", "tag": "RNG", "region": "Ásia", "vrsRank": 15, "vrsPts": 935, "color": "#d72638", "maps": {"mirage": 72, "ancient": 65, "cache": 63, "nuke": 70, "anubis": 67, "inferno": 63, "dust2": 65}, "players": [
+      ["dexter", "Suporte", true, 62, {"leadership": 86}, "e"],
+      ["Gratisfaction", "AWPer", false, 66, {}, "e"],
+      ["Liazz", "Rifler", false, 65, {}, "e"],
+      ["viridian", "Entry", false, 64, {}, "e"],
+      ["damyo", "Rifler", false, 64, {}, "e"]
+    ]},
+  {"name": "MOUZ", "tag": "MOUZ", "region": "Europa", "vrsRank": 1, "vrsPts": 1960, "color": "#e2203a", "maps": {"nuke": 88, "mirage": 86, "inferno": 85, "ancient": 82, "dust2": 80, "anubis": 78, "cache": 70}, "players": [
+      ["xertioN", "Entry", true, 86, {"aggression": 92, "leadership": 80}, "c"],
+      ["torzsi", "AWPer", false, 88, {}, "c"],
+      ["Spinx", "Lurker", false, 87, {}, "c"],
+      ["PR", "Suporte", false, 84, {}, "c"],
+      ["xelex", "Rifler", false, 85, {}, "c"]
+    ]},
+  {"name": "Team Vitality", "tag": "VIT", "region": "Europa", "vrsRank": 2, "vrsPts": 1922, "color": "#f5d90a", "maps": {"inferno": 89, "nuke": 88, "mirage": 86, "dust2": 84, "ancient": 82, "anubis": 80, "cache": 72}, "players": [
+      ["apEX", "Suporte", true, 79, {"leadership": 90, "aggression": 85}, "n"],
+      ["ZywOo", "AWPer", false, 93, {"awp": 98, "clutch": 96, "composure": 95}, "c"],
+      ["ropz", "Lurker", false, 90, {"positioning": 95, "clutch": 90}, "c"],
+      ["flameZ", "Entry", false, 88, {}, "c"],
+      ["mezii", "Suporte", false, 85, {}, "c"]
+    ]},
+  {"name": "Aurora", "tag": "AUR", "region": "Europa", "vrsRank": 3, "vrsPts": 1860, "color": "#f28c28", "maps": {"ancient": 87, "anubis": 86, "mirage": 82, "dust2": 81, "inferno": 80, "nuke": 76, "cache": 75}, "players": [
+      ["kyxsan", "Suporte", true, 80, {"leadership": 85}, "c"],
+      ["woxic", "AWPer", false, 85, {}, "c"],
+      ["XANTARES", "Rifler", false, 87, {"aim": 93, "aggression": 88}, "c"],
+      ["Jimpphat", "Lurker", false, 84, {}, "c"],
+      ["Wicadia", "Entry", false, 85, {}, "c"]
+    ]},
+  {"name": "Team Spirit", "tag": "SPR", "region": "Europa", "vrsRank": 4, "vrsPts": 1842, "color": "#cfd3d8", "maps": {"dust2": 89, "mirage": 85, "ancient": 84, "anubis": 82, "inferno": 80, "nuke": 76, "cache": 72}, "players": [
+      ["magixx", "Suporte", true, 78, {"leadership": 85}, "c"],
+      ["sh1ro", "AWPer", false, 88, {"consistency": 96, "clutch": 92, "aggression": 38, "composure": 94}, "c"],
+      ["donk", "Entry", false, 91, {"aim": 98, "reflexes": 97, "aggression": 97, "entry": 97}, "c"],
+      ["tN1R", "Rifler", false, 82, {}, "c"],
+      ["zont1x", "Rifler", false, 81, {}, "c"]
+    ]},
+  {"name": "Gambit", "tag": "GMB", "region": "Europa", "vrsRank": 5, "vrsPts": 1786, "color": "#e03131", "maps": {"anubis": 85, "mirage": 84, "ancient": 82, "inferno": 80, "dust2": 78, "nuke": 74, "cache": 72}, "players": [
+      ["Boombl4", "Suporte", true, 77, {"leadership": 87}, "c"],
+      ["zorte", "AWPer", false, 83, {}, "c"],
+      ["d1Ledez", "Rifler", false, 84, {}, "c"],
+      ["Magnojez", "Rifler", false, 83, {}, "c"],
+      ["S1ren", "Entry", false, 83, {}, "c"]
+    ]},
+  {"name": "Falcons", "tag": "FLC", "region": "Europa", "vrsRank": 6, "vrsPts": 1764, "color": "#1fb26b", "maps": {"mirage": 87, "ancient": 86, "inferno": 84, "dust2": 83, "nuke": 80, "anubis": 79, "cache": 74}, "players": [
+      ["karrigan", "Suporte", true, 71, {"leadership": 97, "gamesense": 94, "aim": 62}, "e"],
+      ["m0NESY", "AWPer", false, 88, {"awp": 97, "reflexes": 96}, "e"],
+      ["NiKo", "Rifler", false, 86, {"aim": 96, "hs": 98, "spray": 94}, "e"],
+      ["kyousuke", "Entry", false, 83, {}, "e"],
+      ["TeSeS", "Suporte", false, 79, {}, "e"]
+    ]},
+  {"name": "FUT Esports", "tag": "FUT", "region": "Europa", "vrsRank": 7, "vrsPts": 1721, "color": "#8a5cf6", "maps": {"anubis": 86, "ancient": 84, "mirage": 82, "inferno": 80, "nuke": 78, "dust2": 76, "cache": 76}, "players": [
+      ["Krabeni", "Rifler", true, 79, {}, "c"],
+      ["SunPayus", "AWPer", false, 81, {}, "n"],
+      ["dem0n", "Entry", false, 81, {}, "c"],
+      ["dziugss", "Rifler", false, 80, {}, "c"],
+      ["xfl0ud", "Lurker", false, 81, {}, "c"]
+    ]},
+  {"name": "Nemiga", "tag": "NMG", "region": "Europa", "vrsRank": 8, "vrsPts": 1650, "color": "#2dc653", "maps": {"mirage": 85, "ancient": 82, "cache": 82, "nuke": 85, "anubis": 85, "inferno": 71, "dust2": 76}, "players": [
+      ["khaN", "AWPer", false, 80, {}, "c"],
+      ["robo", "Rifler", false, 82, {}, "c"],
+      ["KaiR0N-", "Suporte", true, 77, {}, "e"],
+      ["syph0", "Entry", false, 79, {}, "c"],
+      ["Xant3r", "Rifler", false, 79, {}, "c"]
+    ]},
+  {"name": "G2 Esports", "tag": "G2", "region": "Europa", "vrsRank": 9, "vrsPts": 1616, "color": "#e4e4e4", "maps": {"mirage": 84, "inferno": 83, "nuke": 82, "ancient": 80, "dust2": 79, "anubis": 76, "cache": 73}, "players": [
+      ["huNter-", "Rifler", true, 83, {"leadership": 83}, "c"],
+      ["r1nkle", "AWPer", false, 79, {}, "c"],
+      ["HeavyGod", "Rifler", false, 84, {}, "c"],
+      ["MATYS", "Lurker", false, 82, {}, "c"],
+      ["NertZ", "Entry", false, 79, {}, "c"]
+    ]},
+  {"name": "Winstrike", "tag": "WIN", "region": "Europa", "vrsRank": 10, "vrsPts": 1598, "color": "#14c9b5", "maps": {"ancient": 83, "mirage": 82, "anubis": 80, "inferno": 78, "dust2": 78, "nuke": 72, "cache": 74}, "players": [
+      ["nafany", "Suporte", true, 74, {"leadership": 85}, "c"],
+      ["ArtFr0st", "AWPer", false, 78, {}, "c"],
+      ["Ax1Le", "Rifler", false, 81, {}, "c"],
+      ["BELCHONOKK", "Entry", false, 79, {}, "c"],
+      ["fame", "Lurker", false, 79, {}, "c"]
+    ]},
+  {"name": "Natus Vincere", "tag": "NAVI", "region": "Europa", "vrsRank": 11, "vrsPts": 1589, "color": "#f4d21f", "maps": {"ancient": 85, "nuke": 84, "mirage": 82, "anubis": 80, "inferno": 79, "dust2": 76, "cache": 72}, "players": [
+      ["Aleksib", "Suporte", true, 74, {"leadership": 91, "utility": 90}, "c"],
+      ["w0nderful", "AWPer", false, 83, {}, "c"],
+      ["makazze", "Rifler", false, 83, {}, "c"],
+      ["iM", "Entry", false, 81, {}, "c"],
+      ["b1t", "Rifler", false, 83, {}, "c"]
+    ]},
+  {"name": "Astralis", "tag": "AST", "region": "Europa", "vrsRank": 12, "vrsPts": 1572, "color": "#e0263a", "maps": {"nuke": 85, "ancient": 83, "inferno": 82, "anubis": 80, "mirage": 78, "dust2": 77, "cache": 74}, "players": [
+      ["siuhy", "Suporte", true, 75, {"leadership": 84}, "c"],
+      ["phzy", "AWPer", false, 80, {}, "c"],
+      ["Staehr", "Entry", false, 80, {}, "c"],
+      ["ryu", "Lurker", false, 78, {}, "c"],
+      ["Anlelele", "Rifler", false, 77, {}, "n"]
+    ]},
+  {"name": "Ninjas in Pyjamas", "tag": "NIP", "region": "Europa", "vrsRank": 13, "vrsPts": 1564, "color": "#d9d9d9", "maps": {"inferno": 82, "ancient": 81, "mirage": 80, "nuke": 78, "anubis": 77, "dust2": 76, "cache": 75}, "players": [
+      ["sjuush", "Suporte", true, 74, {}, "e"],
+      ["xKacpersky", "AWPer", false, 78, {}, "e"],
+      ["stavn", "Rifler", false, 79, {}, "c"],
+      ["adamb", "Entry", false, 77, {}, "c"],
+      ["Krimbo", "Lurker", false, 78, {}, "c"]
+    ]},
+  {"name": "FlipSid3 Tactics", "tag": "F3", "region": "Europa", "vrsRank": 14, "vrsPts": 1560, "color": "#ff7a00", "maps": {"ancient": 84, "dust2": 83, "mirage": 81, "anubis": 80, "inferno": 78, "nuke": 75, "cache": 76}, "players": [
+      ["Jame", "AWPer", true, 76, {"leadership": 89, "clutch": 91, "aggression": 25, "composure": 92}, "c"],
+      ["zweih", "Entry", false, 79, {}, "c"],
+      ["xiELO", "Rifler", false, 78, {}, "c"],
+      ["FL1T", "Rifler", false, 78, {}, "c"],
+      ["HObbit", "Suporte", false, 75, {}, "c"]
+    ]},
+  {"name": "HEROIC", "tag": "HER", "region": "Europa", "vrsRank": 15, "vrsPts": 1548, "color": "#f5a623", "maps": {"nuke": 82, "anubis": 81, "inferno": 80, "mirage": 79, "ancient": 77, "dust2": 76, "cache": 74}, "players": [
+      ["Chr1zN", "Suporte", true, 74, {"leadership": 83}, "c"],
+      ["MartinezSa", "AWPer", false, 78, {}, "c"],
+      ["Brollan", "Rifler", false, 81, {}, "c"],
+      ["nilo", "Lurker", false, 80, {}, "c"],
+      ["susp", "Entry", false, 78, {}, "c"]
+    ]},
+  {"name": "FaZe Clan", "tag": "FaZe", "region": "Europa", "vrsRank": 16, "vrsPts": 1539, "color": "#e41e26", "maps": {"ancient": 82, "inferno": 81, "mirage": 80, "nuke": 79, "dust2": 78, "anubis": 76, "cache": 73}, "players": [
+      ["Twistzz", "Rifler", true, 89, {"leadership": 84}, "c"],
+      ["frozen", "Lurker", false, 88, {}, "c"],
+      ["jcobbb", "Rifler", false, 77, {}, "c"],
+      ["Neityu", "Entry", false, 76, {}, "c"],
+      ["JBOEN", "AWPer", false, 76, {}, "e"]
+    ]},
+  {"name": "Eternal Fire", "tag": "EF", "region": "Europa", "vrsRank": 17, "vrsPts": 1513, "color": "#ff6b35", "maps": {"mirage": 68, "ancient": 81, "cache": 83, "nuke": 71, "anubis": 70, "inferno": 83, "dust2": 75}, "players": [
+      ["MisteM", "Suporte", true, 73, {}, "c"],
+      ["regali", "AWPer", false, 78, {}, "c"],
+      ["jottAAA", "Rifler", false, 78, {}, "c"],
+      ["Kvem", "Entry", false, 77, {}, "c"],
+      ["soulfly", "Rifler", false, 78, {}, "c"]
+    ]},
+  {"name": "100 Thieves", "tag": "100T", "region": "Europa", "vrsRank": 18, "vrsPts": 1511, "color": "#e10600", "maps": {"mirage": 84, "ancient": 69, "cache": 79, "nuke": 73, "anubis": 72, "inferno": 79, "dust2": 70}, "players": [
+      ["rain", "Entry", true, 79, {"leadership": 80}, "c"],
+      ["device", "AWPer", false, 79, {"awp": 92, "clutch": 90}, "c"],
+      ["poiii", "Rifler", false, 77, {}, "c"],
+      ["sirah", "Rifler", false, 77, {}, "c"],
+      ["Gizmy", "Suporte", false, 74, {}, "c"]
+    ]},
+  {"name": "HOTU", "tag": "HOTU", "region": "Europa", "vrsRank": 19, "vrsPts": 1488, "color": "#4361ee", "maps": {"mirage": 82, "ancient": 82, "cache": 83, "nuke": 76, "anubis": 81, "inferno": 76, "dust2": 74}, "players": [
+      ["n0rb3r7", "Rifler", false, 77, {}, "c"],
+      ["mizu", "Rifler", false, 76, {}, "c"],
+      ["kade0", "AWPer", false, 76, {}, "e"],
+      ["frontales", "Suporte", true, 73, {}, "e"],
+      ["dwushka", "Entry", false, 75, {}, "e"]
+    ]},
+  {"name": "fnatic", "tag": "FNC", "region": "Europa", "vrsRank": 20, "vrsPts": 1488, "color": "#ff5900", "maps": {"mirage": 81, "ancient": 75, "cache": 73, "nuke": 72, "anubis": 81, "inferno": 74, "dust2": 67}, "players": [
+      ["fEAR", "Suporte", true, 73, {"leadership": 82}, "c"],
+      ["jambo", "AWPer", false, 78, {}, "c"],
+      ["cairne", "Rifler", false, 77, {}, "c"],
+      ["jackasmo", "Rifler", false, 77, {}, "c"],
+      ["mazay", "Entry", false, 76, {}, "e"]
+    ]},
+  {"name": "B8", "tag": "B8", "region": "Europa", "vrsRank": 21, "vrsPts": 1472, "color": "#ffe000", "maps": {"mirage": 83, "ancient": 67, "cache": 68, "nuke": 80, "anubis": 82, "inferno": 73, "dust2": 77}, "players": [
+      ["alex666", "Suporte", true, 72, {}, "c"],
+      ["npl", "Rifler", false, 76, {}, "c"],
+      ["esenthial", "AWPer", false, 76, {}, "e"],
+      ["kensizor", "Rifler", false, 77, {}, "c"],
+      ["s1zzi", "Entry", false, 75, {}, "e"]
+    ]},
+  {"name": "Inner Circle", "tag": "IC", "region": "Europa", "vrsRank": 22, "vrsPts": 1423, "color": "#3d5a80", "maps": {"mirage": 76, "ancient": 79, "cache": 70, "nuke": 80, "anubis": 83, "inferno": 75, "dust2": 72}, "players": [
+      ["cptkurtka023", "Suporte", true, 72, {}, "e"],
+      ["headtr1ck", "AWPer", false, 76, {}, "e"],
+      ["zeRRoFIX", "Rifler", false, 75, {}, "c"],
+      ["Dawy", "Entry", false, 74, {}, "e"],
+      ["onic", "Rifler", false, 74, {}, "e"]
+    ]},
+  {"name": "Virtus.pro", "tag": "VP", "region": "Europa", "vrsRank": 23, "vrsPts": 1421, "color": "#ff6a00", "maps": {"mirage": 74, "ancient": 81, "cache": 67, "nuke": 76, "anubis": 76, "inferno": 70, "dust2": 72}, "players": [
+      ["mir", "Suporte", true, 71, {}, "c"],
+      ["b1st", "AWPer", false, 75, {}, "c"],
+      ["tO0RO", "Rifler", false, 76, {}, "c"],
+      ["AquaRS", "Rifler", false, 75, {}, "e"],
+      ["Patsi", "Entry", false, 75, {}, "n"]
+    ]},
+  {"name": "BIG", "tag": "BIG", "region": "Europa", "vrsRank": 24, "vrsPts": 1408, "color": "#f2f2f2", "maps": {"mirage": 69, "ancient": 78, "cache": 78, "nuke": 81, "anubis": 71, "inferno": 73, "dust2": 70}, "players": [
+      ["tabseN", "Rifler", true, 73, {}, "e"],
+      ["gr1ks", "AWPer", false, 75, {}, "c"],
+      ["blameF", "Rifler", false, 76, {}, "c"],
+      ["faveN", "Entry", false, 75, {}, "c"],
+      ["JDC", "Rifler", false, 74, {}, "c"]
+    ]},
+  {"name": "SINNERS", "tag": "SIN", "region": "Europa", "vrsRank": 25, "vrsPts": 1408, "color": "#b5179e", "maps": {"mirage": 82, "ancient": 67, "cache": 75, "nuke": 70, "anubis": 75, "inferno": 71, "dust2": 67}, "players": [
+      ["beastik", "Suporte", true, 72, {}, "c"],
+      ["MoDo", "AWPer", false, 75, {}, "c"],
+      ["kisserek", "Rifler", false, 75, {}, "c"],
+      ["SHOCK", "Entry", false, 75, {}, "c"],
+      ["stressarN", "Rifler", false, 74, {}, "c"]
+    ]},
+  {"name": "K27", "tag": "K27", "region": "Europa", "vrsRank": 26, "vrsPts": 1407, "color": "#577590", "maps": {"mirage": 70, "ancient": 82, "cache": 74, "nuke": 76, "anubis": 68, "inferno": 82, "dust2": 71}, "players": [
+      ["X5G7V", "Suporte", true, 72, {}, "c"],
+      ["clax", "Rifler", false, 75, {}, "c"],
+      ["kashl1d", "AWPer", false, 75, {}, "e"],
+      ["qw1nk1", "Entry", false, 75, {}, "e"],
+      ["xeedo", "Rifler", false, 74, {}, "e"]
+    ]},
+  {"name": "JiJieHao", "tag": "JJH", "region": "Europa", "vrsRank": 27, "vrsPts": 1400, "color": "#d00000", "maps": {"mirage": 70, "ancient": 67, "cache": 77, "nuke": 70, "anubis": 66, "inferno": 80, "dust2": 77}, "players": [
+      ["CacaNito", "Rifler", false, 75, {}, "c"],
+      ["0SAMAS", "Rifler", false, 75, {}, "c"],
+      ["Bibu", "Entry", false, 75, {}, "c"],
+      ["m1N1", "AWPer", false, 75, {}, "e"],
+      ["sinnopsyy", "Suporte", true, 72, {}, "e"]
+    ]},
+  {"name": "GamerLegion", "tag": "GL", "region": "Europa", "vrsRank": 28, "vrsPts": 1392, "color": "#7b2cbf", "maps": {"mirage": 76, "ancient": 82, "cache": 82, "nuke": 81, "anubis": 79, "inferno": 70, "dust2": 67}, "players": [
+      ["shalfey", "Suporte", true, 72, {}, "n"],
+      ["hypex", "AWPer", false, 75, {}, "c"],
+      ["REZ", "Rifler", false, 78, {}, "c"],
+      ["Tauson", "Rifler", false, 75, {}, "c"],
+      ["FL4MUS", "Entry", false, 74, {}, "c"]
+    ]},
+  {"name": "Nemesis", "tag": "NMS", "region": "Europa", "vrsRank": 29, "vrsPts": 1371, "color": "#2b2d42", "maps": {"mirage": 73, "ancient": 76, "cache": 81, "nuke": 74, "anubis": 79, "inferno": 73, "dust2": 72}, "players": [
+      ["r3salt", "Suporte", true, 71, {}, "e"],
+      ["mag1k3Y", "AWPer", false, 74, {}, "e"],
+      ["Sdaim", "Rifler", false, 74, {}, "e"],
+      ["SELLTER", "Entry", false, 73, {}, "e"],
+      ["tex1y", "Rifler", false, 74, {}, "e"]
+    ]},
+  {"name": "Luminosity", "tag": "LG", "region": "Europa", "vrsRank": 30, "vrsPts": 1371, "color": "#00a6fb", "maps": {"mirage": 66, "ancient": 73, "cache": 82, "nuke": 72, "anubis": 72, "inferno": 82, "dust2": 67}, "players": [
+      ["lux", "Suporte", true, 71, {}, "c"],
+      ["afro", "AWPer", false, 74, {}, "c"],
+      ["AZUWU", "Rifler", false, 74, {}, "c"],
+      ["Rainwaker", "Rifler", false, 74, {}, "c"],
+      ["yxngstxr", "Entry", false, 73, {}, "c"]
+    ]},
+  {"name": "magic", "tag": "MGC", "region": "Europa", "vrsRank": 31, "vrsPts": 1365, "color": "#c77dff", "maps": {"mirage": 70, "ancient": 77, "cache": 71, "nuke": 77, "anubis": 71, "inferno": 76, "dust2": 67}, "players": [
+      ["AW", "Rifler", false, 74, {}, "c"],
+      ["lattykk", "AWPer", false, 74, {}, "c"],
+      ["MaSvAl", "Suporte", true, 71, {}, "e"],
+      ["sFade8", "Entry", false, 73, {}, "e"],
+      ["tenzy", "Rifler", false, 74, {}, "e"]
+    ]},
+  {"name": "North", "tag": "NORTH", "region": "Europa", "vrsRank": 32, "vrsPts": 1365, "color": "#4fc3f7", "maps": {"mirage": 74, "ancient": 75, "cache": 73, "nuke": 79, "anubis": 76, "inferno": 71, "dust2": 69}, "players": [
+      ["IceBerg", "Suporte", true, 71, {}, "c"],
+      ["salazar", "AWPer", false, 74, {}, "c"],
+      ["leakz", "Rifler", false, 74, {}, "c"],
+      ["MistR", "Entry", false, 73, {}, "n"],
+      ["NickyB", "Rifler", false, 74, {}, "c"]
+    ]},
+  {"name": "Envy", "tag": "NV", "region": "Europa", "vrsRank": 33, "vrsPts": 1359, "color": "#2e1f5e", "maps": {"mirage": 76, "ancient": 81, "cache": 81, "nuke": 79, "anubis": 82, "inferno": 75, "dust2": 75}, "players": [
+      ["Maka", "Suporte", true, 71, {}, "e"],
+      ["misutaaa", "Entry", false, 75, {}, "e"],
+      ["Lucky", "AWPer", false, 76, {}, "e"],
+      ["Kursy", "Rifler", false, 74, {}, "e"],
+      ["Graviti", "Rifler", false, 77, {}, "e"]
+    ]},
+  {"name": "Sangal", "tag": "SGL", "region": "Europa", "vrsRank": 34, "vrsPts": 1359, "color": "#f77f00", "maps": {"mirage": 81, "ancient": 69, "cache": 81, "nuke": 73, "anubis": 82, "inferno": 70, "dust2": 74}, "players": [
+      ["adamS", "Rifler", false, 74, {}, "e"],
+      ["bnox", "Rifler", false, 74, {}, "c"],
+      ["Joey", "AWPer", false, 74, {}, "e"],
+      ["puuha", "Suporte", true, 71, {}, "e"],
+      ["R4DYX", "Entry", false, 73, {}, "e"]
+    ]},
+  {"name": "forZe", "tag": "forZe", "region": "Europa", "vrsRank": 35, "vrsPts": 1335, "color": "#ffa31a", "maps": {"mirage": 76, "ancient": 77, "cache": 76, "nuke": 67, "anubis": 70, "inferno": 74, "dust2": 66}, "players": [
+      ["sowalio", "Rifler", false, 73, {}, "c"],
+      ["1eeR", "Rifler", false, 73, {}, "c"],
+      ["H4SAN4TOR", "AWPer", false, 73, {}, "e"],
+      ["sh1nejezzz", "Entry", false, 72, {}, "e"],
+      ["z1k4", "Suporte", true, 70, {}, "e"]
+    ]},
+  {"name": "Illuminar Gaming", "tag": "ILL", "region": "Europa", "vrsRank": 36, "vrsPts": 1306, "color": "#9b5cff", "maps": {"mirage": 71, "ancient": 74, "cache": 71, "nuke": 80, "anubis": 73, "inferno": 71, "dust2": 77}, "players": [
+      ["Demho", "Rifler", false, 73, {}, "e"],
+      ["ex1st", "AWPer", false, 73, {}, "e"],
+      ["Prism", "Suporte", true, 70, {}, "e"],
+      ["Qlocuu", "Entry", false, 72, {}, "e"],
+      ["ultimate", "Rifler", false, 79, {}, "e"]
+    ]},
+  {"name": "FOKUS", "tag": "FKS", "region": "Europa", "vrsRank": 37, "vrsPts": 1304, "color": "#06aed5", "maps": {"mirage": 71, "ancient": 70, "cache": 72, "nuke": 77, "anubis": 69, "inferno": 72, "dust2": 67}, "players": [
+      ["ztr", "Suporte", true, 70, {"leadership": 82}, "e"],
+      ["podi", "AWPer", false, 73, {}, "e"],
+      ["Banjo", "Rifler", false, 73, {}, "e"],
+      ["jocab", "Entry", false, 72, {}, "e"],
+      ["Matheos", "Rifler", false, 73, {}, "e"]
+    ]},
+  {"name": "Alliance", "tag": "ALL", "region": "Europa", "vrsRank": 38, "vrsPts": 1300, "color": "#4a4e69", "maps": {"mirage": 77, "ancient": 82, "cache": 66, "nuke": 79, "anubis": 72, "inferno": 70, "dust2": 70}, "players": [
+      ["twist", "Suporte", true, 69, {}, "c"],
+      ["eraa", "AWPer", false, 73, {}, "c"],
+      ["avid", "Rifler", false, 73, {}, "c"],
+      ["bobeksde", "Entry", false, 73, {}, "c"],
+      ["upE", "Rifler", false, 72, {}, "c"]
+    ]},
+  {"name": "Team Heretics", "tag": "TH", "region": "Europa", "vrsRank": 39, "vrsPts": 1290, "color": "#e0b84a", "maps": {"mirage": 79, "ancient": 80, "cache": 77, "nuke": 74, "anubis": 67, "inferno": 81, "dust2": 80}, "players": [
+      ["alex", "Suporte", true, 69, {}, "e"],
+      ["sausol", "Rifler", false, 72, {}, "c"],
+      ["dav1g", "Rifler", false, 72, {}, "c"],
+      ["mopoz", "AWPer", false, 72, {}, "e"],
+      ["Ag1l", "Entry", false, 71, {}, "c"]
+    ]},
+  {"name": "Metizport", "tag": "MTZ", "region": "Europa", "vrsRank": 40, "vrsPts": 1266, "color": "#3f37c9", "maps": {"mirage": 68, "ancient": 77, "cache": 80, "nuke": 71, "anubis": 71, "inferno": 77, "dust2": 65}, "players": [
+      ["stanislaw", "Suporte", true, 69, {}, "c"],
+      ["forsyy", "AWPer", false, 72, {}, "c"],
+      ["F1KU", "Rifler", false, 72, {}, "c"],
+      ["MaiL09", "Rifler", false, 72, {}, "c"],
+      ["Plopski", "Entry", false, 71, {}, "c"]
+    ]},
+  {"name": "Nuclear TigeRES", "tag": "NT", "region": "Europa", "vrsRank": 41, "vrsPts": 1266, "color": "#ff8800", "maps": {"mirage": 75, "ancient": 67, "cache": 70, "nuke": 81, "anubis": 67, "inferno": 81, "dust2": 67}, "players": [
+      ["senka", "Rifler", false, 72, {}, "e"],
+      ["ayuki", "Suporte", true, 69, {}, "e"],
+      ["flouzer", "AWPer", false, 72, {}, "e"],
+      ["Djon8", "Entry", false, 71, {}, "e"],
+      ["tronic", "Rifler", false, 72, {}, "e"]
+    ]},
+  {"name": "Phantom", "tag": "PHN", "region": "Europa", "vrsRank": 42, "vrsPts": 1224, "color": "#5e548e", "maps": {"mirage": 66, "ancient": 73, "cache": 81, "nuke": 65, "anubis": 78, "inferno": 79, "dust2": 67}, "players": [
+      ["KEi", "Rifler", false, 71, {}, "e"],
+      ["Kunai", "AWPer", false, 71, {}, "e"],
+      ["Kylar", "Suporte", true, 68, {}, "e"],
+      ["nicoodoz", "Entry", false, 70, {}, "e"],
+      ["TMB", "Rifler", false, 71, {}, "e"]
+    ]},
+  {"name": "SAW", "tag": "SAW", "region": "Europa", "vrsRank": 43, "vrsPts": 1223, "color": "#e9c46a", "maps": {"mirage": 67, "ancient": 74, "cache": 77, "nuke": 73, "anubis": 81, "inferno": 78, "dust2": 67}, "players": [
+      ["MUTiRiS", "Suporte", true, 68, {"leadership": 82}, "e"],
+      ["krazy", "AWPer", false, 71, {}, "e"],
+      ["story", "Rifler", false, 71, {}, "e"],
+      ["ewjerkz", "Entry", false, 70, {}, "e"],
+      ["NOPEEj", "Rifler", false, 71, {}, "e"]
+    ]},
+  {"name": "EYEBALLERS", "tag": "EYE", "region": "Europa", "vrsRank": 44, "vrsPts": 1221, "color": "#ffc6ff", "maps": {"mirage": 73, "ancient": 65, "cache": 71, "nuke": 76, "anubis": 79, "inferno": 77, "dust2": 71}, "players": [
+      ["dex", "Suporte", true, 68, {}, "e"],
+      ["JW", "AWPer", false, 70, {}, "c"],
+      ["KRIMZ", "Rifler", false, 70, {}, "c"],
+      ["maxster", "Entry", false, 71, {}, "c"],
+      ["Ro1f", "Rifler", false, 71, {}, "c"]
+    ]},
+  {"name": "UNiTY", "tag": "UNT", "region": "Europa", "vrsRank": 45, "vrsPts": 1220, "color": "#80ffdb", "maps": {"mirage": 78, "ancient": 78, "cache": 78, "nuke": 69, "anubis": 68, "inferno": 65, "dust2": 73}, "players": [
+      ["M1key", "Suporte", true, 68, {}, "e"],
+      ["Sn0w", "AWPer", false, 71, {}, "e"],
+      ["2high", "Rifler", false, 71, {}, "e"],
+      ["KWERTZZ", "Entry", false, 70, {}, "e"],
+      ["Dytor", "Rifler", false, 70, {}, "e"]
+    ]}
+]
