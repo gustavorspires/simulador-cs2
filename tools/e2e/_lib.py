@@ -35,3 +35,6 @@ def run(main):
             try: await main(p, base); print("PASS"); return 0
             except Fail as e: print("FAIL:", e); return 1
     sys.exit(asyncio.run(wrap()))
+# Mede quanto uma rota leva para desenhar (route() é síncrono; replaceState não dispara hashchange).
+async def timed(pg, path):
+    return await pg.evaluate("p=>{history.replaceState(null,'','#'+p); const t=performance.now(); route(); return performance.now()-t}", path)

@@ -1,5 +1,5 @@
 # Início: boas-vindas sem temporada; jogos da semana por torneio com fase e ELO; ranking de 20 e até 3 matérias; coluna lateral embaixo a 400 px.
-from _lib import run, page, fresh, check
+from _lib import run, page, fresh, check, timed
 async def main(p, base):
     pg = await page(p)
     await fresh(pg, base, "#/inicio")
@@ -8,7 +8,7 @@ async def main(p, base):
     await pg.evaluate("()=>{document.querySelector('#t-seed').value='4242';document.querySelector('#t-start').click()}"); await pg.wait_for_timeout(300)
     for i in range(4):
         await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
-    ms = await pg.evaluate("()=>{const t=performance.now(); navigate('/inicio'); return performance.now()-t}")
+    ms = await timed(pg, '/inicio')
     check(ms < 100, f"Início abre em menos de 100 ms ({ms:.0f} ms)")
     g = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .wk-ev')].map(x=>[x.querySelector('.wk-h').innerText, x.querySelectorAll('.wk-ph').length, x.querySelectorAll('.g').length])")
     check(len(g) > 0 and all(x[0].strip() for x in g) and any(x[2] > 0 for x in g), f"semana 5: jogos agrupados por torneio, com cabeçalho e fase ({len(g)} torneios)")
