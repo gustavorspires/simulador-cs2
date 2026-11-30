@@ -13,22 +13,12 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/shell.css">
 </head>
 <body>
-<header class="top"><div class="topin">
-  <div class="brand"><i></i>Simulador CS2</div>
-  <nav id="nav">
-    <a href="#partida" data-v="partida">Partida</a>
-    <a href="#temporada" data-v="temporada">Temporada</a>
-    <a href="#equipes" data-v="equipes">Equipes</a>
-    <a href="#jogadores" data-v="jogadores">Jogadores</a>
-    <a href="#criar" data-v="criar">Criar e editar</a>
-    <a href="#historico" data-v="historico">Histórico</a>
-    <a href="#previsao" data-v="previsao">Previsão</a>
-    <a href="#dados" data-v="dados">Dados</a>
-  </nav>
-</div></header>
-<main>
+<header id="app-bar"></header>
+<main id="view">
+  <section class="view" id="v-page"></section>
   <section class="view" id="v-partida"></section>
   <section class="view" id="v-temporada"></section>
   <section class="view" id="v-equipes"></section>

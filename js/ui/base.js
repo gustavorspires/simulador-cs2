@@ -204,16 +204,6 @@ function mapArt(m) {
   return `<svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g${m.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${m.color}"/><stop offset="1" stop-color="#15171c"/></linearGradient></defs><rect width="160" height="120" fill="url(#g${m.id})"/>${blocks}<path d="M0 92 L160 70 L160 120 L0 120Z" fill="#000" opacity=".25"/></svg>`;
 }
 
-// ---------- Roteamento ----------
-const VIEWS = ["partida", "temporada", "equipes", "jogadores", "criar", "historico", "previsao", "dados"];
-function route() {
-  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "partida";
-  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
-  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === v));
-  ({ partida: renderPartida, temporada: renderTemporada, equipes: renderEquipes, jogadores: renderJogadores, criar: renderCriar, historico: renderHistorico, previsao: renderPrevisao, dados: renderDados })[v]();
-}
-window.addEventListener("hashchange", route);
-const go = v => { if (location.hash === "#" + v) route(); else location.hash = v; };
 
 // ================= PARTIDA =================
 const firstTwo = teamsSorted().filter(playable);

@@ -207,17 +207,17 @@ function renderTemporada() {
   }
 }
 function runWeeks(mode) {
-  const st = SS.st; SS.hold = null; SS.busy = true; renderTemporada();
+  const st = SS.st; SS.hold = null; SS.busy = true; rerender();
   const doneIds = new Set(st.events.filter(e => e.status === "done").map(e => e.id));
   const semBefore = st.sem, yearBefore = st.year;
   const m = mode === 1 ? "week" : mode === "event" ? "event" : "semester";
-  simulate(m, w => { const prog = $("#t-prog"); if (prog) prog.textContent = `Simulando semana ${w}…`; }).then(() => {
+  simulate(m, w => { for (const id of ["#t-prog", "#sb-prog"]) { const prog = $(id); if (prog) prog.textContent = `Simulando semana ${w}…`; } }).then(() => {
     SS.busy = false;
     const semChanged = SS.st.sem !== semBefore || SS.st.year !== yearBefore;
     const fresh = SS.st.events.filter(e => e.status === "done" && e.tier !== "qual" && !doneIds.has(e.id));
     if (mode === "event" && fresh.length && !semChanged) { const f = fresh.sort((a, b) => b.prize - a.prize)[0]; SS.rEv = f.id; delete SS.rIdx[f.id]; SS.tab = "rodada"; }
-    scheduleSave(); renderTemporada();
-  }, e => { SS.busy = false; console.error(e); toast("A simulação falhou: " + e.message); renderTemporada(); });
+    scheduleSave(); rerender();
+  }, e => { SS.busy = false; if (e && e.stopped) toast("Simulação parada."); else { console.error(e); toast("A simulação falhou: " + e.message); } rerender(); });
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-wmore]"); if (!b) return;

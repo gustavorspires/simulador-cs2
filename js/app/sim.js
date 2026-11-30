@@ -2,6 +2,13 @@
 // Sem worker (arquivo único aberto do disco, navegador sem suporte ou window.__noWorker), roda na thread da tela como antes.
 const SIM = { worker: null, broken: false, busy: false, job: null };
 function isSimBusy() { return SIM.busy; }
+// Para a simulação em andamento. No worker, descarta tudo (o estado fica como antes); sem worker, para ao fim da semana atual.
+function stopSim() {
+  if (!SIM.busy) return;
+  const j = SIM.job;
+  if (j && SIM.worker) { SIM.worker.terminate(); SIM.worker = null; SIM.job = null; SIM.busy = false; j.reject(Object.assign(new Error("Simulação parada."), { stopped: true })); }
+  else SIM.stop = true;
+}
 function simWorker() {
   if (window.__noWorker || SIM.broken || typeof Worker === "undefined" || location.protocol === "file:") return null;
   if (SIM.worker) return SIM.worker;
@@ -27,6 +34,7 @@ function simulateSync(mode, onProgress) {
       onProgress && onProgress(Math.min(SS.st.week, 26));
       const doneNow = SS.st.events.filter(e => e.status === "done" && e.tier !== "qual").length;
       const semChanged = SS.st.sem !== semBefore || SS.st.year !== yearBefore;
+      if (SIM.stop) { SIM.stop = false; return resolve(); }
       if (mode === "week" || semChanged || SS.st.week > 26 || (mode === "event" && doneNow > doneBefore)) resolve(); else setTimeout(step, 0);
     };
     setTimeout(step, 30);
@@ -48,5 +56,5 @@ function simulate(mode, onProgress) {
       SS.hold = m.ended ? null : SS.st.week - 1;
       if (m.ended) { SS.tab = "hist"; const mj = m.ended.major; toast(`Semestre encerrado. Campeão do Major: ${mj && ST(mj) ? ST(mj).name : "—"}.`); }
       return finish();
-    }, e => { SIM.busy = false; console.error(e); SIM.broken = true; return simulate(mode, onProgress); });
+    }, e => { SIM.busy = false; if (e && e.stopped) throw e; console.error(e); SIM.broken = true; return simulate(mode, onProgress); });
 }
