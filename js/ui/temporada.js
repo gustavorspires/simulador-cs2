@@ -153,11 +153,13 @@ function renderTemporada() {
   navigate("/inicio");
 }
 function runWeeks(mode) {
+  if (SS.busy || isSimBusy() || !SS.st) return;   // uma simulação por vez
   const st = SS.st; SS.hold = null; SS.busy = true; rerender();
   const doneIds = new Set(st.events.filter(e => e.status === "done").map(e => e.id));
   const semBefore = st.sem, yearBefore = st.year;
   const m = mode === 1 ? "week" : mode === "event" ? "event" : "semester";
-  simulate(m, w => { for (const id of ["#t-prog", "#sb-prog"]) { const prog = $(id); if (prog) prog.textContent = `Simulando semana ${w}…`; } }).then(() => {
+  simulate(m, w => { for (const id of ["#t-prog", "#sb-prog"]) { const prog = $(id); if (prog) prog.textContent = `Simulando semana ${w}…`; } }).then(ran => {
+    if (ran === false) return;   // outra simulação já estava rodando
     SS.busy = false;
     const semChanged = SS.st.sem !== semBefore || SS.st.year !== yearBefore;
     const fresh = SS.st.events.filter(e => e.status === "done" && e.tier !== "qual" && !doneIds.has(e.id));

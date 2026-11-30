@@ -37,7 +37,7 @@ function weekGames(st, w) {
   return out.sort((a, b) => (rank[a.e.tier] ?? 6) - (rank[b.e.tier] ?? 6));
 }
 function gameRow(e, { slot, c }) {
-  const st = SS.st, pk = LIVE.peek, next = !c && pk && pk.ev === e.id && pk.a === slot.a && pk.b === slot.b;
+  const st = SS.st, pk = LIVE.peek, busy = SS.busy || isSimBusy(), next = !busy && !c && pk && pk.ev === e.id && pk.a === slot.a && pk.b === slot.b;
   const w = c && c.w[0] !== c.w[1] ? (c.w[0] > c.w[1] ? 0 : 1) : -1;
   let elo = "";
   if (c && c.ed) elo = `${K.elo(c.ed[0])} <span class="mute">ELO</span> ${K.elo(c.ed[1])}`;
@@ -85,7 +85,7 @@ function renderInicio(el) {
 document.addEventListener("click", ev => {
   const t = ev.target; if (!t.closest || !t.closest("#v-page")) return;
   if (t.closest("#t-start")) return startSeason();
-  if (t.closest("[data-watch]")) { stepGame(); scheduleSave(); if (LIVE.last) openSeries(LIVE.last.ev, LIVE.last.idx, true); return; }
+  if (t.closest("[data-watch]")) { if (SS.busy || isSimBusy()) return; stepGame(); scheduleSave(); if (LIVE.last) openSeries(LIVE.last.ev, LIVE.last.idx, true); return; }
   if (t.closest("#t-save")) return exportSave().catch(e => toast("Não foi possível exportar: " + e.message));
   const rs = t.closest("#t-reset");
   if (rs) { if (!rs.dataset.sure) { rs.dataset.sure = 1; rs.textContent = "Clique de novo para apagar a temporada"; return; } SS.st = null; cancelSaves(); PERSIST.off = false; try { localStorage.removeItem(SKEY); } catch (e) { } LIVE.gen = null; LIVE.snap = null; LIVE.peek = null; rerender(); return; }

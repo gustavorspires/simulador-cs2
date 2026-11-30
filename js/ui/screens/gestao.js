@@ -112,7 +112,7 @@ function renderGestao(el, q) {
   el.innerHTML = `<div class="page-h"><h1>Gestão</h1></div>${gmChips(st, id, aba)}
     <div class="gm-head"><div class="gm-title">${K.team(id, { link: true })}<span class="mute">gestor: ${esc(g.who || "—")}</span><span class="chip${win ? " major" : ""}">${win ? "Janela aberta" : "Janela fechada: só livres e banco"}</span><button type="button" class="btn sm ghost" data-gm-del="${esc(id)}" ${idle ? "" : "disabled"}>Devolver para a IA</button></div>
       <div class="kpis">${kpis.map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("")}</div></div>
-    ${idle ? "" : `<div class="gm-busy"><p>Há uma semana em andamento. As ações da gestão valem entre semanas.</p><button type="button" class="btn primary" data-gm-finish>Terminar a semana</button></div>`}
+    ${idle ? "" : isSimBusy() || SS.busy ? `<div class="gm-busy"><p>Simulando… As ações da gestão voltam quando a simulação terminar.</p></div>` : `<div class="gm-busy"><p>Há uma semana em andamento. As ações da gestão valem entre semanas.</p><button type="button" class="btn primary" data-gm-finish>Terminar a semana</button></div>`}
     ${GMV.msg ? `<p class="gm-msg">${esc(GMV.msg)}</p>` : ""}
     ${K.tabs(tabs, aba, "data-gm-tab")}<div class="gm-body">${body}</div>${gmDrawer(st, W, id)}`;
 }
