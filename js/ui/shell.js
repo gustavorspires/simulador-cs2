@@ -1,7 +1,7 @@
 // Barra superior (navegação, tema, simular) e telas antigas registradas no roteador até serem refeitas.
 const NAV = [["inicio", "Início", "/inicio"], ["torneios", "Torneios", "/torneios"], ["calendario", "Calendário", "/calendario"], ["gestao", "Gestão", "/gestao"], ["mercado", "Mercado", "/mercado"]];
 const MENUS = [
-  ["mundo", "Mundo", [["Equipes", "/equipes"], ["Jogadores", "/jogadores"], ["Ranking", "/ranking"], ["Estatísticas", "/estatisticas"], ["Prêmios", "/premios"], ["Histórico", "/historico"]]],
+  ["mundo", "Mundo", [["Equipes", "/equipes"], ["Jogadores", "/jogadores"], ["Ranking", "/ranking"], ["Estatísticas", "/estatisticas"], ["Prêmios", "/premios"], ["Histórico", "/historico"], ["Notícias", "/noticias"]]],
   ["ferramentas", "Ferramentas", [["Partida avulsa", "/partida"], ["Histórico de partidas", "/partidas"], ["Previsão", "/previsao"], ["Criar e editar", "/criar"], ["Dados e save", "/dados"]]]
 ];
 const SHELL = { menuOpen: false };
@@ -44,7 +44,6 @@ function legacy(id, render) { return () => { showSection(id); render(); }; }
 function seasonView(opts) { return params => { showSection("v-temporada"); Object.assign(SS, { event: null, team: null, player: null }, typeof opts === "function" ? opts(params) : opts); renderTemporada(); }; }
 const _renderTemporada = renderTemporada;
 renderTemporada = function () { _renderTemporada(); renderShell(); };
-defineView("/inicio", seasonView({ tab: "rodada" }), { title: "Início", section: "inicio" });
 defineView("/torneios", seasonView({ tab: "calendario" }), { title: "Torneios", section: "torneios" });
 defineView("/torneios/:id", seasonView(p => ({ event: p.id })), { title: "Torneio", section: "torneios" });
 defineView("/calendario", seasonView({ tab: "calendario" }), { title: "Calendário", section: "calendario" });
@@ -55,6 +54,7 @@ defineView("/ranking", seasonView({ tab: "ranking" }), { title: "Ranking", secti
 defineView("/estatisticas", seasonView({ tab: "stats" }), { title: "Estatísticas", section: "mundo" });
 defineView("/premios", seasonView({ tab: "premios" }), { title: "Prêmios", section: "mundo" });
 defineView("/historico", seasonView({ tab: "hist" }), { title: "Histórico", section: "mundo" });
+defineView("/noticias", seasonView({ tab: "news" }), { title: "Notícias", section: "mundo" });
 defineView("/equipes", legacy("v-equipes", renderEquipes), { title: "Equipes", section: "mundo" });
 defineView("/equipe/:id", p => { if (SS.st) seasonView({ team: p.id })(p); else { showSection("v-equipes"); renderEquipes(); } }, { title: "Equipe", section: "mundo" });
 defineView("/jogadores", legacy("v-jogadores", renderJogadores), { title: "Jogadores", section: "mundo" });

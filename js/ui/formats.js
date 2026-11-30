@@ -89,6 +89,14 @@ const CSFormats = (() => {
     if (rest.length) sections.push({ title: sections.length ? "Outros jogos" : "Jogos", kind: "list", list: rest.map(i => mk(e, e.series[i].a, e.series[i].b, i, i)) });
     return { sections };
   }
-  return { layoutEvent, winnerOf };
+  // Nome da fase de um jogo, para cabeçalhos: "Grupo A · Superior · rodada 1", "Suíço · rodada 3", "Playoffs · Final".
+  function phaseLabel(e, slot, roundLabel) {
+    if (slot.g != null && e.groups && e.groups[slot.g]) {
+      const spec = e.groups.some(g => g.de) ? DE_COLS : GSL_COLS, sp = spec.find(x => x[0] === (slot.t || ""));
+      return `Grupo ${e.groups[slot.g].name}${sp ? " · " + sp[3] : ""}`;
+    }
+    return String(roundLabel || "").replace(/^Swiss · /, "Suíço · ").replace(/^Chave · /, "");
+  }
+  return { layoutEvent, winnerOf, phaseLabel };
 })();
 if (typeof module !== "undefined") module.exports = CSFormats;

@@ -28,6 +28,9 @@ for (const e of st.events) {
   }
 }
 ok(kinds.de16 && kinds.swiss16 && kinds.gsl8 && kinds.major && kinds.qual, "semestre cobre de16, swiss16, gsl8, major e qual");
+const de = st.events.find(e => e.kind === "de16"), r0 = de.rounds[0];
+ok(F.phaseLabel(de, r0.list[0], r0.label) === "Grupo A · Superior · rodada 1", "phaseLabel de grupo: " + F.phaseLabel(de, r0.list[0], r0.label));
+const sw = st.events.find(e => e.kind === "swiss16"); ok(F.phaseLabel(sw, sw.rounds[2].list[0], sw.rounds[2].label) === "Suíço · rodada 3", "phaseLabel do suíço");
 // liga antiga e formato desconhecido
 const league = { id: "old-league", tier: "league", kind: "league", name: "Liga", status: "live", teams: ["a", "b"], series: [{ a: "a", b: "b", w: [2, 0], stage: "Rodada 1" }], table: { a: { w: 1, l: 0, pts: 3 }, b: { w: 0, l: 1, pts: 0 } } };
 const Ll = F.layoutEvent(league, st); ok(Ll.sections[0].kind === "table" && Ll.sections[0].table.rows.length === 2, "liga do calendário antigo vira tabela");

@@ -1,0 +1,28 @@
+/* Início */
+.welcome{max-width:680px;padding-top:24px}.welcome h1{margin-bottom:14px}.welcome p{font-size:16px;max-width:64ch}
+.welcome-acts{margin:18px 0 12px}.welcome-opts summary{cursor:pointer;color:var(--mute)}
+.home-head{margin-bottom:18px}.home-head p{margin-top:6px}
+.home{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;align-items:start}
+.wk-ev{margin-bottom:22px}
+.wk-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:750;font-stretch:88%;font-size:19px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.wk-h a{color:var(--ink);text-decoration:none}.wk-h a:hover{text-decoration:underline}
+.wk-ph{font-size:13px;color:var(--mute);margin:12px 0 6px}
+.wk-gs{display:grid;gap:0}
+.g{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px 12px;padding:9px 8px;border-bottom:1px solid var(--sep)}
+.g.done{cursor:pointer}.g.done:hover{background:var(--raise)}
+.g.next{background:var(--accent-soft);border-radius:6px}
+.g .ga{display:flex;justify-content:flex-end;min-width:0}.g .ga .team{flex-direction:row-reverse}
+.g .gb{min-width:0}
+.g .l .nm{color:var(--low)}.g .w .nm{font-weight:650}
+.g .sc{font-weight:800;font-variant-numeric:tabular-nums;font-size:16px;min-width:48px;text-align:center}
+.g .sc.pend{font-weight:600;font-size:13px;color:var(--mute)}
+.g .gx{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:13px;color:var(--mute)}
+.g .elo{white-space:nowrap}.g .maps{white-space:normal;text-align:center}
+.g .nextg{color:var(--accent);font-weight:650}
+.wk-quals{margin-top:8px}.wk-quals>summary{cursor:pointer;font-weight:700;font-stretch:88%;font-size:17px;padding:10px 0}
+.home-side{display:grid;gap:28px;position:sticky;top:72px}
+.home-side h2{font-size:19px}
+.table.compact td,.table.compact th{padding:6px 6px}
+.news-side .article{padding:12px 0}.news-side .article h3{font-size:17px}
+.home-foot{margin-top:32px}
+@media(max-width:980px){.home{grid-template-columns:minmax(0,1fr)}.home-side{position:static}}

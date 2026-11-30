@@ -1,0 +1,99 @@
+// Início: jogos da semana agrupados por torneio e fase, ranking e últimas matérias. Sem temporada: boas-vindas.
+function welcome(el) {
+  el.innerHTML = `<div class="welcome"><h1>Comece uma temporada</h1>
+    <p>Você acompanha um circuito de 88 equipes por semestres de 26 semanas, com torneios de três tiers, RMRs e um Major no fim.</p>
+    <p>Simule jogo a jogo ou semanas inteiras, veja as chaves de cada torneio e, se quiser, gerencie equipes no mercado.</p>
+    <p>Tudo fica salvo neste navegador, e você leva o save para outro lugar com um arquivo.</p>
+    <div class="row welcome-acts"><button type="button" class="btn primary" id="t-start">Começar temporada</button>
+      <label class="btn" style="cursor:pointer">Carregar save<input type="file" id="home-load" accept=".cssim,.json" hidden></label></div>
+    <details class="welcome-opts"><summary>Opções</summary><div class="row" style="align-items:flex-end;margin-top:10px">
+      <label>Ano inicial<input type="number" id="t-year" value="2027" min="2000" max="2100" style="width:110px"></label>
+      <label>Semente (opcional)<input type="text" id="t-seed" inputmode="numeric" placeholder="aleatória" style="width:150px"></label></div></details>
+    <p class="mute small" id="home-msg"></p></div>`;
+}
+function startSeason() {
+  const y = +$("#t-year").value || 2027, sd = $("#t-seed").value.replace(/\D/g, "");
+  SS.st = S.newSeason(db, y, sd ? +sd : undefined);
+  // A base já vem com as correções de OVR: a temporada nova nasce marcada para não receber o ajuste de novo.
+  SS.st.ovrFix1 = true; SS.st.ovrFixB = Math.max(1, ...Object.values(CS_DATA.ovrFix || {}).map(f => f[2] || 1)); SS.st.ovrRepair1 = true;
+  scheduleSave(); rerender();
+}
+// Jogos de uma semana: [{ e, phases: [{ label, games: [{ slot, c }] }] }], na ordem dos torneios.
+function weekGames(st, w) {
+  const out = [];
+  for (const e of st.events) {
+    const phases = [];
+    for (const r of e.rounds || []) {
+      if (r.wk !== w) continue;
+      for (const slot of r.list) {
+        const label = CSFormats.phaseLabel(e, slot, r.label);
+        let ph = phases.find(p => p.label === label); if (!ph) phases.push(ph = { label, games: [] });
+        ph.games.push({ slot, c: slot.idx != null ? e.series[slot.idx] : null });
+      }
+    }
+    if (phases.length || (e.phases || []).some(p => p.week === w)) out.push({ e, phases });
+  }
+  const rank = { major: 0, rmr: 1, t1: 2, t2: 3, t3: 4, league: 5, qual: 9 };
+  return out.sort((a, b) => (rank[a.e.tier] ?? 6) - (rank[b.e.tier] ?? 6));
+}
+function gameRow(e, { slot, c }) {
+  const st = SS.st, pk = LIVE.peek, next = !c && pk && pk.ev === e.id && pk.a === slot.a && pk.b === slot.b;
+  const w = c && c.w[0] !== c.w[1] ? (c.w[0] > c.w[1] ? 0 : 1) : -1;
+  let elo = "";
+  if (c && c.ed) elo = `${K.elo(c.ed[0])} <span class="mute">ELO</span> ${K.elo(c.ed[1])}`;
+  else if (!c && st.elo[slot.a] != null && st.elo[slot.b] != null) { const k = S.stakes(st, e, slot.a, slot.b, slot.bo); elo = `${st.elo[slot.a]} ${K.elo(k[0][0])}/${K.elo(k[0][1])} <span class="mute">ELO</span> ${st.elo[slot.b]} ${K.elo(k[1][0])}/${K.elo(k[1][1])}`; }
+  const sc = c ? `<span class="sc">${c.w[0]}<span class="mute">–</span>${c.w[1]}</span>` : `<span class="sc pend">MD${slot.bo}</span>`;
+  const maps = c ? `<span class="maps">${c.maps.map(m => `${esc(mapById(m.m).name)} ${m.s[0]}–${m.s[1]}`).join(" · ")}</span>` : next ? `<span class="nextg">Próximo jogo</span><button type="button" class="btn sm primary" data-watch>Assistir ao vivo</button>` : "";
+  return `<div class="g ${c ? "done" : "pend"}${next ? " next" : ""}"${c ? ` data-ser="${slot.idx}" data-ev="${esc(e.id)}" role="button" tabindex="0"` : ""}>
+    <span class="ga ${w === 0 ? "w" : w === 1 ? "l" : ""}">${K.team(slot.a, { link: false })}</span>${sc}<span class="gb ${w === 1 ? "w" : w === 0 ? "l" : ""}">${K.team(slot.b, { link: false })}</span>
+    <span class="gx"><span class="elo">${elo}</span>${maps}</span></div>`;
+}
+function eventBlock({ e, phases }) {
+  return `<div class="wk-ev"><div class="wk-h"><a href="#/torneios/${esc(e.id)}">${esc(e.name)}</a> ${K.tier(e.tier)}</div>
+    ${phases.length ? phases.map(p => `<div class="wk-ph">${esc(p.label)}</div><div class="wk-gs">${p.games.map(g => gameRow(e, g)).join("")}</div>`).join("") : `<p class="mute small wk-wait">Os confrontos aparecem quando a rodada deste torneio começar.</p>`}</div>`;
+}
+function rankSide(st) {
+  const ids = S.rankList(st, SD()).slice(0, 20);
+  return `<div class="rank-side"><div class="row sp"><h2>Ranking</h2><a href="#/ranking">Ranking completo</a></div>
+    <table class="table compact"><thead><tr><th class="n">#</th><th>Equipe</th><th class="n">ELO</th><th class="n">Semana</th></tr></thead><tbody>${ids.map((id, i) => {
+      const h = st.eloHist[id] || [], d = h.length >= 2 ? h[h.length - 1] - h[h.length - 2] : 0;
+      return `<tr><td class="n">${i + 1}</td><td>${K.team(id)}</td><td class="n">${st.elo[id]}</td><td class="n">${K.elo(d)}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+function newsSide(st) {
+  const l = [...(st.press || [])].reverse().slice(0, 3);
+  return `<div class="news-side"><div class="row sp"><h2>Notícias</h2><a href="#/noticias">Todas as notícias</a></div>${l.length ? l.map(a => pressCard(a, false)).join("") : K.empty("As matérias saem ao fim de cada bloco de torneios.")}</div>`;
+}
+function renderInicio(el) {
+  showSection("v-page");
+  const st = SS.st; if (!st) return welcome(el);
+  if (!SS.busy && !isSimBusy()) autoStartWeek(st);   // abre a semana para mostrar os jogos a jogar
+  const held = SS.hold != null && !LIVE.gen, w = held ? SS.hold : Math.min(st.week, 26), ended = st.week > 26 && !LIVE.gen;
+  const [d0, d1] = S.weekDates(st.year, st.sem, w);
+  const groups = weekGames(st, w), main = groups.filter(x => x.e.tier !== "qual"), quals = groups.filter(x => x.e.tier === "qual");
+  const nq = quals.reduce((a, x) => a + x.phases.reduce((b, p) => b + p.games.length, 0), 0);
+  const pend = st.gm && st.gm.inbox ? st.gm.inbox.filter(o => o.status === "pendente").length : 0;
+  el.innerHTML = `<div class="home-head"><h1>Temporada ${st.year} · ${st.sem}º semestre</h1>
+      <p class="mute">${ended ? `Semestre encerrado. A janela de transferências está aberta: faça as mudanças na Gestão e use "Encerrar semestre" para ver o resumo e abrir o próximo.${pend ? ` ${pend} proposta${pend > 1 ? "s" : ""} em aberto.` : ""}` : `Semana ${w} de 26 · ${fmtDay(d0)} a ${fmtDay(d1)}${held ? " · encerrada" : ""}`}</p></div>
+    <div class="home">
+      <div class="home-main">${main.length ? main.map(eventBlock).join("") : K.empty(ended ? "Nenhum jogo: o semestre acabou." : "Nenhum torneio principal nesta semana.")}
+        ${quals.length ? `<details class="wk-quals"${main.length ? "" : " open"}><summary>Classificatórios desta semana <span class="mute">${quals.length} chaves · ${nq} jogos</span></summary>${quals.map(eventBlock).join("")}</details>` : ""}
+      </div>
+      <aside class="home-side">${rankSide(st)}${newsSide(st)}</aside>
+    </div>
+    <div class="row home-foot"><button type="button" class="btn sm" id="t-save">Baixar save</button><button type="button" class="btn sm" id="t-reset">Apagar temporada e começar outra</button></div>`;
+}
+document.addEventListener("click", ev => {
+  const t = ev.target; if (!t.closest || !t.closest("#v-page")) return;
+  if (t.closest("#t-start")) return startSeason();
+  if (t.closest("[data-watch]")) { stepGame(); scheduleSave(); if (LIVE.last) openSeries(LIVE.last.ev, LIVE.last.idx, true); return; }
+  if (t.closest("#t-save")) return exportSave().catch(e => toast("Não foi possível exportar: " + e.message));
+  const rs = t.closest("#t-reset");
+  if (rs) { if (!rs.dataset.sure) { rs.dataset.sure = 1; rs.textContent = "Clique de novo para apagar a temporada"; return; } SS.st = null; cancelSaves(); PERSIST.off = false; try { localStorage.removeItem(SKEY); } catch (e) { } LIVE.gen = null; LIVE.snap = null; LIVE.peek = null; rerender(); return; }
+  const g = t.closest("[data-ser]"); if (g && !t.closest("a")) openSeries(g.dataset.ev, +g.dataset.ser);
+});
+document.addEventListener("keydown", ev => { if (ev.key !== "Enter" || !ev.target.matches || !ev.target.matches("#v-page [data-ser]")) return; openSeries(ev.target.dataset.ev, +ev.target.dataset.ser); });
+document.addEventListener("change", async ev => {
+  if (ev.target.id !== "home-load") return; const f = ev.target.files && ev.target.files[0]; if (!f) return;
+  try { const x = await readSaveFile(f); importSave(x); } catch (e) { const m = $("#home-msg"); if (m) m.textContent = e.message; }
+});
+defineView("/inicio", renderInicio, { title: "Início", section: "inicio" });
