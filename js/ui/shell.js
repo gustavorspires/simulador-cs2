@@ -44,8 +44,6 @@ function legacy(id, render) { return () => { showSection(id); render(); }; }
 function seasonView(opts) { return params => { showSection("v-temporada"); Object.assign(SS, { event: null, team: null, player: null }, typeof opts === "function" ? opts(params) : opts); renderTemporada(); }; }
 const _renderTemporada = renderTemporada;
 renderTemporada = function () { _renderTemporada(); renderShell(); };
-defineView("/gestao", seasonView({ tab: "gestao" }), { title: "Gestão", section: "gestao" });
-defineView("/gestao/:id", seasonView(p => ({ tab: "gestao", gmTeam: p.id })), { title: "Gestão", section: "gestao" });
 defineView("/mercado", seasonView({ tab: "mercado" }), { title: "Mercado", section: "mercado" });
 defineView("/ranking", seasonView({ tab: "ranking" }), { title: "Ranking", section: "mundo" });
 defineView("/estatisticas", seasonView({ tab: "stats" }), { title: "Estatísticas", section: "mundo" });

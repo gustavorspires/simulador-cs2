@@ -58,3 +58,27 @@
 .cal-bar .sub{min-width:0;overflow:hidden;white-space:nowrap;color:var(--mute);font-size:13px}.cal-bar .sub .team{max-width:100%}.cal-bar .sub .tag{min-width:36px;height:18px}
 .cal-note{margin-top:10px}
 .cal-bar.narrow{padding:0 4px;align-items:center}.cal-bar.narrow .sub{display:none}
+/* Gestão */
+.gm-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:18px}
+.gm-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--box);border-radius:8px;color:var(--ink);text-decoration:none;max-width:240px}
+.gm-chip:hover{background:var(--raise)}.gm-chip.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.gm-chip .count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:700}
+.gm-head{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.gm-title{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;font-size:22px;font-weight:800;font-stretch:84%}
+.gm-title .mute{font-size:15px;font-weight:400;font-stretch:100%}
+.gm-title [data-gm-del]{margin-left:auto}
+.kpis{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:12px}
+.kpi .v{font-size:20px;font-weight:750;font-stretch:88%;font-variant-numeric:tabular-nums}.kpi .l{font-size:13px;color:var(--mute)}
+.gm-busy{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--accent);border-radius:8px;margin-bottom:14px}.gm-busy p{margin:0}
+.gm-msg{padding:10px 14px;background:var(--raise);border-radius:8px}
+.gm-roster tbody tr{cursor:pointer}.warn{color:var(--down)}
+.gm-resp{gap:6px;flex-wrap:nowrap}.gm-resp input{width:120px}
+.gm-market{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}
+.gm-filters{display:grid;gap:10px;position:sticky;top:72px}.gm-filters input,.gm-filters select{width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gm-help{margin-top:14px;color:var(--mute)}.gm-help summary{cursor:pointer}.gm-help p{margin-top:8px;max-width:72ch}
+.gm-log{list-style:none;padding:0;margin:0}.gm-log li{padding:8px 0;border-bottom:1px solid var(--sep)}
+.sub-h{margin:18px 0 6px}
+.drawer .form,.drawer .dsec{display:grid;gap:10px}.drawer .dsec{padding:14px 0;border-top:1px solid var(--sep)}.drawer .dsec h4{margin:0;font-size:15px}
+.drawer input,.drawer select{width:100%}
+@media(max-width:860px){.gm-market{grid-template-columns:minmax(0,1fr)}.gm-filters{position:static}}
