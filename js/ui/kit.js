@@ -1,0 +1,22 @@
+// Kit de HTML da interface nova. Tudo devolve string já escapada. Namespace K para não colidir com os helpers antigos.
+const K = (() => {
+  const inkOn = hex => { const h = String(hex || "#888888").replace("#", ""); const [r, g, b] = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16) || 0); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? "#111" : "#fff"; };
+  // Sigla ou escudo + nome (com reticências). opts: { link: true (padrão), short: só a sigla/escudo }
+  function team(id, opts = {}) {
+    const t = ST(id); if (!t) return `<span class="team"><span class="nm">${esc(id)}</span></span>`;
+    const c = typeof crestOf === "function" ? crestOf(t) : null;
+    const mark = c ? `<img class="crest" src="${esc(c)}" alt="">` : `<span class="tag" style="background:${esc(t.color)};color:${inkOn(t.color)}">${esc(t.tag)}</span>`;
+    const inner = `${mark}${opts.short ? "" : `<span class="nm">${esc(t.name)}</span>`}`;
+    return opts.link === false ? `<span class="team" title="${esc(t.name)}">${inner}</span>` : `<a class="team" href="#/equipe/${esc(id)}" data-team="${esc(id)}" title="${esc(t.name)}">${inner}</a>`;
+  }
+  const player = pid => { const p = SP(pid); return p ? `<a class="player" href="#/jogador/${esc(pid)}" data-player="${esc(pid)}">${esc(p.nick)}</a>` : esc(pid); };
+  const tier = t => { const T = (typeof S !== "undefined" && S.TIERS && S.TIERS[t]) || { label: t }; return `<span class="chip${t === "major" ? " major" : ""}">${esc(T.label)}</span>`; };
+  const elo = n => `<span class="delta ${n > 0 ? "up" : n < 0 ? "down" : "zero"}">${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}</span>`;
+  // items: [chave, rótulo][]; attr: atributo de dados lido pelo clique (ex.: "data-tab")
+  const tabs = (items, active, attr) => `<div class="tabs" role="tablist">${items.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === active}" ${attr}="${esc(k)}">${esc(l)}</button>`).join("")}</div>`;
+  const seg = (items, active, attr) => `<div class="seg">${items.map(([k, l]) => `<button type="button" aria-pressed="${k === active}" ${attr}="${esc(k)}">${esc(l)}</button>`).join("")}</div>`;
+  const pager = (page, pages, attr) => pages <= 1 ? "" : `<div class="pager"><button type="button" class="btn sm" ${attr}="${page - 1}" ${page <= 1 ? "disabled" : ""}>Anterior</button><span>Página ${page} de ${pages}</span><button type="button" class="btn sm" ${attr}="${page + 1}" ${page >= pages ? "disabled" : ""}>Próxima</button></div>`;
+  const drawer = (title, bodyHtml) => `<div class="drawer-back" data-drawer-close></div><aside class="drawer" role="dialog" aria-label="${esc(title)}"><header><h3>${esc(title)}</h3><button type="button" class="btn sm ghost" data-drawer-close>Fechar</button></header><div class="body">${bodyHtml}</div></aside>`;
+  const empty = (text, actionHtml) => `<div class="empty"><p>${esc(text)}</p>${actionHtml || ""}</div>`;
+  return { team, player, tier, elo, tabs, seg, pager, drawer, empty, inkOn };
+})();

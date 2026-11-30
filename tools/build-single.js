@@ -6,7 +6,8 @@ const DATA = require("../js/data-node.js");
 const boot = R("js/boot.js"), SCRIPTS = JSON.parse(boot.match(/const SCRIPTS = (\[.*?\]);/)[1]);
 const strip = s => s.replace(/^if \(typeof module !== "undefined"\) module\.exports = .*$/gm, "");
 let html = R("index.html")
-  .replace('<link rel="stylesheet" href="css/style.css">', () => `<style>\n${R("css/style.css")}</style>`)
+  .replace(/<link rel="stylesheet" href="(css\/[^"]+)">/g, (m, f) => `<style>\n${R(f)}</style>`)
+  .replace(/<script src="(js\/app\/theme\.js)"><\/script>/, (m, f) => `<script>\n${R(f)}</script>`)
   .replace('<script src="js/boot.js"></script>', () => `<script>\nwindow.CS_DATA = ${JSON.stringify(DATA).replace(/</g, "\\u003c")};\n</script>\n` +
     SCRIPTS.map(f => `<script>\n${strip(R(f))}\n</script>`).join("\n"));
 fs.mkdirSync(path.join(__dirname, "..", "dist"), { recursive: true });

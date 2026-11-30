@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kit de componentes</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<script src="../../js/app/theme.js"></script>
+<link rel="stylesheet" href="../../css/tokens.css"><link rel="stylesheet" href="../../css/base.css"><link rel="stylesheet" href="../../css/components.css">
+</head>
+<body>
+<div class="wrap" id="out"></div>
+<div class="toast" id="toast"></div>
+<script>
+// Stubs mínimos do que o kit consome da interface.
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TEAMS = { vit: { id: "vit", name: "Team Vitality", tag: "VIT", color: "#d9b400" }, nip: { id: "nip", name: "Ninjas in Pyjamas", tag: "NIP", color: "#222222" }, nouns: { id: "nouns", name: "Nouns Esports", tag: "NOUNS", color: "#e8c547" } };
+const ST = id => TEAMS[id], SP = id => ({ id, nick: id === "zywoo" ? "ZywOo" : id }), crestOf = () => null;
+const S = { TIERS: { t1: { label: "Tier 1" }, t2: { label: "Tier 2" }, t3: { label: "Tier 3" }, major: { label: "Major" }, rmr: { label: "RMR" }, qual: { label: "Classificatório" } } };
+</script>
+<script src="../../js/ui/kit.js"></script>
+<script>
+document.getElementById("out").innerHTML = `
+<h1>Kit de componentes</h1>
+<p class="mute">Página de teste: cada helper do kit nos dois temas.</p>
+<section class="sec"><h2>Equipes e jogadores</h2>
+  <p>${K.team("vit")} · ${K.team("nip")} · ${K.team("nouns", { short: true })} · ${K.player("zywoo")}</p>
+  <div style="width:180px">${K.team("nip")}</div>
+  <p>${K.tier("t1")} ${K.tier("t2")} ${K.tier("major")} ${K.tier("rmr")}</p>
+  <p>${K.elo(12)} ${K.elo(-9)} ${K.elo(0)}</p></section>
+<section class="sec"><h2>Navegação</h2>
+  ${K.tabs([["a", "Visão geral"], ["b", "Grupos"], ["c", "Playoffs"]], "b", "data-tab")}
+  ${K.seg([["all", "Todos"], ["t1", "Tier 1"], ["t2", "Tier 2"]], "t1", "data-f")}
+  ${K.pager(2, 7, "data-page")}
+  <p><button class="btn">Cancelar</button> <button class="btn primary">Simular semana</button> <button class="btn" disabled>Indisponível</button></p></section>
+<section class="sec"><h2>Tabela</h2><div class="scroll"><table class="table"><thead><tr><th>Equipe</th><th class="n">ELO</th><th class="n">Variação</th></tr></thead>
+  <tbody>${["vit", "nip", "nouns"].map((id, i) => `<tr><td>${K.team(id)}</td><td class="n">${1800 - i * 40}</td><td class="n">${K.elo(10 - i * 9)}</td></tr>`).join("")}</tbody></table></div></section>
+<section class="sec"><h2>Vazio</h2>${K.empty("Nenhuma proposta em aberto.", '<button class="btn">Ver contratações</button>')}</section>
+${K.drawer("Renovar contrato", "<p>Salário e semestres.</p>")}`;
+</script>
+</body>
+</html>
