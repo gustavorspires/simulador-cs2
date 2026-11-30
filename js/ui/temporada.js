@@ -65,14 +65,12 @@ const tname = id => ST(id) ? esc(ST(id).name) : esc(id);
 const tbadge = id => ST(id) ? miniBadge(ST(id)) : "";
 const tlink = id => ST(id) ? `<a class="tl" href="#" data-team="${esc(id)}">${esc(ST(id).name)}</a>` : esc(id);
 document.addEventListener("click", ev => {
-  const a = ev.target.closest && ev.target.closest("[data-team]"); if (!a || !a.closest("#v-temporada")) return;
-  ev.preventDefault(); ev.stopPropagation();
-  if (!SS.team) SS.teamBack = SS.event; SS.player = null; SS.team = a.dataset.team; renderTemporada(); window.scrollTo({ top: 0 });
+  const a = ev.target.closest && ev.target.closest("[data-team]"); if (!a || !(a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;
+  ev.preventDefault(); ev.stopPropagation(); navigate("/equipe/" + a.dataset.team);
 }, true);
 document.addEventListener("click", ev => {
-  const a = ev.target.closest && ev.target.closest("[data-player]"); if (!a || !a.closest("#v-temporada")) return;
-  ev.preventDefault(); ev.stopPropagation();
-  if (!SS.player) SS.playerBack = { team: SS.team, event: SS.event }; SS.player = a.dataset.player; renderTemporada(); window.scrollTo({ top: 0 });
+  const a = ev.target.closest && ev.target.closest("[data-player]"); if (!a || !(a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;
+  ev.preventDefault(); ev.stopPropagation(); navigate("/jogador/" + a.dataset.player);
 }, true);
 const plink = id => { const p = SP(id); return p ? `<a class="tl" href="#" data-player="${esc(id)}">${esc(p.nick)}</a>` : esc(id); };
 // Correção de OVR também numa temporada em andamento: soma a diferença (o que o jogador já evoluiu continua valendo).
@@ -670,7 +668,7 @@ function renderEquipeTemp() {
   <div class="panel scroll" style="margin-top:12px"><h3 style="margin-bottom:8px">Campanha no semestre</h3><table><thead><tr><th class="n">Sem.</th><th></th><th>Torneio</th><th>Situação</th></tr></thead><tbody>${camp.map(campRow).join("") || '<tr><td colspan="4" class="mute">Sem torneios ainda.</td></tr>'}</tbody></table></div>
   <div class="panel scroll" style="margin-top:12px"><h3 style="margin-bottom:8px">Últimas séries</h3><table><thead><tr><th class="n">Sem.</th><th></th><th class="n">Placar</th><th>Adversário</th><th>Torneio</th><th>Mapas</th></tr></thead><tbody>${recent || '<tr><td colspan="6" class="mute">Nenhuma série no semestre.</td></tr>'}</tbody></table></div>`;
   const tf = el.querySelector("#tm-feed"); if (tf) tf.onclick = () => { SS.team = null; SS.teamBack = null; SS.tab = "mercado"; SS.mq = id; SS.mf = "all"; renderTemporada(); };
-  el.querySelector("#tm-back").onclick = () => { SS.team = null; SS.event = SS.teamBack; SS.teamBack = null; renderTemporada(); };
+  el.querySelector("#tm-back").onclick = () => { if (history.length > 1) history.back(); else navigate("/equipes"); };
   const crIn = el.querySelector("#tm-crest"); if (crIn) crIn.onchange = async () => { const f = crIn.files && crIn.files[0]; if (!f) return; try { setCrest(t, await readCrest(f)); toast(`Escudo da ${t.name} salvo.`); renderTemporada(); } catch (e) { toast(e.message); } };
   el.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { SS.team = null; SS.teamBack = null; SS.event = b.dataset.ev; renderTemporada(); window.scrollTo({ top: 0 }); });
   el.querySelectorAll("[data-mser]").forEach(b => b.onclick = () => { const [ev, i] = b.dataset.mser.split("|"); openSeries(ev, +i, false); });
@@ -778,7 +776,7 @@ function renderJogadorTemp() {
     <div class="panel scroll"><h3 style="margin-bottom:8px">Carreira na temporada</h3><table class="tw"><tbody>${hist.map(h => `<tr><td class="small mute">${h.y} · ${h.s}º · s${h.w}</td><td class="small">${HIST_K[h.k] || esc(h.k)}</td><td class="small">${h.from && h.to && h.from !== h.to ? `${tname(h.from)} → ${tname(h.to)}` : h.to ? tname(h.to) : h.from ? tname(h.from) : ""}</td><td class="n small">${h.fee ? fmt$(h.fee) : ""}</td></tr>`).join("") || '<tr><td class="mute small">Nenhuma movimentação desde o começo da temporada.</td></tr>'}</tbody></table></div>
     <div class="panel"><h3 style="margin-bottom:8px">No mercado</h3><div class="feed">${feedRows(feed) || '<p class="mute small" style="margin:0">Ninguém sondou este jogador ainda.</p>'}</div></div></div>
   <div class="panel" style="margin-top:12px"><h3 style="margin-bottom:10px">Atributos</h3>${attrBars(p)}</div>`;
-  el.querySelector("#pl-back").onclick = () => { const b = SS.playerBack || {}; SS.player = null; SS.team = b.team || null; SS.event = b.event || null; SS.playerBack = null; renderTemporada(); };
+  el.querySelector("#pl-back").onclick = () => { if (history.length > 1) history.back(); else navigate("/jogadores"); };
 }
 
 function langPanel(p) {

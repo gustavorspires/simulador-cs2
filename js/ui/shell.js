@@ -41,19 +41,10 @@ window.addEventListener("themechange", () => renderShell());
 // Telas antigas: mostram a própria <section> e usam o render antigo.
 function showSection(id) { document.querySelectorAll("#view > section").forEach(s => s.classList.toggle("on", s.id === id)); }
 function legacy(id, render) { return () => { showSection(id); render(); }; }
-function seasonView(opts) { return params => { showSection("v-temporada"); Object.assign(SS, { event: null, team: null, player: null }, typeof opts === "function" ? opts(params) : opts); renderTemporada(); }; }
+function seasonView(opts) { return (el, params) => { showSection("v-temporada"); Object.assign(SS, { event: null, team: null, player: null }, typeof opts === "function" ? opts(params) : opts); renderTemporada(); }; }
 const _renderTemporada = renderTemporada;
 renderTemporada = function () { _renderTemporada(); renderShell(); };
-defineView("/mercado", seasonView({ tab: "mercado" }), { title: "Mercado", section: "mercado" });
-defineView("/ranking", seasonView({ tab: "ranking" }), { title: "Ranking", section: "mundo" });
-defineView("/estatisticas", seasonView({ tab: "stats" }), { title: "Estatísticas", section: "mundo" });
-defineView("/premios", seasonView({ tab: "premios" }), { title: "Prêmios", section: "mundo" });
-defineView("/historico", seasonView({ tab: "hist" }), { title: "Histórico", section: "mundo" });
-defineView("/noticias", seasonView({ tab: "news" }), { title: "Notícias", section: "mundo" });
-defineView("/equipes", legacy("v-equipes", renderEquipes), { title: "Equipes", section: "mundo" });
-defineView("/equipe/:id", p => { if (SS.st) seasonView({ team: p.id })(p); else { showSection("v-equipes"); renderEquipes(); } }, { title: "Equipe", section: "mundo" });
-defineView("/jogadores", legacy("v-jogadores", renderJogadores), { title: "Jogadores", section: "mundo" });
-defineView("/jogador/:id", p => { if (SS.st) seasonView({ player: p.id })(p); else { showSection("v-jogadores"); J.open = p.id; renderJogadores(); } }, { title: "Jogador", section: "mundo" });
+defineView("/jogador/:id", (el, p) => { if (SS.st) seasonView({ player: p.id })(el, p); else { showSection("v-jogadores"); J.open = p.id; renderJogadores(); } }, { title: "Jogador", section: "mundo" });
 defineView("/partida", legacy("v-partida", renderPartida), { title: "Partida avulsa", section: "ferramentas" });
 defineView("/partidas", legacy("v-historico", renderHistorico), { title: "Histórico de partidas", section: "ferramentas" });
 defineView("/previsao", legacy("v-previsao", renderPrevisao), { title: "Previsão", section: "ferramentas" });
