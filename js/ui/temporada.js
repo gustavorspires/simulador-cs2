@@ -152,8 +152,10 @@ function renderTemporada() {
   if (SS.event) return navigate("/torneios/" + SS.event);
   navigate("/inicio");
 }
-function runWeeks(mode) {
+function runWeeks(mode, backedUp) {
   if (SS.busy || isSimBusy() || !SS.st) return;   // uma simulação por vez
+  // Virada do semestre: guarda um backup antes (Dados e save > Backups automáticos)
+  if (!backedUp && SS.st.week > 26 && typeof backupNow === "function") { SS.busy = true; rerender(); return backupNow("Antes de encerrar o semestre").catch(() => null).then(() => { SS.busy = false; runWeeks(mode, true); }); }
   const st = SS.st; SS.hold = null; SS.busy = true; rerender();
   const doneIds = new Set(st.events.filter(e => e.status === "done").map(e => e.id));
   const semBefore = st.sem, yearBefore = st.year;
@@ -258,6 +260,16 @@ function pressCard(a, open) {
     <div class="meta">${esc(a.tag || "")} · ${a.y} · ${a.s}º semestre · semana ${a.w}</div><h3>${esc(a.title)}</h3><p class="lead">${pressTxt(a.lead)}</p>
     ${a.body && a.body.length ? `<details${open ? " open" : ""}><summary class="small mute" style="cursor:pointer;margin-top:6px">Ler matéria</summary><div class="body">${a.body.map(p => `<p>${pressTxt(p)}</p>`).join("")}</div></details>` : ""}</div></div></div>`;
 }
+// Mapas da pool: afinidade da equipe (conhecimento + entrosamento + estilo do elenco) e o estilo que cada mapa favorece.
+function teamMapsPanel(st, id) {
+  const W = SD(), t = ST(id); if (!t || !st.pool) return "";
+  const aff = CSChem.mapsOf(W, t, st.pool);
+  const styles = {}; t.players.forEach(x => { const p = W.players[x]; if (p && p.style) styles[p.style] = (styles[p.style] || 0) + 1; });
+  const rows = st.pool.map(m => ({ m: mapById(m), v: aff[m] })).filter(x => x.m).sort((a, b) => b.v - a.v);
+  return `<div class="panel" style="margin-top:12px"><h3 style="margin-bottom:6px">Mapas da pool</h3>
+    <p class="mute small" style="margin:0 0 8px">Estilos do elenco: ${Object.entries(styles).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k.toLowerCase())} (${n})`).join(", ") || "—"}. Cada titular com o estilo que o mapa favorece aumenta a afinidade; mapa novo na pool começa pouco conhecido e melhora jogando.</p>
+    <table class="table"><tbody>${rows.map(x => `<tr><td><b>${esc(x.m.name)}</b></td><td class="mute small">favorece ${esc((x.m.style || "").toLowerCase())}</td><td class="n"><b>${x.v}</b></td></tr>`).join("")}</tbody></table></div>`;
+}
 function seasonNews(st) {
   const arts = [...(st.press || [])].reverse();
   const head = arts.length ? `<div class="panel" style="margin-bottom:14px">${arts.map(a => pressCard(a, false)).join("")}</div>` : `<div class="panel" style="margin-bottom:14px"><p class="mute" style="margin:0">As matérias aparecem aqui ao fim de cada bloco de torneios, dos RMRs e do Major, e no começo de cada semestre, com o resumo da janela.</p></div>`;
@@ -331,6 +343,7 @@ function renderEquipeTemp() {
     <div class="panel"><h3 style="margin-bottom:8px">ELO no semestre</h3>${eloChart(h)}
       ${titles.length ? `<h3 style="margin:14px 0 6px">Títulos</h3><ul style="margin:0;padding-left:18px">${titles.map(x => `<li>${esc(x.name)} <span class="mute small">${x.y} · ${x.s}º sem.</span></li>`).join("")}</ul>` : ""}</div>
     <div class="panel scroll"><h3 style="margin-bottom:8px">Elenco e números no ano</h3><table class="sticky1"><thead><tr><th>Jogador</th><th>Função</th><th class="n">OVR</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${roster}</tbody></table></div></div>
+  ${teamMapsPanel(st, id)}
   ${teamMoney(st, id)}
   ${searchPanel(st, id)}
   <div class="panel scroll" style="margin-top:12px"><h3 style="margin-bottom:8px">Campanha no semestre</h3><table><thead><tr><th class="n">Sem.</th><th></th><th>Torneio</th><th>Situação</th></tr></thead><tbody>${camp.map(campRow).join("") || '<tr><td colspan="4" class="mute">Sem torneios ainda.</td></tr>'}</tbody></table></div>
@@ -409,7 +422,7 @@ function renderJogadorTemp() {
   el.innerHTML = `<div class="row sp" style="margin-bottom:12px"><button class="btn" id="pl-back">Voltar</button><span class="mute small">Temporada ${st.year} · ${st.sem}º semestre · semana ${Math.min(st.week, 26)}</span></div>
   <div class="panel"><div class="row sp"><div class="row" style="gap:16px">${t ? badge(t, "lg") : `<span class="badge lg" style="background:#333;color:#fff">${p.ret ? "APO" : "FA"}</span>`}<div><h1>${esc(p.nick)}</h1>
       <div class="small" style="margin-top:4px">${bioLine(p)} · ${roleChip(p)}</div><div class="mute small" style="margin-top:4px">${t ? tlink(t.id) + " · " : ""}${esc(sit)}${p.gen ? ` · <span style="color:var(--ct)">nova geração de ${p.gen.y} (${p.gen.s}º sem.), jogador fictício</span>` : ""}</div></div></div>
-    <div class="row"><div style="text-align:right"><div class="small">Potencial ${starsHtml(p)}</div></div><div class="ovr" style="font-size:40px" title="Habilidade atual">${E.ovr(p)}</div></div></div>
+    <div class="row"><div style="text-align:right"><div class="small">Potencial ${starsHtml(p)}</div>${p.style ? `<div class="small">Estilo ${esc(p.style.toLowerCase())}</div>` : ""}<div class="small"><a href="#/comparar?a=${esc(p.id)}">Comparar com outro jogador</a></div>${p.team ? `<div class="small">Moral ${moraleHtml(p)}</div>` : ""}</div><div class="ovr" style="font-size:40px" title="Habilidade atual">${E.ovr(p)}</div></div></div>
     <div class="kpis">${kpi(fmt$(MK.value(st, W, p, pct)), "valor de mercado")}${kpi(p.ct ? fmt$(p.ct.sal) : "—", "salário por semestre")}${kpi(p.ct ? semName(p.ct.end) : "—", p.ct && p.ct.talk === "out" ? "contrato até · não será renovado" : p.ct && p.ct.talk === "refused" ? "contrato até · recusou renovar" : p.ct && p.ct.end === MK.si(st) ? "contrato até · último semestre" : "contrato até")}${kpi(p.ct ? fmt$(MK.clause(st, p)) : "—", "multa rescisória")}${kpi(d ? f2(d.rating) : "—", `rating no ano${ps ? ` (${ps.maps} mapas)` : ""}`)}</div>
     <p class="note" style="margin:10px 0 0">O valor mistura habilidade, potencial (pesa mais nos jovens), idade, a fase da equipe e o rating do ano. A multa é semestres restantes × salário semestral × 10 e pode ser paga sem negociar.</p></div>
   ${d ? `<div class="panel" style="margin-top:12px"><h3 style="margin-bottom:6px">No ano</h3><p style="margin:0">${ps.maps} mapas · ${ps.s.k}–${ps.s.d} · ADR ${f1(d.adr)} · KAST ${f1(d.kast)}% · rating <b class="${ratingCls(d.rating)}">${f2(d.rating)}</b></p></div>` : ""}

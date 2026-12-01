@@ -532,8 +532,9 @@ const CSEngine = (() => {
     const pCT = clamp(0.5 + m.ctEdge * 0.2, 0.15, 0.9);
     return rng() < pCT ? "CT" : "T";
   }
-  function autoVeto(teams, bo, rng) {
-    const remaining = CS_MAPS.map(m => m.id);
+  const defaultPool = () => CS_MAPS.filter(m => m.pool !== false).map(m => m.id);
+  function autoVeto(teams, bo, rng, pool) {
+    const remaining = (pool && pool.length ? pool : defaultPool()).slice();
     const log = [];
     for (const s of vetoSteps(bo)) {
       const map = aiVetoChoice(s.action, teams[s.team], teams[1 - s.team], remaining, rng);
@@ -585,6 +586,6 @@ const CSEngine = (() => {
   function setMaps(m) { CS_MAPS = m; }
 
   return { TUNE, rngFrom, hashStr, genAttrs, ovr, teamOvr, ATTR_GROUPS, ATTR_KEYS, ATTR_LABEL, ROLES, BUY_LABEL, RULESETS, W,
-    simulateMap, simulateSeries, vetoSteps, aiVetoChoice, aiSideChoice, autoVeto, seriesMaps, aggregate, derive, blankStats, addStats, setMaps, gearValue };
+    simulateMap, simulateSeries, vetoSteps, aiVetoChoice, aiSideChoice, autoVeto, seriesMaps, aggregate, derive, blankStats, addStats, setMaps, defaultPool, gearValue };
 })();
 if (typeof module !== "undefined") module.exports = CSEngine;

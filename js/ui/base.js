@@ -1,8 +1,10 @@
 // Interface: partida, equipes, jogadores, editor, histórico, previsão e dados.
 const E = CSEngine;
 E.setMaps(CS_DATA.maps);
-const MAPS = CS_DATA.maps;
-const mapById = id => MAPS.find(m => m.id === id);
+const MAPS_ALL = CS_DATA.maps;
+// Mapas em uso: a pool do semestre da temporada (ou a pool inicial, sem temporada)
+const curMaps = () => { const ids = (typeof SS !== "undefined" && SS.st && SS.st.pool) || E.defaultPool(); return ids.map(id => MAPS_ALL.find(m => m.id === id)).filter(Boolean); };
+const mapById = id => MAPS_ALL.find(m => m.id === id);
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt$ = n => (n < 0 ? "−$" : "$") + Math.abs(Math.round(n)).toLocaleString("pt-BR");
@@ -184,6 +186,8 @@ function similar(a, b) { const c = h => [0, 2, 4].map(i => parseInt(h.slice(1).s
 const lineColor = (sn, ti) => ti === 0 ? sn[0].color : (similar(sn[0].color, sn[1].color) ? "#9aa3b1" : sn[1].color);
 const ccChip = cc => cc ? `<span class="cc" title="${esc((COUNTRIES[cc] || [cc])[0])}">${esc(cc)}</span>` : "";
 const ageOf = p => p.born ? ((typeof SS !== "undefined" && SS.st ? SS.st.year : BIO_YEAR) - p.born) : null;
+const moraleLabel = m => m == null ? "—" : m >= 80 ? "ótima" : m >= 60 ? "boa" : m >= 40 ? "normal" : m >= 25 ? "baixa" : "péssima";
+const moraleHtml = p => p.mor == null ? '<span class="mute">—</span>' : `<span class="mor ${p.mor >= 60 ? "good" : p.mor < 30 ? "bad" : ""}" title="Moral ${p.mor} de 100">${moraleLabel(p.mor)} <span class="mute small">${p.mor}</span></span>${p.wantsOut ? ' <span class="chip warn" title="Pediu para sair">quer sair</span>' : ""}`;
 const starsOf = pa => MK.potStars(pa);
 const starsHtml = p => p.pa == null ? "" : K.stars(starsOf(p.pa), `Potencial: ${String(starsOf(p.pa)).replace(".", ",")} de 5 estrelas`);
 const bioLine = p => `${ccChip(p.country)} ${esc((COUNTRIES[p.country] || [p.country || "?"])[0])} · ${esc((COUNTRIES[p.country] || ["", "?"])[1])} · ${ageOf(p) ?? "?"} anos${p.bioSrc === "e" ? ' <span class="mute small" title="Idade ou país estimados">est.</span>' : ""}`;
@@ -223,7 +227,7 @@ function rosterTable(t) {
   }</tbody></table></div>`;
 }
 function mapPool(t, other) {
-  return `<div style="display:grid;gap:5px">${MAPS.map(m => { const v = t.maps[m.id] || 75; const o = other ? other.maps[m.id] || 75 : null;
+  return `<div style="display:grid;gap:5px">${curMaps().map(m => { const v = t.maps[m.id] || 75; const o = other ? other.maps[m.id] || 75 : null;
     return `<div class="mp"><span>${m.name}</span><div class="bar"><i style="width:${v}%;background:${o !== null && v > o ? "var(--good)" : "var(--ct)"}"></i></div><span class="n">${v}</span></div>`; }).join("")}</div>`;
 }
 function teamColumn(side) {
@@ -266,7 +270,7 @@ function renderSetup() {
 
 // ---------- Veto ----------
 const vetoTeams = () => [Tm(M.a), Tm(M.b)];
-function remainingMaps() { const used = new Set(M.vetoLog.map(x => x.map)); return MAPS.map(m => m.id).filter(id => !used.has(id)); }
+function remainingMaps() { const used = new Set(M.vetoLog.map(x => x.map)); return curMaps().map(m => m.id).filter(id => !used.has(id)); }
 function vetoDone() { return M.vetoLog.length === E.vetoSteps(M.bo).length + (M.bo === 2 ? 0 : 1); }
 function applyVeto(map) {
   const steps = E.vetoSteps(M.bo); const s = steps[M.vetoLog.length];
@@ -304,7 +308,7 @@ function renderVeto() {
   const sidesReady = done && M.sides.every(s => s.side);
   el.innerHTML = `<div class="row sp" style="margin-bottom:14px"><div><h1>Pick &amp; ban · MD${M.bo}</h1><p class="mute" style="margin:6px 0 0">${badge(teams[0])} ${esc(teams[0].name)} &nbsp;vs&nbsp; ${esc(teams[1].name)} ${badge(teams[1])}</p></div>
     <button class="btn" id="v-back">Voltar</button></div>
-  <div class="livegrid" style="margin-top:0"><div class="panel"><p style="margin:0 0 12px">${prompt}</p><div class="maps">${MAPS.map(m => {
+  <div class="livegrid" style="margin-top:0"><div class="panel"><p style="margin:0 0 12px">${prompt}</p><div class="maps">${curMaps().map(m => {
     const st = status(m.id); const cls = st ? (st.action === "ban" ? "ban" : st.action === "pick" ? "pick" : "dec") : (canClick ? "can" : "");
     const lab = st ? (st.action === "decider" ? "Decisivo" : `${esc(teams[st.team].tag)} ${st.action === "ban" ? "baniu" : "escolheu"}`) : "";
     return `<button type="button" class="mapc ${cls}" data-m="${m.id}" ${canClick && !st ? "" : "disabled"} aria-label="${m.name}">${mapArt(m)}${lab ? `<span class="st">${lab}</span>` : ""}<span class="nm">${m.name}</span></button>`;
@@ -644,7 +648,7 @@ function renderJogadores() {
 // ================= CRIAR E EDITAR =================
 const C = { player: null, team: null, pDraft: null, tDraft: null };
 function newPlayerDraft() { const lvl = 75; return { id: null, nick: "", name: "", role: "Rifler", igl: false, team: "", level: lvl, country: "BR", born: BIO_YEAR - 20, pa: 85, attrs: E.genAttrs(lvl, "Rifler", false, "novo" + Date.now()) }; }
-function newTeamDraft() { return { id: null, name: "", tag: "", region: "", color: "#5ab0f0", players: ["", "", "", "", ""], maps: Object.fromEntries(MAPS.map(m => [m.id, 75])) }; }
+function newTeamDraft() { return { id: null, name: "", tag: "", region: "", color: "#5ab0f0", players: ["", "", "", "", ""], maps: Object.fromEntries(MAPS_ALL.map(m => [m.id, 75])) }; }
 function renderCriar() {
   const el = $("#v-criar");
   if (!C.pDraft || C.pDraft.id !== C.player) C.pDraft = C.player && P(C.player) ? JSON.parse(JSON.stringify({ ...P(C.player), team: P(C.player).team || "" })) : newPlayerDraft();
@@ -679,7 +683,7 @@ function renderCriar() {
     <h3>Elenco</h3><p class="note" style="margin:-8px 0 0">Escolher um jogador de outra equipe faz a transferência; a equipe de origem fica incompleta até ganhar um substituto.</p>
     ${t.players.map((pid, i) => `<label>Jogador ${i + 1}<select data-slot="${i}"><option value="">—</option>${groupsOpt(pid)}</select></label>`).join("")}
     <h3>Força por mapa</h3>
-    ${MAPS.map(m => `<div class="sl"><span>${m.name}</span><input type="range" min="40" max="99" value="${t.maps[m.id] || 75}" data-map="${m.id}" aria-label="${m.name}"><span class="n" id="m-${m.id}">${t.maps[m.id] || 75}</span></div>`).join("")}
+    ${MAPS_ALL.map(m => `<div class="sl"><span>${m.name}</span><input type="range" min="40" max="99" value="${t.maps[m.id] || 75}" data-map="${m.id}" aria-label="${m.name}"><span class="n" id="m-${m.id}">${t.maps[m.id] || 75}</span></div>`).join("")}
     <div class="row"><button class="btn go" type="submit">Salvar equipe</button><button class="btn" type="button" id="t-clear">Limpar</button>${t.id ? '<button class="btn" type="button" id="t-del">Excluir</button>' : ""}</div>
   </form></div>`;
   const fp = el.querySelector("#f-player"), ft = el.querySelector("#f-team");
@@ -785,7 +789,7 @@ function runPrevisao() {
   const chunk = () => {
     for (let k = 0; k < 25 && i < N; k++, i++) {
       const rng = E.rngFrom(base + i * 101);
-      const log = E.autoVeto([A, B], bo, rng);
+      const log = E.autoVeto([A, B], bo, rng, curMaps().map(m => m.id));
       const plan = E.seriesMaps(log, [A, B], rng);
       const s = E.simulateSeries(A, B, db.players, plan, { seed: base + i * 977 });
       res.n++; res.wins[s.winner]++;
@@ -835,6 +839,9 @@ async function exportSave() {
     catch (e) { if (e && e.code === "declined") return; if (e && e.code === "host_unavailable") { toast("Este app não salva arquivos. Abra o simulador num navegador ou computador."); return; } toast("Não foi possível baixar o save aqui" + (e && e.message ? `: ${e.message}` : ".")); }
     return;
   }
+  await downloadSave(payload, base);
+}
+async function downloadSave(payload, base) {
   let bytes = new TextEncoder().encode(payload);
   if (typeof CompressionStream !== "undefined") { try { bytes = await gz(bytes, true); } catch (e) { } }
   const name = base + ".cssim";
@@ -868,7 +875,30 @@ function savePanel() {
     <p class="mute small" style="margin:0">Um arquivo com tudo: temporada em andamento (até no meio da semana), equipes, jogadores, equipes geridas e escudos. Abra em outro navegador ou aparelho com "Carregar save".${st ? ` Agora: Temporada ${st.year}, ${st.sem}º semestre, semana ${Math.min(st.week, 26)}.` : ""}</p>
     <div class="row"><button class="btn go" id="sv-exp">Baixar save</button><label class="btn" style="cursor:pointer">Carregar save<input type="file" id="sv-imp" accept=".cssim,.json,application/json,application/octet-stream" style="display:none"></label><span class="mute small" id="sv-msg"></span></div></div>`;
 }
+function backupPanel() {
+  return `<div class="panel" style="margin-bottom:14px;display:grid;gap:10px"><h3>Backups automáticos</h3>
+    <p class="mute small" style="margin:0">Antes de cada virada de semestre o simulador guarda uma cópia completa do save neste navegador. Ficam as ${typeof BACKUP_MAX !== "undefined" ? BACKUP_MAX : 3} mais recentes.</p>
+    <div id="bk-list" class="mute small">Carregando…</div></div>`;
+}
+function bindBackupPanel(el) {
+  const box = el.querySelector("#bk-list"); if (!box || typeof listBackups !== "function") return;
+  listBackups().then(list => {
+    if (!list.length) { box.textContent = "Nenhum backup ainda. O primeiro sai quando você encerrar um semestre."; return; }
+    box.classList.remove("mute", "small");
+    box.innerHTML = `<table class="table"><tbody>${list.map(b => `<tr><td><b>${esc(b.label)}</b><div class="mute small">${esc(b.reason || "")} · ${esc(new Date(b.at).toLocaleString("pt-BR"))}</div></td><td style="text-align:right;white-space:nowrap"><button type="button" class="btn sm" data-bk-dl="${b.id}">Baixar</button> <button type="button" class="btn sm" data-bk-rs="${b.id}">Restaurar</button></td></tr>`).join("")}</tbody></table><p class="small mute" id="bk-msg"></p>`;
+    box.onclick = async ev => {
+      const dl = ev.target.closest("[data-bk-dl]"), rs = ev.target.closest("[data-bk-rs]");
+      if (dl) { const b = await getBackup(+dl.dataset.bkDl); if (!b) return; const keys = {}; for (const [k, v] of Object.entries(b.keys)) { const m = /^Z1(P\d+)?:/.exec(v); keys[k] = m ? `U1${m[1] || ""}:` + CSLZ.unpack(v.slice(m[0].length)) : v; } return downloadSave(JSON.stringify({ app: "cssim", fmt: 1, at: b.at, label: b.label, keys }), "cs2sim-backup-" + b.label.replace(/[^0-9a-z]+/gi, "-").toLowerCase()); }
+      if (rs) {
+        const msg = box.querySelector("#bk-msg");
+        if (msg.dataset.sure !== rs.dataset.bkRs) { msg.dataset.sure = rs.dataset.bkRs; msg.innerHTML = 'Restaurar substitui o save atual. Se quiser guardar o atual, baixe antes. <button type="button" class="btn sm go" data-bk-rs="' + rs.dataset.bkRs + '">Confirmar restauração</button>'; return; }
+        const b = await getBackup(+rs.dataset.bkRs); if (b) try { importSave(b); } catch (e) { toast(e.message); }
+      }
+    };
+  });
+}
 function bindSavePanel(el) {
+  bindBackupPanel(el);
   el.querySelector("#sv-exp").onclick = () => exportSave().catch(e => toast("Não foi possível exportar: " + e.message));
   const inp = el.querySelector("#sv-imp");
   inp.onchange = async () => {
@@ -885,7 +915,7 @@ function bindSavePanel(el) {
 function renderDados() {
   const el = $("#v-dados");
   el.innerHTML = `<div style="margin-bottom:16px"><h1>Dados</h1><p class="mute" style="margin:6px 0 0">Equipes e jogadores ficam no armazenamento deste navegador. Para levar para outro aparelho, copie o JSON e cole lá.</p></div>
-  ${savePanel()}<div class="grid2"><div class="panel" style="display:grid;gap:10px"><h3>Exportar</h3><textarea id="d-out" readonly>${esc(JSON.stringify(db))}</textarea><button class="btn" id="d-copy">Copiar JSON</button></div>
+  ${savePanel()}${backupPanel()}<div class="grid2"><div class="panel" style="display:grid;gap:10px"><h3>Exportar</h3><textarea id="d-out" readonly>${esc(JSON.stringify(db))}</textarea><button class="btn" id="d-copy">Copiar JSON</button></div>
   <div class="panel" style="display:grid;gap:10px"><h3>Importar</h3><textarea id="d-in" placeholder='Cole aqui um JSON exportado'></textarea><div class="row"><button class="btn go" id="d-imp">Importar</button><button class="btn" id="d-reset">Restaurar elencos padrão</button></div>
   <p class="note" style="margin:0">Fonte dos elencos padrão: ${esc(CS_DATA.rosterSource)}. Funções, níveis e atributos são estimativas do simulador e podem ser editados.</p></div></div>`;
   bindSavePanel(el);

@@ -76,9 +76,21 @@ const CSChem = (() => {
   // Na partida: soma na força da equipe (o mesmo lugar do desgaste). 30 pontos de diferença valem uns 4 de OVR médio (≈ 57% dos mapas entre equipes iguais).
   const chemMod = ch => (ch - 65) * 0.02;
   // Nota de mapa efetiva: com a line nova, a vantagem da equipe no mapa encolhe e volta com o tempo junto.
-  function mapsOf(db, t) {
+  // Afinidade com os mapas da pool: conhecimento do mapa (t.maps; mapa novo começa entre 68 e 73), entrosamento e
+  // estilo do elenco (cada titular com o estilo do mapa soma 1,5; nenhum, tira 1).
+  const D = (typeof CS_DATA !== "undefined") ? CS_DATA : require("../data-node.js");
+  const MSTYLE = {}; for (const m of D.maps || []) MSTYLE[m.id] = m.style;
+  const hs = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  function mapsOf(db, t, pool) {
     const f = fam(db, t), out = {};
-    for (const [m, v] of Object.entries(t.maps || {})) out[m] = Math.round(75 + (v - 75) * (0.4 + 0.6 * f));
+    const ids = pool && pool.length ? pool : Object.keys(t.maps || {});
+    const styles = {}; for (const id of t.players) { const p = db.players[id]; if (p && p.style) styles[p.style] = (styles[p.style] || 0) + 1; }
+    const anyStyle = Object.keys(styles).length > 0;
+    for (const m of ids) {
+      const v = t.maps && t.maps[m] != null ? t.maps[m] : 68 + hs(t.id + "|" + m) % 6;
+      const n = styles[MSTYLE[m]] || 0, st = anyStyle ? (n ? 1.5 * n : -1) : 0;
+      out[m] = Math.round(75 + (v - 75) * (0.4 + 0.6 * f) + st);
+    }
     return out;
   }
 

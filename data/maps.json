@@ -4,48 +4,109 @@
     "name": "Mirage",
     "ctEdge": 0.8,
     "color": "#c9a46a",
-    "sites": "A (rampa, palácio) · B (apartamentos, van)"
+    "sites": "A (rampa, palácio) · B (apartamentos, van)",
+    "style": "Tático"
   },
   {
     "id": "ancient",
     "name": "Ancient",
     "ctEdge": 1.6,
     "color": "#5f8f5a",
-    "sites": "A (donut, templo) · B (rampa, caverna)"
+    "sites": "A (donut, templo) · B (rampa, caverna)",
+    "style": "Tático"
   },
   {
     "id": "cache",
     "name": "Cache",
     "ctEdge": 0.2,
     "color": "#8c97a3",
-    "sites": "A (main, squeaky) · B (checkers, sunroom)"
+    "sites": "A (main, squeaky) · B (checkers, sunroom)",
+    "style": "Duelista"
   },
   {
     "id": "nuke",
     "name": "Nuke",
     "ctEdge": 2.2,
     "color": "#d0b24a",
-    "sites": "A (hut, squeaky) · B (rampa, secret)"
+    "sites": "A (hut, squeaky) · B (rampa, secret)",
+    "style": "Defensivo"
   },
   {
     "id": "anubis",
     "name": "Anubis",
     "ctEdge": -1,
     "color": "#c78b4e",
-    "sites": "A (main, conexão) · B (main, ponte)"
+    "sites": "A (main, conexão) · B (main, ponte)",
+    "style": "Agressivo"
   },
   {
     "id": "inferno",
     "name": "Inferno",
     "ctEdge": 1.2,
     "color": "#b5583a",
-    "sites": "A (apartamentos, curva) · B (banana)"
+    "sites": "A (apartamentos, curva) · B (banana)",
+    "style": "Paciente"
   },
   {
     "id": "dust2",
     "name": "Dust2",
     "ctEdge": -0.2,
     "color": "#d8b77a",
-    "sites": "A (long, short) · B (túneis, porta)"
+    "sites": "A (long, short) · B (túneis, porta)",
+    "style": "Agressivo"
+  },
+  {
+    "id": "cobblestone",
+    "name": "Cobblestone",
+    "ctEdge": 1.0,
+    "color": "#8a7f6a",
+    "sites": "A (drop, long) · B (fora, ponte)",
+    "style": "Agressivo",
+    "pool": false
+  },
+  {
+    "id": "train",
+    "name": "Train",
+    "ctEdge": 1.8,
+    "color": "#6f7a86",
+    "sites": "A (ivy, pop dog) · B (upper, lower)",
+    "style": "Duelista",
+    "pool": false
+  },
+  {
+    "id": "overpass",
+    "name": "Overpass",
+    "ctEdge": 0.9,
+    "color": "#7e9a8c",
+    "sites": "A (long, banheiro) · B (monstro, conector)",
+    "style": "Paciente",
+    "pool": false
+  },
+  {
+    "id": "vertigo",
+    "name": "Vertigo",
+    "ctEdge": 1.0,
+    "color": "#9aa6b8",
+    "sites": "A (rampa, escada) · B (B site, elevador)",
+    "style": "Defensivo",
+    "pool": false
+  },
+  {
+    "id": "tuscan",
+    "name": "Tuscan",
+    "ctEdge": 0.0,
+    "color": "#c49a6c",
+    "sites": "A (long, meio) · B (túnel, varanda)",
+    "style": "Duelista",
+    "pool": false
+  },
+  {
+    "id": "thera",
+    "name": "Thera",
+    "ctEdge": 0.4,
+    "color": "#7fa3c2",
+    "sites": "A (porto, rua) · B (templo, praça)",
+    "style": "Tático",
+    "pool": false
   }
 ]

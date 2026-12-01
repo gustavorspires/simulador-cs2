@@ -138,5 +138,156 @@ test("ranking: equipe com elenco incompleto continua na tabela", () => {
   assert.ok(!S.rankList(st, W, "Europa").includes("g2"), "rankList do motor só tem equipes completas");
 });
 
+test("moral: efeito em jogo vai de -2 (moral 0) a +1 (moral 100)", () => {
+  assert.strictEqual(MK.moraleShift(0), -2);
+  assert.strictEqual(MK.moraleShift(50), 0);
+  assert.strictEqual(MK.moraleShift(100), 1);
+  assert.ok(MK.moraleShift(15) < 0 && MK.moraleShift(15) > -2);
+});
+
+test("moral: reserva esquecido no banco perde moral e pede para sair", () => {
+  const st = season(), W = st.db, t = W.teams.g2;
+  GM.setTeam(st, W, "g2", "teste", true);
+  // um bom jogador livre entra no banco e fica lá
+  const p = Object.values(W.players).filter(x => !x.team && !x.ret).sort((a, b) => require("./world.js").E.ovr(b) - require("./world.js").E.ovr(a))[0];
+  p.team = "g2"; p.bench = true; p.benchSince = MK.si(st) - 1; t.bench = [...(t.bench || []), p.id]; p.ct = { team: "g2", sal: 20000, end: MK.si(st) + 3, since: MK.si(st) - 1 };
+  const starter = W.players[t.players[0]];
+  for (let i = 0; i < 8; i++) S.advanceWeek(st, W);
+  assert.ok(p.mor < 35, "moral do reserva: " + p.mor);
+  assert.ok(starter.mor > p.mor + 15, `titular ${starter.mor} x reserva ${p.mor}`);
+  assert.ok(p.wantsOut, "o reserva infeliz não pediu para sair");
+  assert.ok(st.news.some(n => n.text.includes(p.nick) && /sair/.test(n.text)), "sem notícia do pedido de saída");
+});
+
+test("equipe gerida: a IA não dispensa reservas nem vende para fazer caixa", () => {
+  const st = season(), W = st.db, t = W.teams.g2;
+  GM.setTeam(st, W, "g2", "teste", true);
+  const free = Object.values(W.players).filter(x => !x.team && !x.ret).slice(0, 3);
+  for (const p of free) { p.team = "g2"; p.bench = true; p.benchSince = MK.si(st) - 2; p.ct = { team: "g2", sal: 10000, end: MK.si(st) + 3, since: MK.si(st) - 2 }; }
+  t.bench = free.map(p => p.id); t.budget = -500000;
+  const roster = [...t.players, ...t.bench].sort().join();
+  for (let i = 0; i < 20; i++) S.advanceWeek(st, W);
+  assert.strictEqual([...t.players, ...t.bench].sort().join(), roster);
+});
+
+test("moral: jogador que quer sair sai mais barato", () => {
+  const st = season(), W = st.db, pct = MK.rankPct(st, W, { rankList: S.rankList });
+  const p = W.players[W.teams.navi.players[1]];
+  const a = MK.askPrice(st, W, p, pct); p.wantsOut = MK.si(st); const b = MK.askPrice(st, W, p, pct);
+  assert.ok(b < a, `${b} não é menor que ${a}`);
+});
+
+const ROLES5 = ["AWPer", "Entry", "Lurker", "Rifler", "Suporte"];
+test("função: gestor troca a função com período de adaptação", () => {
+  const st = season(), W = st.db;
+  GM.setTeam(st, W, "g2", "teste", true);
+  const pid = W.teams.g2.players.find(x => W.players[x].role !== "Lurker"), p = W.players[pid], old = p.role;
+  assert.strictEqual(GM.setRole(st, W, "g2", pid, "Banana", ctx).ok, false);
+  const r = GM.setRole(st, W, "g2", pid, "Lurker", ctx);
+  assert.ok(r.ok, r.msg);
+  assert.strictEqual(p.role, "Lurker"); assert.strictEqual(p.role0, old); assert.ok(p.roleAdapt > 0);
+  assert.strictEqual(GM.setRole(st, W, "navi", W.teams.navi.players[0], "Lurker", ctx).ok, false);
+});
+
+test("função: a IA equilibra uma AWP, um entry, um lurker, um suporte e um rifler", () => {
+  const st = season(), W = st.db, t = W.teams.navi;
+  for (const id of t.players) W.players[id].role = "AWPer";
+  MK.balanceRoles(st, W, t, ctx);
+  assert.deepStrictEqual(t.players.map(id => W.players[id].role).sort(), ROLES5);
+  const before = t.players.map(id => W.players[id].role).join();
+  MK.balanceRoles(st, W, t, ctx);
+  assert.strictEqual(t.players.map(id => W.players[id].role).join(), before, "rebalancear um time equilibrado mexeu nas funções");
+});
+
+test("liderança: quem vira IGL sobe rápido no começo, mais ainda no auge", () => {
+  const run = (age, novo) => {
+    const st = season(), W = st.db; GM.setTeam(st, W, "g2", "teste", true);
+    const p = W.players[W.teams.g2.players.find(x => !W.players[x].igl)];
+    p.born = st.year - age; p.attrs.leadership = 55;
+    GM.setIgl(st, W, "g2", p.id, ctx);
+    if (!novo) p.iglSince = MK.si(st) - 10;
+    for (let i = 0; i < 26; i++) S.advanceWeek(st, W);
+    return p.attrs.leadership - 55;
+  };
+  const prime = run(27, true), young = run(20, true), old = run(27, false);
+  assert.ok(prime >= 3, "subida no auge: " + prime);
+  assert.ok(prime > old, `novo IGL ${prime} x IGL antigo ${old}`);
+  assert.ok(prime >= young, `auge ${prime} x jovem ${young}`);
+});
+
+const D = require("../js/data-node.js");
+test("mapas: 13 mapas, cada um com um estilo só; 7 na pool inicial", () => {
+  assert.strictEqual(D.maps.length, 13);
+  const st = season();
+  assert.deepStrictEqual(st.pool.slice().sort(), ["ancient", "anubis", "cache", "dust2", "inferno", "mirage", "nuke"]);
+  const by = {}; for (const m of D.maps) (by[m.style] = by[m.style] || []).push(m.id);
+  assert.deepStrictEqual(Object.keys(by).sort(), ["Agressivo", "Defensivo", "Duelista", "Paciente", "Tático"]);
+});
+
+test("mapas: na virada sai o menos jogado e entra um da reserva", () => {
+  const st = season(), W = st.db;
+  while (st.week <= 26) S.advanceWeek(st, W);
+  const count = {}; for (const e of st.events) for (const c of e.series) for (const m of c.maps) count[m.m] = (count[m.m] || 0) + 1;
+  const least = st.pool.slice().sort((a, b) => (count[a] || 0) - (count[b] || 0))[0];
+  const before = st.pool.slice();
+  S.advanceWeek(st, W);
+  assert.strictEqual(st.pool.length, 7);
+  assert.ok(!st.pool.includes(least), "o menos jogado (" + least + ") continuou");
+  const novo = st.pool.filter(m => !before.includes(m));
+  assert.strictEqual(novo.length, 1);
+  assert.ok(st.news.some(n => n.text.includes("Rotação de mapas")));
+  // as séries do semestre novo só usam mapas da pool
+  for (let i = 0; i < 4; i++) S.advanceWeek(st, W);
+  for (const e of st.events) for (const c of e.series) for (const m of c.maps) assert.ok(st.pool.includes(m.m), m.m + " fora da pool");
+});
+
+test("estilos: todo jogador tem estilo e o estilo puxa a afinidade com os mapas", () => {
+  const st = season(), W = st.db, t = W.teams.navi;
+  for (const id of t.players) MK.styleOf(W.players[id]);
+  assert.ok(t.players.every(id => MK.STYLES.includes(W.players[id].style)));
+  const nuke = MK.CH.mapsOf(W, t, st.pool).nuke;
+  for (const id of t.players) W.players[id].style = "Defensivo";
+  const nuke2 = MK.CH.mapsOf(W, t, st.pool).nuke, dust = MK.CH.mapsOf(W, t, st.pool).dust2;
+  assert.ok(nuke2 > nuke, `afinidade não subiu: ${nuke} -> ${nuke2}`);
+  assert.ok(nuke2 - dust >= 4, "estilo não diferencia os mapas");
+});
+
+test("estilos: com tempo junto, o elenco converge para o estilo da maioria", () => {
+  const st = season(), W = st.db;
+  const diff = () => st.teams.reduce((a, id) => { const t = W.teams[id]; const ss = t.players.map(x => MK.styleOf(W.players[x])); const c = {}; ss.forEach(x => c[x] = (c[x] || 0) + 1); return a + 5 - Math.max(...Object.values(c)); }, 0);
+  const d0 = diff();
+  for (let k = 0; k < 2; k++) while (true) { const s0 = st.sem; S.advanceWeek(st, W); if (st.sem !== s0) break; }
+  assert.ok(diff() < d0, `estilos não convergiram: ${d0} -> ${diff()}`);
+});
+
+const STO = require("../js/core/stories.js");
+test("recordes: semestre registra títulos na carreira e recordes de mapa", () => {
+  const st = season(), W = st.db;
+  while (st.week <= 26) S.advanceWeek(st, W);
+  const major = st.events.find(e => e.tier === "major");
+  const champs = Object.entries(st.career).filter(([, c]) => c.majors > 0).map(([pid]) => pid);
+  assert.strictEqual(champs.length, 5, "campeões do Major na carreira: " + champs.length);
+  assert.ok(champs.every(pid => W.players[pid].team === major.winner || W.players[pid].hist));
+  assert.ok(st.records.mapRating && st.records.mapRating.r > 1.8, "sem recorde de rating num mapa");
+  assert.ok(st.records.streak && st.records.streak.n >= 5);
+  assert.ok(Object.values(st.career).some(c => c.mvps > 0));
+});
+
+test("recordes: o ano fechado vai para a carreira; lenda aposentada entra no hall da fama", () => {
+  const st = season(), W = st.db;
+  for (let k = 0; k < 2; k++) while (true) { const s0 = st.sem; S.advanceWeek(st, W); if (st.sem !== s0) break; }
+  const withMaps = Object.values(st.career).filter(c => c.maps > 0);
+  assert.ok(withMaps.length > 200, "carreira sem mapas do ano: " + withMaps.length);
+  const p = Object.values(W.players).find(x => x.team && !x.ret);
+  st.career[p.id] = { ...(st.career[p.id] || {}), majors: 2, majorMvps: 1, t1: 4, mvps: 3, top20: [{ y: 2027, rank: 3 }] };
+  p.ret = { y: st.year, s: st.sem, age: 35 };
+  const news = [];
+  STO.hallOfFame(st, W, (s2, w, txt) => news.push(txt));
+  assert.ok(st.hof.some(h => h.pid === p.id), "não entrou no hall da fama");
+  assert.ok(news.some(t => t.includes(p.nick)));
+  STO.hallOfFame(st, W, () => { });
+  assert.strictEqual(st.hof.filter(h => h.pid === p.id).length, 1, "entrou duas vezes");
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

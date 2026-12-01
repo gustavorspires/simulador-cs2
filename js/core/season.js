@@ -7,6 +7,7 @@ const CSSeason = (() => {
   const CH = (typeof CSChem !== "undefined") ? CSChem : require("./chem.js");
   const PR = (typeof CSPress !== "undefined") ? CSPress : require("./press.js");
   const ST = (typeof CSStories !== "undefined") ? CSStories : require("./stories.js");
+  const D = (typeof CS_DATA !== "undefined") ? CS_DATA : require("../data-node.js");
   if (typeof CS_DATA !== "undefined") MK.setCountries(CS_DATA.countries);
   const REGIONS = ["Américas", "Ásia", "Europa"];
   const TIERS = {
@@ -105,6 +106,8 @@ const CSSeason = (() => {
     st.db = db;
     MK.init(st, db, CTX);
     MK.addFranchise(st, db, CTX);
+    st.pool = E.defaultPool();
+    MK.ensureStyles(db);
     setupSemester(st, db);
     return st;
   }
@@ -112,6 +115,16 @@ const CSSeason = (() => {
     // Temporadas salvas antes do mercado: ganham uma cópia da base atual e contratos novos.
     if (!st.db) st.db = cloneWorld(gdb);
     if (!st.mkt) MK.init(st, st.db, CTX);
+    if (!st.pool) st.pool = E.defaultPool();             // save de antes da rotação de mapas
+    if (!st.career) {                                    // save de antes da carreira: títulos e MVPs a partir dos prêmios dos eventos
+      st.career = {};
+      for (const y of st.yrEv || []) {
+        const c = pid => st.career[pid] = st.career[pid] || { maps: 0, s: E.blankStats(), titles: 0, t1: 0, majors: 0, mvps: 0, majorMvps: 0, top20: [] };
+        for (const [pid, v] of Object.entries(y.pl || {})) if (v[3] === 0) { const x = c(pid); x.titles++; if (y.t === "t1") x.t1++; if (y.t === "major") x.majors++; }
+        if (y.mvp) { const x = c(y.mvp); x.mvps++; if (y.t === "major") x.majorMvps++; }
+      }
+    }
+    MK.ensureStyles(st.db);
     if (st.week > 26) MK.windowOpen(st, st.db, CTX);   // save de antes: janela aberta sem jovens nem aposentadorias ainda
     return st.db;
   }
@@ -271,14 +284,16 @@ const CSSeason = (() => {
     if (st.mkt) { CH.initTeam(st, db, T0, MK.si(st)); CH.initTeam(st, db, T1, MK.si(st)); }
     // Entrosamento: muda a força da equipe e a vantagem dela nos mapas (line nova ainda não domina o mapa).
     const ch = [CH.chem(db, T0), CH.chem(db, T1)];
-    const A = { ...T0, maps: CH.mapsOf(db, T0) }, B = { ...T1, maps: CH.mapsOf(db, T1) };
+    const pool = st.pool || E.defaultPool();
+    const A = { ...T0, maps: CH.mapsOf(db, T0, pool) }, B = { ...T1, maps: CH.mapsOf(db, T1, pool) };
     const idx = e.series.length;
     const seed = hash(st.seedBase, e.id, idx);
     const rng = E.rngFrom(seed);
-    const log = E.autoVeto([A, B], bo, rng);
+    const log = E.autoVeto([A, B], bo, rng, pool);
     const plan = E.seriesMaps(log, [A, B], rng);
-    const mods = [fatigueMod(st, a) + CH.chemMod(ch[0]), fatigueMod(st, b) + CH.chemMod(ch[1])].map(x => Math.round(x * 1000) / 1000);
-    const res = E.simulateSeries(A, B, db.players, plan, { seed, mods, lite: true });
+    const adapt = T => -0.12 * T.players.filter(id => db.players[id] && db.players[id].roleAdapt).length;   // função nova: período de adaptação
+    const mods = [fatigueMod(st, a) + CH.chemMod(ch[0]) + adapt(T0), fatigueMod(st, b) + CH.chemMod(ch[1]) + adapt(T1)].map(x => Math.round(x * 1000) / 1000);
+    const res = E.simulateSeries(A, B, MK.moraleView(db.players, [...A.players, ...B.players]), plan, { seed, mods, lite: true });
     const wi = res.winner, draw = wi === -1, win = draw ? null : wi === 0 ? a : b, lose = draw ? null : wi === 0 ? b : a;
     // ELO (empate de MD2 vale 0,5)
     const ra = st.elo[a], rb = st.elo[b];
@@ -312,6 +327,8 @@ const CSSeason = (() => {
       if (ko) { const x = e.pstats[pid], y = x.ko = x.ko || AW.bagOf(); y.maps++; E.addStats(y.s, s.CT); E.addStats(y.s, s.T); }
     }
     st.played[a] = st.played[b] = st.week;
+    // Mapa que a equipe ainda conhece pouco: aprende jogando (até 80)
+    for (const m of res.maps) for (const T of [T0, T1]) { T.maps = T.maps || {}; const v = T.maps[m.map] ?? (68 + hash(T.id, m.map) % 6); if (v < 80) T.maps[m.map] = Math.round((v + 0.3) * 10) / 10; }
     if (!draw) { const sweep = Math.min(...res.wins) === 0 && res.maps.length >= 2; CH.afterSeries(T0, T0.players, res.maps.length, wi === 0, sweep); CH.afterSeries(T1, T1.players, res.maps.length, wi === 1, sweep); }
     else { CH.addPairs(T0, T0.players, res.maps.length); CH.addPairs(T1, T1.players, res.maps.length); }
     // Carga da semana: presencial cansa o dobro do online (qualifier, liga, copa); MD1 cansa menos, MD5 mais.
@@ -737,6 +754,7 @@ const CSSeason = (() => {
     e.place = labels; e.order = order; e.winner = champ[0]; e.status = "done";
     st.titles[champ[0]] = st.titles[champ[0]] || []; st.titles[champ[0]].push({ y: st.year, s: st.sem, name: e.name, tier: e.tier });
     const { mvp: best, evps } = AW.eventAwards(st, db, e, res);
+    ST.champion(st, db, e, champ[0], best);
     news(st, st.week, `${db.teams[champ[0]].name} é campeã de ${e.name}, vencendo ${db.teams[vice[0]].name} na final.${best ? ` MVP: ${best.nick} (rating ${best.rating.toFixed(2)}).` : ""}${evps.length ? ` EVPs: ${evps.map(x => x.nick).join(", ")}.` : ""}`, e.tier === "major" ? "major" : "title");
   }
 
@@ -746,6 +764,7 @@ const CSSeason = (() => {
   function* weekGen(st, db) {
     if (st.week > 26) return endSemester(st, db);
     const w = st.week;
+    MK.ensureStyles(db);
     st.topSet = rankList(st, db).slice(0, 20);
     st.wload = {};   // "contra o top 20" usa o ranking do começo da semana
     // Convites saem na semana anterior ao torneio (o Major, no corte da semana 21).
@@ -776,7 +795,8 @@ const CSSeason = (() => {
     }
     MK.weekly(st, db, CTX);
     MK.developWeek(st, db, CTX);
-    if (w === 26) { MK.windowOpen(st, db, CTX); MK.GM.incoming(st, db, CTX); }   // janela abre: aposentadorias, nova geração e propostas da IA pelos jogadores das equipes geridas
+    MK.moraleWeek(st, db, CTX);
+    if (w === 26) { MK.windowOpen(st, db, CTX); ST.hallOfFame(st, db, news); MK.GM.incoming(st, db, CTX); }   // janela abre: aposentadorias, nova geração e propostas da IA pelos jogadores das equipes geridas
     PR.afterWeek(st, db, w);                     // matérias: fim de bloco, RMRs e Major
     ST.afterWeek(st, db, w, news, MK);           // plantão: sequências, destaques, mercado e bastidores
     const no1 = rankList(st, db)[0];
@@ -787,6 +807,17 @@ const CSSeason = (() => {
   function advanceWeek(st, db) { const g = weekGen(st, db); let r; do { r = g.next(); } while (!r.done); return r.value; }
   function topPlayers(st, minMaps) {
     return Object.entries(st.pstats).filter(([, p]) => p.maps >= minMaps).map(([pid, p]) => ({ pid, ...p, d: E.derive(p.s) })).sort((a, b) => b.d.rating - a.d.rating);
+  }
+  // Rotação de mapas: sai o menos jogado do semestre, entra um da reserva (sorteado com a semente).
+  function rotateMaps(st, db, count, py, ps) {
+    const pool = (st.pool || E.defaultPool()).slice();
+    const all = (D.maps || []).map(m => m.id), reserve = all.filter(id => !pool.includes(id));
+    if (!reserve.length) return;
+    const out = pool.slice().sort((a, b) => (count[a] || 0) - (count[b] || 0) || hash(st.seedBase, py, ps, "rot", a) - hash(st.seedBase, py, ps, "rot", b))[0];
+    const inn = reserve[hash(st.seedBase, py, ps, "rot-in") % reserve.length];
+    st.pool = pool.map(id => id === out ? inn : id);
+    const nm = id => ((D.maps || []).find(m => m.id === id) || { name: id }).name;
+    news(st, 1, `Rotação de mapas: ${nm(out)} sai da pool depois de ${count[out] || 0} jogos no semestre e ${nm(inn)} entra. Pool do semestre: ${st.pool.map(nm).join(", ")}.`, "info");
   }
   function endSemester(st, db) {
     const major = st.events.find(e => e.tier === "major");
@@ -820,6 +851,8 @@ const CSSeason = (() => {
     }
     // Mercado do fim de semestre: aposentadorias, contratos, fechamentos, equipes novas e a janela de transferências.
     for (const id of st.teams) if (db.teams[id]) db.teams[id].core = [...db.teams[id].players];
+    const playedCount = {}; for (const e of st.events) for (const c of e.series) for (const m of c.maps) playedCount[m.m] = (playedCount[m.m] || 0) + 1;
+    summary.pool = (st.pool || E.defaultPool()).slice();
     const lineup0 = Object.fromEntries(st.teams.filter(id => db.teams[id]).map(id => [id, [...db.teams[id].players]]));
     MK.GM.expire(st);
     MK.develop(st, db, CTX);
@@ -831,9 +864,11 @@ const CSSeason = (() => {
     for (const id of st.teams) { st.elo[id] = Math.round(st.elo[id] - (st.elo[id] - 1500) * k); st.eloHist[id] = [st.elo[id]]; st.fatigue[id] = 0; }
     if (newYear) { summary.top20 = AW.closeYear(st, db, news).map(x => ({ pid: x.pid, nick: x.nick, team: x.team, rank: x.rank, total: x.total })); for (const a of PR.yearArticles(st, db, st.year)) PR.push(st, a); }
     const py = st.year, ps = st.sem;
-    if (newYear) { st.year++; st.sem = 1; st.pstats = {}; }
+    ST.hallOfFame(st, db, news);   // save antigo: aposentadorias feitas na virada
+    if (newYear) { ST.archiveYear(st, db, summary.top20); st.year++; st.sem = 1; st.pstats = {}; }
     else st.sem = 2;
     st.week = 1;
+    rotateMaps(st, db, playedCount, py, ps);
     // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.
     for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; }
     setupSemester(st, db);

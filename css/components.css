@@ -52,3 +52,4 @@ a.team:hover .nm{text-decoration:underline}
 /* Primeira coluna fixa quando a tabela rola para o lado (nome do jogador sempre visível) */
 .sticky1 th:first-child,.sticky1 td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);box-shadow:1px 0 0 var(--sep)}
 .sticky1 tbody tr:hover td:first-child{background:var(--raise)}
+.mor.good{color:var(--up)}.mor.bad{color:var(--down)}

@@ -60,3 +60,33 @@ function loadSeason() {
   if (raw.startsWith("Z1P")) { const i = raw.indexOf(":"); return { v: 3, pending: { cursor: +raw.slice(3, i), snap: CSLZ.unpack(raw.slice(i + 1)) } }; }
   return JSON.parse(raw);   // formato antigo, sem compressão
 }
+
+// ---------- Backups automáticos (IndexedDB, fora do limite do localStorage) ----------
+// Antes de encerrar o semestre guarda uma cópia completa do save; ficam as 3 mais novas.
+const BACKUP_MAX = 3;
+function bkDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") return reject(new Error("Este navegador não guarda backups."));
+    const rq = indexedDB.open("cssim-backups", 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore("saves", { keyPath: "id" });
+    rq.onsuccess = () => resolve(rq.result); rq.onerror = () => reject(rq.error);
+  });
+}
+function bkTx(mode, fn) { return bkDb().then(db => new Promise((resolve, reject) => { const tx = db.transaction("saves", mode), s = tx.objectStore("saves"); const out = fn(s); tx.oncomplete = () => { db.close(); resolve(out && out.result !== undefined ? out.result : out); }; tx.onerror = () => { db.close(); reject(tx.error); }; })); }
+function listBackups() { return bkTx("readonly", s => s.getAll()).then(l => (l || []).sort((a, b) => b.id - a.id)).catch(() => []); }
+function getBackup(id) { return bkTx("readonly", s => s.get(id)); }
+async function backupNow(reason) {
+  if (!SS.st) return null;
+  await flushSave();
+  if (typeof saveDb === "function") saveDb();
+  const keys = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (SAVE_KEYS(k)) keys[k] = localStorage.getItem(k); }
+  const st = SS.st, id = Date.now();
+  const obj = { id, app: "cssim", fmt: 1, at: new Date(id).toISOString(), reason, label: `Temporada ${st.year} · ${st.sem}º sem · semana ${Math.min(st.week, 26)}`, keys };
+  try {
+    await bkTx("readwrite", s => s.put(obj));
+    const all = await listBackups();
+    if (all.length > BACKUP_MAX) await bkTx("readwrite", s => { for (const b of all.slice(BACKUP_MAX)) s.delete(b.id); });
+    return obj;
+  } catch (e) { console.warn("backup", e); return null; }
+}

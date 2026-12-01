@@ -25,6 +25,8 @@ const CSStories = (() => {
       for (const [id, won] of [[x.win, true], [x.lose, false]]) {
         const v = z.streak[id] || 0, n = won ? (v > 0 ? v + 1 : 1) : (v < 0 ? v - 1 : -1);
         z.streak[id] = n;
+        const R = st.records = st.records || {};
+        if (won && (!R.streak || n > R.streak.n)) R.streak = { n, team: id, name: tname(db, id), y: st.year, s: st.sem, w: st.week };
         if (won && [8, 12, 16, 20].includes(n)) news(st, st.week, `${tname(db, id)} chega a ${n} séries seguidas sem perder.`, "marca");
         if (!won && [6, 9, 12].includes(-n)) news(st, st.week, `Fase ruim: ${tname(db, id)} perde a ${-n}ª série seguida.`, "bastidores");
         if (!won && v >= 8) news(st, st.week, `${tname(db, x.win)} encerra a sequência de ${v} séries invicta da ${tname(db, id)}.`, "marca");
@@ -38,6 +40,10 @@ const CSStories = (() => {
         const opp = s.team === x.a ? x.b : x.a;
         const rec = !z.best || d.rating > z.best.r;
         if (rec) z.best = { r: d.rating, pid, nick: s.nick };
+        const R = st.records = st.records || {};
+        const where = { pid, nick: s.nick, team: s.team, opp, map: m.map, ev: e.name, y: st.year, s: st.sem, w: st.week };
+        if (!R.mapRating || d.rating > R.mapRating.r) R.mapRating = { r: Math.round(d.rating * 100) / 100, ...where };
+        if (!R.mapKills || t.k > R.mapKills.k) R.mapKills = { k: t.k, d: t.d, ...where };
         const line = `${s.nick} (${tname(db, s.team)}) faz ${rf(d.rating)} de rating na ${mapName(m.map)} contra a ${tname(db, opp)}, com ${t.k} abates e ${t.d} mortes`;
         const wk = "rt|" + st.week; z.done[wk] = z.done[wk] || 0;
         if ((d.rating >= 2.2 || (big && d.rating >= 1.95)) && z.done[wk] < 2 && ++z.done[wk]) news(st, st.week, `${line}${rec && st.week > 3 ? ", a melhor atuação num mapa no semestre" : ""}. (${e.name})`, "marca");
@@ -49,6 +55,7 @@ const CSStories = (() => {
       b.team = s.team; b.maps++; E.addStats(b.s, s.CT); E.addStats(b.s, s.T);
       if (e.tier === "major") b.major++;
     }
+    if (!x.draw) { const R = st.records = st.records || {}, gap = (x.win === x.a ? x.rb - x.ra : x.ra - x.rb); if (gap > 0 && (!R.upset || gap > R.upset.gap)) R.upset = { gap, win: x.win, lose: x.lose, wn: tname(db, x.win), ln: tname(db, x.lose), ev: e.name, y: st.year, s: st.sem }; }
     // Major: zebra menor já vira notícia, e cair cedo sendo favorito também
     if (e.tier === "major" && !x.draw) {
       const wE = x.win === x.a ? x.ra : x.rb, lE = x.win === x.a ? x.rb : x.ra;
@@ -130,6 +137,41 @@ const CSStories = (() => {
     for (const r of rows.slice(0, 3)) news(st, 1, `${tname(db, r.id)} faz bootcamp antes do semestre com ${r.n} titulares novos.`, "bastidores");
   }
 
-  return { series, afterWeek, afterTurnover };
+  // ---------- Carreira, títulos e hall da fama ----------
+  const car = (st, pid) => { st.career = st.career || {}; return st.career[pid] = st.career[pid] || { maps: 0, s: E.blankStats(), titles: 0, t1: 0, majors: 0, mvps: 0, majorMvps: 0, top20: [] }; };
+  function champion(st, db, e, champ, mvp) {
+    const fin = [...e.series].reverse().find(c => c.a === champ || c.b === champ);
+    const ro = fin ? fin.ro[fin.a === champ ? 0 : 1] : (db.teams[champ] ? db.teams[champ].players : []);
+    for (const pid of ro) { const c = car(st, pid); c.titles++; if (e.tier === "t1") c.t1++; if (e.tier === "major") c.majors++; }
+    if (mvp && mvp.pid) { const c = car(st, mvp.pid); c.mvps++; if (e.tier === "major") c.majorMvps++; }
+  }
+  // Fim do ano: os números do ano entram na carreira (antes de zerar as estatísticas do ano).
+  function archiveYear(st, db, top20) {
+    for (const [pid, x] of Object.entries(st.pstats || {})) { const c = car(st, pid); c.maps += x.maps; E.addStats(c.s, x.s); }
+    for (const x of top20 || []) car(st, x.pid).top20.push({ y: st.year, rank: x.rank });
+  }
+  // Aposentados com carreira de destaque entram no hall da fama (uma vez).
+  function hofScore(st, db, p) {
+    const c = (st.career || {})[p.id] || {};
+    const peak = Math.max(E.ovr(p), ...((p.dev && p.dev.hist) || []).map(h => h.o));
+    const t20 = (c.top20 || []).reduce((a, x) => a + (x.rank <= 10 ? 4 : 2), 0);
+    // carreira de antes do simulador: veterano que chegou ao fim ainda em bom nível
+    const age = p.ret ? p.ret.age : 0, legacy = age >= 30 && peak >= 82 ? (age - 28) * 1.5 : 0;
+    return (c.majors || 0) * 8 + (c.majorMvps || 0) * 6 + (c.t1 || 0) * 3 + (c.mvps || 0) * 2 + t20 + Math.max(0, peak - 84) * 2 + legacy;
+  }
+  function hallOfFame(st, db, news) {
+    st.hof = st.hof || [];
+    for (const p of Object.values(db.players)) {
+      if (!p.ret || p.hofChecked) continue;
+      p.hofChecked = 1;
+      const sc = hofScore(st, db, p);
+      if (sc < 18) continue;
+      const c = (st.career || {})[p.id] || {};
+      st.hof.push({ pid: p.id, nick: p.nick, country: p.country, y: p.ret.y, s: p.ret.s, age: p.ret.age, score: sc, majors: c.majors || 0, t1: c.t1 || 0, titles: c.titles || 0, mvps: c.mvps || 0, majorMvps: c.majorMvps || 0, top20: (c.top20 || []).length });
+      news(st, 26, `${p.nick} entra para o hall da fama${c.majors ? `: ${c.majors} Major${c.majors > 1 ? "s" : ""}` : ""}${c.titles ? `${c.majors ? "," : ":"} ${c.titles} títulos` : ""}${c.mvps ? ` e ${c.mvps} MVP${c.mvps > 1 ? "s" : ""}` : ""}.`, "jovens");
+    }
+  }
+
+  return { series, afterWeek, afterTurnover, champion, archiveYear, hallOfFame, hofScore };
 })();
 if (typeof module !== "undefined") module.exports = CSStories;
