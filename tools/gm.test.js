@@ -314,5 +314,19 @@ test("potencial: temporada nova já nasce com o potencial da lista", () => {
   }
 });
 
+test("partida: reconstrução da série usa a rotação de mapas da época do jogo", () => {
+  const st = season(), W = st.db;
+  const fora = st.pool[0], novo = ["train", "cobblestone", "overpass", "vertigo", "tuscan", "thera"].find(m => !st.pool.includes(m));
+  st.pool = st.pool.map(m => m === fora ? novo : m);
+  S.advanceWeek(st, W);
+  const all = st.events.flatMap(e => e.series).filter(c => c.maps && c.maps.length);
+  assert.ok(all.length > 0, "nenhuma série jogada");
+  const usou = all.find(c => c.maps.some(m => m.m === novo)) || all[0];
+  st.pool = st.pool.map(m => m === novo ? fora : m);          // rotação seguinte: o mapa sai de novo
+  const res = S.rebuildSeries(st, W, usou);
+  assert.ok(res.matchesStored, "placar reconstruído difere do jogado");
+  assert.deepStrictEqual(res.plan.map(x => x.map || x.m || x), usou.maps.map(m => m.m));
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

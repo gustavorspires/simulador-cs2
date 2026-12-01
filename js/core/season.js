@@ -886,7 +886,9 @@ const CSSeason = (() => {
     if (c.ro) { A = { ...A, players: c.ro[0] }; B = { ...B, players: c.ro[1] }; } // elenco da época do jogo
     if (c.tm) { A = { ...A, maps: c.tm[0] }; B = { ...B, maps: c.tm[1] }; }    // mapas com o entrosamento da época
     const rng = E.rngFrom(c.seed);
-    const log = E.autoVeto([A, B], c.bo, rng);
+    // Rotação da época: os mapas guardados em c.tm seguem a ordem do pool daquele jogo.
+    const pool = c.tm && c.tm[0] ? Object.keys(c.tm[0]) : (st.pool || E.defaultPool());
+    const log = E.autoVeto([A, B], c.bo, rng, pool);
     const plan = E.seriesMaps(log, [A, B], rng);
     const res = E.simulateSeries(A, B, db.players, plan, { seed: c.seed, mods: c.mods });
     res.veto = log; res.plan = plan; res.rules = "MR12";
