@@ -371,5 +371,18 @@ test("mapas: rating de mapa varia com resultado e treino, mais rápido em mapa n
   assert.ok(all.every(v => v >= 55 && v <= 95), "rating de mapa fora de 55..95");
 });
 
+test("plantão: notícias variadas toda semana e sem enxurrada de zebras", () => {
+  const st = season(), W = st.db;
+  for (let i = 0; i < 26; i++) S.advanceWeek(st, W);
+  const N = st.news.filter(n => n.y === st.year && n.s === st.sem);
+  const story = N.filter(n => !["info", "upset", "rank", "title", "decline"].includes(n.kind));
+  const weeks = new Set(story.map(n => n.w));
+  assert.ok(weeks.size >= 22, "semanas com história: " + weeks.size);
+  const zebra = N.filter(n => n.kind === "upset").length;
+  assert.ok(zebra <= 30, "zebras demais: " + zebra);
+  const shapes = new Set(story.map(n => n.text.replace(/[^A-Za-zÀ-ú ]/g, "").split(" ").slice(0, 2).join(" ")));
+  assert.ok(shapes.size >= 15, "pouca variedade: " + shapes.size);
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

@@ -314,7 +314,8 @@ const CSSeason = (() => {
     // Zebra: quem vence tinha ELO menor que o perdedor antes do jogo.
     const wElo = wi === 0 ? ra : rb, lElo = wi === 0 ? rb : ra;
     const upset = draw ? 0 : Math.max(0, lElo - wElo);
-    if (upset > 130 && e.tier !== "league") news(st, st.week, `Zebra em ${e.name}: ${db.teams[win].name} (ELO ${wi === 0 ? ra : rb}) venceu ${db.teams[lose].name} (ELO ${wi === 0 ? rb : ra}) por ${Math.max(...res.wins)}-${Math.min(...res.wins)}.`, "upset");
+    // Zebra vira nota só quando é grande (em classificatório, surpresa é rotina) e no máximo uma por torneio na semana.
+    if (upset > (e.tier === "qual" ? 230 : 150) && e.tier !== "league" && e.zw !== st.week && (e.zw = st.week)) news(st, st.week, `Zebra em ${e.name}: ${db.teams[win].name} (ELO ${wi === 0 ? ra : rb}) venceu ${db.teams[lose].name} (ELO ${wi === 0 ? rb : ra}) por ${Math.max(...res.wins)}-${Math.min(...res.wins)}.`, "upset");
     // Estatísticas
     const big = st.topSet || [], ko = typeof stage === "string" && stage.startsWith("Playoffs");
     for (const m of res.maps) for (const [pid, s] of Object.entries(m.stats)) {

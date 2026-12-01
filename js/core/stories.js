@@ -14,7 +14,7 @@ const CSStories = (() => {
   const once = (st, key) => { const x = S(st); if (x.done[key]) return false; x.done[key] = 1; return true; };
   const tname = (db, id) => (db.teams[id] && db.teams[id].name) || id;
   const ovr = p => E.ovr(p);
-  const MAPN = { dust2: "Dust2", mirage: "Mirage", inferno: "Inferno", nuke: "Nuke", ancient: "Ancient", anubis: "Anubis", train: "Train", overpass: "Overpass", vertigo: "Vertigo", cache: "Cache" };
+  const MAPN = { dust2: "Dust2", mirage: "Mirage", inferno: "Inferno", nuke: "Nuke", ancient: "Ancient", anubis: "Anubis", train: "Train", overpass: "Overpass", vertigo: "Vertigo", cache: "Cache", cobblestone: "Cobblestone", tuscan: "Tuscan", thera: "Thera" };
   const mapName = m => MAPN[m] || m;
 
   // ---------- depois de cada série ----------
@@ -111,6 +111,7 @@ const CSStories = (() => {
         if (tgt) news(st, w, `Rumor: a ${t.name} estaria de olho em ${tgt.nick} (${tname(db, tgt.team)}) para a janela.`, "mercado");
       }
     }
+    weekStories(st, db, w, news, MK);
     // Bastidores: pressão no meio e no fim do semestre
     if ((w === 12 || w === 21) && MK) {
       const hot = st.teams.filter(id => db.teams[id] && db.teams[id].players.length === 5 && MK.pressOf(st, id) >= 1.5).sort((a, b) => MK.pressOf(st, b) - MK.pressOf(st, a)).slice(0, 2);
@@ -123,6 +124,84 @@ const CSStories = (() => {
           : `Pressão na ${t.name}: o desempenho está abaixo do esperado e mudanças no elenco não são descartadas.`, "bastidores");
       }
     }
+  }
+
+  // ---------- Plantão da semana: 2 ou 3 histórias sorteadas entre as que a semana rendeu ----------
+  function weekStories(st, db, w, news, MK) {
+    const Sx = si(st), out = [];
+    const add = (key, kind, text) => out.push({ key, kind, text });
+    const live = st.teams.filter(id => db.teams[id] && !db.teams[id].disbanded && db.teams[id].players.length);
+    const series = st.events.flatMap(e => e.series.map(c => ({ e, c })));
+    const thisWeek = series.filter(x => x.c.wk === w);
+    // Mapas: quem mais vence em cada mapa no semestre e sequência num mapa
+    const mw = {};
+    for (const { c } of series) for (const m of c.maps || []) {
+      const wa = m.s[0] > m.s[1];
+      for (const [id, won] of [[c.a, wa], [c.b, !wa]]) { const k = id + "|" + m.m, x = mw[k] = mw[k] || { id, m: m.m, w: 0, n: 0, run: 0 }; x.n++; if (won) { x.w++; x.run++; } else x.run = 0; }
+    }
+    const mrows = Object.values(mw);
+    for (const x of mrows) if (x.run >= 7) add(`mrun|${x.id}|${x.m}|${Math.floor(x.run / 7)}`, "marca", `${tname(db, x.id)} venceu os últimos ${x.run} mapas que jogou na ${mapName(x.m)}.`);
+    for (const m of (st.pool || [])) {
+      const best = mrows.filter(x => x.m === m && x.n >= 8).sort((a, b) => b.w / b.n - a.w / a.n || b.n - a.n)[0];
+      if (best && best.w / best.n >= 0.75) add(`mbest|${m}|${best.id}`, "marca", `Na ${mapName(m)}, ninguém vence mais que a ${tname(db, best.id)} no semestre: ${best.w} vitórias em ${best.n} mapas.`);
+      const tot = mrows.filter(x => x.m === m).reduce((a, x) => a + x.n, 0) / 2;
+      if (w >= 4 && w <= 10 && (st.pool || []).length && tot && tot < 0.07 * series.reduce((a, x) => a + (x.c.maps || []).length, 0))
+        add(`mpouco|${m}|${Math.floor(w / 3)}`, "bastidores", `A ${mapName(m)} segue pouco escolhida: só ${Math.round(tot)} mapas no semestre até aqui. Se continuar assim, sai da rotação na virada.`);
+    }
+    // ELO: quem mais subiu e quem mais caiu nas últimas 4 semanas
+    const d4 = live.map(id => { const h = st.eloHist[id] || []; return { id, d: h.length > 4 ? h[h.length - 1] - h[h.length - 5] : 0 }; }).sort((a, b) => b.d - a.d);
+    if (d4[0] && d4[0].d >= 70) add(`sobe|${d4[0].id}|${Math.floor(w / 4)}`, "marca", `${tname(db, d4[0].id)} ganha ${d4[0].d} pontos de ELO em quatro semanas e chega a ${st.elo[d4[0].id]}.`);
+    const dn = d4[d4.length - 1];
+    if (dn && dn.d <= -70) add(`cai|${dn.id}|${Math.floor(w / 4)}`, "bastidores", `${tname(db, dn.id)} perde ${-dn.d} pontos de ELO em quatro semanas e liga o alerta.`);
+    // Reencontros: terceiro confronto ou mais entre as mesmas equipes no semestre
+    for (const { c, e } of thisWeek) {
+      const vs = series.filter(x => (x.c.a === c.a && x.c.b === c.b) || (x.c.a === c.b && x.c.b === c.a));
+      if (vs.length >= 3) {
+        const wa = vs.filter(x => (x.c.w[0] > x.c.w[1]) === (x.c.a === c.a)).length, wb = vs.filter(x => x.c.w[0] !== x.c.w[1]).length - wa;
+        add(`rival|${[c.a, c.b].sort().join("|")}|${vs.length}`, "bastidores", `${vs.length}º encontro entre ${tname(db, c.a)} e ${tname(db, c.b)} no semestre (${e.name}). Na série, ${wa > wb ? tname(db, c.a) + " lidera " + wa + "-" + wb : wb > wa ? tname(db, c.b) + " lidera " + wb + "-" + wa : "empate em " + wa + "-" + wb}.`);
+      }
+    }
+    // Jovens: até 20 anos com rating alto no ano
+    const age = p => st.year - (p.born || st.year - 25);
+    for (const [pid, x] of Object.entries(st.pstats || {})) {
+      const p = db.players[pid]; if (!p || !p.team || x.maps < 15 || age(p) > 20) continue;
+      const r = E.derive(x.s).rating;
+      if (r >= 1.12) add(`jovem|${pid}|${Sx}`, "jovens", `Com ${age(p)} anos, ${p.nick} (${tname(db, p.team)}) tem ${rf(r)} de rating em ${x.maps} mapas no ano.`);
+    }
+    // Líder de rating do ano (a cada 4 semanas)
+    if (w % 4 === 2) {
+      const top = Object.entries(st.pstats || {}).filter(([, x]) => x.maps >= 25).map(([pid, x]) => ({ pid, x, r: E.derive(x.s).rating })).sort((a, b) => b.r - a.r)[0];
+      if (top) add(`lider|${top.pid}|${w}`, "marca", `${top.x.nick} lidera o rating do ano: ${rf(top.r)} em ${top.x.maps} mapas pela ${tname(db, top.x.team)}.`);
+    }
+    // Funções e moral
+    for (const id of live) for (const pid of db.teams[id].players) {
+      const p = db.players[pid]; if (!p) continue;
+      if (p.roleAdapt >= 5) add(`funcao|${pid}|${p.role}`, "bastidores", `${p.nick} assume a função de ${p.role.toLowerCase()} na ${tname(db, id)} e ainda se adapta.`);
+      if (p.igl && p.iglSince === Sx && w >= 3) add(`igl|${pid}|${Sx}`, "bastidores", `${p.nick} é o novo IGL da ${tname(db, id)}; a equipe tem ${st.elo[id]} de ELO desde que ele assumiu as calls.`);
+      if (p.wantsOut) add(`sair|${pid}|${Sx}`, "mercado", `${p.nick} está insatisfeito na ${tname(db, id)} e quer sair na próxima janela.`);
+    }
+    // Rumores espalhados pela segunda metade do semestre
+    if (MK && w >= 13 && w <= 25 && w !== 24) {
+      const ids = live.filter(id => !(st.gm && st.gm.teams && st.gm.teams[id]) && MK.pressOf(st, id) >= 0.8).sort((a, b) => hs(st.seedBase, Sx, w, "r", a) - hs(st.seedBase, Sx, w, "r", b));
+      const id = ids[0];
+      if (id) {
+        const t = db.teams[id], worst = Math.min(...t.players.map(x => ovr(db.players[x])));
+        const reg = MK.bigOf(db.players[t.players[0]].country);
+        const tgt = Object.values(db.players).filter(p => !p.ret && p.team && p.team !== id && !p.bench && MK.bigOf(p.country) === reg && ovr(p) >= worst + 4 && ovr(p) <= worst + 12)
+          .sort((a, b) => hs(st.seedBase, Sx, w, id, a.id) - hs(st.seedBase, Sx, w, id, b.id))[0];
+        if (tgt) add(`rumor|${id}|${tgt.id}`, "mercado", `Rumor: a ${t.name} sondou ${tgt.nick} (${tname(db, tgt.team)}) para a próxima janela.`);
+      }
+    }
+    // Sorteia 2 ou 3 das histórias novas da semana
+    const fresh = out.filter(x => !S(st).done[x.key]).sort((a, b) => hs(st.seedBase, Sx, w, a.key) - hs(st.seedBase, Sx, w, b.key));
+    // Uma por família, e a família que saiu na semana passada descansa (só volta se faltar história).
+    const z = S(st), last = new Set(z.lastFam || []), n = 2 + hs(st.seedBase, Sx, w, "n") % 2, used = new Set();
+    for (const pass of [0, 1]) for (const x of fresh) {
+      if (used.size >= n) break;
+      const fam = x.key.split("|")[0]; if (used.has(fam) || (pass === 0 && last.has(fam)) || z.done[x.key]) continue;
+      used.add(fam); once(st, x.key); news(st, w, x.text, x.kind);
+    }
+    z.lastFam = [...used];
   }
 
   // ---------- virada: quem renovou o elenco ----------
