@@ -817,7 +817,8 @@ const CSSeason = (() => {
     const inn = reserve[hash(st.seedBase, py, ps, "rot-in") % reserve.length];
     st.pool = pool.map(id => id === out ? inn : id);
     const nm = id => ((D.maps || []).find(m => m.id === id) || { name: id }).name;
-    news(st, 1, `Rotação de mapas: ${nm(out)} sai da pool depois de ${count[out] || 0} jogos no semestre e ${nm(inn)} entra. Pool do semestre: ${st.pool.map(nm).join(", ")}.`, "info");
+    const known = Object.values(count).some(n => n > 0);   // save restaurado sem os jogos do semestre: sorteio
+    news(st, 1, `Rotação de mapas: ${nm(out)} sai da pool${known ? ` (o menos jogado do semestre, ${count[out] || 0} mapas)` : ""} e ${nm(inn)} entra. Pool do semestre: ${st.pool.map(nm).join(", ")}.`, "info");
   }
   function endSemester(st, db) {
     const major = st.events.find(e => e.tier === "major");
