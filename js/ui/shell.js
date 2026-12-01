@@ -4,12 +4,14 @@ const MENUS = [
   ["mundo", "Mundo", [["Equipes", "/equipes"], ["Jogadores", "/jogadores"], ["Ranking", "/ranking"], ["Estatísticas", "/estatisticas"], ["Prêmios", "/premios"], ["Histórico", "/historico"], ["Notícias", "/noticias"]]],
   ["ferramentas", "Ferramentas", [["Partida avulsa", "/partida"], ["Histórico de partidas", "/partidas"], ["Previsão", "/previsao"], ["Criar e editar", "/criar"], ["Dados e save", "/dados"]]]
 ];
-const SHELL = { menuOpen: false };
+const SHELL = { menuOpen: false, endSure: false };
 function pendingOffers() { const st = SS.st; return st && st.gm && st.gm.inbox ? st.gm.inbox.filter(o => o.status === "pendente").length : 0; }
 function simControls() {
   const st = SS.st; if (!st) return "";
   if (SS.busy) return `<span class="sim-prog" id="sb-prog">Simulando…</span><button type="button" class="btn sm" id="sb-stop">Parar</button>`;
-  if (st.week > 26 && !LIVE.gen) return `<button type="button" class="btn primary" id="sb-end">Encerrar semestre</button>`;
+  if (st.week > 26 && !LIVE.gen) return SHELL.endSure
+    ? `<span class="sim-prog" id="sb-ask">Encerrar fecha a janela de transferências e vira o semestre. Não dá para desfazer.</span><button type="button" class="btn sm" id="sb-save">Baixar save antes</button><button type="button" class="btn sm" id="sb-cancel">Cancelar</button><button type="button" class="btn primary" id="sb-end-ok">Encerrar semestre</button>`
+    : `<button type="button" class="btn primary" id="sb-end">Encerrar semestre</button>`;
   return `<button type="button" class="btn" id="sb-game">Próximo jogo</button><button type="button" class="btn" id="sb-week">Semana</button><button type="button" class="btn primary" id="sb-sem">Semestre</button>`;
 }
 function renderShell() {
@@ -32,7 +34,11 @@ document.addEventListener("click", ev => {
   if (t.closest("#theme-btn")) { setTheme(getTheme() === "dark" ? "light" : "dark"); renderShell(); return; }
   if (t.closest("#app-nav a")) { SHELL.menuOpen = false; document.querySelectorAll("#app-bar details[open]").forEach(d => d.removeAttribute("open")); }
   if (t.closest("#sb-game")) { stepGame(); scheduleSave(); rerender(); }
-  else if (t.closest("#sb-week") || t.closest("#sb-end")) runWeeks(1);
+  else if (t.closest("#sb-end")) { SHELL.endSure = true; renderShell(); }
+  else if (t.closest("#sb-cancel")) { SHELL.endSure = false; renderShell(); }
+  else if (t.closest("#sb-save")) exportSave().catch(e => toast("Não foi possível exportar: " + e.message));
+  else if (t.closest("#sb-end-ok")) { SHELL.endSure = false; runWeeks(1); }
+  else if (t.closest("#sb-week")) runWeeks(1);
   else if (t.closest("#sb-sem")) runWeeks("sem");
   else if (t.closest("#sb-stop")) stopSim();
 });

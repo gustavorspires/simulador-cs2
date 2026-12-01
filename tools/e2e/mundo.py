@@ -14,7 +14,7 @@ async def main(p, base):
     await pg.evaluate("()=>navigate('/inicio')"); await pg.wait_for_timeout(100)
     await pg.evaluate("()=>{document.querySelector('#t-seed').value='4242';document.querySelector('#t-start').click()}"); await pg.wait_for_timeout(300)
     await pg.evaluate("()=>document.querySelector('#sb-sem').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=180000)
-    await pg.evaluate("()=>document.querySelector('#sb-end').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=180000)
+    await pg.evaluate("()=>document.querySelector('#sb-end').click()"); await pg.wait_for_timeout(50); await pg.evaluate("()=>document.querySelector('#sb-end-ok').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=180000)
     for r in ROUTES:
         ms = await timed(pg, r); txt = await pg.evaluate("()=>document.querySelector('#v-page').innerText.length")
         check(ms < 100 and txt > 50 and not pg.errors, f"{r} abre em menos de 100 ms ({ms:.0f} ms)")

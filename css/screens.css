@@ -31,11 +31,11 @@
 .crumb{font-size:14px;color:var(--mute);text-decoration:none}.crumb:hover{color:var(--ink)}
 .blk{margin-top:24px}.blk h2{margin-bottom:6px}
 .ev-list{display:grid}
-.ev-row{display:grid;grid-template-columns:124px minmax(0,1fr) 120px minmax(0,200px);align-items:center;gap:12px;padding:10px 6px;border-bottom:1px solid var(--sep);color:var(--ink);text-decoration:none}
+.ev-row{display:grid;grid-template-columns:124px minmax(0,1fr) 120px minmax(0,260px);align-items:center;gap:12px;padding:10px 6px;border-bottom:1px solid var(--sep);color:var(--ink);text-decoration:none}
 .ev-row:hover{background:var(--raise)}
 .ev-name{display:grid;min-width:0}.ev-name b,.ev-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ev-name span{font-size:14px}
 .ev-st{font-size:14px;color:var(--mute)}.ev-st.live{color:var(--live)}.ev-st.done{color:var(--ink)}
-.ev-win{min-width:0;display:flex;gap:6px;justify-content:flex-end}
+.ev-win{min-width:0;display:flex;flex-wrap:wrap;gap:4px 6px;justify-content:flex-end}.ev-win>*{flex:none}
 .ev-champ{display:flex;align-items:center;gap:18px;padding:16px 0 18px;border-bottom:1px solid var(--line)}
 .ev-champ-crest .tag{min-width:64px;height:40px;font-size:18px;border-radius:5px}.ev-champ-crest .crest{width:56px;height:56px}
 .ev-champ-name{font-size:26px;font-weight:800;font-stretch:82%;letter-spacing:-.02em}.ev-champ-name .tag{display:none}

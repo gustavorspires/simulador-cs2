@@ -44,3 +44,11 @@ a.team:hover .nm{text-decoration:underline}
 .drawer .body{padding:16px 18px;overflow-y:auto;flex:1}
 /* Toast */
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-size:14px;z-index:60;display:none;max-width:calc(100% - 32px)}
+
+.stars{position:relative;display:inline-block;line-height:1;letter-spacing:1px;white-space:nowrap;font-size:.95em}
+.stars::before{content:"★★★★★";color:var(--line)}
+.stars::after{content:"★★★★★";position:absolute;left:0;top:0;width:var(--v);overflow:hidden;color:#e0a526}
+
+/* Primeira coluna fixa quando a tabela rola para o lado (nome do jogador sempre visível) */
+.sticky1 th:first-child,.sticky1 td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);box-shadow:1px 0 0 var(--sep)}
+.sticky1 tbody tr:hover td:first-child{background:var(--raise)}

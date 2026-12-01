@@ -6,6 +6,7 @@ const CSSeason = (() => {
   const AW = (typeof CSAwards !== "undefined") ? CSAwards : require("./awards.js");
   const CH = (typeof CSChem !== "undefined") ? CSChem : require("./chem.js");
   const PR = (typeof CSPress !== "undefined") ? CSPress : require("./press.js");
+  const ST = (typeof CSStories !== "undefined") ? CSStories : require("./stories.js");
   if (typeof CS_DATA !== "undefined") MK.setCountries(CS_DATA.countries);
   const REGIONS = ["Américas", "Ásia", "Europa"];
   const TIERS = {
@@ -111,6 +112,7 @@ const CSSeason = (() => {
     // Temporadas salvas antes do mercado: ganham uma cópia da base atual e contratos novos.
     if (!st.db) st.db = cloneWorld(gdb);
     if (!st.mkt) MK.init(st, st.db, CTX);
+    if (st.week > 26) MK.windowOpen(st, st.db, CTX);   // save de antes: janela aberta sem jovens nem aposentadorias ainda
     return st.db;
   }
   const alive = (st, db) => st.teams.filter(id => db.teams[id] && db.teams[id].players.length === 5 && db.teams[id].players.every(p => db.players[p]));
@@ -173,7 +175,7 @@ const CSSeason = (() => {
     const byElo = (a, b) => st.elo[b] - st.elo[a];
     return { s3: s3.sort(byElo), s2: s2.sort(byElo), all: used };
   }
-  function news(st, week, text, kind = "info") { st.news.push({ y: st.year, s: st.sem, w: week, text, kind }); if (st.news.length > 400) st.news.splice(0, st.news.length - 400); }
+  function news(st, week, text, kind = "info") { st.news.push({ y: st.year, s: st.sem, w: week, text, kind }); if (st.news.length > 600) st.news.splice(0, st.news.length - 600); }
 
   // ---------- Convites ----------
   function poolFor(st, db, e) {
@@ -314,6 +316,7 @@ const CSSeason = (() => {
     st.wload[a] = (st.wload[a] || 0) + L; st.wload[b] = (st.wload[b] || 0) + L;
     const c = { a, b, bo, ro: [A.players.slice(), B.players.slice()], tm: [A.maps, B.maps], ch: ch.map(Math.round), w: res.wins, maps: res.maps.map(m => ({ m: m.map, s: m.score })), seed, mods, stage, wk: st.week, ed: [delta, -deltaB], el: [ra, rb], stk, sw: bo >= 3 };
     e.series.push(c);
+    ST.series(st, db, e, { a, b, win, lose, draw, res, stage, ra, rb }, news);
     return { win, lose, draw, c };
   }
 
@@ -768,8 +771,10 @@ const CSSeason = (() => {
       (st.eloHist[id] = st.eloHist[id] || []).push(st.elo[id]);
     }
     MK.weekly(st, db, CTX);
-    if (w === 26) MK.GM.incoming(st, db, CTX);   // janela abre: propostas da IA pelos jogadores das equipes geridas
+    MK.developWeek(st, db, CTX);
+    if (w === 26) { MK.windowOpen(st, db, CTX); MK.GM.incoming(st, db, CTX); }   // janela abre: aposentadorias, nova geração e propostas da IA pelos jogadores das equipes geridas
     PR.afterWeek(st, db, w);                     // matérias: fim de bloco, RMRs e Major
+    ST.afterWeek(st, db, w, news, MK);           // plantão: sequências, destaques, mercado e bastidores
     const no1 = rankList(st, db)[0];
     if (no1 && no1 !== st.lastNo1) { if (st.lastNo1) news(st, w, `${db.teams[no1].name} assume o 1º lugar do ranking ELO (${st.elo[no1]}).`, "rank"); st.lastNo1 = no1; }
     st.week++;
@@ -811,6 +816,7 @@ const CSSeason = (() => {
     }
     // Mercado do fim de semestre: aposentadorias, contratos, fechamentos, equipes novas e a janela de transferências.
     for (const id of st.teams) if (db.teams[id]) db.teams[id].core = [...db.teams[id].players];
+    const lineup0 = Object.fromEntries(st.teams.filter(id => db.teams[id]).map(id => [id, [...db.teams[id].players]]));
     MK.GM.expire(st);
     MK.develop(st, db, CTX);
     MK.semesterEnd(st, db, CTX);
@@ -828,6 +834,7 @@ const CSSeason = (() => {
     for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; }
     setupSemester(st, db);
     PR.push(st, PR.windowArticle(st, db, py, ps));   // começo do semestre: resumo da janela
+    ST.afterTurnover(st, db, lineup0, news);
     return { semesterEnded: summary };
   }
 

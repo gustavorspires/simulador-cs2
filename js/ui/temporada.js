@@ -261,11 +261,11 @@ function pressCard(a, open) {
 function seasonNews(st) {
   const arts = [...(st.press || [])].reverse();
   const head = arts.length ? `<div class="panel" style="margin-bottom:14px">${arts.map(a => pressCard(a, false)).join("")}</div>` : `<div class="panel" style="margin-bottom:14px"><p class="mute" style="margin:0">As matérias aparecem aqui ao fim de cada bloco de torneios, dos RMRs e do Major, e no começo de cada semestre, com o resumo da janela.</p></div>`;
-  return head + `<details class="panel"><summary style="cursor:pointer"><b>Plantão</b> <span class="mute small">notas curtas de cada semana</span></summary>${seasonTicker(st)}</details>`;
+  return head + `<details class="panel" open><summary style="cursor:pointer"><b>Plantão</b> <span class="mute small">notas curtas de cada semana</span></summary>${seasonTicker(st)}</details>`;
 }
 function seasonTicker(st) {
   const items = [...st.news].reverse().slice(0, 150);
-  const col = { transfer: "var(--t)", title: "var(--good)", major: "var(--t)", upset: "var(--live)", decline: "var(--mute)", rank: "var(--ct)", info: "var(--mute)" };
+  const col = { transfer: "var(--t)", title: "var(--good)", major: "var(--t)", upset: "var(--live)", decline: "var(--mute)", rank: "var(--ct)", info: "var(--mute)", mercado: "var(--t)", marca: "var(--good)", bastidores: "var(--live)", jovens: "var(--ct)" };
   return `<div style="margin-top:10px"><div class="feed" style="max-height:none">${items.map(n => `<div><span class="small" style="color:${col[n.kind] || "var(--mute)"};min-width:110px">${n.y} · ${n.s}º sem · sem. ${n.w}</span><span>${esc(n.text)}</span></div>`).join("")}</div></div>`;
 }
 function seasonHistory(st) {
@@ -330,7 +330,7 @@ function renderEquipeTemp() {
   <div class="livegrid">
     <div class="panel"><h3 style="margin-bottom:8px">ELO no semestre</h3>${eloChart(h)}
       ${titles.length ? `<h3 style="margin:14px 0 6px">Títulos</h3><ul style="margin:0;padding-left:18px">${titles.map(x => `<li>${esc(x.name)} <span class="mute small">${x.y} · ${x.s}º sem.</span></li>`).join("")}</ul>` : ""}</div>
-    <div class="panel scroll"><h3 style="margin-bottom:8px">Elenco e números no ano</h3><table><thead><tr><th>Jogador</th><th>Função</th><th class="n">OVR</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${roster}</tbody></table></div></div>
+    <div class="panel scroll"><h3 style="margin-bottom:8px">Elenco e números no ano</h3><table class="sticky1"><thead><tr><th>Jogador</th><th>Função</th><th class="n">OVR</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${roster}</tbody></table></div></div>
   ${teamMoney(st, id)}
   ${searchPanel(st, id)}
   <div class="panel scroll" style="margin-top:12px"><h3 style="margin-bottom:8px">Campanha no semestre</h3><table><thead><tr><th class="n">Sem.</th><th></th><th>Torneio</th><th>Situação</th></tr></thead><tbody>${camp.map(campRow).join("") || '<tr><td colspan="4" class="mute">Sem torneios ainda.</td></tr>'}</tbody></table></div>

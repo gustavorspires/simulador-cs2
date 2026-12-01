@@ -18,5 +18,7 @@ const K = (() => {
   const pager = (page, pages, attr) => pages <= 1 ? "" : `<div class="pager"><button type="button" class="btn sm" ${attr}="${page - 1}" ${page <= 1 ? "disabled" : ""}>Anterior</button><span>Página ${page} de ${pages}</span><button type="button" class="btn sm" ${attr}="${page + 1}" ${page >= pages ? "disabled" : ""}>Próxima</button></div>`;
   const drawer = (title, bodyHtml) => `<div class="drawer-back" data-drawer-close></div><aside class="drawer" role="dialog" aria-label="${esc(title)}"><header><h3>${esc(title)}</h3><button type="button" class="btn sm ghost" data-drawer-close>Fechar</button></header><div class="body">${bodyHtml}</div></aside>`;
   const empty = (text, actionHtml) => `<div class="empty"><p>${esc(text)}</p>${actionHtml || ""}</div>`;
-  return { team, player, tier, elo, tabs, seg, pager, drawer, empty, inkOn };
+  // Estrelas de 0,5 a 5 (potencial). O número exato fica no title.
+  function stars(n, title) { const v = Math.max(0, Math.min(5, n)); const txt = String(v).replace(".", ","); return `<span class="stars" style="--v:${v * 20}%" role="img" aria-label="${txt} de 5 estrelas"${title ? ` title="${title}"` : ""}></span>`; }
+  return { team, player, tier, elo, tabs, seg, pager, drawer, empty, inkOn, stars };
 })();
