@@ -122,12 +122,14 @@ const CSEngine = (() => {
       tactics: 0, mom: 0, form: 0, lossCount: 1, timeouts: 0, side: "CT",
       players: ps.map(p => ({
         id: p.id, nick: p.nick, role: p.role, igl: p.igl, a: p.attrs,
-        form: rng.normal() * (1 + (99 - p.attrs.consistency) / 25),
+        fsd: 1 + (99 - p.attrs.consistency) / 25,
+        form: 0,
         m4: hashStr(p.id) % 2 ? "m4a1s" : "m4a4",
         money: 800, gear: null, alive: true, hp: 100,
         st: { CT: blankStats(), T: blankStats() }
       }))
     };
+    for (const p of rt.players) p.form = rng.normal() * p.fsd;
     rt.form = rng.normal() * TUNE.teamForm;
     rt.avgBase = ps.reduce((x, p) => { const a = p.attrs; return x + 0.32 * a.aim + 0.2 * a.reflexes + 0.16 * a.spray + 0.14 * a.hs + 0.18 * a.positioning; }, 0) / ps.length;
     rt.tactics = teamTactics(ps.map(p => ({ igl: p.igl, attrs: p.attrs, role: p.role })));
@@ -220,7 +222,7 @@ const CSEngine = (() => {
   }
 
   // ---------- Duelo ----------
-  const TUNE = { skill: 0.08, ind: 0.35, temp: 13, teamForm: 1.5, roundForm: 2.5, ctx: 0.35, util: 0.4, tactics: 0.3, map: 0.04, numbers: 0.9 };
+  const TUNE = { skill: 0.08, ind: 0.35, temp: 13, teamForm: 1.0, roundForm: 3.5, ctx: 0.35, util: 0.4, tactics: 0.3, map: 0.04, numbers: 0.9, formRho: 0.9 };
   function utilScore(t) { let s = 0; const ps = t.players; for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (p.alive) s = s + p.gear.nades.length * p.a.utility / 99; } return s; }
   function aliveCount(t) { let n = 0; const ps = t.players; for (let i = 0; i < ps.length; i++) if (ps[i].alive) n++; return n; }
   function strength(p, t, o, ctx, oppWeapon) {
@@ -472,6 +474,11 @@ const CSEngine = (() => {
         equip.push(teamBuy(t, type, rng));
       }
       const loadout = opts.lite ? null : [A, B].map(t => t.players.map(p => ({ id: p.id, w: W[p.gear.primary || p.gear.pistol].name, m: p.money, eq: gearValue(p.gear), kit: p.gear.kit, ar: p.gear.helmet ? 2 : p.gear.armor ? 1 : 0 })));
+      // Forma oscila ao longo do mapa (mesma dispersão média): quem começa voando pode esfriar, e vice-versa.
+      if (TUNE.formRho < 1) {
+        const rho = TUNE.formRho, k = Math.sqrt(1 - rho * rho);
+        for (const t of [A, B]) { t.form = rho * t.form + k * TUNE.teamForm * rng.normal(); for (const p of t.players) p.form = rho * p.form + k * p.fsd * rng.normal(); }
+      }
       A.rform = rng.normal() * TUNE.roundForm; B.rform = rng.normal() * TUNE.roundForm;
       const res = playRound(A, B, { map, lite: !!opts.lite }, rng);
       const wi = res.winTeam === A ? 0 : 1;
