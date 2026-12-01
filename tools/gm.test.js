@@ -344,5 +344,32 @@ test("mapas: contagem do semestre aponta o mesmo mapa que sai na virada", () => 
   assert.ok(sai);
 });
 
+test("mapas: estilo pesa no rating do mapa (3 pacientes jogam melhor a Inferno que a Cache)", () => {
+  const st = season(), W = st.db, CH = require("../js/core/chem.js");
+  MK.ensureStyles(W);
+  const t = W.teams.fut, styles = ["Paciente", "Paciente", "Paciente", "Duelista", "Agressivo"];
+  t.players.forEach((id, i) => { W.players[id].style = styles[i]; });
+  t.maps = { ...t.maps, inferno: 80, cache: 82 };
+  const a = CH.mapsOf(W, t, st.pool);
+  assert.ok(a.inferno > a.cache + 2, `inferno ${a.inferno} x cache ${a.cache}`);
+});
+
+test("mapas: rating de mapa varia com resultado e treino, mais rápido em mapa novo", () => {
+  const st = season(), W = st.db;
+  const fora = st.pool[0], novo = ["train", "cobblestone", "overpass", "vertigo", "tuscan", "thera"].find(m => !st.pool.includes(m));
+  st.pool = st.pool.map(m => m === fora ? novo : m);
+  require("../js/core/chem.js").newMap(W, novo);
+  const velho = st.pool.find(m => m !== novo);
+  const snap = m => Object.fromEntries(st.teams.filter(id => W.teams[id]).map(id => [id, (W.teams[id].maps || {})[m] ?? null]));
+  const n0 = snap(novo), v0 = snap(velho);
+  for (let i = 0; i < 8; i++) S.advanceWeek(st, W);
+  const move = (a, b) => { const d = Object.keys(a).filter(k => a[k] != null && b[k] != null).map(k => Math.abs(b[k] - a[k])); return d.reduce((x, y) => x + y, 0) / Math.max(1, d.length); };
+  const dn = move(n0, snap(novo)), dv = move(v0, snap(velho));
+  assert.ok(dv > 1.2, "mapa antigo quase parado: " + dv.toFixed(2));
+  assert.ok(dn > dv * 1.4, `mapa novo ${dn.toFixed(2)} não variou mais que o antigo ${dv.toFixed(2)}`);
+  const all = Object.values(W.teams).flatMap(t => Object.values(t.maps || {}));
+  assert.ok(all.every(v => v >= 55 && v <= 95), "rating de mapa fora de 55..95");
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

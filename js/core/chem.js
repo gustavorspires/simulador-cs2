@@ -88,7 +88,7 @@ const CSChem = (() => {
     const anyStyle = Object.keys(styles).length > 0;
     for (const m of ids) {
       const v = t.maps && t.maps[m] != null ? t.maps[m] : 68 + hs(t.id + "|" + m) % 6;
-      const n = styles[MSTYLE[m]] || 0, st = anyStyle ? (n ? 1.5 * n : -1) : 0;
+      const n = styles[MSTYLE[m]] || 0, st = anyStyle ? (n ? STY_ON * n : STY_OFF) : 0;
       out[m] = Math.round(75 + (v - 75) * (0.4 + 0.6 * f) + st);
     }
     return out;
@@ -131,6 +131,56 @@ const CSChem = (() => {
     const ids = new Set([...t.players, ...(t.bench || [])]);
     for (const k of Object.keys(t.pairs)) { const [a, b] = k.split("|"); if (!ids.has(a) || !ids.has(b)) delete t.pairs[k]; }
   }
-  return { native, langName, langs, prof, teamLang, comm, fam, chem, chemMod, mapsOf, initTeam, afterSeries, weekly, prune, addPairs };
+
+  // ---------- Rating de mapa vivo ----------
+  // t.maps[m] é o quanto a equipe domina o mapa. Mexe com resultado, treino e experimentos; t.mapN[m] conta os mapas
+  // jogados ali desde que o mapa entrou na rotação (sem registro = mapa antigo, já assentado).
+  const STY_ON = 2.5, STY_OFF = -2;              // por titular com o estilo do mapa / ninguém com o estilo
+  const MAP_MIN = 55, MAP_MAX = 95, SETTLED = 30;
+  const r1 = x => Math.round(x * 10) / 10;
+  const mapBase = (t, m) => t.maps && t.maps[m] != null ? t.maps[m] : 68 + hs(t.id + "|" + m) % 6;
+  const expOf = (t, m) => { const n = (t.mapN || {})[m]; return n == null ? SETTLED : n; };
+  // Volatilidade: mapa novo (ou pouco jogado) mexe até 3x mais; assenta depois de uns dois campeonatos (~15 mapas).
+  const volOf = (t, m) => 1 + 2 * Math.exp(-expOf(t, m) / 8);
+  // Depois de cada mapa: estilo ELO. pExp = chance de a equipe vencer pelo ELO; margem = diferença de rounds.
+  function mapResult(t, m, won, pExp, margin) {
+    const v = mapBase(t, m), vol = volOf(t, m);
+    t.maps = t.maps || {}; t.mapN = t.mapN || {};
+    t.maps[m] = r1(clamp(v + 2.2 * vol * ((won ? 1 : 0) - pExp) * (0.75 + 0.5 * Math.min(1, margin)), MAP_MIN, MAP_MAX));
+    if (t.mapN[m] != null) t.mapN[m]++;
+  }
+  // Toda semana: treino e experimentos mexem os ratings; mapa novo ganha treino nos primeiros campeonatos.
+  // Também escolhe o mapa em que a equipe está investindo (puxa o veto para ele).
+  function mapWeek(st, db, pool, rngOf) {
+    st.mfocus = {};
+    for (const id of st.teams) {
+      const t = db.teams[id]; if (!t || t.disbanded || !t.players.length) continue;
+      const r = rngOf(id);
+      t.maps = t.maps || {};
+      for (const m of pool) {
+        const vol = volOf(t, m), fresh = expOf(t, m) < 16;
+        t.mapA = t.mapA || {};
+        if (t.mapA[m] == null) t.mapA[m] = mapBase(t, m);
+        let v = mapBase(t, m) + (r() * 2 - 1) * 0.9 * vol + (fresh ? 0.25 * vol : 0);
+        v += (t.mapA[m] - v) * 0.04;            // volta para o nível de referência da equipe no mapa
+        t.maps[m] = r1(clamp(v, MAP_MIN, MAP_MAX));
+      }
+      const fresh = pool.filter(m => expOf(t, m) < 16).sort((a, b) => expOf(t, a) - expOf(t, b));
+      if (fresh.length && r() < 0.6) st.mfocus[id] = fresh[0];
+      else if (r() < 0.3) { const weak = pool.slice().sort((a, b) => mapBase(t, a) - mapBase(t, b)).slice(0, Math.ceil(pool.length / 2)); st.mfocus[id] = weak[Math.floor(r() * weak.length)]; }
+    }
+  }
+  // Virada: a referência anda um terço do caminho até o rating atual (mudança que se sustenta vira identidade),
+  // com um leve puxão para 75 para a base toda não inflar.
+  function mapSemester(db) {
+    for (const t of Object.values(db.teams)) for (const m of Object.keys(t.maps || {})) {
+      t.mapA = t.mapA || {};
+      const a = t.mapA[m] == null ? t.maps[m] : t.mapA[m];
+      t.mapA[m] = r1(clamp(a + (t.maps[m] - a) / 3 + (75 - a) * 0.05, MAP_MIN, MAP_MAX));
+    }
+  }
+  // Mapa que entra na rotação: todo mundo começa do zero nele.
+  function newMap(db, m) { for (const t of Object.values(db.teams)) { t.mapN = t.mapN || {}; t.mapN[m] = 0; t.maps = t.maps || {}; t.maps[m] = mapBase(t, m); t.mapA = t.mapA || {}; t.mapA[m] = t.maps[m]; } }
+  return { mapResult, mapWeek, mapSemester, newMap, volOf, native, langName, langs, prof, teamLang, comm, fam, chem, chemMod, mapsOf, initTeam, afterSeries, weekly, prune, addPairs };
 })();
 if (typeof module !== "undefined") module.exports = CSChem;
