@@ -1240,6 +1240,29 @@ const CSMarket = (() => {
     p.dev = { ceil: Math.round((pa - 4.5 + bell * 7) * 10) / 10, work: Math.round((0.75 + h(4) * 0.5) * 100) / 100, frac: {}, hist: [] };
     return p.dev;
   }
+  // Correção de potencial (data/potential.json + anos de nascimento corrigidos em data/bio.json).
+  // Roda uma vez por save: sobe pa e o teto de evolução, nunca baixa.
+  const PA_FIX = 1;
+  function applyPotential(st, db, D) {
+    if ((st.paFix || 0) >= PA_FIX) return 0;
+    const pot = (D && D.potential) || {}, bio = (D && D.bio) || {};
+    let n = 0;
+    for (const p of Object.values(db.players)) {
+      if (p.ret || p.src === "g") continue;
+      let hit = false;
+      const b = bio[p.nick];
+      if (b && b[1] && b[2] === "k" && p.born && p.born !== b[1]) { p.born = b[1]; hit = true; }
+      const want = pot[p.nick];
+      if (want && (p.pa || 0) < want) { p.pa = want; hit = true; }
+      if (hit && p.dev && p.dev.ceil != null) {
+        const h = k => (hash("dev", k, p.nick) % 10000) / 10000, bell = (h(1) + h(2) + h(3)) / 3;
+        p.dev.ceil = Math.max(p.dev.ceil, Math.round((p.pa - 4.5 + bell * 7) * 10) / 10);
+      }
+      if (hit) n++;
+    }
+    st.paFix = PA_FIX;
+    return n;
+  }
   // Um passo de evolução. scale = fração do semestre (1/26 por semana; 1 = semestre inteiro de uma vez).
   function devStep(st, p, scale, r, noise) {
     const d = p.dev, age = ageOf(st, p), now = E.ovr(p);
@@ -1523,6 +1546,6 @@ const CSMarket = (() => {
     return `#${f(0)}${f(8)}${f(4)}`;
   }
 
-  return { GM, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { GM, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

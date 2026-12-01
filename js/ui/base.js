@@ -37,6 +37,8 @@ function calcPA(p) {
   let pa = ca + Math.round(band[0] + h * (band[1] - band[0]));
   const rk = (CS_DATA.prospects || {})[p.nick];
   if (rk) pa = Math.max(pa, Math.round(93 - rk * 0.2 + h * 2));
+  const fx = (CS_DATA.potential || {})[p.nick];
+  if (fx) pa = Math.max(pa, fx);
   return Math.max(ca, Math.min(99, pa));
 }
 function applyBio(p, teamRegion) {

@@ -7,10 +7,10 @@ function buildWorld() {
   const db = { players: {}, teams: {} };
   D.teams.forEach(t => {
     const id = slug(t.tag);
-    const pids = t.players.map(([nick, role, igl, lvl, ov]) => { const pid = slug(nick); db.players[pid] = { id: pid, nick, role, igl, team: id, country: (D.bio[nick] || ["SE"])[0], born: born(nick), pa: lvl + 4, attrs: E.genAttrs(lvl, role, igl, nick, ov) }; return pid; });
+    const pids = t.players.map(([nick, role, igl, lvl, ov]) => { const pid = slug(nick); db.players[pid] = { id: pid, nick, role, igl, team: id, country: (D.bio[nick] || ["SE"])[0], born: born(nick), pa: Math.max(lvl + 4, D.potential[nick] || 0), attrs: E.genAttrs(lvl, role, igl, nick, ov) }; return pid; });
     db.teams[id] = { id, name: t.name, tag: t.tag, region: t.region, vrsPts: t.vrsPts, color: t.color, maps: t.maps, players: pids };
   });
-  D.freeAgents.forEach(([nick, role, igl, lvl, ov]) => { let id = slug(nick); while (db.players[id]) id += "-fa"; db.players[id] = { id, nick, role, igl, team: null, country: (D.bio[nick] || ["SE"])[0], born: born(nick), pa: lvl + 6, attrs: E.genAttrs(lvl, role, igl, nick, ov) }; });
+  D.freeAgents.forEach(([nick, role, igl, lvl, ov]) => { let id = slug(nick); while (db.players[id]) id += "-fa"; db.players[id] = { id, nick, role, igl, team: null, country: (D.bio[nick] || ["SE"])[0], born: born(nick), pa: Math.max(lvl + 6, D.potential[nick] || 0), attrs: E.genAttrs(lvl, role, igl, nick, ov) }; });
   return db;
 }
 module.exports = { buildWorld, D, E, MK, S: require("../js/core/season.js") };

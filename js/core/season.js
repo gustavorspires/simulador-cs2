@@ -125,6 +125,7 @@ const CSSeason = (() => {
       }
     }
     MK.ensureStyles(st.db);
+    MK.applyPotential(st, st.db, D);
     if (st.week > 26) MK.windowOpen(st, st.db, CTX);   // save de antes: janela aberta sem jovens nem aposentadorias ainda
     return st.db;
   }

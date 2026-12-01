@@ -289,5 +289,30 @@ test("recordes: o ano fechado vai para a carreira; lenda aposentada entra no hal
   assert.strictEqual(st.hof.filter(h => h.pid === p.id).length, 1, "entrou duas vezes");
 });
 
+test("potencial: lista pesquisada sobe pa, teto de evolução e corrige o ano de nascimento em save antigo", () => {
+  const st = season(), W = st.db, D = require("../js/data-node.js");
+  const ins = Object.values(W.players).find(p => p.nick === "insani"), chr = Object.values(W.players).find(p => p.nick === "Chr1zN");
+  // simula um save gravado antes da correção
+  ins.pa = 85; chr.pa = 80; chr.born = 1999; MK.devProfile(ins); ins.dev.ceil = 85.3; MK.devProfile(chr); chr.dev.ceil = 79.5;
+  delete st.paFix;
+  MK.applyPotential(st, W, D);
+  assert.ok(ins.pa >= D.potential.insani, "pa do insani: " + ins.pa);
+  assert.ok(ins.dev.ceil >= D.potential.insani - 4.5, "teto do insani: " + ins.dev.ceil);
+  assert.strictEqual(chr.born, 2006);
+  assert.ok(chr.pa >= 88 && chr.dev.ceil > 83, "Chr1zN: " + chr.pa + " " + chr.dev.ceil);
+  const before = ins.dev.ceil; ins.dev.ceil = 70; MK.applyPotential(st, W, D);
+  assert.strictEqual(ins.dev.ceil, 70, "rodou duas vezes");
+  ins.dev.ceil = before;
+});
+
+test("potencial: temporada nova já nasce com o potencial da lista", () => {
+  const st = season(), D = require("../js/data-node.js");
+  for (const [nick, pa] of Object.entries(D.potential)) {
+    if (nick[0] === "_") continue;
+    const p = Object.values(st.db.players).find(x => x.nick === nick);
+    if (p) assert.ok(p.pa >= pa, nick + " " + p.pa + " < " + pa);
+  }
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

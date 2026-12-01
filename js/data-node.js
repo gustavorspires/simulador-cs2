@@ -9,4 +9,5 @@ module.exports = {
   freeAgents: d("free-agents"),
   countries: d("countries"),
   ovrFix: d("ovr-fix"),
+  potential: d("potential"),
 };
