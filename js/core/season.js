@@ -116,6 +116,10 @@ const CSSeason = (() => {
     return st.db;
   }
   const alive = (st, db) => st.teams.filter(id => db.teams[id] && db.teams[id].players.length === 5 && db.teams[id].players.every(p => db.players[p]));
+  // Tabela para mostrar: todas as equipes do circuito, inclusive as que estão com elenco incompleto (ex.: na janela).
+  function rankBoard(st, db, region) {
+    return st.teams.filter(id => db.teams[id] && !db.teams[id].disbanded && db.teams[id].players.length && (!region || regionOf(db.teams[id]) === region)).sort((a, b) => st.elo[b] - st.elo[a]);
+  }
   function rankList(st, db, region) {
     return alive(st, db).filter(id => !region || regionOf(db.teams[id]) === region).sort((a, b) => st.elo[b] - st.elo[a]);
   }
@@ -855,6 +859,6 @@ const CSSeason = (() => {
   }
 
   const CTX = { rankList, news, regionOf, provisional: (st, id, n) => { st.prov = st.prov || {}; st.prov[id] = Math.min(16, Math.max(st.prov[id] || 0, n)); } };
-  return { stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf };
+  return { stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf };
 })();
 if (typeof module !== "undefined") module.exports = CSSeason;

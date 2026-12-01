@@ -109,7 +109,7 @@ function renderGestao(el, q) {
       ${K.empty("Nenhuma equipe gerida ainda. Adicione as equipes do RP para controlar elenco, propostas e contratações.", '<button type="button" class="btn primary" data-gm-add>Adicionar equipe</button>')}${gmDrawer(st, W, null)}`;
     return;
   }
-  const t = W.teams[id], g = st.gm.teams[id], pay = MK.payroll(W, t), rank = S.rankList(st, W).indexOf(id) + 1, win = GM.inWindow(st), idle = gmIdle();
+  const t = W.teams[id], g = st.gm.teams[id], pay = MK.payroll(W, t), rank = S.rankBoard(st, W).indexOf(id) + 1, win = GM.inWindow(st), idle = gmIdle();
   const kpis = [[fmt$(t.budget || 0), "caixa"], [fmt$(pay), "folha por semestre"], [`${rank}º`, "ranking"], [Math.round(CSChem.chem(W, t)), "entrosamento"], [`${t.players.length} + ${(t.bench || []).length}`, `titulares + banco (máx. ${MK.BENCH_MAX})`], [esc(t.home || t.region), "região"]];
   const body = aba === "elenco" ? gmRoster(st, W, t) : aba === "propostas" ? gmOffers(st, W, id) : aba === "contratar" ? gmMarket(st, W, id, +q.p) : gmLog(st, id);
   const tabs = GM_TABS.map(([k, l]) => [k, k === "propostas" && gmPend(st, id).length ? `${l} (${gmPend(st, id).length})` : l]);

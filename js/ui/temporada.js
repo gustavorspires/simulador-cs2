@@ -181,9 +181,9 @@ function spark(arr) {
 }
 function seasonRanking(st) {
   const reg = SS.region === "Todas" ? null : SS.region;
-  const list = S.rankList(st, SD(), reg);
+  const list = S.rankBoard(st, SD(), reg);
   const Q = st.majorQuota || S.DEFAULT_QUOTA, LC = { "Europa": S.RMR["Europa"].size, "Américas": S.RMR["Américas"].size, "Ásia": S.RMR["Ásia"].size };
-  const regPos = {}; for (const r of S.REGIONS) S.rankList(st, SD(), r).forEach((id, i) => regPos[id] = i);
+  const regPos = {}; for (const r of S.REGIONS) S.rankBoard(st, SD(), r).forEach((id, i) => regPos[id] = i);
   const leagueTeams = new Set(st.events.filter(e => e.tier === "league").flatMap(e => e.teams));
   const inLeague = id => leagueTeams.size ? leagueTeams.has(id) : false;
   const blocks = st.events.some(e => e.block), D = blocks ? S.majorDirect(st, SD()) : null;
@@ -195,7 +195,7 @@ function seasonRanking(st) {
   <div class="panel scroll"><table class="tb rk"><thead><tr><th class="n">#</th><th>Equipe</th><th>Região</th><th class="n">ELO</th><th class="n">Semana</th><th>Evolução</th><th class="n">Desgaste</th><th class="n">Títulos no ano</th><th class="n">Prêmios</th></tr></thead><tbody>${list.map((id, i) => {
     const h = st.eloHist[id] || [], d = h.length > 1 ? h[h.length - 1] - h[h.length - 2] : 0;
     const titles = (st.titles[id] || []).filter(t => t.y === st.year).length;
-    return `<tr class="${zone(id)}"><td class="pos">${i + 1}</td><td>${tbadge(id)} ${tlink(id)}${inLeague(id) ? ' <span class="mute small">liga</span>' : ""}</td><td class="small">${esc(S.regionOf(ST(id)))} ${regPos[id] + 1}º</td><td class="n"><b>${st.elo[id]}</b></td><td class="n ${d > 0 ? "good" : d < 0 ? "bad" : "mute"}">${d > 0 ? "+" : ""}${d}</td><td>${spark(h)}</td><td class="n">${"●".repeat(Math.round(st.fatigue[id] || 0)) || '<span class="mute">—</span>'}</td><td class="n">${titles || ""}</td><td class="n small">${fmt$(st.earnings[id] || 0)}</td></tr>`;
+    return `<tr class="${zone(id)}"><td class="pos">${i + 1}</td><td>${tbadge(id)} ${tlink(id)}${inLeague(id) ? ' <span class="mute small">liga</span>' : ""}${ST(id).players.length < 5 ? ` <span class="chip" title="Fica fora dos convites até completar o elenco">elenco ${ST(id).players.length}/5</span>` : ""}</td><td class="small">${esc(S.regionOf(ST(id)))} ${regPos[id] + 1}º</td><td class="n"><b>${st.elo[id]}</b></td><td class="n ${d > 0 ? "good" : d < 0 ? "bad" : "mute"}">${d > 0 ? "+" : ""}${d}</td><td>${spark(h)}</td><td class="n">${"●".repeat(Math.round(st.fatigue[id] || 0)) || '<span class="mute">—</span>'}</td><td class="n">${titles || ""}</td><td class="n small">${fmt$(st.earnings[id] || 0)}</td></tr>`;
   }).join("")}</tbody></table><div class="legend">${D ? `<span style="--c:var(--good)">Vaga direta no Major pelo ranking atual: Stage 3 com Europa ${MS.s3["Europa"]}, Américas ${MS.s3["Américas"]} e Ásia ${MS.s3["Ásia"]}; Stage 2 com ${MS.s2["Europa"]}, ${MS.s2["Américas"]} e ${MS.s2["Ásia"]} (conforme o Major anterior)</span><span style="--c:var(--t)">Convite para o RMR da região (Stage 1: Europa 6, Américas 6, Ásia 4)</span>` : `<span style="--c:var(--good)">Vaga direta no Major (fases 2 e 3) pelo ranking atual: Europa ${Q["Europa"]}, Américas ${Q["Américas"]}, Ásia ${Q["Ásia"]}, conforme o Major anterior</span><span style="--c:var(--t)">Convite para o RMR da região (vagas da fase 1)</span><span style="--c:transparent">"liga": disputa a liga regional</span>`}</div></div>`;
 }
 function seasonStats(st) {
@@ -292,7 +292,7 @@ function eloChart(h) {
 function renderEquipeTemp() {
   const el = $("#v-temporada"), st = SS.st, id = SS.team, t = ST(id);
   if (!t) { SS.team = null; return renderTemporada(); }
-  const gl = S.rankList(st, SD()).indexOf(id) + 1, reg = S.regionOf(t), rl = S.rankList(st, SD(), reg).indexOf(id) + 1;
+  const gl = S.rankBoard(st, SD()).indexOf(id) + 1, reg = S.regionOf(t), rl = S.rankBoard(st, SD(), reg).indexOf(id) + 1;
   const h = st.eloHist[id] || [], d0 = h.length ? st.elo[id] - h[0] : 0;
   const titles = st.titles[id] || [];
   // séries do semestre

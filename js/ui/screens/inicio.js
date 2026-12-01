@@ -53,7 +53,7 @@ function eventBlock({ e, phases }) {
     ${phases.length ? phases.map(p => `<div class="wk-ph">${esc(p.label)}</div><div class="wk-gs">${p.games.map(g => gameRow(e, g)).join("")}</div>`).join("") : `<p class="mute small wk-wait">Os confrontos aparecem quando a rodada deste torneio começar.</p>`}</div>`;
 }
 function rankSide(st) {
-  const ids = S.rankList(st, SD()).slice(0, 20);
+  const ids = S.rankBoard(st, SD()).slice(0, 20);
   return `<div class="rank-side"><div class="row sp"><h2>Ranking</h2><a href="#/ranking">Ranking completo</a></div>
     <table class="table compact"><thead><tr><th class="n">#</th><th>Equipe</th><th class="n">ELO</th><th class="n">Semana</th></tr></thead><tbody>${ids.map((id, i) => {
       const h = st.eloHist[id] || [], d = h.length >= 2 ? h[h.length - 1] - h[h.length - 2] : 0;

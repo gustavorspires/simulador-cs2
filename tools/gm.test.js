@@ -130,5 +130,13 @@ test("notícias: um semestre tem notas de mercado, marcas, bastidores, Major e j
   assert.ok(st.news.filter(n => n.kind === "marca").length < 80, "marcas demais no plantão");
 });
 
+test("ranking: equipe com elenco incompleto continua na tabela", () => {
+  const st = season(), W = st.db;
+  W.teams.g2.players = W.teams.g2.players.slice(0, 4);
+  const n = r => S.rankBoard(st, W, r).length;
+  assert.deepStrictEqual([n("Europa"), n("Américas"), n("Ásia"), n()], [48, 24, 16, 88]);
+  assert.ok(!S.rankList(st, W, "Europa").includes("g2"), "rankList do motor só tem equipes completas");
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");
