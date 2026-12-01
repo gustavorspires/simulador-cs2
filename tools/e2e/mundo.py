@@ -14,6 +14,11 @@ async def main(p, base):
     await pg.evaluate("()=>navigate('/inicio')"); await pg.wait_for_timeout(100)
     await pg.evaluate("()=>{document.querySelector('#t-seed').value='4242';document.querySelector('#t-start').click()}"); await pg.wait_for_timeout(300)
     await pg.evaluate("()=>document.querySelector('#sb-sem').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=180000)
+    await timed(pg, "/recordes")
+    mp = await pg.evaluate("()=>{const s=document.querySelector('#mapas-semestre'); if(!s) return null; const rows=[...s.querySelectorAll('tbody tr')]; return {n:rows.length, tot:rows.reduce((a,r)=>a+(+r.querySelector('td.n b').innerText),0), out:rows.filter(r=>r.innerText.includes('sai na virada')).length}}")
+    check(mp and mp["n"] == 7 and mp["tot"] > 0 and mp["out"] == 1, f"/recordes mostra os mapas do semestre com quem sai na virada ({mp})")
+    await pg.screenshot(path="/tmp/mapas-semestre.png", full_page=False)
+    await pg.evaluate("()=>document.querySelector('#mapas-semestre').scrollIntoView()"); await pg.screenshot(path="/tmp/mapas-semestre.png")
     await pg.evaluate("()=>document.querySelector('#sb-end').click()"); await pg.wait_for_timeout(50); await pg.evaluate("()=>document.querySelector('#sb-end-ok').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=180000)
     for r in ROUTES:
         ms = await timed(pg, r); txt = await pg.evaluate("()=>document.querySelector('#v-page').innerText.length")

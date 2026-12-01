@@ -810,11 +810,20 @@ const CSSeason = (() => {
     return Object.entries(st.pstats).filter(([, p]) => p.maps >= minMaps).map(([pid, p]) => ({ pid, ...p, d: E.derive(p.s) })).sort((a, b) => b.d.rating - a.d.rating);
   }
   // Rotação de mapas: sai o menos jogado do semestre, entra um da reserva (sorteado com a semente).
+  const playCount = st => { const n = {}; for (const e of st.events || []) for (const c of e.series) for (const m of c.maps || []) n[m.m] = (n[m.m] || 0) + 1; return n; };
+  const leastPlayed = (st, pool, count, py, ps) => pool.slice().sort((a, b) => (count[a] || 0) - (count[b] || 0) || hash(st.seedBase, py, ps, "rot", a) - hash(st.seedBase, py, ps, "rot", b))[0];
+  // Para a tela: jogos por mapa da pool no semestre atual e quem sairia se a virada fosse agora.
+  function mapPlays(st) {
+    const pool = st.pool || E.defaultPool(), count = playCount(st);
+    const rows = pool.map(id => ({ id, n: count[id] || 0 })).sort((a, b) => b.n - a.n);
+    const reserve = (D.maps || []).some(m => !pool.includes(m.id));
+    return { rows, out: reserve ? leastPlayed(st, pool, count, st.year, st.sem) : null };
+  }
   function rotateMaps(st, db, count, py, ps) {
     const pool = (st.pool || E.defaultPool()).slice();
     const all = (D.maps || []).map(m => m.id), reserve = all.filter(id => !pool.includes(id));
     if (!reserve.length) return;
-    const out = pool.slice().sort((a, b) => (count[a] || 0) - (count[b] || 0) || hash(st.seedBase, py, ps, "rot", a) - hash(st.seedBase, py, ps, "rot", b))[0];
+    const out = leastPlayed(st, pool, count, py, ps);
     const inn = reserve[hash(st.seedBase, py, ps, "rot-in") % reserve.length];
     st.pool = pool.map(id => id === out ? inn : id);
     const nm = id => ((D.maps || []).find(m => m.id === id) || { name: id }).name;
@@ -853,7 +862,7 @@ const CSSeason = (() => {
     }
     // Mercado do fim de semestre: aposentadorias, contratos, fechamentos, equipes novas e a janela de transferências.
     for (const id of st.teams) if (db.teams[id]) db.teams[id].core = [...db.teams[id].players];
-    const playedCount = {}; for (const e of st.events) for (const c of e.series) for (const m of c.maps) playedCount[m.m] = (playedCount[m.m] || 0) + 1;
+    const playedCount = playCount(st);
     summary.pool = (st.pool || E.defaultPool()).slice();
     const lineup0 = Object.fromEntries(st.teams.filter(id => db.teams[id]).map(id => [id, [...db.teams[id].players]]));
     MK.GM.expire(st);
@@ -898,6 +907,6 @@ const CSSeason = (() => {
   }
 
   const CTX = { rankList, news, regionOf, provisional: (st, id, n) => { st.prov = st.prov || {}; st.prov[id] = Math.min(16, Math.max(st.prov[id] || 0, n)); } };
-  return { stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf };
+  return { stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays };
 })();
 if (typeof module !== "undefined") module.exports = CSSeason;

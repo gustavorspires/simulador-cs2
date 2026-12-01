@@ -328,5 +328,21 @@ test("partida: reconstrução da série usa a rotação de mapas da época do jo
   assert.deepStrictEqual(res.plan.map(x => x.map || x.m || x), usou.maps.map(m => m.m));
 });
 
+test("mapas: contagem do semestre aponta o mesmo mapa que sai na virada", () => {
+  const st = season(), W = st.db;
+  for (let i = 0; i < 6; i++) S.advanceWeek(st, W);
+  const mp = S.mapPlays(st);
+  let total = 0; for (const e of st.events) for (const c of e.series) total += c.maps.length;
+  assert.strictEqual(mp.rows.reduce((a, r) => a + r.n, 0), total);
+  assert.deepStrictEqual(mp.rows.map(r => r.id).sort(), st.pool.slice().sort());
+  for (let i = 1; i < mp.rows.length; i++) assert.ok(mp.rows[i - 1].n >= mp.rows[i].n, "fora de ordem");
+  const sai = mp.out, antes = st.pool.slice();
+  while (st.week <= 26) S.advanceWeek(st, W);
+  const prev = S.mapPlays(st).out;
+  S.endSemester(st, W);
+  assert.ok(!st.pool.includes(prev) && antes.includes(prev), "saiu outro mapa: " + prev);
+  assert.ok(sai);
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");
