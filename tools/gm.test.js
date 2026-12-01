@@ -49,9 +49,13 @@ test("filtro: contrato acabando", () => {
 test("potencial em estrelas: meia em meia, de 0,5 a 5", () => {
   assert.strictEqual(MK.potStars(99), 5);
   assert.strictEqual(MK.potStars(95), 5);
-  assert.strictEqual(MK.potStars(90), 4.5);
-  assert.strictEqual(MK.potStars(85), 4);
-  assert.strictEqual(MK.potStars(72), 2.5);
+  assert.strictEqual(MK.potStars(94), 4.5);
+  assert.strictEqual(MK.potStars(91), 4.5);
+  assert.strictEqual(MK.potStars(90), 4);
+  assert.strictEqual(MK.potStars(87), 4);
+  assert.strictEqual(MK.potStars(83), 3.5);
+  assert.strictEqual(MK.potStars(72), 2);
+  assert.strictEqual(MK.potStars(63), 1);
   assert.strictEqual(MK.potStars(40), 0.5);
 });
 

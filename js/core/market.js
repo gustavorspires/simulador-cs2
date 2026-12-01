@@ -247,8 +247,8 @@ const CSMarket = (() => {
   function gmRng(st, t, p) { st.gm.n = (st.gm.n || 0) + 1; return E.rngFrom(hash(st.seedBase, st.year, st.sem, st.week, t.id, p.id, st.gm.n)); }
   const gmPct = (st, db) => rankPct(st, db, { rankList: (s, d, r) => s.teams.filter(id => d.teams[id] && d.teams[id].players.length === 5 && (!r || d.teams[id].region === r)).sort((a, b) => s.elo[b] - s.elo[a]) });
   // Filtro de jogadores para o gestor.
-  // Potencial em estrelas, de meia em meia: 95+ = 5, 90 = 4,5, 85 = 4 ... abaixo de 55 = 0,5.
-  function potStars(pa) { return Math.min(5, Math.max(0.5, Math.floor((pa - 50) / 5) / 2 + 0.5)); }
+  // Potencial em estrelas, de meia em meia: 95+ = 5, 91 = 4,5, 87 = 4, 83 = 3,5 ... abaixo de 63 = 0,5.
+  function potStars(pa) { return pa >= 95 ? 5 : Math.min(4.5, Math.max(0.5, Math.floor((pa - 59) / 4) / 2 + 0.5)); }
   function gmFilter(st, db, tid, f = {}) {
     const t = db.teams[tid], pct = gmPct(st, db), S = si(st), win = inWindow(st);
     const out = [];

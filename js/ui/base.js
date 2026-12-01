@@ -184,8 +184,8 @@ function similar(a, b) { const c = h => [0, 2, 4].map(i => parseInt(h.slice(1).s
 const lineColor = (sn, ti) => ti === 0 ? sn[0].color : (similar(sn[0].color, sn[1].color) ? "#9aa3b1" : sn[1].color);
 const ccChip = cc => cc ? `<span class="cc" title="${esc((COUNTRIES[cc] || [cc])[0])}">${esc(cc)}</span>` : "";
 const ageOf = p => p.born ? ((typeof SS !== "undefined" && SS.st ? SS.st.year : BIO_YEAR) - p.born) : null;
-const starsOf = pa => pa >= 95 ? 5 : pa >= 91 ? 4.5 : pa >= 87 ? 4 : pa >= 83 ? 3.5 : pa >= 79 ? 3 : pa >= 75 ? 2.5 : pa >= 71 ? 2 : pa >= 67 ? 1.5 : pa >= 63 ? 1 : 0.5;
-const starsHtml = p => { if (p.pa == null) return ""; const n = starsOf(p.pa); return `<span class="stars" title="Potencial: ${n} de 5 estrelas" aria-label="Potencial ${n} de 5 estrelas">${"★".repeat(Math.floor(n))}${n % 1 ? '<span class="half">★</span>' : ""}<span class="off">${"★".repeat(5 - Math.ceil(n))}</span></span>`; };
+const starsOf = pa => MK.potStars(pa);
+const starsHtml = p => p.pa == null ? "" : K.stars(starsOf(p.pa), `Potencial: ${String(starsOf(p.pa)).replace(".", ",")} de 5 estrelas`);
 const bioLine = p => `${ccChip(p.country)} ${esc((COUNTRIES[p.country] || [p.country || "?"])[0])} · ${esc((COUNTRIES[p.country] || ["", "?"])[1])} · ${ageOf(p) ?? "?"} anos${p.bioSrc === "e" ? ' <span class="mute small" title="Idade ou país estimados">est.</span>' : ""}`;
 const roleChip = p => `<span class="role">${esc(p.role)}</span>${p.igl ? ' <span class="role igl">IGL</span>' : ""}`;
 const ratingCls = r => r >= 1.1 ? "good" : r < 0.9 ? "bad" : "";

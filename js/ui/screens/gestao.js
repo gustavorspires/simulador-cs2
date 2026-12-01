@@ -49,7 +49,7 @@ function gmFilters() {
     <label>País<input id="gmf-country" value="${esc(F.country || "")}" placeholder="BR"></label>
     <div class="two"><label>Idade mín.<input type="number" id="gmf-amin" value="${F.ageMin || ""}"></label><label>Idade máx.<input type="number" id="gmf-amax" value="${F.ageMax || ""}"></label></div>
     <div class="two"><label>OVR mín.<input type="number" id="gmf-ovr" value="${F.ovrMin || ""}"></label><label>OVR máx.<input type="number" id="gmf-ovrx" value="${F.ovrMax || ""}"></label></div>
-    <label>Potencial mín.<select id="gmf-pot">${opt("", "qualquer", F.potMin)}${[[95, "5 estrelas"], [90, "4,5 ou mais"], [85, "4 ou mais"], [80, "3,5 ou mais"], [75, "3 ou mais"], [70, "2,5 ou mais"]].map(([v, l]) => opt(v, l, F.potMin)).join("")}</select></label>
+    <label>Potencial mín.<select id="gmf-pot">${opt("", "qualquer", F.potMin)}${[[95, "5 estrelas"], [91, "4,5 ou mais"], [87, "4 ou mais"], [83, "3,5 ou mais"], [79, "3 ou mais"], [75, "2,5 ou mais"]].map(([v, l]) => opt(v, l, F.potMin)).join("")}</select></label>
     <label>Contrato<select id="gmf-ct">${opt("", "qualquer", F.ctLeft)}${opt(1, "acaba neste semestre", F.ctLeft)}${opt(2, "acaba em até 1 ano", F.ctLeft)}</select></label>
     <label>Transferência máx.<input type="number" id="gmf-fee" value="${F.feeMax || ""}" step="10000"></label>
     <button type="button" class="btn primary" id="gmf-go">Filtrar</button></form>`;
