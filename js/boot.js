@@ -1,8 +1,8 @@
 // Carrega o banco (data/*.json) e depois os scripts do simulador, nesta ordem.
 (() => {
   const DATA = { "meta": null, "maps": "maps", "teams": "teams", "bio": "bio", "prospects": "prospects", "free-agents": "freeAgents", "countries": "countries", "ovr-fix": "ovrFix", "potential": "potential" };
-  const SCRIPTS = ["js/core/lz.js", "js/core/engine.js", "js/core/youth.js", "js/core/chem.js", "js/core/market.js", "js/core/awards.js", "js/core/press.js", "js/core/stories.js", "js/core/hltv.js", "js/core/season.js", "js/app/router.js", "js/app/persist.js", "js/app/sim.js", "js/ui/base.js", "js/ui/temporada.js", "js/ui/kit.js", "js/ui/formats.js", "js/ui/bracket.js", "js/ui/shell.js", "js/ui/screens/inicio.js", "js/ui/screens/torneios.js", "js/ui/screens/calendario.js", "js/ui/screens/gestao.js", "js/ui/screens/mercado.js", "js/ui/screens/mundo.js", "js/ui/screens/recordes.js", "js/ui/main.js"];
-  const VERSION = "202612021300";   // muda a cada geração para o navegador não usar cache velho
+  const SCRIPTS = ["js/core/lz.js", "js/core/engine.js", "js/core/youth.js", "js/core/chem.js", "js/core/market.js", "js/core/awards.js", "js/core/press.js", "js/core/stories.js", "js/core/hltv.js", "js/core/nations.js", "js/core/season.js", "js/app/router.js", "js/app/persist.js", "js/app/sim.js", "js/ui/base.js", "js/ui/temporada.js", "js/ui/kit.js", "js/ui/formats.js", "js/ui/bracket.js", "js/ui/shell.js", "js/ui/screens/inicio.js", "js/ui/screens/torneios.js", "js/ui/screens/calendario.js", "js/ui/screens/gestao.js", "js/ui/screens/mercado.js", "js/ui/screens/mundo.js", "js/ui/screens/recordes.js", "js/ui/screens/nacoes.js", "js/ui/main.js"];
+  const VERSION = "202612021500";   // muda a cada geração para o navegador não usar cache velho
   const fail = msg => { document.querySelector("main").innerHTML = `<div class="panel" style="margin-top:20px"><h2>Não foi possível abrir o simulador</h2><p class="mute">${msg}</p></div>`; };
   Promise.all(Object.keys(DATA).map(f => fetch(`data/${f}.json?v=${VERSION}`).then(r => { if (!r.ok) throw new Error(`data/${f}.json: HTTP ${r.status}`); return r.json(); })))
     .then(parts => {

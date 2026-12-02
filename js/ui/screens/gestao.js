@@ -23,7 +23,7 @@ function gmHelp(text) { return `<details class="gm-help"><summary>Como funciona<
 function gmRoster(st, W, t) {
   const Sx = MK.si(st);
   const row = (pid, starter) => { const p = W.players[pid]; if (!p) return ""; const left = p.ct ? p.ct.end - Sx + 1 : 0;
-    return `<tr data-gm-player="${esc(pid)}" tabindex="0"><td>${ccChip(p.country)} ${K.player(pid)}${p.igl ? ' <span class="chip">IGL</span>' : ""}${starter ? "" : ' <span class="chip">banco</span>'}</td><td>${esc(p.role)}${p.roleAdapt ? ' <span class="chip" title="Adaptando-se à função nova">adaptação</span>' : ""}<div class="mute small">${esc(p.style || "")}</div></td><td class="n">${E.ovr(p)}</td><td>${moraleHtml(p)}</td><td class="n">${ageOf(p)}</td><td class="n">${p.ct ? fmt$(p.ct.sal) : "—"}</td><td class="${left <= 1 ? "warn" : ""}">${p.ct ? `${MK.semLabel(p.ct.end)} (${left} sem.)` : "—"}</td></tr>`; };
+    return `<tr data-gm-player="${esc(pid)}" tabindex="0"><td>${ccChip(p.country)} ${K.player(pid)}${p.igl ? ' <span class="chip">IGL</span>' : ""}${starter ? "" : ' <span class="chip">banco</span>'}${p.loan ? ` <span class="chip" title="Emprestado da ${esc((W.teams[p.loan.from] || {}).name || "")} até ${MK.semLabel(p.loan.until)}">emprestado</span>` : ""}</td><td>${esc(p.role)}${p.roleAdapt ? ' <span class="chip" title="Adaptando-se à função nova">adaptação</span>' : ""}<div class="mute small">${esc(p.style || "")}</div></td><td class="n">${E.ovr(p)}</td><td>${moraleHtml(p)}</td><td class="n">${ageOf(p)}</td><td class="n">${p.ct ? fmt$(p.ct.sal) : "—"}</td><td class="${left <= 1 ? "warn" : ""}">${p.ct ? `${MK.semLabel(p.ct.end)} (${left} sem.)` : "—"}</td></tr>`; };
   return `<div class="scroll"><table class="table gm-roster sticky1"><thead><tr><th>Jogador</th><th>Função e estilo</th><th class="n">OVR</th><th>Moral</th><th class="n">Idade</th><th class="n">Salário/sem.</th><th>Contrato até</th></tr></thead>
     <tbody>${t.players.map(x => row(x, true)).join("")}${(t.bench || []).map(x => row(x, false)).join("")}</tbody></table></div>
     ${t.players.some(x => W.players[x] && W.players[x].igl) ? "" : '<p class="warn small">Nenhum titular é IGL. Sem IGL a equipe rende bem menos: clique num jogador e use "Tornar IGL", ou contrate um.</p>'}
@@ -42,6 +42,7 @@ function gmFilters() {
   const F = GMV.F, opt = (v, l, cur) => `<option value="${v}" ${String(cur ?? "") === String(v) ? "selected" : ""}>${l}</option>`;
   return `<form class="gm-filters" onsubmit="return false">
     <label>Nome<input id="gmf-q" value="${esc(F.q || "")}"></label>
+    <label>Substituto para<select id="gmf-rep">${opt("", "ninguém", F.replace)}${(GMV.starters || []).map(([pid, nick, ovr]) => opt(pid, `${nick} (OVR ${ovr})`, F.replace)).join("")}</select></label>
     <label>Situação<select id="gmf-status">${opt("", "todos", F.status)}${opt("livre", "livres", F.status)}${opt("contratado", "com contrato", F.status)}</select></label>
     <label>Função<select id="gmf-role">${opt("", "todas", F.role)}${ROLES_G.map(r => opt(r, r, F.role)).join("")}</select></label>
     <label>IGL<select id="gmf-igl">${opt("", "tanto faz", F.igl ? "1" : "")}${opt("1", "só IGL", F.igl ? "1" : "")}</select></label>
@@ -55,13 +56,15 @@ function gmFilters() {
     <button type="button" class="btn primary" id="gmf-go">Filtrar</button></form>`;
 }
 function gmMarket(st, W, id, page) {
+  GMV.starters = W.teams[id].players.map(pid => W.players[pid]).filter(Boolean).map(p => [p.id, p.nick, E.ovr(p)]);
+  if (GMV.F.replace && !W.teams[id].players.includes(GMV.F.replace)) GMV.F.replace = "";
   const res = GM.filter(st, W, id, GMV.F), pages = Math.max(1, Math.ceil(res.length / GM_PAGE)), pg = Math.min(Math.max(1, page || 1), pages), idle = gmIdle();
   const rows = res.slice((pg - 1) * GM_PAGE, pg * GM_PAGE).map(x => `<tr><td>${ccChip(x.country)} ${K.player(x.pid)}${x.igl ? ' <span class="chip">IGL</span>' : ""}</td><td>${x.team ? `${K.team(x.team, { short: true })}${x.bench ? " banco" : ""}` : '<span class="mute">livre</span>'}</td><td>${esc(x.role)}</td><td class="n">${x.age}</td><td class="n"><b>${x.ovr}</b></td><td>${K.stars(MK.potStars(x.pa))}</td><td class="n">${fmt$(x.sal)}</td><td class="n">${x.team ? fmt$(x.fee) : "—"}</td><td>${esc(x.chanceLabel)}</td>
     <td>${x.blocked ? `<span class="mute small">${esc(x.blocked)}</span>` : `<button type="button" class="btn sm" data-gm-propose="${esc(x.pid)}" ${idle ? "" : "disabled"}>Propor</button>`}</td></tr>`).join("");
   return `<div class="gm-market">${gmFilters()}<div class="gm-results"><p class="mute small">${res.length} jogador${res.length === 1 ? "" : "es"}, do maior OVR para o menor.</p>
     <div class="scroll"><table class="table gm-res sticky1"><thead><tr><th>Jogador</th><th>Equipe</th><th>Função</th><th class="n">Idade</th><th class="n">OVR</th><th>Potencial</th><th class="n">Pede/sem.</th><th class="n">Transf.</th><th>Chance</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="10" class="mute">Ninguém nesse filtro.</td></tr>`}</tbody></table></div>
     ${K.pager(pg, pages, "data-gm-page")}
-    ${gmHelp('O potencial vai de meia a 5 estrelas e mostra até onde o jogador pode chegar. "Pede" é o salário que o jogador espera nesta equipe; "Transf." é o que o clube pede (o dobro se ele chegou há menos de 2 semestres); "Chance" é a estimativa de o jogador topar. Durante o semestre só dá para contratar agentes livres e mexer no banco; compras de quem tem contrato só na janela. A nova geração de jovens e as aposentadorias saem quando a janela abre, então as equipes geridas têm a primeira chance com as promessas: a IA só aposta nelas na virada.')}</div></div>`;
+    ${gmHelp('O potencial vai de meia a 5 estrelas e mostra até onde o jogador pode chegar. "Pede" é o salário que o jogador espera nesta equipe; "Transf." é o que o clube pede (o dobro se ele ainda não jogou um semestre inteiro pela equipe); "Chance" é a estimativa de o jogador topar. Durante o semestre só dá para contratar agentes livres e mexer no banco; compras de quem tem contrato só na janela. A nova geração de jovens e as aposentadorias saem quando a janela abre, então as equipes geridas têm a primeira chance com as promessas: a IA só aposta nelas na virada.')}</div></div>`;
 }
 function gmLog(st, id) {
   const log = ((st.mkt && st.mkt.feed) || []).filter(x => (x.teams || []).includes(id) && x.k === "gestor").slice(-40).reverse();
@@ -86,15 +89,17 @@ function gmDrawer(st, W, id) {
       ${others.length ? `<section class="dsec"><h4>Transferir para outra equipe gerida</h4><label>Para<select id="gm-t-to">${others.map(x => `<option value="${esc(x)}">${esc(W.teams[x].name)}</option>`).join("")}</select></label><div class="two"><label>Valor<input type="number" id="gm-t-fee" value="0" step="10000"></label><label>Salário<input type="number" id="gm-t-sal" placeholder="automático"></label></div><label>Semestres<input type="number" id="gm-t-len" value="2" min="1" max="10"></label><button type="button" class="btn" data-gm-transfer="${esc(d.pid)}" ${idle && win ? "" : "disabled"}>Transferir</button>${win ? "" : '<p class="mute small">Só na janela entre semestres.</p>'}</section>` : ""}
       <section class="dsec"><h4>Função</h4><div class="two"><label>Nova função<select id="gm-role">${MK.ROLES.filter(r => r !== p.role).map(r => `<option value="${r}">${r} (OVR ${E.ovr({ ...p, role: r })})</option>`).join("")}</select></label><div style="align-self:end"><button type="button" class="btn" data-gm-role="${esc(d.pid)}" ${dis}>Trocar função</button></div></div><p class="mute small">Hoje: ${esc(p.role)}, OVR ${E.ovr(p)}${p.role0 ? ` (de origem ${esc(p.role0)})` : ""}${p.roleAdapt ? ` · em adaptação, mais ${p.roleAdapt} semana${p.roleAdapt > 1 ? "s" : ""}` : ""}. Depois da troca são 6 semanas de adaptação, com a equipe rendendo um pouco menos.</p></section>
       <section class="dsec"><h4>IGL</h4>${p.igl ? '<p class="mute small">É quem faz a call da equipe.</p>' : `<button type="button" class="btn" data-gm-igl="${esc(d.pid)}" ${dis}>Tornar IGL</button><p class="mute small">Liderança ${p.attrs.leadership}. Quem é IGL hoje perde a função. Sem IGL a equipe rende bem menos; com um IGL de liderança baixa, rende um pouco menos.</p>`}</section>
-      <section class="dsec"><h4>Dispensar</h4><button type="button" class="btn" data-gm-release="${esc(d.pid)}" ${dis}>${GMV.sure === d.pid ? "Confirmar dispensa" : "Dispensar"}</button><p class="mute small">Custa 30% do salário que falta pagar.</p></section>`);
+      ${!starter && !p.loan && win ? `<section class="dsec"><h4>Emprestar</h4><button type="button" class="btn" data-gm-lend="${esc(d.pid)}" ${dis}>Emprestar por um semestre</button><p class="mute small">Vai para a equipe da IA a quem ele mais serve, de preferência da mesma região, e volta na virada seguinte.</p></section>` : ""}
+      ${p.loan && p.loan.to === id ? `<section class="dsec"><h4>Empréstimo</h4><p class="mute small">Emprestado da ${esc((W.teams[p.loan.from] || {}).name || "outra equipe")} até o fim de ${MK.semLabel(p.loan.until)}.</p><button type="button" class="btn" data-gm-release="${esc(d.pid)}" ${dis}>${GMV.sure === d.pid ? "Confirmar devolução" : "Devolver agora"}</button></section>` : `<section class="dsec"><h4>Dispensar</h4><button type="button" class="btn" data-gm-release="${esc(d.pid)}" ${dis}>${GMV.sure === d.pid ? "Confirmar dispensa" : "Dispensar"}</button><p class="mute small">Custa 30% do salário que falta pagar.</p></section>`}`);
   }
   if (d.kind === "offer") {
     const x = GM.filter(st, W, id, { q: W.players[d.pid] ? W.players[d.pid].nick : "" }).find(y => y.pid === d.pid); if (!x) return "";
     return K.drawer(`Proposta para ${x.nick || W.players[d.pid].nick}`, `<p class="mute">${esc(x.role)} · OVR ${x.ovr} · ${x.team ? `${esc(W.teams[x.team].name)}${x.bench ? " (banco)" : ""}` : "agente livre"} · chance ${esc(x.chanceLabel)}</p>
       <div class="form"><div class="two"><label>Salário por semestre<input type="number" id="gm-o-sal" value="${x.sal}" step="500"></label><label>Semestres<input type="number" id="gm-o-len" value="2" min="1" max="10"></label></div>
-      ${x.team ? `<label>Transferência<input type="number" id="gm-o-fee" value="${x.fee}" step="1000"></label>` : ""}
+      ${x.team ? `<label>Transferência<input type="number" id="gm-o-fee" value="${GMV.ctr && GMV.ctr.pid === d.pid ? GMV.ctr.fee : x.fee}" step="1000"></label>` : ""}
       <div class="row"><button type="button" class="btn primary" data-gm-send="${esc(d.pid)}" ${dis}>Enviar proposta</button>${x.team && x.clause ? `<button type="button" class="btn" data-gm-clause="${esc(d.pid)}" ${dis}>Pagar multa (${fmt$(x.clause)})</button>` : ""}</div>
-      <p class="mute small">Caixa: ${fmt$(t.budget || 0)}. O jogador decide pelo salário, pelo nível da equipe e por mudar de região ou de idioma; o clube vende se a oferta chegar ao que ele pede.</p></div>`);
+      <p class="mute small">Caixa: ${fmt$(t.budget || 0)}. O jogador decide pelo salário, pelo nível da equipe e por mudar de região ou de idioma. O clube responde com uma contraproposta que cede conforme a sua oferta sobe; oferta muito baixa irrita, e três delas encerram a conversa na semana.</p></div>
+      ${x.team && GM.inWindow(st) ? `<section class="dsec"><h4>Pedir emprestado</h4><label>Taxa do empréstimo<input type="number" id="gm-l-fee" value="${GMV.lctr && GMV.lctr.pid === d.pid ? GMV.lctr.fee : 0}" step="1000"></label><button type="button" class="btn" data-gm-loan="${esc(d.pid)}" ${dis}>Pedir emprestado por um semestre</button><p class="mute small">Ele joga o próximo semestre pela ${esc(t.name)}, que paga o salário inteiro, e volta na virada seguinte. Reserva sai barato; titular só se o clube tiver reserva, e custa caro.</p></section>` : ""}`);
   }
   return "";
 }
@@ -124,7 +129,7 @@ function renderGestao(el, q) {
 function gmReadFilter() {
   const v = s => { const e = $(s); return e ? e.value : ""; }, num = s => v(s) === "" ? undefined : +v(s);
   GMV.F = { q: v("#gmf-q").trim() || undefined, status: v("#gmf-status") || undefined, role: v("#gmf-role") || undefined, igl: v("#gmf-igl") === "1" || undefined, region: v("#gmf-region") || undefined, country: v("#gmf-country").trim() || undefined,
-    ageMin: num("#gmf-amin"), ageMax: num("#gmf-amax"), ovrMin: num("#gmf-ovr"), ovrMax: num("#gmf-ovrx"), potMin: num("#gmf-pot"), ctLeft: num("#gmf-ct"), feeMax: num("#gmf-fee") };
+    ageMin: num("#gmf-amin"), ageMax: num("#gmf-amax"), ovrMin: num("#gmf-ovr"), replace: v("#gmf-rep") || undefined, ovrMax: num("#gmf-ovrx"), potMin: num("#gmf-pot"), ctLeft: num("#gmf-ct"), feeMax: num("#gmf-fee") };
 }
 document.addEventListener("click", ev => {
   const t = ev.target; if (!t.closest || currentRoute().section !== "gestao" || !t.closest("#v-page")) return;
@@ -149,7 +154,9 @@ document.addEventListener("click", ev => {
   if ((x = b("[data-gm-renew]"))) { const o = { sal: num("#gm-r-sal"), len: num("#gm-r-len") }; return gmAct((st, W) => GM.renew(st, W, id, x.dataset.gmRenew, o, gmCtx)); }
   if ((x = b("[data-gm-release]"))) { if (GMV.sure !== x.dataset.gmRelease) { GMV.sure = x.dataset.gmRelease; return rerender(); } return gmAct((st, W) => GM.release(st, W, id, x.dataset.gmRelease, gmCtx)); }
   if ((x = b("[data-gm-transfer]"))) { const to = $("#gm-t-to").value, fee = num("#gm-t-fee") || 0, sal = num("#gm-t-sal"), len = num("#gm-t-len") || 2; return gmAct((st, W) => GM.transfer(st, W, id, to, x.dataset.gmTransfer, fee, sal, len, gmCtx)); }
-  if ((x = b("[data-gm-send]"))) { const o = { sal: num("#gm-o-sal"), len: num("#gm-o-len"), fee: num("#gm-o-fee") }; return gmAct((st, W) => GM.offer(st, W, id, x.dataset.gmSend, o, gmCtx)); }
+  if ((x = b("[data-gm-send]"))) { const o = { sal: num("#gm-o-sal"), len: num("#gm-o-len"), fee: num("#gm-o-fee") }, pid = x.dataset.gmSend; return gmAct((st, W) => { const r = GM.offer(st, W, id, pid, o, gmCtx); GMV.ctr = r.counter ? { pid, fee: r.counter } : null; return r; }); }
+  if ((x = b("[data-gm-loan]"))) { const fee = num("#gm-l-fee") || 0, pid = x.dataset.gmLoan; return gmAct((st, W) => { const r = GM.loan(st, W, id, pid, { fee }, gmCtx); GMV.lctr = r.counter ? { pid, fee: r.counter } : null; return r; }); }
+  if ((x = b("[data-gm-lend]"))) return gmAct((st, W) => GM.lendOut(st, W, id, x.dataset.gmLend, gmCtx));
   if ((x = b("[data-gm-clause]"))) { const o = { sal: num("#gm-o-sal"), len: num("#gm-o-len"), clause: true }; return gmAct((st, W) => GM.offer(st, W, id, x.dataset.gmClause, o, gmCtx)); }
   if ((x = b("[data-gm-acc]"))) return gmAct((st, W) => GM.respond(st, W, x.dataset.gmAcc, "aceitar", null, gmCtx));
   if ((x = b("[data-gm-rej]"))) return gmAct((st, W) => GM.respond(st, W, x.dataset.gmRej, "recusar", null, gmCtx));

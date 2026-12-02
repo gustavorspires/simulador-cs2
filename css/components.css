@@ -53,3 +53,6 @@ a.team:hover .nm{text-decoration:underline}
 .sticky1 th:first-child,.sticky1 td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);box-shadow:1px 0 0 var(--sep)}
 .sticky1 tbody tr:hover td:first-child{background:var(--raise)}
 .mor.good{color:var(--up)}.mor.bad{color:var(--down)}
+
+/* Bandeira do país ao lado do jogador */
+span.cc.flag{background:none;padding:0 1px;font-size:1.05em;letter-spacing:0;font-weight:400;color:inherit;min-width:0;vertical-align:0}

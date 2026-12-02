@@ -7,6 +7,7 @@ const CSSeason = (() => {
   const CH = (typeof CSChem !== "undefined") ? CSChem : require("./chem.js");
   const PR = (typeof CSPress !== "undefined") ? CSPress : require("./press.js");
   const HL = (typeof CSHltv !== "undefined") ? CSHltv : require("./hltv.js");
+  const NC = (typeof CSNations !== "undefined") ? CSNations : require("./nations.js");
   const ST = (typeof CSStories !== "undefined") ? CSStories : require("./stories.js");
   const D = (typeof CS_DATA !== "undefined") ? CS_DATA : require("../data-node.js");
   if (typeof CS_DATA !== "undefined") MK.setCountries(CS_DATA.countries);
@@ -850,6 +851,20 @@ const CSSeason = (() => {
       top: topPlayers(st, 20).slice(0, 20).map(p => ({ nick: p.nick, team: p.team, rating: +p.d.rating.toFixed(2), maps: p.maps }))
     };
     st.history.push(summary);
+    // Fim do ano: Copa das Nações, antes do mercado (elencos ainda como no fim do semestre).
+    if (st.sem === 2) {
+      const cup = NC.run(st, db, news);
+      if (cup) {
+        const n = NC.cname, f = cup.ko.f, sc = `${Math.max(...f.w)}–${Math.min(...f.w)}`;
+        const champ = cup.teams.find(x => x.cc === cup.champ);
+        PR.push(st, { id: `${st.year}-2-nacoes`, y: st.year, s: 2, w: 26, kind: "nacoes", tag: "Copa das Nações",
+          title: `${n(cup.champ)} conquista a Copa das Nações ${st.year}`,
+          lead: `${n(cup.champ)} venceu ${n(cup.vice)} por ${sc} na final${cup.mvp ? `, com ${"[[p:" + cup.mvp.pid + "]]"} como MVP (rating ${cup.mvp.rating.toFixed(2).replace(".", ",")})` : ""}.`,
+          body: [`A seleção campeã: ${champ.ids.map(id => "[[p:" + id + "]]").join(", ")}.`,
+            `Semifinalistas: ${cup.ko.sf.map(c => n(c.a) + " e " + n(c.b)).join("; ")}.`,
+            `Líderes de grupo: ${cup.groups.map(g => `${g.name}, ${n(g.rows[0].cc)}`).join("; ")}.`], crest: null, teams: [] });
+      }
+    }
     // Vagas diretas do próximo Major (regras da Valve): Stage 3 = equipes da região nos playoffs; Stage 2 = equipes da região
     // que passaram do Stage 2.
     if (major && major.keepOrder && major.order && major.stages && major.stages[1]) {

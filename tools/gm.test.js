@@ -475,5 +475,122 @@ test("ranking CSTV: save antigo reconstrói o ranking ao carregar", () => {
   assert.ok(st.hl.rk.slice(0, 5).filter(r => before.includes(r.id)).length >= 3, "reconstrução muito diferente");
 });
 
+test("roster lock: contratado na janela de 2027.1 fica 2027.2 e pode sair na janela para 2028.1", () => {
+  const st = season(), W = st.db;
+  const p = W.players[W.teams.navi.players[2]];
+  st.year = 2027; st.sem = 1; st.week = 27;                 // janela depois do Major de 2027.1
+  p.ct.since = MK.si(st) + 1;                               // assinou ali: joga a partir de 2027.2
+  assert.ok(MK.tenure(st, p) < MK.MIN_STAY, "liberado já na janela em que assinou");
+  st.sem = 2; st.week = 10;                                 // no meio de 2027.2
+  assert.ok(MK.tenure(st, p) < MK.MIN_STAY, "liberado no meio do semestre em que joga");
+  st.week = 27;                                             // janela de 2027.2, que leva a 2028.1
+  assert.ok(MK.tenure(st, p) >= MK.MIN_STAY, "ainda travado na janela para 2028.1");
+});
+
+test("roster lock: compra do gestor na janela conta a partir do semestre seguinte", () => {
+  const st = season(), W = st.db, tid = "g2";
+  GM.setTeam(st, W, tid, "teste", true);
+  while (st.week <= 26) S.advanceWeek(st, W);
+  const fa = Object.values(W.players).filter(p => !p.ret && !p.team).sort((a, b) => b.level - a.level)[0];
+  W.teams[tid].budget = 9e9;
+  let r; for (let i = 0; i < 6 && !(r && r.ok); i++) { r = GM.offer(st, W, tid, fa.id, { sal: 9e6, len: 2 }, ctx); delete st.gm.block[`${tid}|${fa.id}`]; }
+  assert.ok(r.ok, r.msg);
+  assert.strictEqual(fa.ct.since, MK.si(st) + 1);
+});
+
+test("filtro: substituto para um titular só traz melhores que respeitam a região", () => {
+  const st = season(), W = st.db, tid = "fur";
+  GM.setTeam(st, W, tid, "teste", true);
+  const t = W.teams[tid], out = t.players.slice().sort((a, b) => MK.CH ? 0 : 0)[0], o = require("../js/core/engine.js").ovr(W.players[out]);
+  const r = GM.filter(st, W, tid, { replace: out, limit: 999 });
+  assert.ok(r.length > 0, "nenhum substituto");
+  for (const x of r) {
+    assert.ok(x.ovr > o, `${x.nick} não é melhor (${x.ovr} x ${o})`);
+    const after = [...t.players.filter(p => p !== out), x.pid];
+    assert.ok(MK.regionOk(W, t, after), `${x.nick} quebra a regra de região`);
+  }
+  const all = GM.filter(st, W, tid, { limit: 9999 }).filter(x => x.ovr > o);
+  assert.ok(all.length > r.length, "o filtro não tirou ninguém de fora da regra de região");
+});
+
+function windowSeason(tid) {
+  const st = season(), W = st.db;
+  GM.setTeam(st, W, tid, "teste", true);
+  st.week = 27; W.teams[tid].budget = 9e9;
+  return { st, W };
+}
+const sellable = (st, W, tid, bench) => Object.values(W.players).filter(p => !p.ret && p.team && p.team !== tid && !GM.isManaged(st, p.team) && !!p.bench === !!bench && MK.tenure(st, p) >= MK.MIN_STAY).sort((a, b) => b.level - a.level);
+
+test("negociação: contraproposta cede quando a oferta sobe", () => {
+  const { st, W } = windowSeason("g2");
+  const p = sellable(st, W, "g2", false)[3];
+  const r0 = GM.offer(st, W, "g2", p.id, { fee: 1, sal: 9e6, len: 2 }, ctx);
+  const A = r0.counter; assert.ok(A > 0, "sem preço inicial: " + r0.msg);
+  const r1 = GM.offer(st, W, "g2", p.id, { fee: Math.round(A * 0.82), sal: 9e6, len: 2 }, ctx);
+  assert.ok(!r1.ok && r1.counter < A, `contraproposta não cedeu: ${A} -> ${r1.counter} (${r1.msg})`);
+  const r2 = GM.offer(st, W, "g2", p.id, { fee: Math.round(A * 0.86), sal: 9e6, len: 2 }, ctx);
+  assert.ok(r2.ok || r2.counter < r1.counter, `segunda contraproposta não cedeu: ${r1.counter} -> ${r2.counter}`);
+  if (!r2.ok) {
+    let r3; for (let i = 0; i < 6 && !(r3 && r3.ok); i++) { r3 = GM.offer(st, W, "g2", p.id, { fee: r2.counter, sal: 9e6, len: 2 }, ctx); delete st.gm.block["g2|" + p.id]; }
+    assert.ok(r3.ok, "pagar a contraproposta deveria fechar: " + r3.msg);
+  }
+});
+
+test("negociação: oferta muito baixa irrita e trava a semana depois de 3 vezes", () => {
+  const { st, W } = windowSeason("g2");
+  const p = sellable(st, W, "g2", false)[5];
+  let r; for (let i = 0; i < 3; i++) r = GM.offer(st, W, "g2", p.id, { fee: 1000, sal: 9e6, len: 2 }, ctx);
+  assert.ok(!r.ok);
+  const r4 = GM.offer(st, W, "g2", p.id, { fee: 1e9, sal: 9e6, len: 2 }, ctx);
+  assert.ok(!r4.ok && /semana/.test(r4.msg), "deveria travar a semana: " + r4.msg);
+});
+
+test("empréstimo: reserva vem por um semestre, não pode ser comprado e volta na virada", () => {
+  const { st, W } = windowSeason("g2");
+  const owner = "navi", p = Object.values(W.players).filter(x => !x.ret && !x.team).sort((a, b) => b.level - a.level)[1];
+  W.teams[owner].bench = [...(W.teams[owner].bench || []), p.id]; p.team = owner; p.bench = true; p.ct = { team: owner, sal: 30000, end: MK.si(st) + 3, since: MK.si(st) - 2 };
+  let r; for (let i = 0; i < 6 && !(r && r.ok); i++) { r = GM.loan(st, W, "g2", p.id, { fee: 5e6 }, ctx); delete st.gm.block["loan|g2|" + p.id]; }
+  assert.ok(r.ok, r.msg);
+  assert.strictEqual(p.team, "g2"); assert.strictEqual(p.loan.from, owner); assert.strictEqual(p.loan.until, MK.si(st) + 1);
+  GM.setTeam(st, W, "fur", "outro", true);
+  const seen = GM.filter(st, W, "fur", { q: p.nick, limit: 99 }).find(x => x.pid === p.id);
+  assert.ok(!seen || seen.blocked, "emprestado aparece como contratável");
+  p.loan.until = MK.si(st);                                  // fim do empréstimo
+  MK.loanReturns(st, W, ctx);
+  assert.strictEqual(p.team, owner); assert.ok(!p.loan);
+  assert.ok(![...W.teams.g2.players, ...(W.teams.g2.bench || [])].includes(p.id));
+  assert.ok([...W.teams[owner].players, ...(W.teams[owner].bench || [])].includes(p.id));
+});
+
+test("empréstimo: gestor empresta um reserva para outra equipe", () => {
+  const { st, W } = windowSeason("g2");
+  const t = W.teams.g2, fa = Object.values(W.players).filter(p => !p.ret && !p.team).sort((a, b) => b.level - a.level)[2];
+  t.bench = [...(t.bench || []), fa.id]; fa.team = "g2"; fa.bench = true; fa.ct = { team: "g2", sal: 20000, end: MK.si(st) + 3, since: MK.si(st) - 2 };
+  const r = GM.lendOut(st, W, "g2", fa.id, ctx);
+  assert.ok(r.ok, r.msg);
+  assert.ok(fa.team !== "g2" && fa.loan && fa.loan.from === "g2");
+  assert.ok(!(t.bench || []).includes(fa.id));
+});
+
+test("Copa das Nações: 16 países com os 5 melhores, grupos, mata-mata e campeão", () => {
+  const st = season(), W = st.db, NC = require("../js/core/nations.js"), E2 = require("../js/core/engine.js");
+  st.sem = 2;
+  const cup = NC.run(st, W, () => { });
+  assert.strictEqual(cup.teams.length, 16);
+  const seen = new Set();
+  for (const t of cup.teams) {
+    assert.strictEqual(t.ids.length, 5, t.cc);
+    for (const id of t.ids) { assert.strictEqual(W.players[id].country, t.cc); assert.ok(!seen.has(id)); seen.add(id); }
+    const best = Object.values(W.players).filter(p => !p.ret && p.country === t.cc).sort((a, b) => E2.ovr(b) - E2.ovr(a)).slice(0, 5).map(p => E2.ovr(p));
+    assert.deepStrictEqual(t.ids.map(id => E2.ovr(W.players[id])).sort((a, b) => b - a), best, "não são os 5 melhores de " + t.cc);
+  }
+  assert.strictEqual(cup.groups.length, 4);
+  for (const g of cup.groups) { assert.strictEqual(g.teams.length, 4); assert.strictEqual(g.series.length, 6); }
+  assert.strictEqual(cup.ko.qf.length, 4); assert.strictEqual(cup.ko.sf.length, 2); assert.ok(cup.ko.f && cup.champ);
+  assert.ok(cup.mvp && cup.mvp.nick);
+  assert.strictEqual(st.nations[st.year], cup);
+  assert.strictEqual(NC.run(st, W, () => { }), cup, "rodou duas vezes no mesmo ano");
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

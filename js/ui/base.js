@@ -186,7 +186,9 @@ const badge = (t, cls = "") => { const c = crestOf(t); return c ? `<span class="
 const miniBadge = t => { const c = crestOf(t); return c ? `<span class="badge crest" title="${esc(t.tag)}" style="width:24px;min-width:24px;height:24px"><img src="${c}" alt="${esc(t.tag)}"></span>` : `<span class="badge" style="min-width:38px;height:24px;font-size:13px;background:${esc(t.color)};color:${inkOn(t.color)}">${esc(t.tag)}</span>`; };
 function similar(a, b) { const c = h => [0, 2, 4].map(i => parseInt(h.slice(1).substr(i, 2), 16)); const [x, y] = [c(a), c(b)]; return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 90; }
 const lineColor = (sn, ti) => ti === 0 ? sn[0].color : (similar(sn[0].color, sn[1].color) ? "#9aa3b1" : sn[1].color);
-const ccChip = cc => cc ? `<span class="cc" title="${esc((COUNTRIES[cc] || [cc])[0])}">${esc(cc)}</span>` : "";
+// Bandeira do país (emoji de duas letras regionais); código que não é ISO aparece como texto.
+const flagOf = cc => /^[A-Z]{2}$/.test(cc || "") ? String.fromCodePoint(...[...cc].map(c => 0x1F1A5 + c.charCodeAt(0))) : (cc || "");
+const ccChip = cc => cc ? `<span class="cc flag" title="${esc((COUNTRIES[cc] || [cc])[0])}" aria-label="${esc((COUNTRIES[cc] || [cc])[0])}">${flagOf(cc)}</span>` : "";
 const ageOf = p => p.born ? ((typeof SS !== "undefined" && SS.st ? SS.st.year : BIO_YEAR) - p.born) : null;
 const moraleLabel = m => m == null ? "—" : m >= 80 ? "ótima" : m >= 60 ? "boa" : m >= 40 ? "normal" : m >= 25 ? "baixa" : "péssima";
 const moraleHtml = p => p.mor == null ? '<span class="mute">—</span>' : `<span class="mor ${p.mor >= 60 ? "good" : p.mor < 30 ? "bad" : ""}" title="Moral ${p.mor} de 100">${moraleLabel(p.mor)} <span class="mute small">${p.mor}</span></span>${p.wantsOut ? ' <span class="chip warn" title="Pediu para sair">quer sair</span>' : ""}`;

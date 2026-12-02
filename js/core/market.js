@@ -268,12 +268,18 @@ const CSMarket = (() => {
       if (f.ctLeft && !(p.team && p.ct && p.ct.end - S + 1 <= f.ctLeft)) continue;
       if (f.potMin && (p.pa || ovr) < f.potMin) continue;
       if (f.q && !p.nick.toLowerCase().includes(f.q.toLowerCase())) continue;
+      // Substituto para um titular: só quem é melhor que ele e cabe na trava de região no lugar dele.
+      if (f.replace && t.players.includes(f.replace)) {
+        if (ovr <= E.ovr(db.players[f.replace])) continue;
+        if (!regionOk(db, t, [...t.players.filter(x => x !== f.replace), p.id])) continue;
+      }
       const sal = salaryFor(st, db, p, t, pct);
       let fee = 0, why = "";
       if (p.team) {
-        if (!win) why = "compras só na janela entre semestres";
+        if (p.loan) why = `emprestado à ${(db.teams[p.loan.to] || {}).name || "outra equipe"} até o fim de ${semLabel(p.loan.until)}`;
+        else if (!win) why = "compras só na janela entre semestres";
         else if (isManaged(st, p.team)) why = "equipe gerida: negociar entre os gestores";
-        else if (!p.bench && tenure(st, p) < MIN_STAY && !irresistible(st, db, t, p, pct)) why = "chegou há menos de 2 semestres; o clube não negocia";
+        else if (!p.bench && tenure(st, p) < MIN_STAY && !irresistible(st, db, t, p, pct)) why = "ainda não jogou um semestre inteiro pelo clube; não negocia";
         fee = askPrice(st, db, p, pct);
         if (p.ct && p.ct.since != null && tenure(st, p) < MIN_STAY && !p.bench) fee = round(fee * 2);
       }
@@ -302,6 +308,35 @@ const CSMarket = (() => {
     return place;
   }
   let CTXX = null;   // contexto da temporada (news/provisional), preenchido por quem chama as ações
+  // Negociação de transferência com a IA. O clube abre com o preço pedido (A) e tem um mínimo que não revela (F),
+  // mais baixo quando o jogador quer sair, está no banco, o contrato acaba ou o caixa aperta, e mais alto quando o
+  // vendedor é mais forte ou o jogador acabou de chegar. Cada oferta razoável gera uma contraproposta que cede parte
+  // da diferença; oferta muito abaixo do mínimo irrita, e três delas encerram a conversa na semana.
+  function negotiation(st, db, seller, t, p, pct, irr) {
+    st.gm.neg = st.gm.neg || {};
+    const k = `${t.id}|${p.id}`, S = si(st), cur = st.gm.neg[k];
+    if (cur && cur.S === S) return cur;
+    let ask = askPrice(st, db, p, pct);
+    if (irr) ask = round(ask * 2);
+    const strong = !p.bench && (pct[seller.id] ?? 0) >= (pct[t.id] ?? 0) - 0.15;
+    if (strong) ask = round(ask * 1.4);
+    let f = 0.8;
+    if (p.wantsOut) f -= 0.12;
+    if (p.bench) f -= 0.1;
+    if (p.ct && p.ct.end <= S + 1) f -= 0.12;
+    if ((seller.budget || 0) < 300000) f -= 0.06;
+    if (strong) f += 0.06;
+    if (irr) f += 0.1;
+    f = clamp(f, 0.55, 0.95);
+    for (const x of Object.keys(st.gm.neg)) if (st.gm.neg[x].S !== S) delete st.gm.neg[x];
+    return (st.gm.neg[k] = { S, A: ask, F: round(ask * f), low: 0 });
+  }
+  function negotiate(st, ng, offer) {
+    if (offer >= ng.A * 0.97 || (offer >= ng.F && ng.A - offer <= ng.A * 0.06)) return "deal";
+    if (offer < ng.F * 0.75) { ng.low++; return ng.low >= 3 ? "block" : "insult"; }
+    ng.A = Math.max(ng.F, round(ng.A - (ng.A - offer) * 0.45));
+    return offer >= ng.A * 0.97 ? "deal" : "counter";
+  }
   function gmOffer(st, db, tid, pid, o, ctx) {
     CTXX = ctx;
     const t = db.teams[tid], p = db.players[pid];
@@ -320,17 +355,19 @@ const CSMarket = (() => {
       if (!inWindow(st)) return { ok: false, msg: "Durante o semestre só dá para contratar livres ou subir do banco. Compras ficam para a janela entre semestres (depois do Major)." };
       if (isManaged(st, seller.id)) return { ok: false, msg: `${seller.name} também é gerida: a negociação é entre os gestores (use transferir entre geridas).` };
       const irr = !p.bench && tenure(st, p) < MIN_STAY ? irresistible(st, db, t, p, pct) : null;
-      if (!p.bench && tenure(st, p) < MIN_STAY && !irr) return { ok: false, msg: `${seller.name} não negocia: ${p.nick} chegou há menos de 2 semestres.` };
+      if (!p.bench && tenure(st, p) < MIN_STAY && !irr) return { ok: false, msg: `${seller.name} não negocia: ${p.nick} ainda não jogou um semestre inteiro pela equipe.` };
       const multa = clause(st, p);
       if (o.clause) {
         if (!multa) return { ok: false, msg: "Esse jogador não tem multa definida." };
         fee = multa; kind = "multa";
       } else {
-        let ask = askPrice(st, db, p, pct);
-        if (irr) ask = round(ask * 2);
-        if (!p.bench && (pct[seller.id] ?? 0) >= (pct[tid] ?? 0) - 0.15) ask = round(ask * 1.4);
+        const ng = negotiation(st, db, seller, t, p, pct, irr);
         const offer = Math.round(o.fee || 0);
-        if (offer < ask * 0.95) return { ok: false, counter: ask, msg: `${seller.name} recusa ${money(offer)} por ${p.nick} e pede ${money(ask)}${multa ? ` (a multa rescisória é ${money(multa)})` : ""}.` };
+        const res = negotiate(st, ng, offer);
+        const tail = multa ? ` (a multa rescisória é ${money(multa)})` : "";
+        if (res === "block") { st.gm.block[bk] = `${S}|${st.week}`; return { ok: false, msg: `${seller.name} cansou das propostas baixas por ${p.nick} e encerrou a conversa nesta semana.` }; }
+        if (res === "insult") return { ok: false, counter: ng.A, msg: `${seller.name} nem considera ${money(offer)} por ${p.nick}: ainda pede ${money(ng.A)}${tail}. Mais ${3 - ng.low} proposta${3 - ng.low === 1 ? "" : "s"} assim e o clube encerra a conversa nesta semana.` };
+        if (res !== "deal") return { ok: false, counter: ng.A, msg: `${seller.name} recusa ${money(offer)} por ${p.nick} e faz uma contraproposta de ${money(ng.A)}${tail}.` };
         fee = offer; kind = "transfer";
       }
       if (fee > (t.budget || 0)) return { ok: false, msg: `Caixa insuficiente: a ${t.name} tem ${money(t.budget || 0)} e a transferência custa ${money(fee)}.` };
@@ -347,11 +384,106 @@ const CSMarket = (() => {
     if (ctx && (fee >= 250000 || kind === "livre" && E.ovr(p) >= 85)) ctx.news(st, Math.min(st.week, 26), txt, "transfer");
     return { ok: true, msg: txt };
   }
+  // ---------- Empréstimos (um semestre) ----------
+  // O jogador joga o semestre seguinte pela equipe que pegou emprestado, que paga o salário inteiro e uma taxa ao
+  // dono. Na virada desse semestre ele volta. Emprestado não pode ser vendido nem comprado.
+  function placeIn(st, t, p) {
+    if (t.players.length < 5) { t.players.push(p.id); p.bench = false; delete p.benchSince; return "titular"; }
+    t.bench = [...(t.bench || []).filter(x => x !== p.id), p.id]; p.bench = true; p.benchSince = si(st); return "banco";
+  }
+  function moveOnLoan(st, db, p, from, to, fee, pct) {
+    const wasStarter = from.players.includes(p.id);
+    from.players = from.players.filter(x => x !== p.id); from.bench = (from.bench || []).filter(x => x !== p.id);
+    if (fee) { ledger(st, to, -fee, `Empréstimo de ${p.nick}`); ledger(st, from, fee, `Empréstimo de ${p.nick}`); }
+    p.team = to.id; p.loan = { from: from.id, to: to.id, until: si(st) + 1, fee: fee || 0 };
+    const place = regionOk(db, to, [...to.players, p.id]) ? placeIn(st, to, p) : (to.bench = [...(to.bench || []), p.id], p.bench = true, p.benchSince = si(st), "banco");
+    hist(st, p, "emprestimo", from.id, to.id, fee || 0);
+    (st._roleCheck = st._roleCheck || {})[to.id] = 1;
+    if (wasStarter && from.players.length < 5 && !isManaged(st, from.id)) fillGap(st, db, from, pct, CTXX, p.role, 1);
+    return place;
+  }
+  function loanBack(st, db, p) {
+    const L = p.loan; if (!L) return null;
+    const by = db.teams[L.to], owner = db.teams[L.from];
+    if (by) { by.players = by.players.filter(x => x !== p.id); by.bench = (by.bench || []).filter(x => x !== p.id); }
+    delete p.loan;
+    if (owner && !owner.disbanded) { p.team = owner.id; placeIn(st, owner, p); hist(st, p, "volta", L.to, owner.id, 0); }
+    else { p.team = null; p.ct = null; p.bench = false; p.faSince = si(st); }
+    return by ? by.id + "|" + p.role : null;
+  }
+  // Virada: empréstimos que terminam neste semestre voltam para o dono. Devolve as vagas abertas ("equipe|função").
+  function loanReturns(st, db, ctx) {
+    const S = si(st), gaps = [];
+    for (const p of Object.values(db.players)) if (p.loan && p.loan.until <= S) {
+      const by = db.teams[p.loan.to], starter = by && by.players.includes(p.id), g = loanBack(st, db, p);
+      if (ctx && by) feed(st, "volta", `${p.nick} volta para a ${(db.teams[p.team] || {}).name || "vida de agente livre"} ao fim do empréstimo à ${by.name}.`, { teams: [by.id, p.team].filter(Boolean), pid: p.id });
+      if (g && starter) gaps.push(g);
+    }
+    return gaps;
+  }
+  function gmLoan(st, db, tid, pid, o, ctx) {
+    CTXX = ctx;
+    const t = db.teams[tid], p = db.players[pid];
+    if (!t || !p || p.ret) return { ok: false, msg: "Jogador ou equipe não encontrado." };
+    if (!isManaged(st, tid)) return { ok: false, msg: "Essa equipe não é gerida." };
+    const seller = p.team && db.teams[p.team];
+    if (!seller) return { ok: false, msg: `${p.nick} é agente livre: contrate direto, sem empréstimo.` };
+    if (!inWindow(st)) return { ok: false, msg: "Empréstimos só na janela (depois do Major, antes da virada)." };
+    if (isManaged(st, seller.id)) return { ok: false, msg: `${seller.name} também é gerida: combinem entre os gestores.` };
+    if (p.loan) return { ok: false, msg: `${p.nick} já está emprestado.` };
+    if (p.ct && p.ct.end < si(st) + 1) return { ok: false, msg: `O contrato de ${p.nick} acaba antes do fim do empréstimo: contrate-o como livre na virada.` };
+    if (!gmPlace(st, db, t, p)) return { ok: false, msg: `Sem lugar: ${t.name} já tem 5 titulares e ${BENCH_MAX} no banco.` };
+    const pct = gmPct(st, db), S = si(st);
+    st.gm.block = st.gm.block || {};
+    const bk = `loan|${tid}|${pid}`;
+    if (st.gm.block[bk] === `${S}|${st.week}`) return { ok: false, msg: `${p.nick} já recusou um empréstimo para a ${t.name} nesta semana.` };
+    if (!p.bench && !(seller.bench || []).length) return { ok: false, msg: `${seller.name} não empresta um titular sem ter reserva para o lugar dele.` };
+    const ask = askPrice(st, db, p, pct), min = round(ask * (p.bench ? 0.08 : 0.3));
+    const fee = Math.max(0, Math.round(o.fee || 0));
+    if (fee < min) return { ok: false, counter: min, msg: `${seller.name} empresta ${p.nick} por um semestre por ${money(min)}${p.bench ? "" : " (é titular, então sai caro)"}. O salário de ${money(p.ct ? p.ct.sal : 0)} por semestre fica com a ${t.name}.` };
+    if (fee > (t.budget || 0)) return { ok: false, msg: `Caixa insuficiente: a ${t.name} tem ${money(t.budget || 0)}.` };
+    const ch = p.bench ? 0.9 : gmAccept(st, db, t, p, p.ct ? p.ct.sal : salaryFor(st, db, p, t, pct), pct);
+    if (gmRng(st, t, p)() >= ch) { st.gm.block[bk] = `${S}|${st.week}`; return { ok: false, msg: `${p.nick} não quis ir emprestado para a ${t.name} (chance ${chanceLabel(ch)}).` }; }
+    const place = moveOnLoan(st, db, p, seller, t, fee, pct);
+    checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
+    const txt = `${t.name} pega ${p.nick} emprestado da ${seller.name} até o fim de ${semLabel(p.loan.until)} (${money(fee)}); vai para ${place === "banco" ? "o banco" : "os titulares"}.`;
+    gmLog(st, t, txt, { pid, fee });
+    return { ok: true, msg: txt };
+  }
+  // Gestor empresta um reserva: vai para a equipe da IA a quem ele mais serve (vaga aberta ou melhor que o titular
+  // mais fraco da função), de preferência da mesma região.
+  function gmLendOut(st, db, tid, pid, ctx) {
+    CTXX = ctx;
+    const t = db.teams[tid], p = db.players[pid];
+    if (!t || !p || !(t.bench || []).includes(pid)) return { ok: false, msg: "Só dá para emprestar quem está no banco." };
+    if (p.loan) return { ok: false, msg: `${p.nick} já está emprestado.` };
+    if (!inWindow(st)) return { ok: false, msg: "Empréstimos só na janela (depois do Major, antes da virada)." };
+    if (p.ct && p.ct.end < si(st) + 1) return { ok: false, msg: `O contrato de ${p.nick} acaba neste semestre: não dá para emprestar.` };
+    const pct = gmPct(st, db), o = E.ovr(p), reg = bigOf(p.country);
+    let best = null;
+    for (const id of st.teams) {
+      const x = db.teams[id];
+      if (!x || x.disbanded || isManaged(st, id) || (x.bench || []).length >= BENCH_MAX) continue;
+      const sameRole = x.players.map(q => db.players[q]).filter(q => q && q.role === p.role);
+      const weakest = sameRole.length ? Math.min(...sameRole.map(q => E.ovr(q))) : 0;
+      const need = x.players.length < 5 ? 10 : o - weakest;
+      if (need <= 0) continue;
+      const score = need + (x.region === reg ? 3 : 0) - (pct[id] ?? 0.5) * 2;
+      if (!best || score > best.score) best = { id, score };
+    }
+    if (!best) return { ok: false, msg: `Nenhuma equipe se interessou em pegar ${p.nick} emprestado.` };
+    const to = db.teams[best.id], fee = round(askPrice(st, db, p, pct) * 0.08);
+    const place = moveOnLoan(st, db, p, t, to, fee, pct);
+    const txt = `${t.name} empresta ${p.nick} para a ${to.name} até o fim de ${semLabel(p.loan.until)} (${money(fee)}); lá ele vai para ${place === "banco" ? "o banco" : "os titulares"}.`;
+    gmLog(st, t, txt, { pid, fee });
+    return { ok: true, msg: txt };
+  }
   function gmRenew(st, db, tid, pid, o, ctx) {
     CTXX = ctx;
     const t = db.teams[tid], p = db.players[pid];
     if (!t || !p || p.team !== tid || !p.ct) return { ok: false, msg: "Jogador fora do elenco." };
     const pct = gmPct(st, db), S = si(st);
+    if (p.loan) return { ok: false, msg: `${p.nick} está emprestado: o contrato é com a ${(db.teams[p.loan.from] || {}).name || "equipe dona"}.` };
     if (p.ct.end - S > 1) return { ok: false, msg: `${p.nick} ainda tem ${p.ct.end - S + 1} semestres de contrato; a renovação abre no último ano.` };
     const sal = Math.max(1000, Math.round(o.sal || p.ct.sal)), len = clamp(Math.round(o.len || 2), 1, 10);
     const want = salaryFor(st, db, p, t, pct);
@@ -540,7 +672,7 @@ const CSMarket = (() => {
   // Na virada do semestre, o que ficou sem resposta expira.
   function gmExpire(st) { for (const o of (st.gm && st.gm.inbox) || []) if (o.status === "pendente") o.status = "expirou"; }
 
-  const GM = { incoming: gmIncoming, respond: gmRespond, expire: gmExpire, ensure: (st, db, t, ctx) => gmEmergency(st, db, t, gmPct(st, db), ctx), isManaged, inWindow, filter: gmFilter, offer: gmOffer, renew: gmRenew, release: gmRelease, swap: gmSwap, setIgl: gmSetIgl, setRole: gmSetRole, transfer: gmTransfer, setTeam: gmSetTeam, chanceLabel };
+  const GM = { incoming: gmIncoming, respond: gmRespond, expire: gmExpire, ensure: (st, db, t, ctx) => gmEmergency(st, db, t, gmPct(st, db), ctx), isManaged, inWindow, filter: gmFilter, offer: gmOffer, loan: gmLoan, lendOut: gmLendOut, renew: gmRenew, release: gmRelease, swap: gmSwap, setIgl: gmSetIgl, setRole: gmSetRole, transfer: gmTransfer, setTeam: gmSetTeam, chanceLabel };
 
   // ---------- Início ----------
   function init(st, db, ctx) {
@@ -613,6 +745,7 @@ const CSMarket = (() => {
   // nem aumentar o número de quem já estiver acima disso.
   const regionOk = (db, t, after) => { const f = foreignCount(db, t, after); return f <= 2 || f < foreignCount(db, t); };
   function release(st, db, p, why, ctxNote) {
+    if (p.loan && why !== "fim") { loanBack(st, db, p); return; }
     const t = p.team && db.teams[p.team];
     if (t) {
       t.players = t.players.filter(x => x !== p.id); t.bench = (t.bench || []).filter(x => x !== p.id);
@@ -645,7 +778,7 @@ const CSMarket = (() => {
     const len = fixedLen != null ? fixedLen : 2 + Math.floor(((st._r || E.rngFrom(hash(st.seedBase, si(st), st.week, p.id)))() ** 1.3) * (maxLen - 1));
     p.team = t.id; p.bench = false; delete p.benchSince; delete p.faSince; delete p.exTeam;
     // Na janela de fim de semestre o contrato começa a contar no semestre seguinte.
-    const base = st._win ? si(st) + 1 : si(st);
+    const base = st._win || st.week > 26 ? si(st) + 1 : si(st);
     p.ct = { team: t.id, sal: salaryFor(st, db, p, t, pct), end: base + len - 1, since: base };
     t.players.push(p.id);
     if (fee > 0) { ledger(st, t, -fee, `Compra de ${p.nick}`); if (old) ledger(st, old, fee, `Venda de ${p.nick}`); }
@@ -690,12 +823,15 @@ const CSMarket = (() => {
   }
 
   // ---------- Permanência ----------
-  // Jogador costuma ficar pelo menos 2 semestres numa equipe. Antes disso só sai se estiver jogando muito mal
+  // Jogador fica pelo menos um semestre inteiro numa equipe. Antes disso só sai se estiver jogando muito mal
   // (a própria equipe tira) ou se chegar uma proposta irrecusável: equipe muito acima ou muito mais dinheiro.
-  const MIN_STAY = 2;
-  const tenure = (st, p) => p.ct && p.ct.since != null ? si(st) - p.ct.since : 9;
+  // Roster lock de 1 semestre: quem chega precisa jogar um semestre inteiro pela equipe. Nas janelas (depois do
+  // Major e na virada) conta o semestre que vem, então quem jogou o semestre todo já pode sair nela.
+  const MIN_STAY = 1;
+  const tenure = (st, p) => p.loan ? -9 : p.ct && p.ct.since != null ? (st._win || st.week > 26 ? si(st) + 1 : si(st)) - p.ct.since : 9;   // emprestado não sai
   function poorForm(st, p) { const sr = seasonRating(st, p.id); return !!(sr && sr.maps >= 25 && sr.r < 0.92); }
   function irresistible(st, db, t, c, pct) {
+    if (c.loan) return null;
     if (hash(st.seedBase, si(st), t.id, c.id, "irr") % 2) return null;   // metade das vezes o clube nem abre conversa
     const cur = pct[c.team] ?? 0.3, dest = pct[t.id] ?? 0.3;
     if (dest - cur >= 0.4) return "nivel";
@@ -816,7 +952,7 @@ const CSMarket = (() => {
     // Quem sai: o mais fraco olhando agora e daqui a dois anos (um veterano em queda pode sair antes do pior de hoje).
     const val = id => (1 - fw) * sc(id) + fw * projScore(st, db.players[id]);
     const order = [...t.players].sort((a, b) => val(a) - val(b));
-    // Quem chegou há menos de 2 semestres só perde a vaga se estiver jogando muito mal.
+    // Quem ainda não jogou um semestre inteiro só perde a vaga se estiver jogando muito mal.
     const outId = order.slice(0, 2).find(id => tenure(st, db.players[id]) >= MIN_STAY || poorForm(st, db.players[id]));
     if (!outId) return;
     return search(st, db, t, pct, locked, ctx, r, { outId, fw, offseason });
@@ -1360,6 +1496,8 @@ const CSMarket = (() => {
     if (!st.mkt.opened || st.mkt.opened !== S) windowOpen(st, db, ctx);
     for (const g of st.mkt.retGaps || []) touched.add(g);
     delete st.mkt.retGaps;
+    // 1b. Empréstimos que terminam: o jogador volta para o dono
+    for (const g of loanReturns(st, db, ctx)) touched.add(g);
     // 2. Contratos que terminam: renova ou libera
     for (const p of Object.values(db.players)) {
       if (p.ret || !p.ct || p.ct.end > S) continue;
@@ -1546,6 +1684,6 @@ const CSMarket = (() => {
     return `#${f(0)}${f(8)}${f(4)}`;
   }
 
-  return { GM, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { GM, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;
