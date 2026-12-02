@@ -164,6 +164,8 @@ input[type=range]{accent-color:var(--t);width:100%;min-height:30px}
   .cal .btn{width:100%;white-space:normal}
   .rk th:nth-child(3),.rk td:nth-child(3),.rk th:nth-child(6),.rk td:nth-child(6),.rk th:nth-child(8),.rk td:nth-child(8),.rk th:nth-child(9),.rk td:nth-child(9){display:none}
   .stt th:nth-child(5),.stt td:nth-child(5),.stt th:nth-child(7),.stt td:nth-child(7){display:none}
+  .cstv th:nth-child(4),.cstv td:nth-child(4),.cstv th:nth-child(6),.cstv td:nth-child(6),.cstv th:nth-child(7),.cstv td:nth-child(7),.cstv th:nth-child(8),.cstv td:nth-child(8),.cstv th:nth-child(9),.cstv td:nth-child(9){display:none}
+  .cstv .roster{display:none}
   .aw .x,.aw .hc,.sr .x{display:none}
   .wcards:not(.open) .wcard:nth-child(n+5){display:none!important}
   .wmore{display:inline-flex}

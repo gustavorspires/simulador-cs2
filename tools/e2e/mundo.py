@@ -16,7 +16,7 @@ async def main(p, base):
     await pg.evaluate("()=>document.querySelector('#sb-sem').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=180000)
     await timed(pg, "/ranking")
     await pg.evaluate("()=>document.querySelector('#t-rkmode button[data-v=hltv]').click()"); await pg.wait_for_timeout(300)
-    hl = await pg.evaluate("()=>{const r=[...document.querySelectorAll('#v-page table.rk tbody tr')]; return {n:r.length, top:r[0]?r[0].querySelector('td.n b').innerText:''}}")
+    hl = await pg.evaluate("()=>{const r=[...document.querySelectorAll('#v-page table.cstv tbody tr')]; return {n:r.length, top:r[0]?r[0].querySelector('td.n b').innerText:''}}")
     check(hl["n"] >= 30 and hl["top"] == "1000", f"/ranking mostra o ranking CSTV ({hl})")
     await pg.screenshot(path="/tmp/ranking-hltv.png")
     await timed(pg, "/recordes")
