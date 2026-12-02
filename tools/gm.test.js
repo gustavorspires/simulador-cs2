@@ -425,5 +425,16 @@ test("veto: mapa gasto da semana é calculado e a série reconstrói igual", () 
   assert.ok(S.rebuildSeries(st, W, c).matchesStored);
 });
 
+test("matérias: reportagem quase toda semana, de vários tipos", () => {
+  const st = season(), W = st.db;
+  for (let i = 0; i < 26; i++) S.advanceWeek(st, W);
+  const A = (st.press || []).filter(a => a.y === st.year && a.s === st.sem);
+  const weeks = new Set(A.map(a => a.w));
+  assert.ok(weeks.size >= 20, "semanas com matéria: " + weeks.size);
+  const tags = new Set(A.filter(a => a.kind === "pauta").map(a => a.tag));
+  assert.ok(tags.size >= 4, "tipos de reportagem: " + [...tags].join(", "));
+  for (const a of A) assert.ok(a.title && a.lead && !/undefined|NaN/.test(a.title + a.lead + (a.body || []).join(" ")), "matéria quebrada: " + a.title);
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

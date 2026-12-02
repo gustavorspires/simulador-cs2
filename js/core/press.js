@@ -209,6 +209,119 @@ const CSPress = (() => {
     return out;
   }
 
+  // ---------- reportagem da semana (semanas sem bloco, RMR ou Major) ----------
+  // Cada pauta olha os dados da temporada e devolve uma matéria ou nada. A semana escolhe uma pauta que ainda
+  // não saiu com o mesmo assunto no semestre, evitando repetir o tipo da semana anterior.
+  const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
+  const ovrOf = p => E.ovr(p);
+  function seriesSem(st) { return st.events.flatMap(e => e.series.filter(c => c.maps && c.maps.length).map(c => ({ e, c }))); }
+  function rankPos(st, db) { const ids = st.teams.filter(id => db.teams[id] && !db.teams[id].disbanded).sort((a, b) => st.elo[b] - st.elo[a]); const r = {}; ids.forEach((id, i) => r[id] = i + 1); return r; }
+  function recordOf(S, id, from) { let w = 0, l = 0; for (const { c } of S) { if (c.wk < from || (c.a !== id && c.b !== id) || c.w[0] === c.w[1]) continue; const won = (c.w[0] > c.w[1]) === (c.a === id); won ? w++ : l++; } return [w, l]; }
+  const yearRating = (st, pid) => { const x = (st.pstats || {})[pid]; return x && x.maps ? { r: E.derive(x.s).rating, maps: x.maps } : null; };
+  function bestOf(st, db, id) { let b = null; for (const pid of (db.teams[id] || {}).players || []) { const y = yearRating(st, pid); if (y && y.maps >= 8 && (!b || y.r > b.r)) b = { pid, ...y }; } return b; }
+  function worstOf(st, db, id) { let b = null; for (const pid of (db.teams[id] || {}).players || []) { const y = yearRating(st, pid); if (y && y.maps >= 8 && (!b || y.r < b.r)) b = { pid, ...y }; } return b; }
+  const PAUTAS = {
+    subida(st, db, w, S) {
+      const d = st.teams.filter(id => db.teams[id] && (st.eloHist[id] || []).length > 4).map(id => { const h = st.eloHist[id]; return { id, d: h[h.length - 1] - h[h.length - 5] }; }).sort((a, b) => b.d - a.d)[0];
+      if (!d || d.d < 50) return null;
+      const [vw, vl] = recordOf(S, d.id, w - 3), b = bestOf(st, db, d.id), pos = rankPos(st, db)[d.id];
+      return { subj: d.id, tag: "Ranking", crest: d.id, teams: [d.id],
+        title: pick(`${st.year}${st.sem}${w}su`, [`${name(db, d.id)} em ascensão: +${d.d} de ELO em quatro semanas`, `A arrancada da ${name(db, d.id)}`, `${name(db, d.id)} não para de subir`]),
+        lead: `A ${T(d.id)} ganhou ${d.d} pontos de ELO nas últimas quatro semanas e agora é a ${pos}ª do ranking, com ${st.elo[d.id]}.`,
+        body: [`No período, a equipe venceu ${vw} ${vw === 1 ? "série" : "séries"} e perdeu ${vl}.`, b ? `O destaque é ${P(b.pid)}, com ${rf(b.r)} de rating em ${b.maps} mapas no ano.` : `O rendimento veio do coletivo, sem um jogador muito acima dos outros.`] };
+    },
+    crise(st, db, w, S) {
+      const d = st.teams.filter(id => db.teams[id] && db.teams[id].players.length === 5 && (st.eloHist[id] || []).length > 4).map(id => { const h = st.eloHist[id]; return { id, d: h[h.length - 1] - h[h.length - 5] }; }).sort((a, b) => a.d - b.d)[0];
+      if (!d || d.d > -50) return null;
+      const [vw, vl] = recordOf(S, d.id, w - 3), b = worstOf(st, db, d.id), pos = rankPos(st, db)[d.id];
+      return { subj: d.id, tag: "Bastidores", crest: d.id, teams: [d.id],
+        title: pick(`${st.year}${st.sem}${w}cr`, [`Sinal de alerta na ${name(db, d.id)}`, `${name(db, d.id)} perde ${-d.d} pontos e vive a pior fase do semestre`, `O que está errado com a ${name(db, d.id)}?`]),
+        lead: `A ${T(d.id)} perdeu ${-d.d} pontos de ELO em quatro semanas e caiu para a ${pos}ª posição do ranking.`,
+        body: [`Foram ${vw} ${vw === 1 ? "série vencida" : "séries vencidas"} e ${vl} ${vl === 1 ? "derrota" : "derrotas"} no período.`, b ? `${P(b.pid)} é quem mais sofre: ${rf(b.r)} de rating em ${b.maps} mapas no ano.` : `Ninguém do elenco tem jogos suficientes no ano para apontar um culpado.`] };
+    },
+    mapa(st, db, w, S) {
+      const mw = {};
+      for (const { c } of S) for (const m of c.maps) { const wa = m.s[0] > m.s[1]; for (const [id, won] of [[c.a, wa], [c.b, !wa]]) { const k = id + "|" + m.m, x = mw[k] = mw[k] || { id, m: m.m, w: 0, n: 0 }; x.n++; if (won) x.w++; } }
+      const rows = Object.values(mw).filter(x => x.n >= 8 && (st.pool || []).includes(x.m)).sort((a, b) => b.w / b.n - a.w / a.n || b.n - a.n);
+      const x = rows[0]; if (!x || x.w / x.n < 0.7) return null;
+      const tot = S.reduce((a, { c }) => a + c.maps.filter(m => m.m === x.m).length, 0), all = S.reduce((a, { c }) => a + c.maps.length, 0);
+      const second = rows.find(r => r.m === x.m && r.id !== x.id);
+      return { subj: x.id + "|" + x.m, tag: "Mapas", crest: x.id, teams: [x.id],
+        title: pick(`${st.year}${st.sem}${w}mp`, [`A ${mapName(x.m)} é da ${name(db, x.id)}`, `${name(db, x.id)} faz da ${mapName(x.m)} a sua casa`, `Ninguém joga a ${mapName(x.m)} como a ${name(db, x.id)}`]),
+        lead: `A ${T(x.id)} venceu ${x.w} dos ${x.n} mapas que jogou na ${mapName(x.m)} no semestre, o melhor aproveitamento do circuito no mapa.`,
+        body: [`A ${mapName(x.m)} soma ${tot} dos ${all} mapas jogados no semestre (${Math.round(tot / Math.max(1, all) * 100)}%).`, second ? `A perseguidora mais próxima é a ${T(second.id)}, com ${second.w} vitórias em ${second.n} mapas.` : `Nenhuma outra equipe jogou o mapa o bastante para comparar.`] };
+    },
+    revelacao(st, db, w) {
+      const age = p => st.year - (p.born || st.year - 25);
+      const c = Object.entries(st.pstats || {}).map(([pid, x]) => ({ pid, p: db.players[pid], x })).filter(o => o.p && o.p.team && o.x.maps >= 12 && age(o.p) <= 21).map(o => ({ ...o, r: E.derive(o.x.s).rating })).sort((a, b) => b.r - a.r)[0];
+      if (!c || c.r < 1.05) return null;
+      const st5 = c.p.pa >= 95 ? "5 estrelas" : c.p.pa >= 90 ? "4 estrelas ou mais" : null;
+      return { subj: c.pid, tag: "Revelação", crest: c.p.team, teams: [c.p.team],
+        title: pick(`${st.year}${st.sem}${w}rv`, [`${c.p.nick}, ${age(c.p)} anos, já é realidade`, `A revelação do semestre joga na ${name(db, c.p.team)}`, `${c.p.nick} pede passagem`]),
+        lead: `Com ${age(c.p)} anos, ${P(c.pid)} tem ${rf(c.r)} de rating em ${c.x.maps} mapas pela ${T(c.p.team)} no ano.`,
+        body: [`Hoje ele tem OVR ${ovrOf(c.p)}${c.p.pa ? ` e potencial ${c.p.pa}${st5 ? ` (${st5})` : ""}` : ""}, como ${String(c.p.role || "rifler").toLowerCase()}.`, `É o melhor rating entre os jogadores de até 21 anos com pelo menos 12 mapas no ano.`] };
+    },
+    lider(st, db, w) {
+      const L = Object.entries(st.pstats || {}).filter(([, x]) => x.maps >= 20).map(([pid, x]) => ({ pid, x, r: E.derive(x.s).rating })).sort((a, b) => b.r - a.r);
+      if (L.length < 3) return null;
+      const [a, b, c] = L;
+      return { subj: a.pid + "|" + w, tag: "Estatísticas", crest: a.x.team, teams: [a.x.team],
+        title: pick(`${st.year}${st.sem}${w}ld`, [`${a.x.nick} lidera a corrida pelo topo do ano`, `Quem pode tirar ${a.x.nick} do topo?`, `${a.x.nick} na frente: a disputa pelo melhor do ano`]),
+        lead: `${P(a.pid)} tem o maior rating do ano até aqui: ${rf(a.r)} em ${a.x.maps} mapas pela ${T(a.x.team)}.`,
+        body: [`Logo atrás vêm ${P(b.pid)} (${rf(b.r)}) e ${P(c.pid)} (${rf(c.r)}).`, `Entre os 10 primeiros, a diferença do 1º para o 10º é de ${rf(a.r - L[Math.min(9, L.length - 1)].r)}.`] };
+    },
+    rivalidade(st, db, w, S) {
+      const pairs = {};
+      for (const { c } of S) { if (c.w[0] === c.w[1]) continue; const k = [c.a, c.b].sort().join("|"), x = pairs[k] = pairs[k] || { ids: [c.a, c.b].sort(), n: 0, w: {} }; x.n++; const win = c.w[0] > c.w[1] ? c.a : c.b; x.w[win] = (x.w[win] || 0) + 1; }
+      const x = Object.values(pairs).filter(p => p.n >= 3).sort((a, b) => b.n - a.n)[0]; if (!x) return null;
+      const [a, b] = x.ids, wa = x.w[a] || 0, wb = x.w[b] || 0;
+      return { subj: x.ids.join("|") + "|" + x.n, tag: "Rivalidade", crest: wa >= wb ? a : b, teams: x.ids,
+        title: pick(`${st.year}${st.sem}${w}rd`, [`${name(db, a)} x ${name(db, b)}: o clássico do semestre`, `De novo, ${name(db, a)} e ${name(db, b)}`]),
+        lead: `${T(a)} e ${T(b)} já se enfrentaram ${x.n} vezes no semestre. ${wa === wb ? `Está empatado em ${wa} a ${wb}.` : `A ${T(wa > wb ? a : b)} leva a melhor, ${Math.max(wa, wb)} a ${Math.min(wa, wb)}.`}`,
+        body: [`No ranking, a ${T(a)} tem ${st.elo[a]} de ELO e a ${T(b)}, ${st.elo[b]}.`] };
+    },
+    contratos(st, db, w) {
+      if (w < 12) return null;
+      const si = st.year * 2 + st.sem - 1;
+      const L = Object.values(db.players).filter(p => !p.ret && p.team && p.ct && p.ct.end <= si && !p.ct.talk && !p.bench).sort((a, b) => ovrOf(b) - ovrOf(a)).slice(0, 5);
+      if (L.length < 3) return null;
+      return { subj: L.map(p => p.id).join("|"), tag: "Mercado", crest: L[0].team, teams: L.map(p => p.team),
+        title: pick(`${st.year}${st.sem}${w}ct`, [`Contrato no fim: ${L[0].nick} lidera a lista da próxima janela`, `Os nomes que podem sair de graça na janela`]),
+        lead: `${P(L[0].id)} (OVR ${ovrOf(L[0])}) tem contrato com a ${T(L[0].team)} até o fim do semestre e ainda não renovou.`,
+        body: [`Na mesma situação estão ${list(L.slice(1).map(p => `${P(p.id)} (${T(p.team)}, OVR ${ovrOf(p)})`))}.`, `Sem renovação, eles chegam à janela livres para negociar com qualquer equipe.`] };
+    },
+    mapanovo(st, db, w, S) {
+      const fresh = (st.pool || []).find(m => Object.values(db.teams).some(t => t.mapN && t.mapN[m] != null && t.mapN[m] < 16));
+      if (!fresh || w < 3) return null;
+      const games = S.flatMap(({ c }) => c.maps.filter(m => m.m === fresh).map(m => ({ c, m })));
+      if (games.length < 6) return null;
+      const wins = {}; for (const { c, m } of games) { const win = m.s[0] > m.s[1] ? c.a : c.b; wins[win] = (wins[win] || 0) + 1; }
+      const top = Object.entries(wins).sort((a, b) => b[1] - a[1])[0];
+      const all = S.reduce((a, { c }) => a + c.maps.length, 0);
+      return { subj: fresh + "|" + Math.floor(w / 6), tag: "Mapas", crest: top[0], teams: [top[0]],
+        title: pick(`${st.year}${st.sem}${w}mn`, [`${mapName(fresh)}: quem já entendeu o mapa novo`, `Como o circuito está lidando com a ${mapName(fresh)}`]),
+        lead: `A ${mapName(fresh)} já soma ${games.length} mapas no semestre (${Math.round(games.length / Math.max(1, all) * 100)}% do total). Quem mais venceu nela foi a ${T(top[0])}, com ${top[1]} vitórias.`,
+        body: [`As equipes ainda estão montando o jogo no mapa, e os resultados por lá variam mais que nos outros.`] };
+    },
+  };
+  function weekFeature(st, db, w) {
+    st.pressDone = st.pressDone || {};
+    const has = (st.press || []).some(a => a.y === st.year && a.s === st.sem && a.w === w);
+    const fk = `${st.year}-${st.sem}-f${w}`;
+    if (has || st.pressDone[fk]) return;
+    const S = seriesSem(st), last = st.pressDone[`${st.year}-${st.sem}-lastf`];
+    const order = Object.keys(PAUTAS).sort((a, b) => hs(`${st.seedBase}|${st.year}|${st.sem}|${w}|${a}`) - hs(`${st.seedBase}|${st.year}|${st.sem}|${w}|${b}`));
+    for (const pass of [0, 1]) for (const k of order) {
+      if (pass === 0 && k === last) continue;
+      const o = PAUTAS[k](st, db, w, S); if (!o) continue;
+      const sk = `${st.year}-${st.sem}-p|${k}|${o.subj}`; if (st.pressDone[sk]) continue;
+      st.pressDone[sk] = 1; st.pressDone[fk] = 1; st.pressDone[`${st.year}-${st.sem}-lastf`] = k;
+      const { subj, ...rest } = o;
+      push(st, art(st, "pauta", w, { ...rest, id: `${st.year}-${st.sem}-pauta-${w}` }));
+      return;
+    }
+  }
+
   // ---------- publicação ----------
   function push(st, a) { if (!a) return; st.press = st.press || []; if (st.press.some(x => x.id === a.id)) return; st.press.push(a); if (st.press.length > 80) st.press.splice(0, st.press.length - 80); }
   // Fim de semana: blocos encerrados, RMRs e Major.
@@ -223,6 +336,7 @@ const CSPress = (() => {
     if (!st.pressDone[rk]) { const rs = st.events.filter(e => e.tier === "rmr"); if (rs.length && rs.every(e => e.status === "done")) { push(st, rmrArticle(st, db)); st.pressDone[rk] = 1; } }
     const mk = `${st.year}-${st.sem}-major`, mj = st.events.find(e => e.tier === "major");
     if (!st.pressDone[mk] && mj && mj.status === "done") { push(st, majorArticle(st, db, mj)); st.pressDone[mk] = 1; }
+    weekFeature(st, db, w);
     for (const k of Object.keys(st.pressDone)) if (!k.startsWith(`${st.year}-`) && !k.startsWith(`${st.year - 1}-`)) delete st.pressDone[k];
   }
   return { afterWeek, windowArticle, yearArticles, push, analyze };

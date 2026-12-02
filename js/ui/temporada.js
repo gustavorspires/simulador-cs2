@@ -271,7 +271,7 @@ function teamMapsPanel(st, id) {
     <table class="table"><tbody>${rows.map(x => `<tr><td><b>${esc(x.m.name)}</b></td><td class="mute small">favorece ${esc((x.m.style || "").toLowerCase())}</td><td class="n"><b>${x.v}</b></td></tr>`).join("")}</tbody></table></div>`;
 }
 function seasonNews(st) {
-  const arts = [...(st.press || [])].reverse();
+  const arts = (st.press || []).map((a, i) => [a, i]).sort((x, y) => (y[0].y - x[0].y) || (y[0].s - x[0].s) || (y[0].w - x[0].w) || (y[1] - x[1])).map(x => x[0]);
   const head = arts.length ? `<div class="panel" style="margin-bottom:14px">${arts.map(a => pressCard(a, false)).join("")}</div>` : `<div class="panel" style="margin-bottom:14px"><p class="mute" style="margin:0">As matérias aparecem aqui ao fim de cada bloco de torneios, dos RMRs e do Major, e no começo de cada semestre, com o resumo da janela.</p></div>`;
   return head + `<details class="panel" open><summary style="cursor:pointer"><b>Plantão</b> <span class="mute small">notas curtas de cada semana</span></summary>${seasonTicker(st)}</details>`;
 }
