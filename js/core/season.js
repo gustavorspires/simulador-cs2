@@ -126,6 +126,7 @@ const CSSeason = (() => {
     }
     MK.ensureStyles(st.db);
     MK.applyPotential(st, st.db, D);
+    CH.fixNewMaps(st, st.db);
     if (st.week > 26) MK.windowOpen(st, st.db, CTX);   // save de antes: janela aberta sem jovens nem aposentadorias ainda
     return st.db;
   }
@@ -831,7 +832,7 @@ const CSSeason = (() => {
     const out = leastPlayed(st, pool, count, py, ps);
     const inn = reserve[hash(st.seedBase, py, ps, "rot-in") % reserve.length];
     st.pool = pool.map(id => id === out ? inn : id);
-    CH.newMap(db, inn);
+    CH.newMap(db, inn, st.pool);
     const nm = id => ((D.maps || []).find(m => m.id === id) || { name: id }).name;
     const known = Object.values(count).some(n => n > 0);   // save restaurado sem os jogos do semestre: sorteio
     news(st, 1, `Rotação de mapas: ${nm(out)} sai da pool${known ? ` (o menos jogado do semestre, ${count[out] || 0} mapas)` : ""} e ${nm(inn)} entra. Pool do semestre: ${st.pool.map(nm).join(", ")}.`, "info");

@@ -384,5 +384,29 @@ test("plantão: notícias variadas toda semana e sem enxurrada de zebras", () =>
   assert.ok(shapes.size >= 15, "pouca variedade: " + shapes.size);
 });
 
+test("mapas: estilo comum não infla um mapa para todo mundo", () => {
+  const st = season(), W = st.db, CH = require("../js/core/chem.js");
+  MK.ensureStyles(W);
+  for (const p of Object.values(W.players)) if (p.team && !p.bench && W.players[p.id].style === "Duelista") p.style = "Tático";   // estilo muito comum
+  CH.styleShares(W);
+  const ids = S.rankList(st, W).slice(0, 64), eff = {}, base = {};
+  for (const m of st.pool) { eff[m] = 0; base[m] = 0; }
+  for (const id of ids) { const a = CH.mapsOf(W, W.teams[id], st.pool); for (const m of st.pool) { eff[m] += a[m] / ids.length; base[m] += (W.teams[id].maps[m] ?? 70) / ids.length; } }
+  const spread = o => Math.max(...Object.values(o)) - Math.min(...Object.values(o));
+  assert.ok(spread(eff) <= spread(base) + 1, `efetivo ${spread(eff).toFixed(1)} x base ${spread(base).toFixed(1)}`);
+});
+
+test("mapas: mapa novo entra perto do nível da equipe e é jogado depois das primeiras semanas", () => {
+  const st = season(), W = st.db, CH = require("../js/core/chem.js");
+  const fora = st.pool[0], novo = ["train", "cobblestone", "overpass", "vertigo", "tuscan", "thera"].find(m => !st.pool.includes(m));
+  st.pool = st.pool.map(m => m === fora ? novo : m);
+  CH.newMap(W, novo, st.pool);
+  const t = W.teams.vit, others = st.pool.filter(m => m !== novo).map(m => t.maps[m]), mean = others.reduce((a, b) => a + b, 0) / others.length;
+  assert.ok(Math.abs(t.maps[novo] - (mean - 5)) <= 3.5, `novo ${t.maps[novo]} x média ${mean.toFixed(1)}`);
+  for (let i = 0; i < 7; i++) S.advanceWeek(st, W);
+  let n = 0, k = 0; for (const e of st.events) for (const c of e.series) if (c.wk >= 4) for (const m of c.maps) { n++; if (m.m === novo) k++; }
+  assert.ok(k / n >= 0.08, "mapa novo quase não jogado: " + (k / n * 100).toFixed(1) + "%");
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");
