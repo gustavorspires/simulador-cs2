@@ -60,8 +60,9 @@ function seasonPage(title, fn, note) {
 document.addEventListener("click", ev => {
   const t = ev.target; if (!t.closest || !t.closest("#v-page .legacy")) return;
   const b = t.closest("button"); if (!b) return;
-  const grp = b.closest("#t-region, #aw-y, #t-mf");
+  const grp = b.closest("#t-region, #t-rkmode, #aw-y, #t-mf");
   if (grp && grp.id === "t-region") { SS.region = b.dataset.v; return rerender(); }
+  if (grp && grp.id === "t-rkmode") { SS.rkMode = b.dataset.v; return rerender(); }
   if (grp && grp.id === "aw-y") { AWS.y = +b.dataset.y; return rerender(); }
   if (b.dataset.ev) return navigate("/torneios/" + b.dataset.ev);
 });

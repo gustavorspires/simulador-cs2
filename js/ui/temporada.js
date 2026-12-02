@@ -6,7 +6,7 @@ MK.setCountries(CS_DATA.countries);
 const SD = () => (SS.st && SS.st.db) || db;
 const ST = id => (SS.st && SS.st.db && SS.st.db.teams[id]) || Tm(id);
 const SP = id => (SS.st && SS.st.db && SS.st.db.players[id]) || P(id);
-const SS = { gmTeam: null, gmF: { status: "livre" }, gmOpen: null, gmMsg: null, gmSure: null, player: null, playerBack: null, mf: "all", mq: "", st: null, tab: "rodada", rEv: null, rIdx: {}, event: null, team: null, teamBack: null, hold: null, region: "Todas", busy: false, minMaps: 15, seed: "" };
+const SS = { gmTeam: null, gmF: { status: "livre" }, gmOpen: null, gmMsg: null, gmSure: null, player: null, playerBack: null, mf: "all", mq: "", st: null, tab: "rodada", rEv: null, rIdx: {}, event: null, team: null, teamBack: null, hold: null, region: "Todas", rkMode: "elo", busy: false, minMaps: 15, seed: "" };
 // Semana em andamento: guardamos o estado do começo da semana e quantos jogos já foram jogados; ao recarregar, a semana é reproduzida até ali.
 const LIVE = { gen: null, snap: null, cursor: 0, peek: null, lastRound: null, roundSeen: false, last: null };
 // Salvamento comprimido (o localStorage tem limite de uns 5 MB por site; a temporada passava disso no fim do semestre).
@@ -181,8 +181,23 @@ function spark(arr) {
   const lo = Math.min(...arr), hi = Math.max(...arr), W = 90, H = 24, r = hi - lo || 1;
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline fill="none" stroke="var(--ct)" stroke-width="1.5" points="${arr.map((v, i) => `${(i / (arr.length - 1) * (W - 2) + 1).toFixed(1)},${(H - 2 - (v - lo) / r * (H - 4)).toFixed(1)}`).join(" ")}"/></svg>`;
 }
+// Ranking estilo HLTV: só exibição. Conquistas do último ano, forma de 8 semanas e últimos 10 eventos presenciais.
+function seasonRankingHltv(st, reg) {
+  const W = SD(), rk = ((st.hl && st.hl.rk) || []).filter(r => ST(r.id) && (!reg || S.regionOf(ST(r.id)) === reg));
+  const eloPos = {}; S.rankBoard(st, W).forEach((id, i) => eloPos[id] = i + 1);
+  const mv = (r, i) => { if (!r.prev) return '<span class="mute small">novo</span>'; const gpos = st.hl.rk.indexOf(r) + 1, d = r.prev - gpos; return d > 0 ? `<span class="good small">▲${d}</span>` : d < 0 ? `<span class="bad small">▼${-d}</span>` : '<span class="mute small">–</span>'; };
+  const bar = r => { const t = Math.max(1, r.ach + r.form + r.lan); return `<div class="bar" style="display:flex;width:120px;height:8px" title="Conquistas ${r.ach} · Forma ${r.form} · LAN ${r.lan}"><i style="width:${r.ach / t * 100}%;background:var(--accent)"></i><i style="width:${r.form / t * 100}%;background:var(--good)"></i><i style="width:${r.lan / t * 100}%;background:#d9902f"></i></div>`; };
+  return `<div class="panel scroll"><table class="tb rk"><thead><tr><th class="n">#</th><th></th><th>Equipe</th><th>Região</th><th class="n">Pontos</th><th>Composição</th><th class="n">Conquistas</th><th class="n">Forma</th><th class="n">LAN</th><th class="n">ELO</th></tr></thead><tbody>${rk.slice(0, 40).map((r, i) => {
+    const t = ST(r.id);
+    return `<tr><td class="pos">${i + 1}</td><td>${mv(r, i)}</td><td>${tbadge(r.id)} ${tlink(r.id)}<div class="small mute">${t.players.slice(0, 5).map(x => esc((W.players[x] || {}).nick || "")).join(" · ")}</div></td><td class="small">${esc(S.regionOf(t))}</td><td class="n"><b>${r.p}</b></td><td>${bar(r)}</td><td class="n small">${r.ach}</td><td class="n small">${r.form}</td><td class="n small">${r.lan}</td><td class="n small mute">${eloPos[r.id] ? eloPos[r.id] + "º" : "—"}</td></tr>`;
+  }).join("") || '<tr><td colspan="10" class="mute">O ranking aparece depois da primeira semana jogada.</td></tr>'}</tbody></table>
+  <div class="legend"><span style="--c:var(--accent)">Conquistas: colocações do último ano, pelo peso do torneio e do nível dos participantes, com queda forte com o tempo</span><span style="--c:var(--good)">Forma: séries das últimas 8 semanas, pelo nível dos adversários</span><span style="--c:#d9902f">LAN: os 10 últimos eventos presenciais</span><span style="--c:transparent">Troca de titulares reduz os pontos conquistados pelo elenco antigo. Só exibição: convites e chaves seguem o ELO.</span></div></div>`;
+}
 function seasonRanking(st) {
   const reg = SS.region === "Todas" ? null : SS.region;
+  const modeSeg = `<label>Ranking${seg("t-rkmode", SS.rkMode, [["elo", "ELO (convites)"], ["hltv", "Estilo HLTV"]])}</label>`;
+  if (SS.rkMode === "hltv") return `<div class="panel row" style="margin-bottom:12px">${modeSeg}<label>Região${seg("t-region", SS.region, [["Todas", "Global"], ["Américas", "Américas"], ["Ásia", "Ásia e Oceania"], ["Europa", "Europa"]])}</label>
+    <p class="note" style="margin:0;flex:1;min-width:220px">Mostra quem é o melhor time agora. O 1º tem 1.000 pontos e os outros são proporcionais.</p></div>${seasonRankingHltv(st, reg)}`;
   const list = S.rankBoard(st, SD(), reg);
   const Q = st.majorQuota || S.DEFAULT_QUOTA, LC = { "Europa": S.RMR["Europa"].size, "Américas": S.RMR["Américas"].size, "Ásia": S.RMR["Ásia"].size };
   const regPos = {}; for (const r of S.REGIONS) S.rankBoard(st, SD(), r).forEach((id, i) => regPos[id] = i);
@@ -192,7 +207,7 @@ function seasonRanking(st) {
   const rmrPos = {}; if (D) for (const r of S.REGIONS) S.rankList(st, SD(), r).filter(id => !D.all.has(id)).forEach((id, i) => rmrPos[id] = i);
   const zone = id => { const r = S.regionOf(ST(id)), i = regPos[id]; if (D) return D.all.has(id) ? "z-up" : rmrPos[id] < LC[r] ? "z-po" : ""; return i < Q[r] ? "z-up" : i < Q[r] + LC[r] ? "z-po" : ""; };
   const MS = st.majorSlots || { s3: { "Europa": 5, "Américas": 2, "Ásia": 1 }, s2: { "Europa": 5, "Américas": 2, "Ásia": 1 } };
-  return `<div class="panel row" style="margin-bottom:12px"><label>Região${seg("t-region", SS.region, [["Todas", "Global"], ["Américas", "Américas"], ["Ásia", "Ásia e Oceania"], ["Europa", "Europa"]])}</label>
+  return `<div class="panel row" style="margin-bottom:12px">${modeSeg}<label>Região${seg("t-region", SS.region, [["Todas", "Global"], ["Américas", "Américas"], ["Ásia", "Ásia e Oceania"], ["Europa", "Europa"]])}</label>
     <p class="note" style="margin:0;flex:1;min-width:220px">ELO atualizado a cada série, com peso maior em torneios maiores. Começa em 1.350 a 1.800 conforme os pontos da Valve e volta 10% para 1.500 entre semestres.</p></div>
   <div class="panel scroll"><table class="tb rk"><thead><tr><th class="n">#</th><th>Equipe</th><th>Região</th><th class="n">ELO</th><th class="n">Semana</th><th>Evolução</th><th class="n">Desgaste</th><th class="n">Títulos no ano</th><th class="n">Prêmios</th></tr></thead><tbody>${list.map((id, i) => {
     const h = st.eloHist[id] || [], d = h.length > 1 ? h[h.length - 1] - h[h.length - 2] : 0;

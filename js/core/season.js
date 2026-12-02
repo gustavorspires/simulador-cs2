@@ -6,6 +6,7 @@ const CSSeason = (() => {
   const AW = (typeof CSAwards !== "undefined") ? CSAwards : require("./awards.js");
   const CH = (typeof CSChem !== "undefined") ? CSChem : require("./chem.js");
   const PR = (typeof CSPress !== "undefined") ? CSPress : require("./press.js");
+  const HL = (typeof CSHltv !== "undefined") ? CSHltv : require("./hltv.js");
   const ST = (typeof CSStories !== "undefined") ? CSStories : require("./stories.js");
   const D = (typeof CS_DATA !== "undefined") ? CS_DATA : require("../data-node.js");
   if (typeof CS_DATA !== "undefined") MK.setCountries(CS_DATA.countries);
@@ -127,6 +128,7 @@ const CSSeason = (() => {
     MK.ensureStyles(st.db);
     MK.applyPotential(st, st.db, D);
     CH.fixNewMaps(st, st.db);
+    if (!st.hl) HL.backfill(st, st.db);
     if (st.week > 26) MK.windowOpen(st, st.db, CTX);   // save de antes: janela aberta sem jovens nem aposentadorias ainda
     return st.db;
   }
@@ -807,6 +809,7 @@ const CSSeason = (() => {
     if (w === 26) { MK.windowOpen(st, db, CTX); ST.hallOfFame(st, db, news); MK.GM.incoming(st, db, CTX); }   // janela abre: aposentadorias, nova geração e propostas da IA pelos jogadores das equipes geridas
     PR.afterWeek(st, db, w);                     // matérias: fim de bloco, RMRs e Major
     ST.afterWeek(st, db, w, news, MK);           // plantão: sequências, destaques, mercado e bastidores
+    HL.week(st, db, w);                          // ranking estilo HLTV (só exibição)
     const no1 = rankList(st, db)[0];
     if (no1 && no1 !== st.lastNo1) { if (st.lastNo1) news(st, w, `${db.teams[no1].name} assume o 1º lugar do ranking ELO (${st.elo[no1]}).`, "rank"); st.lastNo1 = no1; }
     st.week++;
