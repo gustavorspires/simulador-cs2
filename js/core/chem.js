@@ -162,6 +162,15 @@ const CSChem = (() => {
   function mapWeek(st, db, pool, rngOf) {
     st.mfocus = {};
     styleShares(db);
+    // Mapa gasto: 30% ou mais dos mapas da equipe nas últimas 4 semanas (mínimo 6 mapas).
+    st.mworn = {};
+    const recent = {};
+    for (const e of st.events || []) for (const c of e.series) if (c.wk != null && c.wk > st.week - 4) for (const m of c.maps || []) for (const id of [c.a, c.b]) { const r = recent[id] = recent[id] || { n: 0 }; r.n++; r[m.m] = (r[m.m] || 0) + 1; }
+    for (const [id, r] of Object.entries(recent)) {
+      if (r.n < 6) continue;
+      const top = pool.filter(m => r[m]).sort((a, b) => r[b] - r[a] || (a < b ? -1 : 1))[0];
+      if (top && r[top] / r.n >= 0.3) st.mworn[id] = top;
+    }
     for (const id of st.teams) {
       const t = db.teams[id]; if (!t || t.disbanded || !t.players.length) continue;
       const r = rngOf(id);
@@ -175,7 +184,8 @@ const CSChem = (() => {
         t.maps[m] = r1(clamp(v, MAP_MIN, MAP_MAX));
       }
       const fresh = pool.filter(m => expOf(t, m) < 16).sort((a, b) => expOf(t, a) - expOf(t, b));
-      if (fresh.length && r() < 0.6) st.mfocus[id] = fresh[0];
+      // Investir no mapa novo é coisa das primeiras semanas (uns dois campeonatos); depois vira rotina.
+      if (fresh.length && r() < 0.6 * Math.max(0, 1 - (st.week - 1) / 8)) st.mfocus[id] = fresh[0];
       else if (r() < 0.3) { const weak = pool.slice().sort((a, b) => mapBase(t, a) - mapBase(t, b)).slice(0, Math.ceil(pool.length / 2)); st.mfocus[id] = weak[Math.floor(r() * weak.length)]; }
     }
   }

@@ -287,8 +287,8 @@ const CSSeason = (() => {
     // Entrosamento: muda a força da equipe e a vantagem dela nos mapas (line nova ainda não domina o mapa).
     const ch = [CH.chem(db, T0), CH.chem(db, T1)];
     const pool = st.pool || E.defaultPool();
-    const fo = st.mfocus || {};
-    const A = { ...T0, maps: CH.mapsOf(db, T0, pool), focus: fo[a] }, B = { ...T1, maps: CH.mapsOf(db, T1, pool), focus: fo[b] };
+    const fo = st.mfocus || {}, wo = st.mworn || {};
+    const A = { ...T0, maps: CH.mapsOf(db, T0, pool), focus: fo[a], worn: wo[a] }, B = { ...T1, maps: CH.mapsOf(db, T1, pool), focus: fo[b], worn: wo[b] };
     const idx = e.series.length;
     const seed = hash(st.seedBase, e.id, idx);
     const rng = E.rngFrom(seed);
@@ -342,6 +342,7 @@ const CSSeason = (() => {
     st.wload[a] = (st.wload[a] || 0) + L; st.wload[b] = (st.wload[b] || 0) + L;
     const c = { a, b, bo, ro: [A.players.slice(), B.players.slice()], tm: [A.maps, B.maps], ch: ch.map(Math.round), w: res.wins, maps: res.maps.map(m => ({ m: m.map, s: m.score })), seed, mods, stage, wk: st.week, ed: [delta, -deltaB], el: [ra, rb], stk, sw: bo >= 3  };
     if (A.focus || B.focus) c.fo = [A.focus || null, B.focus || null];
+    if (A.worn || B.worn) c.wn = [A.worn || null, B.worn || null];
     e.series.push(c);
     ST.series(st, db, e, { a, b, win, lose, draw, res, stage, ra, rb }, news);
     return { win, lose, draw, c };
@@ -902,7 +903,7 @@ const CSSeason = (() => {
     if (!A || !B) return null;
     if (c.ro) { A = { ...A, players: c.ro[0] }; B = { ...B, players: c.ro[1] }; } // elenco da época do jogo
     if (c.tm) { A = { ...A, maps: c.tm[0] }; B = { ...B, maps: c.tm[1] }; }    // mapas com o entrosamento da época
-    A = { ...A, focus: c.fo ? c.fo[0] : undefined }; B = { ...B, focus: c.fo ? c.fo[1] : undefined };   // mapa em treino na época
+    A = { ...A, focus: c.fo ? c.fo[0] : undefined, worn: c.wn ? c.wn[0] : undefined }; B = { ...B, focus: c.fo ? c.fo[1] : undefined, worn: c.wn ? c.wn[1] : undefined };   // mapa em treino na época
     const rng = E.rngFrom(c.seed);
     // Rotação da época: os mapas guardados em c.tm seguem a ordem do pool daquele jogo.
     const pool = c.tm && c.tm[0] ? Object.keys(c.tm[0]) : (st.pool || E.defaultPool());

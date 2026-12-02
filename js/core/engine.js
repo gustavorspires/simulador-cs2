@@ -531,7 +531,8 @@ const CSEngine = (() => {
   function vetoSteps(bo) { return VETO_FORMATS[bo].map((action, i) => ({ action, team: i % 2 })); }
   function aiVetoChoice(action, me, opp, remaining, rng) {
     // me.focus: mapa em que a equipe está investindo no treino (puxa o pick e evita o ban).
-    const val = m => (me.maps[m] || 75) - 0.6 * (opp.maps[m] || 75) + rng() * 6 - 3 + (m === me.focus ? 4 : 0);
+    // me.worn: mapa que a equipe jogou demais nas últimas semanas; os rivais já estudaram, então ela foge dele.
+    const val = m => (me.maps[m] || 75) - 0.6 * (opp.maps[m] || 75) + rng() * 6 - 3 + (m === me.focus ? 4 : 0) - (m === me.worn ? 4 : 0);
     const sorted = [...remaining].sort((x, y) => val(x) - val(y));
     return action === "ban" ? sorted[0] : sorted[sorted.length - 1];
   }

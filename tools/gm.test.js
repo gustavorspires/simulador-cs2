@@ -408,5 +408,22 @@ test("mapas: mapa novo entra perto do nível da equipe e é jogado depois das pr
   assert.ok(k / n >= 0.08, "mapa novo quase não jogado: " + (k / n * 100).toFixed(1) + "%");
 });
 
+test("veto: equipe evita o mapa que jogou demais nas últimas semanas", () => {
+  const E2 = require("../js/core/engine.js"), pool = E2.defaultPool();
+  const maps = Object.fromEntries(pool.map((m, i) => [m, i === 0 ? 82 : 78]));
+  const count = worn => { let k = 0; for (let s = 1; s <= 400; s++) { const log = E2.autoVeto([{ maps, worn }, { maps: { ...maps } }], 1, E2.rngFrom(s), pool); if (log.find(x => x.action === "decider" || x.action === "left" || x.action === "pick")?.map === pool[0]) k++; } return k; };
+  const a = count(undefined), b = count(pool[0]);
+  assert.ok(b < a * 0.7, `mapa gasto ainda jogado: ${b} x ${a}`);
+});
+
+test("veto: mapa gasto da semana é calculado e a série reconstrói igual", () => {
+  const st = season(), W = st.db;
+  for (let i = 0; i < 6; i++) S.advanceWeek(st, W);
+  assert.ok(Object.keys(st.mworn || {}).length > 0, "nenhuma equipe com mapa gasto");
+  const c = st.events.flatMap(e => e.series).filter(c => c.wn && c.wk === st.week - 1)[0];
+  assert.ok(c, "nenhuma série com mapa gasto");
+  assert.ok(S.rebuildSeries(st, W, c).matchesStored);
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");
