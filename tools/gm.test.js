@@ -536,13 +536,25 @@ test("negociação: contraproposta cede quando a oferta sobe", () => {
   }
 });
 
-test("negociação: oferta muito baixa irrita e trava a semana depois de 3 vezes", () => {
+test("negociação: sem trava semanal; oferta baixa não fecha a porta", () => {
   const { st, W } = windowSeason("g2");
   const p = sellable(st, W, "g2", false)[5];
-  let r; for (let i = 0; i < 3; i++) r = GM.offer(st, W, "g2", p.id, { fee: 1000, sal: 9e6, len: 2 }, ctx);
-  assert.ok(!r.ok);
-  const r4 = GM.offer(st, W, "g2", p.id, { fee: 1e9, sal: 9e6, len: 2 }, ctx);
-  assert.ok(!r4.ok && /semana/.test(r4.msg), "deveria travar a semana: " + r4.msg);
+  let r; for (let i = 0; i < 5; i++) r = GM.offer(st, W, "g2", p.id, { fee: 1000, sal: 9e6, len: 2 }, ctx);
+  assert.ok(!r.ok && !/semana/.test(r.msg), "travou: " + r.msg);
+  const r2 = GM.offer(st, W, "g2", p.id, { fee: 1e9, sal: 9e6, len: 2 }, ctx);
+  assert.ok(r2.ok, "oferta alta logo depois deveria fechar: " + r2.msg);
+});
+
+test("negociação: jogador decide igual para a mesma oferta e aceita quando o salário sobe, na mesma semana", () => {
+  const { st, W } = windowSeason("g2");
+  const fa = Object.values(W.players).filter(p => !p.ret && !p.team).sort((a, b) => b.level - a.level).slice(0, 40);
+  let p = null, low = 0;
+  for (const c of fa) { const want = MK.salaryFor(st, W, c, W.teams.g2, MK.rankPct(st, W, { rankList: (s2, d) => s2.teams.filter(id => d.teams[id]) })); const r = GM.offer(st, W, "g2", c.id, { sal: Math.round(want * 0.5), len: 2 }, ctx); if (!r.ok) { p = c; low = Math.round(want * 0.5); break; } }
+  assert.ok(p, "nenhum livre recusou salário baixo");
+  const again = GM.offer(st, W, "g2", p.id, { sal: low, len: 2 }, ctx);
+  assert.ok(!again.ok && !/semana/.test(again.msg), "mesma oferta mudou de resposta ou travou: " + again.msg);
+  let ok = false; for (let k = 1; k <= 8 && !ok; k++) ok = GM.offer(st, W, "g2", p.id, { sal: low * (1 + k), len: 2 }, ctx).ok;
+  assert.ok(ok, "não aceitou nem com salário bem maior");
 });
 
 test("empréstimo: reserva vem por um semestre, não pode ser comprado e volta na virada", () => {

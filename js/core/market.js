@@ -244,6 +244,9 @@ const CSMarket = (() => {
     return clamp(acceptP(st, db, p, t, pct) + (sal / Math.max(1, base) - 1) * 0.8, 0.02, 0.97);
   }
   const chanceLabel = x => x >= 0.75 ? "provável" : x >= 0.5 ? "possível" : x >= 0.25 ? "difícil" : "muito difícil";
+  // Disposição do jogador com essa equipe, fixa no semestre: a mesma proposta tem sempre a mesma resposta, e quem
+  // recusa aceita quando a proposta melhora. Sem trava semanal.
+  const gmMood = (st, t, p, kind) => (hash(st.seedBase, si(st), kind, t.id, p.id) % 100000) / 100000;
   function gmRng(st, t, p) { st.gm.n = (st.gm.n || 0) + 1; return E.rngFrom(hash(st.seedBase, st.year, st.sem, st.week, t.id, p.id, st.gm.n)); }
   const gmPct = (st, db) => rankPct(st, db, { rankList: (s, d, r) => s.teams.filter(id => d.teams[id] && d.teams[id].players.length === 5 && (!r || d.teams[id].region === r)).sort((a, b) => s.elo[b] - s.elo[a]) });
   // Filtro de jogadores para o gestor.
@@ -333,7 +336,7 @@ const CSMarket = (() => {
   }
   function negotiate(st, ng, offer) {
     if (offer >= ng.A * 0.97 || (offer >= ng.F && ng.A - offer <= ng.A * 0.06)) return "deal";
-    if (offer < ng.F * 0.75) { ng.low++; return ng.low >= 3 ? "block" : "insult"; }
+    if (offer < ng.F * 0.75) return "insult";
     ng.A = Math.max(ng.F, round(ng.A - (ng.A - offer) * 0.45));
     return offer >= ng.A * 0.97 ? "deal" : "counter";
   }
@@ -348,7 +351,6 @@ const CSMarket = (() => {
     if (!gmPlace(st, db, t, p)) return { ok: false, msg: `Sem lugar: ${t.name} já tem 5 titulares e ${BENCH_MAX} no banco. Dispense alguém antes.` };
     st.gm.block = st.gm.block || {};
     const bk = `${tid}|${pid}`;
-    if (st.gm.block[bk] === `${S}|${st.week}`) return { ok: false, msg: `${p.nick} já recusou uma proposta da ${t.name} nesta semana.` };
     const seller = p.team && db.teams[p.team];
     let fee = 0, kind = "livre";
     if (seller) {
@@ -365,16 +367,14 @@ const CSMarket = (() => {
         const offer = Math.round(o.fee || 0);
         const res = negotiate(st, ng, offer);
         const tail = multa ? ` (a multa rescisória é ${money(multa)})` : "";
-        if (res === "block") { st.gm.block[bk] = `${S}|${st.week}`; return { ok: false, msg: `${seller.name} cansou das propostas baixas por ${p.nick} e encerrou a conversa nesta semana.` }; }
-        if (res === "insult") return { ok: false, counter: ng.A, msg: `${seller.name} nem considera ${money(offer)} por ${p.nick}: ainda pede ${money(ng.A)}${tail}. Mais ${3 - ng.low} proposta${3 - ng.low === 1 ? "" : "s"} assim e o clube encerra a conversa nesta semana.` };
+        if (res === "insult") return { ok: false, counter: ng.A, msg: `${seller.name} nem considera ${money(offer)} por ${p.nick}: o clube pede ${money(ng.A)}${tail}.` };
         if (res !== "deal") return { ok: false, counter: ng.A, msg: `${seller.name} recusa ${money(offer)} por ${p.nick} e faz uma contraproposta de ${money(ng.A)}${tail}.` };
         fee = offer; kind = "transfer";
       }
       if (fee > (t.budget || 0)) return { ok: false, msg: `Caixa insuficiente: a ${t.name} tem ${money(t.budget || 0)} e a transferência custa ${money(fee)}.` };
     }
     const ch = gmAccept(st, db, t, p, sal, pct);
-    const r = gmRng(st, t, p);
-    if (r() >= ch) { st.gm.block[bk] = `${S}|${st.week}`; gmLog(st, t, `${p.nick} recusou a proposta (${money(sal)} por semestre, ${len} semestres).`, { pid }); return { ok: false, msg: `${p.nick} recusou: ${money(sal)} por semestre por ${len} semestres. A chance era ${chanceLabel(ch)}. Dá para tentar de novo na semana que vem, com salário maior.` }; }
+    if (gmMood(st, t, p, "oferta") >= ch) { gmLog(st, t, `${p.nick} recusou a proposta (${money(sal)} por semestre, ${len} semestres).`, { pid }); return { ok: false, msg: `${p.nick} recusou: ${money(sal)} por semestre por ${len} semestres. A chance era ${chanceLabel(ch)}. Salário maior, contrato de outro tamanho ou equipe mais forte mudam a resposta.` }; }
     const from = seller ? seller.name : null;
     const place = gmSignCommon(st, db, t, p, fee, kind, sal, len, pct);
     const txt = kind === "livre" ? `${t.name} contrata o agente livre ${p.nick} por ${len} semestres (${money(sal)} por semestre); vai para ${place === "banco" ? "o banco" : "os titulares"}.`
@@ -436,14 +436,13 @@ const CSMarket = (() => {
     const pct = gmPct(st, db), S = si(st);
     st.gm.block = st.gm.block || {};
     const bk = `loan|${tid}|${pid}`;
-    if (st.gm.block[bk] === `${S}|${st.week}`) return { ok: false, msg: `${p.nick} já recusou um empréstimo para a ${t.name} nesta semana.` };
     if (!p.bench && !(seller.bench || []).length) return { ok: false, msg: `${seller.name} não empresta um titular sem ter reserva para o lugar dele.` };
     const ask = askPrice(st, db, p, pct), min = round(ask * (p.bench ? 0.08 : 0.3));
     const fee = Math.max(0, Math.round(o.fee || 0));
     if (fee < min) return { ok: false, counter: min, msg: `${seller.name} empresta ${p.nick} por um semestre por ${money(min)}${p.bench ? "" : " (é titular, então sai caro)"}. O salário de ${money(p.ct ? p.ct.sal : 0)} por semestre fica com a ${t.name}.` };
     if (fee > (t.budget || 0)) return { ok: false, msg: `Caixa insuficiente: a ${t.name} tem ${money(t.budget || 0)}.` };
     const ch = p.bench ? 0.9 : gmAccept(st, db, t, p, p.ct ? p.ct.sal : salaryFor(st, db, p, t, pct), pct);
-    if (gmRng(st, t, p)() >= ch) { st.gm.block[bk] = `${S}|${st.week}`; return { ok: false, msg: `${p.nick} não quis ir emprestado para a ${t.name} (chance ${chanceLabel(ch)}).` }; }
+    if (gmMood(st, t, p, "emprestimo") >= ch) return { ok: false, msg: `${p.nick} não quis ir emprestado para a ${t.name} (chance ${chanceLabel(ch)}).` };
     const place = moveOnLoan(st, db, p, seller, t, fee, pct);
     checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
     const txt = `${t.name} pega ${p.nick} emprestado da ${seller.name} até o fim de ${semLabel(p.loan.until)} (${money(fee)}); vai para ${place === "banco" ? "o banco" : "os titulares"}.`;
@@ -489,8 +488,7 @@ const CSMarket = (() => {
     const want = salaryFor(st, db, p, t, pct);
     const ch = clamp(0.55 + (sal / Math.max(1, want) - 1) * 1.2 + (p.bench ? -0.15 : 0.1), 0.03, 0.97);
     const bk = `renew|${tid}|${pid}`; st.gm.block = st.gm.block || {};
-    if (st.gm.block[bk] === `${S}|${st.week}`) return { ok: false, msg: `${p.nick} já recusou renovar nesta semana.` };
-    if (gmRng(st, t, p)() >= ch) { st.gm.block[bk] = `${S}|${st.week}`; gmLog(st, t, `${p.nick} recusou renovar por ${money(sal)} por semestre.`, { pid }); return { ok: false, msg: `${p.nick} recusou renovar por ${money(sal)} (pede algo perto de ${money(want)}).` }; }
+    if (gmMood(st, t, p, "renova") >= ch) { gmLog(st, t, `${p.nick} recusou renovar por ${money(sal)} por semestre.`, { pid }); return { ok: false, msg: `${p.nick} recusou renovar por ${money(sal)} (pede algo perto de ${money(want)}).` }; }
     const base = inWindow(st) ? S + 1 : S;
     p.ct.end = Math.max(p.ct.end, base + len - 1); p.ct.sal = round(sal, 500); p.ct.talk = "renewed";
     hist(st, p, "renova", tid, tid, 0);
