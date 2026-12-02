@@ -181,13 +181,13 @@ function spark(arr) {
   const lo = Math.min(...arr), hi = Math.max(...arr), W = 90, H = 24, r = hi - lo || 1;
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline fill="none" stroke="var(--ct)" stroke-width="1.5" points="${arr.map((v, i) => `${(i / (arr.length - 1) * (W - 2) + 1).toFixed(1)},${(H - 2 - (v - lo) / r * (H - 4)).toFixed(1)}`).join(" ")}"/></svg>`;
 }
-// Ranking estilo HLTV: só exibição. Conquistas do último ano, forma de 8 semanas e últimos 10 eventos presenciais.
+// Ranking CSTV (o HLTV deste universo): só exibição. Conquistas do último ano, forma de 8 semanas e últimos 10 eventos presenciais.
 function seasonRankingHltv(st, reg) {
   const W = SD(), rk = ((st.hl && st.hl.rk) || []).filter(r => ST(r.id) && (!reg || S.regionOf(ST(r.id)) === reg));
   const eloPos = {}; S.rankBoard(st, W).forEach((id, i) => eloPos[id] = i + 1);
   const mv = (r, i) => { if (!r.prev) return '<span class="mute small">novo</span>'; const gpos = st.hl.rk.indexOf(r) + 1, d = r.prev - gpos; return d > 0 ? `<span class="good small">▲${d}</span>` : d < 0 ? `<span class="bad small">▼${-d}</span>` : '<span class="mute small">–</span>'; };
   const bar = r => { const t = Math.max(1, r.ach + r.form + r.lan); return `<div class="bar" style="display:flex;width:120px;height:8px" title="Conquistas ${r.ach} · Forma ${r.form} · LAN ${r.lan}"><i style="width:${r.ach / t * 100}%;background:var(--accent)"></i><i style="width:${r.form / t * 100}%;background:var(--good)"></i><i style="width:${r.lan / t * 100}%;background:#d9902f"></i></div>`; };
-  return `<div class="panel scroll"><table class="tb rk"><thead><tr><th class="n">#</th><th></th><th>Equipe</th><th>Região</th><th class="n">Pontos</th><th>Composição</th><th class="n">Conquistas</th><th class="n">Forma</th><th class="n">LAN</th><th class="n">ELO</th></tr></thead><tbody>${rk.slice(0, 40).map((r, i) => {
+  return `<div class="panel scroll"><table class="tb rk"><thead><tr><th class="n">#</th><th></th><th>Equipe</th><th>Região</th><th class="n">Pontos</th><th>Composição</th><th class="n">Conquistas</th><th class="n">Forma</th><th class="n">LAN</th><th class="n">ELO</th></tr></thead><tbody>${rk.map((r, i) => {
     const t = ST(r.id);
     return `<tr><td class="pos">${i + 1}</td><td>${mv(r, i)}</td><td>${tbadge(r.id)} ${tlink(r.id)}<div class="small mute">${t.players.slice(0, 5).map(x => esc((W.players[x] || {}).nick || "")).join(" · ")}</div></td><td class="small">${esc(S.regionOf(t))}</td><td class="n"><b>${r.p}</b></td><td>${bar(r)}</td><td class="n small">${r.ach}</td><td class="n small">${r.form}</td><td class="n small">${r.lan}</td><td class="n small mute">${eloPos[r.id] ? eloPos[r.id] + "º" : "—"}</td></tr>`;
   }).join("") || '<tr><td colspan="10" class="mute">O ranking aparece depois da primeira semana jogada.</td></tr>'}</tbody></table>
@@ -195,9 +195,9 @@ function seasonRankingHltv(st, reg) {
 }
 function seasonRanking(st) {
   const reg = SS.region === "Todas" ? null : SS.region;
-  const modeSeg = `<label>Ranking${seg("t-rkmode", SS.rkMode, [["elo", "ELO (convites)"], ["hltv", "Estilo HLTV"]])}</label>`;
+  const modeSeg = `<label>Ranking${seg("t-rkmode", SS.rkMode, [["elo", "ELO (convites)"], ["hltv", "CSTV"]])}</label>`;
   if (SS.rkMode === "hltv") return `<div class="panel row" style="margin-bottom:12px">${modeSeg}<label>Região${seg("t-region", SS.region, [["Todas", "Global"], ["Américas", "Américas"], ["Ásia", "Ásia e Oceania"], ["Europa", "Europa"]])}</label>
-    <p class="note" style="margin:0;flex:1;min-width:220px">Mostra quem é o melhor time agora. O 1º tem 1.000 pontos e os outros são proporcionais.</p></div>${seasonRankingHltv(st, reg)}`;
+    <p class="note" style="margin:0;flex:1;min-width:220px">Ranking da CSTV: mostra quem é o melhor time agora. O 1º tem 1.000 pontos e os outros são proporcionais.</p></div>${seasonRankingHltv(st, reg)}`;
   const list = S.rankBoard(st, SD(), reg);
   const Q = st.majorQuota || S.DEFAULT_QUOTA, LC = { "Europa": S.RMR["Europa"].size, "Américas": S.RMR["Américas"].size, "Ásia": S.RMR["Ásia"].size };
   const regPos = {}; for (const r of S.REGIONS) S.rankBoard(st, SD(), r).forEach((id, i) => regPos[id] = i);

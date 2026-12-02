@@ -436,11 +436,13 @@ test("matérias: reportagem quase toda semana, de vários tipos", () => {
   for (const a of A) assert.ok(a.title && a.lead && !/undefined|NaN/.test(a.title + a.lead + (a.body || []).join(" ")), "matéria quebrada: " + a.title);
 });
 
-test("ranking HLTV: semanal, 1º com 1000 pontos e partes separadas", () => {
+test("ranking CSTV: semanal, 1º com 1000 pontos e partes separadas", () => {
   const st = season(), W = st.db, HL = require("../js/core/hltv.js");
   for (let i = 0; i < 10; i++) S.advanceWeek(st, W);
   const rk = st.hl.rk;
-  assert.ok(rk.length >= 30, "poucos times: " + rk.length);
+  const elig = st.teams.filter(id => W.teams[id] && !W.teams[id].disbanded && W.teams[id].players.length >= 5);
+  assert.strictEqual(rk.length, elig.length, "time elegível fora do ranking");
+  assert.ok(rk.some(r => r.p === 0), "nenhum time com 0 pontos listado");
   assert.strictEqual(rk[0].p, 1000);
   for (let i = 1; i < rk.length; i++) assert.ok(rk[i - 1].p >= rk[i].p, "fora de ordem");
   for (const r of rk.slice(0, 10)) assert.ok(r.ach >= 0 && r.form >= 0 && r.lan >= 0 && W.teams[r.id], "linha ruim");
@@ -449,7 +451,7 @@ test("ranking HLTV: semanal, 1º com 1000 pontos e partes separadas", () => {
   assert.ok(rk.slice(0, 10).filter(r => elo10.includes(r.id)).length >= 6, "top 10 sem relação com o ELO");
 });
 
-test("ranking HLTV: troca de elenco tira pontos e o campeão do Major vai ao topo", () => {
+test("ranking CSTV: troca de elenco tira pontos e o campeão do Major vai ao topo", () => {
   const st = season(), W = st.db, HL = require("../js/core/hltv.js");
   while (st.week <= 26) S.advanceWeek(st, W);
   const mj = st.events.find(e => e.tier === "major");
@@ -463,7 +465,7 @@ test("ranking HLTV: troca de elenco tira pontos e o campeão do Major vai ao top
   assert.ok(!now || now.raw < top.raw * 0.6, `pontos depois de trocar 3: ${now && now.raw} x ${top.raw}`);
 });
 
-test("ranking HLTV: save antigo reconstrói o ranking ao carregar", () => {
+test("ranking CSTV: save antigo reconstrói o ranking ao carregar", () => {
   const st = season(), W = st.db;
   for (let i = 0; i < 12; i++) S.advanceWeek(st, W);
   const before = st.hl.rk.slice(0, 5).map(r => r.id);

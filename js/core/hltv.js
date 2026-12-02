@@ -1,4 +1,4 @@
-// Ranking no estilo HLTV, só para exibição (convites e chaves continuam pelo ELO).
+// Ranking CSTV (o HLTV deste universo), só para exibição (convites e chaves continuam pelo ELO).
 // Três partes recalculadas toda semana, normalizadas e somadas: conquistas do último ano com queda forte (50%),
 // forma das últimas 8 semanas pelo nível dos adversários (20%) e os 10 últimos eventos presenciais (30%).
 // O 1º colocado fica com 1000 pontos. Resultados de um elenco valem menos quando o elenco muda.
@@ -80,10 +80,10 @@ const CSHltv = (() => {
       const a = P.wAch * (A[id] || 0) / mA, f = P.wForm * (F[id] || 0) / mF, l = P.wLan * (L[id] || 0) / mL, sum = a + f + l;
       const k = sum > 0 ? Math.pow(sum, P.curve) / sum : 0;   // curva aplicada ao total e repartida nas três partes
       return { id, raw: Math.round(sum * k * 10000) / 10000, a: a * k, f: f * k, l: l * k };
-    }).filter(r => r.raw > 0).sort((x, y) => y.raw - x.raw || (st.elo[y.id] - st.elo[x.id]));
-    const top = rows.length ? rows[0].raw : 1;
+    }).sort((x, y) => y.raw - x.raw || (st.elo[y.id] - st.elo[x.id]));   // sem pontos também aparece, com 0
+    const top = rows.length && rows[0].raw > 0 ? rows[0].raw : 1;
     const prev = {}; (st.hl.rk || []).forEach((r, i) => prev[r.id] = i + 1);
-    st.hl.rk = rows.slice(0, 60).map(r => ({ id: r.id, p: Math.round(r.raw / top * 1000), raw: r.raw,
+    st.hl.rk = rows.map(r => ({ id: r.id, p: Math.round(r.raw / top * 1000), raw: r.raw,
       ach: Math.round(r.a / top * 1000), form: Math.round(r.f / top * 1000), lan: Math.round(r.l / top * 1000), prev: prev[r.id] || null }));
     return st.hl.rk;
   }

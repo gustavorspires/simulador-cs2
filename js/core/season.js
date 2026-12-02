@@ -809,7 +809,7 @@ const CSSeason = (() => {
     if (w === 26) { MK.windowOpen(st, db, CTX); ST.hallOfFame(st, db, news); MK.GM.incoming(st, db, CTX); }   // janela abre: aposentadorias, nova geração e propostas da IA pelos jogadores das equipes geridas
     PR.afterWeek(st, db, w);                     // matérias: fim de bloco, RMRs e Major
     ST.afterWeek(st, db, w, news, MK);           // plantão: sequências, destaques, mercado e bastidores
-    HL.week(st, db, w);                          // ranking estilo HLTV (só exibição)
+    HL.week(st, db, w);                          // ranking CSTV (só exibição)
     const no1 = rankList(st, db)[0];
     if (no1 && no1 !== st.lastNo1) { if (st.lastNo1) news(st, w, `${db.teams[no1].name} assume o 1º lugar do ranking ELO (${st.elo[no1]}).`, "rank"); st.lastNo1 = no1; }
     st.week++;

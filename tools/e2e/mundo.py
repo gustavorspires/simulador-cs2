@@ -17,7 +17,7 @@ async def main(p, base):
     await timed(pg, "/ranking")
     await pg.evaluate("()=>document.querySelector('#t-rkmode button[data-v=hltv]').click()"); await pg.wait_for_timeout(300)
     hl = await pg.evaluate("()=>{const r=[...document.querySelectorAll('#v-page table.rk tbody tr')]; return {n:r.length, top:r[0]?r[0].querySelector('td.n b').innerText:''}}")
-    check(hl["n"] >= 30 and hl["top"] == "1000", f"/ranking mostra o ranking estilo HLTV ({hl})")
+    check(hl["n"] >= 30 and hl["top"] == "1000", f"/ranking mostra o ranking CSTV ({hl})")
     await pg.screenshot(path="/tmp/ranking-hltv.png")
     await timed(pg, "/recordes")
     mp = await pg.evaluate("()=>{const s=document.querySelector('#mapas-semestre'); if(!s) return null; const rows=[...s.querySelectorAll('tbody tr')]; return {n:rows.length, tot:rows.reduce((a,r)=>a+(+r.querySelector('td.n b').innerText),0), out:rows.filter(r=>r.innerText.includes('sai na virada')).length}}")
