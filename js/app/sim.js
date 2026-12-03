@@ -13,7 +13,7 @@ function simWorker() {
   if (window.__noWorker || SIM.broken || typeof Worker === "undefined" || location.protocol === "file:") return null;
   if (SIM.worker) return SIM.worker;
   try {
-    const w = new Worker("js/worker/sim-worker.js");
+    const w = new Worker(`js/worker/sim-worker.js?v=${window.CS_VERSION || ""}`);
     w.postMessage({ type: "init", data: CS_DATA });
     w.onmessage = ev => { const j = SIM.job; if (!j) return; const m = ev.data;
       if (m.type === "progress") j.onProgress && j.onProgress(m.week);
