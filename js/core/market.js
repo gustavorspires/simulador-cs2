@@ -243,6 +243,49 @@ const CSMarket = (() => {
     const base = salaryFor(st, db, p, t, pct);
     return clamp(acceptP(st, db, p, t, pct) + (sal / Math.max(1, base) - 1) * 0.8, 0.02, 0.97);
   }
+  // ---------- Contrato com o jogador ----------
+  // O jogador diz o que quer: um salário (pedido) e um tamanho de contrato preferido, com uma faixa que aceita.
+  // Pagar o pedido no tamanho preferido fecha sempre. Cada semestre fora do preferido custa 7% a mais. Oferta menor
+  // gera contraproposta que cede parte da diferença, até um mínimo que ele não revela (pedido ÷ 1,1). Quem não quer a
+  // equipe de jeito nenhum (interesse muito baixo, ou quer sair, na renovação) diz isso logo.
+  function prefLen(st, p) { const a = ageOf(st, p); return a <= 21 ? [2, 1, 3] : a <= 27 ? [3, 2, 5] : a <= 30 ? [2, 1, 4] : [2, 1, 3]; }
+  function playerTerms(st, db, t, p, pct, kind) {
+    const base = salaryFor(st, db, p, t, pct);
+    let w;
+    if (kind === "renova") w = p.wantsOut ? 0 : clamp(0.6 + (p.bench ? -0.15 : 0.1) + ((p.mor ?? 60) - 60) / 200, 0.05, 0.95);
+    else w = acceptP(st, db, p, t, pct);
+    const [len, lenMin, lenMax] = prefLen(st, p);
+    if (w < 0.06) return { no: true, why: kind === "renova" ? (p.wantsOut ? "quer sair da equipe" : "não quer renovar") : "não se interessa pela equipe agora", len, lenMin, lenMax };
+    const personal = 0.96 + gmMood(st, t, p, kind) * 0.12;
+    const floor = round(base * clamp(1 + (0.6 - w) * 0.9, 0.85, 1.6) * personal, 500);
+    return { floor, ask: round(floor * 1.1, 500), len, lenMin, lenMax };
+  }
+  const lenCost = (T, len) => 1 + 0.07 * Math.abs(len - T.len);
+  // Estado da conversa no semestre (o pedido cai a cada contraproposta). Devolve os termos com o pedido atual.
+  function playerTalk(st, db, t, p, pct, kind) {
+    st.gm.pneg = st.gm.pneg || {};
+    const S = si(st), k = `${kind}|${t.id}|${p.id}`, T = playerTerms(st, db, t, p, pct, kind);
+    if (T.no) return T;
+    const cur = st.gm.pneg[k];
+    if (!cur || cur.S !== S) {
+      for (const x of Object.keys(st.gm.pneg)) if (st.gm.pneg[x].S !== S) delete st.gm.pneg[x];
+      st.gm.pneg[k] = { S, A: T.ask };
+    }
+    return { ...T, ask: Math.max(T.floor, st.gm.pneg[k].A), key: k };
+  }
+  // Resposta a uma oferta: {deal} | {counterSal, msg}.
+  function playerAnswer(st, T, sal, len, nick) {
+    if (T.no) return { msg: `${nick} ${T.why}.` };
+    if (len < T.lenMin || len > T.lenMax) return { msg: `${nick} só aceita contrato de ${T.lenMin} a ${T.lenMax} semestres (prefere ${T.len}).`, counterSal: round(T.ask * lenCost(T, clamp(len, T.lenMin, T.lenMax)), 500) };
+    const lf = lenCost(T, len), A = round(T.ask * lf, 500), F = round(T.floor * lf, 500);
+    if (sal >= A || (sal >= F && A - sal <= A * 0.05)) return { deal: true };
+    if (sal < F * 0.8) return { counterSal: A, msg: `${nick} nem considera ${money(sal)} por semestre: pede ${money(A)} por ${len} semestre${len === 1 ? "" : "s"}.` };
+    const nA = Math.max(T.floor, round(T.ask - (T.ask - sal / lf) * 0.45, 500));
+    st.gm.pneg[T.key].A = nA;
+    const cA = round(nA * lf, 500);
+    if (sal >= cA) return { deal: true };
+    return { counterSal: cA, msg: `${nick} recusa ${money(sal)} e faz uma contraproposta: ${money(cA)} por semestre, ${len} semestre${len === 1 ? "" : "s"}.` };
+  }
   const chanceLabel = x => x >= 0.75 ? "provável" : x >= 0.5 ? "possível" : x >= 0.25 ? "difícil" : "muito difícil";
   // Disposição do jogador com essa equipe, fixa no semestre: a mesma proposta tem sempre a mesma resposta, e quem
   // recusa aceita quando a proposta melhora. Sem trava semanal.
@@ -287,8 +330,9 @@ const CSMarket = (() => {
         if (p.ct && p.ct.since != null && tenure(st, p) < MIN_STAY && !p.bench) fee = round(fee * 2);
       }
       if (f.feeMax && fee > f.feeMax) continue;
-      const ch = gmAccept(st, db, t, p, sal, pct);
-      out.push({ pid: p.id, nick: p.nick, team: p.team, bench: !!p.bench, country: p.country, role: p.role, igl: !!p.igl, age, ovr, pa: p.pa || ovr, sal, fee, clause: p.team ? clause(st, p) : 0, value: value(st, db, p, pct), chance: ch, chanceLabel: chanceLabel(ch), blocked: why, ctEnd: p.ct ? p.ct.end - S + 1 : 0 });
+      const T = (st.gm && st.gm.pneg && st.gm.pneg[`oferta|${t.id}|${p.id}`]) ? playerTalk(st, db, t, p, pct, "oferta") : playerTerms(st, db, t, p, pct, "oferta");
+      const ch = T.no ? 0 : 1;
+      out.push({ pid: p.id, nick: p.nick, team: p.team, bench: !!p.bench, country: p.country, role: p.role, igl: !!p.igl, age, ovr, pa: p.pa || ovr, sal: T.no ? sal : T.ask, len: T.len, lenMin: T.lenMin, lenMax: T.lenMax, no: !!T.no, noWhy: T.why || "", fee, clause: p.team ? clause(st, p) : 0, value: value(st, db, p, pct), chance: ch, chanceLabel: chanceLabel(ch), blocked: why, ctEnd: p.ct ? p.ct.end - S + 1 : 0 });
     }
     return out.sort((a, b) => b.ovr - a.ovr || b.pa - a.pa).slice(0, f.limit || 60);
   }
@@ -347,7 +391,7 @@ const CSMarket = (() => {
     if (!isManaged(st, tid)) return { ok: false, msg: "Essa equipe não é gerida." };
     const pct = gmPct(st, db), S = si(st);
     const sal = Math.max(1000, Math.round(o.sal || salaryFor(st, db, p, t, pct)));
-    const len = clamp(Math.round(o.len || 2), 1, 10);
+    const len = clamp(Math.round(o.len || prefLen(st, p)[0]), 1, 10);
     if (!gmPlace(st, db, t, p)) return { ok: false, msg: `Sem lugar: ${t.name} já tem 5 titulares e ${BENCH_MAX} no banco. Dispense alguém antes.` };
     st.gm.block = st.gm.block || {};
     const bk = `${tid}|${pid}`;
@@ -373,8 +417,8 @@ const CSMarket = (() => {
       }
       if (fee > (t.budget || 0)) return { ok: false, msg: `Caixa insuficiente: a ${t.name} tem ${money(t.budget || 0)} e a transferência custa ${money(fee)}.` };
     }
-    const ch = gmAccept(st, db, t, p, sal, pct);
-    if (gmMood(st, t, p, "oferta") >= ch) { gmLog(st, t, `${p.nick} recusou a proposta (${money(sal)} por semestre, ${len} semestres).`, { pid }); return { ok: false, msg: `${p.nick} recusou: ${money(sal)} por semestre por ${len} semestres. A chance era ${chanceLabel(ch)}. Salário maior, contrato de outro tamanho ou equipe mais forte mudam a resposta.` }; }
+    const T = playerTalk(st, db, t, p, pct, "oferta"), ans = playerAnswer(st, T, sal, len, p.nick);
+    if (!ans.deal) { gmLog(st, t, `${p.nick} não aceitou a proposta (${money(sal)} por semestre, ${len} semestres).`, { pid }); return { ok: false, counterSal: ans.counterSal, msg: ans.msg }; }
     const from = seller ? seller.name : null;
     const place = gmSignCommon(st, db, t, p, fee, kind, sal, len, pct);
     const txt = kind === "livre" ? `${t.name} contrata o agente livre ${p.nick} por ${len} semestres (${money(sal)} por semestre); vai para ${place === "banco" ? "o banco" : "os titulares"}.`
@@ -485,10 +529,8 @@ const CSMarket = (() => {
     if (p.loan) return { ok: false, msg: `${p.nick} está emprestado: o contrato é com a ${(db.teams[p.loan.from] || {}).name || "equipe dona"}.` };
     if (p.ct.end - S > 1) return { ok: false, msg: `${p.nick} ainda tem ${p.ct.end - S + 1} semestres de contrato; a renovação abre no último ano.` };
     const sal = Math.max(1000, Math.round(o.sal || p.ct.sal)), len = clamp(Math.round(o.len || 2), 1, 10);
-    const want = salaryFor(st, db, p, t, pct);
-    const ch = clamp(0.55 + (sal / Math.max(1, want) - 1) * 1.2 + (p.bench ? -0.15 : 0.1), 0.03, 0.97);
-    const bk = `renew|${tid}|${pid}`; st.gm.block = st.gm.block || {};
-    if (gmMood(st, t, p, "renova") >= ch) { gmLog(st, t, `${p.nick} recusou renovar por ${money(sal)} por semestre.`, { pid }); return { ok: false, msg: `${p.nick} recusou renovar por ${money(sal)} (pede algo perto de ${money(want)}).` }; }
+    const T = playerTalk(st, db, t, p, pct, "renova"), ans = playerAnswer(st, T, sal, len, p.nick);
+    if (!ans.deal) { gmLog(st, t, `${p.nick} não aceitou renovar por ${money(sal)} por semestre.`, { pid }); return { ok: false, counterSal: ans.counterSal, msg: ans.msg }; }
     const base = inWindow(st) ? S + 1 : S;
     p.ct.end = Math.max(p.ct.end, base + len - 1); p.ct.sal = round(sal, 500); p.ct.talk = "renewed";
     hist(st, p, "renova", tid, tid, 0);
@@ -670,7 +712,7 @@ const CSMarket = (() => {
   // Na virada do semestre, o que ficou sem resposta expira.
   function gmExpire(st) { for (const o of (st.gm && st.gm.inbox) || []) if (o.status === "pendente") o.status = "expirou"; }
 
-  const GM = { incoming: gmIncoming, respond: gmRespond, expire: gmExpire, ensure: (st, db, t, ctx) => gmEmergency(st, db, t, gmPct(st, db), ctx), isManaged, inWindow, filter: gmFilter, offer: gmOffer, loan: gmLoan, lendOut: gmLendOut, renew: gmRenew, release: gmRelease, swap: gmSwap, setIgl: gmSetIgl, setRole: gmSetRole, transfer: gmTransfer, setTeam: gmSetTeam, chanceLabel };
+  const GM = { incoming: gmIncoming, respond: gmRespond, expire: gmExpire, ensure: (st, db, t, ctx) => gmEmergency(st, db, t, gmPct(st, db), ctx), isManaged, inWindow, filter: gmFilter, offer: gmOffer, loan: gmLoan, lendOut: gmLendOut, renew: gmRenew, renewTerms: (st, db, tid, pid) => { st.gm = st.gm || {}; const t = db.teams[tid], p = db.players[pid]; if (!t || !p) return null; const T = playerTalk(st, db, t, p, gmPct(st, db), "renova"); return { ...T, sal: T.ask }; }, release: gmRelease, swap: gmSwap, setIgl: gmSetIgl, setRole: gmSetRole, transfer: gmTransfer, setTeam: gmSetTeam, chanceLabel };
 
   // ---------- Início ----------
   function init(st, db, ctx) {

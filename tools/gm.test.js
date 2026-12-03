@@ -544,7 +544,7 @@ test("negociação: contraproposta cede quando a oferta sobe", () => {
 
 test("negociação: sem trava semanal; oferta baixa não fecha a porta", () => {
   const { st, W } = windowSeason("g2");
-  const p = sellable(st, W, "g2", false)[5];
+  const p = sellable(st, W, "g2", false).filter(c => { const x = GM.filter(st, W, "g2", { q: c.nick, limit: 99 }).find(y => y.pid === c.id); return x && !x.no; })[5];
   let r; for (let i = 0; i < 5; i++) r = GM.offer(st, W, "g2", p.id, { fee: 1000, sal: 9e6, len: 2 }, ctx);
   assert.ok(!r.ok && !/semana/.test(r.msg), "travou: " + r.msg);
   const r2 = GM.offer(st, W, "g2", p.id, { fee: 1e9, sal: 9e6, len: 2 }, ctx);
@@ -663,6 +663,54 @@ test("ranking CSTV: núcleo de 3 mantém os pontos, trocar 3 titulares zera os a
   HL.compute(st, W);
   assert.strictEqual(st.hl.rk.find(r => r.id === top.id).ach, 0, "sem núcleo de 3 ainda tem conquistas");
   t.players = keep2;
+});
+
+const termsOf = (st, W, tid, pid) => GM.filter(st, W, tid, { limit: 9999 }).find(x => x.pid === pid);
+
+test("contrato: pagar o que o jogador pede, no tamanho que ele quer, sempre fecha", () => {
+  const st = season(), W = st.db, tid = "g2";
+  GM.setTeam(st, W, tid, "teste", true); W.teams[tid].budget = 9e9;
+  const fas = GM.filter(st, W, tid, { status: "livre", limit: 60 }).filter(x => !x.no).slice(0, 25);
+  assert.ok(fas.length >= 10);
+  for (const x of fas) {
+    assert.ok(x.len >= x.lenMin && x.len <= x.lenMax, "semestres fora da faixa");
+    const r = GM.offer(st, W, tid, x.pid, { sal: x.sal, len: x.len }, ctx);
+    assert.ok(r.ok || /banco já tem|Sem lugar|5 titulares/.test(r.msg), `${x.nick} recusou o que pediu: ${r.msg}`);
+    if (r.ok) { const p = W.players[x.pid]; GM.release(st, W, tid, p.id, ctx); GM.release(st, W, tid, p.id, ctx); }
+  }
+});
+
+test("contrato: jogador faz contraproposta que cede quando o salário sobe", () => {
+  const st = season(), W = st.db, tid = "g2";
+  GM.setTeam(st, W, tid, "teste", true); W.teams[tid].budget = 9e9;
+  const x = GM.filter(st, W, tid, { status: "livre", limit: 60 }).filter(y => !y.no)[2];
+  const r1 = GM.offer(st, W, tid, x.pid, { sal: Math.round(x.sal * 0.85), len: x.len }, ctx);
+  assert.ok(!r1.ok && r1.counterSal && r1.counterSal < x.sal, "sem contraproposta menor que o pedido: " + r1.msg);
+  const r2 = GM.offer(st, W, tid, x.pid, { sal: Math.round(x.sal * 0.9), len: x.len }, ctx);
+  assert.ok(r2.ok || r2.counterSal < r1.counterSal, `não cedeu: ${r1.counterSal} -> ${r2.counterSal}`);
+  if (!r2.ok) assert.ok(GM.offer(st, W, tid, x.pid, { sal: r2.counterSal, len: x.len }, ctx).ok, "pagar a contraproposta deveria fechar");
+});
+
+test("contrato: semestres fora da faixa são recusados com a faixa; fora do preferido custa mais", () => {
+  const st = season(), W = st.db, tid = "g2";
+  GM.setTeam(st, W, tid, "teste", true); W.teams[tid].budget = 9e9;
+  const x = GM.filter(st, W, tid, { status: "livre", limit: 60 }).filter(y => !y.no && y.lenMax < 10)[0];
+  const r = GM.offer(st, W, tid, x.pid, { sal: x.sal * 3, len: x.lenMax + 1 }, ctx);
+  assert.ok(!r.ok && r.msg.includes(String(x.lenMin)) && r.msg.includes(String(x.lenMax)), "recusa sem dizer a faixa: " + r.msg);
+  const other = x.len < x.lenMax ? x.len + 1 : x.len - 1;
+  const r2 = GM.offer(st, W, tid, x.pid, { sal: x.sal, len: other }, ctx);
+  assert.ok(!r2.ok && r2.counterSal > x.sal, "contrato fora do preferido deveria pedir mais: " + r2.msg);
+  assert.ok(GM.offer(st, W, tid, x.pid, { sal: r2.counterSal, len: other }, ctx).ok);
+});
+
+test("renovação: pagar o que o jogador pede renova", () => {
+  const st = season(), W = st.db, tid = "g2";
+  GM.setTeam(st, W, tid, "teste", true);
+  const p = W.players[W.teams[tid].players[1]]; p.ct.end = MK.si(st); delete p.wantsOut;
+  const t0 = GM.renewTerms(st, W, tid, p.id);
+  assert.ok(t0 && t0.sal > 0 && t0.len >= 1, "sem termos de renovação");
+  const r = GM.renew(st, W, tid, p.id, { sal: t0.sal, len: t0.len }, ctx);
+  assert.ok(r.ok, r.msg);
 });
 
 module.exports = { season, test };
