@@ -437,7 +437,7 @@ test("matérias: reportagem quase toda semana, de vários tipos", () => {
   for (const a of A) assert.ok(a.title && a.lead && !/undefined|NaN/.test(a.title + a.lead + (a.body || []).join(" ")), "matéria quebrada: " + a.title);
 });
 
-test("ranking CSTV: semanal, 1º com 1000 pontos e partes separadas", () => {
+test("ranking CSTV: semanal, pontos absolutos e partes separadas", () => {
   const st = season(), W = st.db, HL = require("../js/core/hltv.js");
   for (let i = 0; i < 10; i++) S.advanceWeek(st, W);
   const rk = st.hl.rk;
@@ -446,10 +446,13 @@ test("ranking CSTV: semanal, 1º com 1000 pontos e partes separadas", () => {
   assert.ok(rk.some(r => r.p === 0), "nenhum time com 0 pontos listado");
   assert.ok(rk[0].p > 0 && rk[0].p <= 1000, "1º fora de 1..1000: " + rk[0].p);
   for (let i = 1; i < rk.length; i++) assert.ok(rk[i - 1].p >= rk[i].p, "fora de ordem");
-  // cada parte tem teto próprio: o líder de cada uma fica com o teto; o total é a soma, sem normalizar
-  assert.strictEqual(Math.max(...rk.map(r => r.ach)), 500);
-  assert.strictEqual(Math.max(...rk.map(r => r.form)), 300);
-  assert.strictEqual(Math.max(...rk.map(r => r.lan)), 200);
+  // cada parte tem teto próprio, mas a pontuação é absoluta: liderar uma parte não dá o teto automaticamente
+  assert.ok(Math.max(...rk.map(r => r.ach)) <= 500 && Math.max(...rk.map(r => r.form)) <= 300 && Math.max(...rk.map(r => r.lan)) <= 200, "parte acima do teto");
+  assert.ok(rk[0].p < 1000, "1º preso em 1000 depois de 10 semanas: " + rk[0].p);
+  // o mesmo desempenho vale os mesmos pontos: dobrar as conquistas de todos sobe a pontuação do líder
+  const before = rk[0].p; for (const x of st.hl.log) x.fs *= 2; HL.compute(st, W);
+  assert.ok(st.hl.rk[0].p > before, "pontuação não depende do valor absoluto");
+  for (const x of st.hl.log) x.fs /= 2; HL.compute(st, W);
   for (const r of rk) assert.ok(Math.abs(r.ach + r.form + r.lan - r.p) <= 2, "total diferente da soma");
   for (const r of rk.slice(0, 10)) assert.ok(r.ach >= 0 && r.form >= 0 && r.lan >= 0 && W.teams[r.id], "linha ruim");
   // ELO e HLTV medem coisas diferentes, mas o topo não pode ser aleatório

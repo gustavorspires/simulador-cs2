@@ -130,7 +130,7 @@ const CSSeason = (() => {
     MK.applyPotential(st, st.db, D);
     CH.fixNewMaps(st, st.db);
     if (!st.hl) HL.backfill(st, st.db);
-    else if ((st.hl.v || 1) < 2) HL.compute(st, st.db);   // CSTV com tetos por parte
+    else if ((st.hl.v || 1) < 3) HL.compute(st, st.db);   // CSTV com pontuação absoluta
     if (st.week > 26) MK.windowOpen(st, st.db, CTX);   // save de antes: janela aberta sem jovens nem aposentadorias ainda
     return st.db;
   }
