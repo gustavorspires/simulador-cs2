@@ -130,6 +130,7 @@ const CSSeason = (() => {
     MK.applyPotential(st, st.db, D);
     CH.fixNewMaps(st, st.db);
     if (!st.hl) HL.backfill(st, st.db);
+    else if ((st.hl.v || 1) < 2) HL.compute(st, st.db);   // CSTV com tetos por parte
     if (st.week > 26) MK.windowOpen(st, st.db, CTX);   // save de antes: janela aberta sem jovens nem aposentadorias ainda
     return st.db;
   }
@@ -336,7 +337,7 @@ const CSSeason = (() => {
     st.played[a] = st.played[b] = st.week;
     // Mapa que a equipe ainda conhece pouco: aprende jogando (até 80)
     // Rating de mapa: sobe com vitória acima do esperado pelo ELO e cai com derrota (mais rápido em mapa novo).
-    for (const m of res.maps) { const w0 = m.score[0] > m.score[1], mg = Math.abs(m.score[0] - m.score[1]) / 13; CH.mapResult(T0, m.map, w0, ea, mg); CH.mapResult(T1, m.map, !w0, 1 - ea, mg); }
+    for (const m of res.maps) { const w0 = m.score[0] > m.score[1], mg = Math.abs(m.score[0] - m.score[1]) / 13; CH.mapResult(T0, m.map, w0, ea, mg, st); CH.mapResult(T1, m.map, !w0, 1 - ea, mg, st); }
     if (!draw) { const sweep = Math.min(...res.wins) === 0 && res.maps.length >= 2; CH.afterSeries(T0, T0.players, res.maps.length, wi === 0, sweep); CH.afterSeries(T1, T1.players, res.maps.length, wi === 1, sweep); }
     else { CH.addPairs(T0, T0.players, res.maps.length); CH.addPairs(T1, T1.players, res.maps.length); }
     // Carga da semana: presencial cansa o dobro do online (qualifier, liga, copa); MD1 cansa menos, MD5 mais.
@@ -837,7 +838,7 @@ const CSSeason = (() => {
     const out = leastPlayed(st, pool, count, py, ps);
     const inn = reserve[hash(st.seedBase, py, ps, "rot-in") % reserve.length];
     st.pool = pool.map(id => id === out ? inn : id);
-    CH.newMap(db, inn, st.pool);
+    CH.newMap(st, db, inn, st.pool, (py * 2 + ps - 1) * 26 + 27);   // entra na 1ª semana do semestre seguinte
     const nm = id => ((D.maps || []).find(m => m.id === id) || { name: id }).name;
     const known = Object.values(count).some(n => n > 0);   // save restaurado sem os jogos do semestre: sorteio
     news(st, 1, `Rotação de mapas: ${nm(out)} sai da pool${known ? ` (o menos jogado do semestre, ${count[out] || 0} mapas)` : ""} e ${nm(inn)} entra. Pool do semestre: ${st.pool.map(nm).join(", ")}.`, "info");
@@ -905,7 +906,7 @@ const CSSeason = (() => {
     if (newYear) { ST.archiveYear(st, db, summary.top20); st.year++; st.sem = 1; st.pstats = {}; }
     else st.sem = 2;
     st.week = 1;
-    CH.mapSemester(db);
+    CH.mapSemester(st, db);
     rotateMaps(st, db, playedCount, py, ps);
     // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.
     for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; }

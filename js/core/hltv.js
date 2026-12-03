@@ -1,19 +1,20 @@
 // Ranking CSTV (o HLTV deste universo), só para exibição (convites e chaves continuam pelo ELO).
-// Três partes recalculadas toda semana, normalizadas e somadas: conquistas do último ano com queda forte (50%),
-// forma das últimas 8 semanas pelo nível dos adversários (20%) e os 10 últimos eventos presenciais (30%).
-// O 1º colocado fica com 1000 pontos. Resultados de um elenco valem menos quando o elenco muda.
+// Três partes recalculadas toda semana: conquistas do último ano (até 500), forma das últimas 8 semanas pelo nível
+// dos adversários (até 300) e os 10 últimos eventos presenciais (até 200). O total é a soma.
 const CSHltv = (() => {
-  // Pesos e janelas (calibrados contra a distribuição de pontos do HLTV real; ver o commit).
+  // Como no HLTV: cada parte tem teto próprio (conquistas 500, forma 300, LAN 200). O líder de cada parte fica com o
+  // teto dela, os outros com uma fração (curva g concentra os pontos no topo como no ranking real) e o total é a
+  // soma, então o 1º só chega a 1000 se liderar as três. Conquistas perdem metade do valor a cada 17 semanas
+  // (~4 meses). O resultado só conta para o elenco que ainda tem pelo menos 3 dos titulares daquela época.
   const P = {
-    wAch: 0.5, wForm: 0.2, wLan: 0.3,
-    achWeeks: 52, achTau: 16,                    // conquistas: um ano de janela com queda forte
-    lanWeeks: 39, lanN: 10, lanTau: 40,
+    cap: { ach: 500, form: 300, lan: 200 }, g: 1.5,
+    achWeeks: 52, achHalf: 17,
+    lanWeeks: 39, lanN: 10,
     formWeeks: 8, formMin: 6,
-    tier: { major: 1.6, t1: 1.0, t2: 0.55, rmr: 0.35, t3: 0.3 },
-    pf: [1, 0.5, 0.3, 0.15, 0.05, 0.02],          // 1º, 2º, 3º-4º, 5º-8º, 9º-16º, resto
-    keep: [0.05, 0.1, 0.3, 0.6, 0.85, 1],        // fração dos pontos mantida por titulares que continuam (0 a 5)
+    tier: { major: 1.6, t1: 1.0, t2: 0.4, rmr: 0.25, t3: 0.15 },
+    pf: [1, 0.5, 0.3, 0.15, 0.05, 0.02],         // 1º, 2º, 3º-4º, 5º-8º, 9º-16º, resto
+    keep: [0, 0, 0, 0.9, 1, 1],                  // fração mantida por titulares que continuam (0 a 5): núcleo de 3
     oppLo: 1200, oppSpan: 500,
-    curve: 1.3,                                  // concentra os pontos no topo como no HLTV real (5º ~50%, 10º ~30%)
   };
   const TIER = P.tier;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -63,8 +64,8 @@ const CSHltv = (() => {
       const t = db.teams[x.t]; if (!t) continue;
       const v = TIER[x.tier] * x.fs * PF(x.pl) * keepOf(x, t), age = now - x.aw;
       if (age >= P.achWeeks) continue;
-      A[x.t] = (A[x.t] || 0) + v * Math.exp(-age / P.achTau);
-      if (age < P.lanWeeks) (lanList[x.t] = lanList[x.t] || []).push({ v: v * Math.exp(-age / P.lanTau), aw: x.aw });
+      A[x.t] = (A[x.t] || 0) + v * Math.pow(0.5, age / P.achHalf);
+      if (age < P.lanWeeks) (lanList[x.t] = lanList[x.t] || []).push({ v, aw: x.aw });
     }
     for (const [id, l] of Object.entries(lanList)) L[id] = l.sort((a, b) => b.aw - a.aw).slice(0, P.lanN).reduce((s, x) => s + x.v, 0);
     const fs = {};
@@ -74,17 +75,18 @@ const CSHltv = (() => {
     }
     for (const [id, f] of Object.entries(fs)) F[id] = Math.max(0, f.q / f.n) * Math.min(1, f.n / P.formMin);
     const ids = st.teams.filter(id => { const t = db.teams[id]; return t && !t.disbanded && t.players.length >= 5; });
-    const mx = o => Math.max(1e-9, ...ids.map(id => o[id] || 0));
-    const mA = mx(A), mF = mx(F), mL = mx(L);
+    const mA = Math.max(0, ...ids.map(id => A[id] || 0)), mF = Math.max(0, ...ids.map(id => F[id] || 0)), mL = Math.max(0, ...ids.map(id => L[id] || 0));
+    const part = (v, m, cap) => m > 0 && v > 0 ? cap * Math.pow(v / m, P.g) : 0;
     const rows = ids.map(id => {
-      const a = P.wAch * (A[id] || 0) / mA, f = P.wForm * (F[id] || 0) / mF, l = P.wLan * (L[id] || 0) / mL, sum = a + f + l;
-      const k = sum > 0 ? Math.pow(sum, P.curve) / sum : 0;   // curva aplicada ao total e repartida nas três partes
-      return { id, raw: Math.round(sum * k * 10000) / 10000, a: a * k, f: f * k, l: l * k };
+      const a = part(A[id] || 0, mA, P.cap.ach), f = part(F[id] || 0, mF, P.cap.form), l = part(L[id] || 0, mL, P.cap.lan);
+      return { id, raw: Math.round((a + f + l) * 100) / 100, a, f, l };
     }).sort((x, y) => y.raw - x.raw || (st.elo[y.id] - st.elo[x.id]));   // sem pontos também aparece, com 0
-    const top = rows.length && rows[0].raw > 0 ? rows[0].raw : 1;
     const prev = {}; (st.hl.rk || []).forEach((r, i) => prev[r.id] = i + 1);
-    st.hl.rk = rows.map(r => ({ id: r.id, p: Math.round(r.raw / top * 1000), raw: r.raw,
-      ach: Math.round(r.a / top * 1000), form: Math.round(r.f / top * 1000), lan: Math.round(r.l / top * 1000), prev: prev[r.id] || null }));
+    st.hl.rk = rows.map(r => {
+      const ach = Math.round(r.a), form = Math.round(r.f), lan = Math.round(r.l);
+      return { id: r.id, p: ach + form + lan, raw: r.raw, ach, form, lan, prev: prev[r.id] || null };
+    }).sort((x, y) => y.p - x.p || y.raw - x.raw || (st.elo[y.id] - st.elo[x.id]));   // ordem pelo total exibido
+    st.hl.v = 2;
     return st.hl.rk;
   }
 

@@ -191,13 +191,13 @@ function seasonRankingHltv(st, reg) {
     const t = ST(r.id);
     return `<tr><td class="pos">${i + 1}</td><td>${mv(r, i)}</td><td>${tbadge(r.id)} ${tlink(r.id)}<div class="small mute roster">${t.players.slice(0, 5).map(x => esc((W.players[x] || {}).nick || "")).join(" · ")}</div></td><td class="small">${esc(S.regionOf(t))}</td><td class="n"><b>${r.p}</b></td><td>${bar(r)}</td><td class="n small">${r.ach}</td><td class="n small">${r.form}</td><td class="n small">${r.lan}</td><td class="n small mute">${eloPos[r.id] ? eloPos[r.id] + "º" : "—"}</td></tr>`;
   }).join("") || '<tr><td colspan="10" class="mute">O ranking aparece depois da primeira semana jogada.</td></tr>'}</tbody></table>
-  <div class="legend"><span style="--c:var(--accent)">Conquistas: colocações do último ano, pelo peso do torneio e do nível dos participantes, com queda forte com o tempo</span><span style="--c:var(--good)">Forma: séries das últimas 8 semanas, pelo nível dos adversários</span><span style="--c:#d9902f">LAN: os 10 últimos eventos presenciais</span><span style="--c:transparent">Troca de titulares reduz os pontos conquistados pelo elenco antigo. Só exibição: convites e chaves seguem o ELO.</span></div></div>`;
+  <div class="legend"><span style="--c:var(--accent)">Conquistas: colocações do último ano, pelo peso do torneio e do nível dos participantes, com queda forte com o tempo</span><span style="--c:var(--good)">Forma: séries das últimas 8 semanas, pelo nível dos adversários</span><span style="--c:#d9902f">LAN: os 10 últimos eventos presenciais</span><span style="--c:transparent">Resultados só contam para o elenco que manteve pelo menos 3 dos titulares da época. Só exibição: convites e chaves seguem o ELO.</span></div></div>`;
 }
 function seasonRanking(st) {
   const reg = SS.region === "Todas" ? null : SS.region;
   const modeSeg = `<label>Ranking${seg("t-rkmode", SS.rkMode, [["elo", "ELO (convites)"], ["hltv", "CSTV"]])}</label>`;
   if (SS.rkMode === "hltv") return `<div class="panel row" style="margin-bottom:12px">${modeSeg}<label>Região${seg("t-region", SS.region, [["Todas", "Global"], ["Américas", "Américas"], ["Ásia", "Ásia e Oceania"], ["Europa", "Europa"]])}</label>
-    <p class="note" style="margin:0;flex:1;min-width:220px">Ranking da CSTV: mostra quem é o melhor time agora. O 1º tem 1.000 pontos e os outros são proporcionais.</p></div>${seasonRankingHltv(st, reg)}`;
+    <p class="note" style="margin:0;flex:1;min-width:220px">Ranking da CSTV: conquistas valem até 500 pontos, forma até 300 e LAN até 200. O líder de cada parte fica com o máximo dela, então o 1º só chega a 1.000 se liderar as três.</p></div>${seasonRankingHltv(st, reg)}`;
   const list = S.rankBoard(st, SD(), reg);
   const Q = st.majorQuota || S.DEFAULT_QUOTA, LC = { "Europa": S.RMR["Europa"].size, "Américas": S.RMR["Américas"].size, "Ásia": S.RMR["Ásia"].size };
   const regPos = {}; for (const r of S.REGIONS) S.rankBoard(st, SD(), r).forEach((id, i) => regPos[id] = i);

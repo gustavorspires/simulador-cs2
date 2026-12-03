@@ -228,11 +228,12 @@ test("mapas: na virada sai o menos jogado e entra um da reserva", () => {
   const st = season(), W = st.db;
   while (st.week <= 26) S.advanceWeek(st, W);
   const count = {}; for (const e of st.events) for (const c of e.series) for (const m of c.maps) count[m.m] = (count[m.m] || 0) + 1;
-  const least = st.pool.slice().sort((a, b) => (count[a] || 0) - (count[b] || 0))[0];
+  const min = Math.min(...st.pool.map(m => count[m] || 0)), least = st.pool.filter(m => (count[m] || 0) === min);
   const before = st.pool.slice();
   S.advanceWeek(st, W);
   assert.strictEqual(st.pool.length, 7);
-  assert.ok(!st.pool.includes(least), "o menos jogado (" + least + ") continuou");
+  const out = before.filter(m => !st.pool.includes(m));
+  assert.ok(out.length === 1 && least.includes(out[0]), `saiu ${out} e o menos jogado era ${least} (${min} mapas)`);
   const novo = st.pool.filter(m => !before.includes(m));
   assert.strictEqual(novo.length, 1);
   assert.ok(st.news.some(n => n.text.includes("Rotação de mapas")));
@@ -358,7 +359,7 @@ test("mapas: rating de mapa varia com resultado e treino, mais rápido em mapa n
   const st = season(), W = st.db;
   const fora = st.pool[0], novo = ["train", "cobblestone", "overpass", "vertigo", "tuscan", "thera"].find(m => !st.pool.includes(m));
   st.pool = st.pool.map(m => m === fora ? novo : m);
-  require("../js/core/chem.js").newMap(W, novo);
+  require("../js/core/chem.js").newMap(st, W, novo, st.pool, (st.year * 2 + st.sem - 1) * 26 + st.week);
   const velho = st.pool.find(m => m !== novo);
   const snap = m => Object.fromEntries(st.teams.filter(id => W.teams[id]).map(id => [id, (W.teams[id].maps || {})[m] ?? null]));
   const n0 = snap(novo), v0 = snap(velho);
@@ -400,7 +401,7 @@ test("mapas: mapa novo entra perto do nível da equipe e é jogado depois das pr
   const st = season(), W = st.db, CH = require("../js/core/chem.js");
   const fora = st.pool[0], novo = ["train", "cobblestone", "overpass", "vertigo", "tuscan", "thera"].find(m => !st.pool.includes(m));
   st.pool = st.pool.map(m => m === fora ? novo : m);
-  CH.newMap(W, novo, st.pool);
+  CH.newMap(st, W, novo, st.pool, (st.year * 2 + st.sem - 1) * 26 + st.week);
   const t = W.teams.vit, others = st.pool.filter(m => m !== novo).map(m => t.maps[m]), mean = others.reduce((a, b) => a + b, 0) / others.length;
   assert.ok(Math.abs(t.maps[novo] - (mean - 5)) <= 3.5, `novo ${t.maps[novo]} x média ${mean.toFixed(1)}`);
   for (let i = 0; i < 7; i++) S.advanceWeek(st, W);
@@ -443,8 +444,13 @@ test("ranking CSTV: semanal, 1º com 1000 pontos e partes separadas", () => {
   const elig = st.teams.filter(id => W.teams[id] && !W.teams[id].disbanded && W.teams[id].players.length >= 5);
   assert.strictEqual(rk.length, elig.length, "time elegível fora do ranking");
   assert.ok(rk.some(r => r.p === 0), "nenhum time com 0 pontos listado");
-  assert.strictEqual(rk[0].p, 1000);
+  assert.ok(rk[0].p > 0 && rk[0].p <= 1000, "1º fora de 1..1000: " + rk[0].p);
   for (let i = 1; i < rk.length; i++) assert.ok(rk[i - 1].p >= rk[i].p, "fora de ordem");
+  // cada parte tem teto próprio: o líder de cada uma fica com o teto; o total é a soma, sem normalizar
+  assert.strictEqual(Math.max(...rk.map(r => r.ach)), 500);
+  assert.strictEqual(Math.max(...rk.map(r => r.form)), 300);
+  assert.strictEqual(Math.max(...rk.map(r => r.lan)), 200);
+  for (const r of rk) assert.ok(Math.abs(r.ach + r.form + r.lan - r.p) <= 2, "total diferente da soma");
   for (const r of rk.slice(0, 10)) assert.ok(r.ach >= 0 && r.form >= 0 && r.lan >= 0 && W.teams[r.id], "linha ruim");
   // ELO e HLTV medem coisas diferentes, mas o topo não pode ser aleatório
   const elo10 = S.rankList(st, W).slice(0, 10);
@@ -602,6 +608,61 @@ test("Copa das Nações: 16 países com os 5 melhores, grupos, mata-mata e campe
   assert.ok(cup.mvp && cup.mvp.nick);
   assert.strictEqual(st.nations[st.year], cup);
   assert.strictEqual(NC.run(st, W, () => { }), cup, "rodou duas vezes no mesmo ano");
+});
+
+const absWk = st => (st.year * 2 + st.sem - 1) * 26 + st.week;
+function freshMapSeason() {
+  const st = season(), W = st.db, CH = require("../js/core/chem.js"), E2 = require("../js/core/engine.js");
+  const fora = st.pool[0], novo = ["train", "cobblestone", "overpass", "vertigo", "tuscan", "thera"].find(m => !st.pool.includes(m));
+  st.pool = st.pool.map(m => m === fora ? novo : m);
+  CH.newMap(st, W, novo, st.pool, absWk(st));
+  return { st, W, CH, E2, novo };
+}
+const live = (st, W) => st.teams.filter(id => W.teams[id] && W.teams[id].players.length >= 5);
+
+test("mapas: mapa novo sobe até a referência da equipe e para ali (sem passar)", () => {
+  const { st, W, CH, E2, novo } = freshMapSeason();
+  const gap = () => { const l = live(st, W); return l.reduce((s, id) => s + (W.teams[id].maps[novo] - W.teams[id].mapA[novo]), 0) / l.length; };
+  const g0 = gap();
+  for (let w = 1; w <= 26; w++) { st.week = w; CH.mapWeek(st, W, st.pool, id => E2.rngFrom([...id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, w * 2654435761 >>> 0))); if (w === 8) assert.ok(gap() > g0 * 0.3 && gap() < 0, `na semana 8 a diferença devia ter fechado: ${g0.toFixed(2)} -> ${gap().toFixed(2)}`); }
+  assert.ok(gap() <= 0.5 && gap() >= -1.5, "fim do semestre longe da referência: " + gap().toFixed(2));
+  assert.ok(!CH.isFresh(st, novo), "ainda contado como novo depois de 26 semanas");
+});
+
+test("mapas: virada não infla a referência média da equipe", () => {
+  const { st, W, CH, novo } = freshMapSeason();
+  const t = W.teams.vit, mean = () => st.pool.reduce((s, m) => s + t.mapA[m], 0) / st.pool.length;
+  for (const m of st.pool) { t.mapA[m] = t.mapA[m] ?? t.maps[m]; }
+  const m0 = mean(); t.maps[novo] += 8;                       // um mapa bem acima da referência
+  CH.mapSemester(st, W);
+  const want = m0 + (75 - m0) * 0.05;
+  assert.ok(Math.abs(mean() - want) < 0.15, `média da referência ${mean().toFixed(2)} x esperado ${want.toFixed(2)}`);
+});
+
+test("mapas: save com mapa novo inflado é corrigido ao carregar", () => {
+  const { st, W, CH, novo } = freshMapSeason();
+  for (const id of st.teams) { const t = W.teams[id]; if (!t) continue; for (const m of Object.keys(t.maps)) t.maps[m] += 6; t.maps[novo] += 6; t.mapN[novo] = 3; t.mapA = {}; }
+  delete st.mapIn; st.mapFix = 1;
+  CH.fixNewMaps(st, W);
+  const l = live(st, W), G = l.reduce((s, id) => s + st.pool.reduce((q, m) => q + W.teams[id].maps[m], 0) / st.pool.length, 0) / l.length;
+  assert.ok(G <= 76.6, "média geral ainda inflada: " + G.toFixed(2));
+  for (const id of l) assert.ok(W.teams[id].maps[novo] <= W.teams[id].mapA[novo] + 0.01, id + " com mapa novo acima da referência");
+  assert.ok(CH.isFresh(st, novo), "mapa novo deveria ficar marcado como novo");
+});
+
+test("ranking CSTV: núcleo de 3 mantém os pontos, trocar 3 titulares zera os antigos", () => {
+  const st = season(), W = st.db, HL = require("../js/core/hltv.js");
+  for (let i = 0; i < 10; i++) S.advanceWeek(st, W);
+  const top = st.hl.rk.find(r => r.ach > 0), t = W.teams[top.id];
+  const fa = Object.values(W.players).filter(p => !p.ret && !p.team).slice(0, 3);
+  const keep2 = t.players.slice(); t.players.splice(0, 2, fa[0].id, fa[1].id); fa[0].team = fa[1].team = t.id;
+  HL.compute(st, W);
+  const after2 = st.hl.rk.find(r => r.id === top.id);
+  assert.ok(after2.ach >= top.ach * 0.85, `com 3 do núcleo perdeu demais: ${top.ach} -> ${after2.ach}`);
+  t.players.splice(2, 1, fa[2].id); fa[2].team = t.id;
+  HL.compute(st, W);
+  assert.strictEqual(st.hl.rk.find(r => r.id === top.id).ach, 0, "sem núcleo de 3 ainda tem conquistas");
+  t.players = keep2;
 });
 
 module.exports = { season, test };
