@@ -21,10 +21,6 @@ const CSSeason = (() => {
     qual: { label: "Classificatório", k: 16, w: 1, color: "#d08a5c" },
     league: { label: "Liga regional", k: 16, w: 2, color: "#9aa3b1" }
   };
-  const CITIES = ["Lisboa", "Copenhague", "Estocolmo", "Dallas", "Rio de Janeiro", "Melbourne", "Xangai", "Belgrado", "Bucareste", "Hamburgo",
-    "Paris", "Austin", "Seul", "Riad", "Astana", "Budapeste", "Varsóvia", "Montreal", "Sydney", "Tóquio", "Bangkok", "Atlanta", "Buenos Aires",
-    "São Paulo", "Istambul", "Valência", "Malta", "Roterdã", "Abu Dhabi", "Chengdu", "Belo Horizonte", "Antuérpia", "Berlim", "Nova York"];
-  const MAJOR_CITIES = ["Estocolmo", "Antuérpia", "Paris", "Rio de Janeiro", "Copenhague", "Xangai", "Austin", "Budapeste", "Sydney", "Singapura", "Berlim", "Londres", "Boston", "Atlanta", "Katowice"];
   // Ligas regionais são para quem está fora da elite: as melhores de cada região ficam de fora.
   const LEAGUE_SKIP = { "Américas": 8, "Ásia": 3, "Europa": 13 };
   // Organizadoras fictícias. Nexus (com a marca Arena para ligas e tier 2), Vertex (com a Vertex Rising) e Meridian.
@@ -50,30 +46,57 @@ const CSSeason = (() => {
     t2: { inv: 8, slots: { "Europa": 4, "Américas": 2, "Ásia": 2 }, size: { "Europa": 32, "Américas": 16, "Ásia": 16 } },
     t3: { inv: 0, slots: { "Europa": 8, "Américas": 4, "Ásia": 4 }, size: { "Europa": 32, "Américas": 16, "Ásia": 16 } }
   };
-  const ORG_CITIES = {
-    Nexus: ["Colônia", "Katowice", "Paris", "Copenhague", "Estocolmo", "Hamburgo", "Xangai", "Pequim"],
-    ESA: ["Dallas", "Toronto", "Chengdu", "Hangzhou", "Antuérpia", "Lyon", "Malmö", "Wrocław", "Jönköping", "Leipzig", "Atenas", "Bucareste"],
-    CSL: ["Riad", "Bangcoc", "Singapura", "Seul", "Tóquio", "São Paulo", "Buenos Aires", "Belgrado", "Sófia", "Jacarta", "Kuala Lumpur", "Santiago"],
-    Vertex: ["Valeta", "Estocolmo", "Oslo", "Helsinque", "Varsóvia", "Bucareste", "Kuala Lumpur", "Manila", "Riga", "Tallinn"],
-    CORTEX: ["Brno", "Tartu", "Novi Sad", "Poznań", "Cluj-Napoca", "Košice", "Plovdiv", "Kaunas", "Debrecen", "Split", "Ljubljana", "Ostrava"],
-    CTC: ["Brno", "Tartu", "Novi Sad", "Poznań", "Cluj-Napoca", "Košice", "Plovdiv", "Kaunas", "Debrecen", "Split", "Ljubljana", "Ostrava"],
-    MLG: ["Columbus", "Atlanta", "Las Vegas", "Toronto", "Cidade do México", "Dallas", "Orlando", "Anaheim"]
+  // ---------- Sedes ----------
+  // Cada organizadora tem um estúdio (grupos, ligas e eventos de estúdio) e as arenas onde faz playoffs.
+  // [cidade, país, local, lugares]. Regras: playoffs de tier 1 em arena de 10 mil lugares ou mais; Major em 15 mil
+  // ou mais; tier 2 em pavilhão ou centro de convenções; tier 3 em estúdio ou salão de até 3 mil. RMRs em estúdio.
+  const STUDIO = {
+    Nexus: ["Colônia", "DE", "Estúdio Nexus"], Vertex: ["Copenhague", "DK", "Estúdio Vertex"], CSL: ["Bucareste", "RO", "Estúdio CSL"],
+    MLG: ["Columbus", "US", "Estúdio MLG"], ESA: ["Leipzig", "DE", "Estúdio ESA"], CORTEX: ["Praga", "CZ", "Estúdio CORTEX"],
+    CTC: ["Brno", "CZ", "Estúdio CTC"], Pulse: ["São Paulo", "BR", "Estúdio Pulse"]
   };
+  const VENUES = {
+    Nexus: [["Katowice", "PL", "Spodek", 11500], ["Colônia", "DE", "LANXESS Arena", 18500], ["Rio de Janeiro", "BR", "Farmasi Arena", 19000],
+      ["Melbourne", "AU", "Rod Laver Arena", 15000], ["Sydney", "AU", "Qudos Bank Arena", 21000], ["Dallas", "US", "Kay Bailey Hutchison Convention Center", 10000]],
+    Vertex: [["Copenhague", "DK", "Royal Arena", 16000], ["Lisboa", "PT", "MEO Arena", 20000], ["Londres", "GB", "OVO Arena Wembley", 12500],
+      ["Abu Dhabi", "AE", "Etihad Arena", 18000], ["Hong Kong", "HK", "AsiaWorld-Arena", 14000]],
+    VertexStudio: [["Valeta", "MT", "Estúdio Vertex Malta", 1000]],
+    CSL: [["Cluj-Napoca", "RO", "BT Arena", 10000], ["Astana", "KZ", "Barys Arena", 12000], ["Belgrado", "RS", "Belgrade Arena", 19000],
+      ["Riad", "SA", "Arena do Boulevard City", 10000], ["Istambul", "TR", "Sinan Erdem Dome", 16000]],
+    CSLRising: [["Bucareste", "RO", "Sala Polivalentă", 5300], ["Belgrado", "RS", "Hala Aleksandar Nikolić", 5800], ["Tbilisi", "GE", "Tbilisi Sports Palace", 5000]],
+    MLG: [["Columbus", "US", "Nationwide Arena", 18500], ["Las Vegas", "US", "T-Mobile Arena", 20000], ["Cidade do México", "MX", "Arena CDMX", 22000],
+      ["Buenos Aires", "AR", "Movistar Arena", 15000], ["Santiago", "CL", "Movistar Arena", 15000]],
+    MLGPro: [["Atlanta", "US", "Fox Theatre", 4600], ["Toronto", "CA", "Coca-Cola Coliseum", 8000], ["São Paulo", "BR", "Expo Center Norte", 5000], ["Orlando", "US", "Orange County Convention Center", 5000]],
+    ESA: [["Jönköping", "SE", "Elmia", 5000], ["Malmö", "SE", "Malmö Arena", 13000], ["Valência", "ES", "Feria Valencia", 5000], ["Hannover", "DE", "Hannover Messe", 5000],
+      ["Melbourne", "AU", "Melbourne Convention Centre", 5000]],
+    ESAOpen: [["Leipzig", "DE", "Leipziger Messe", 2000], ["Atenas", "GR", "Tae Kwon Do Stadium", 2500], ["Wrocław", "PL", "Hala Orbita", 3000], ["Lyon", "FR", "Halle Tony Garnier", 2500]],
+    CORTEX: [["Praga", "CZ", "O2 universum", 4500], ["Varsóvia", "PL", "Torwar", 4800], ["Budapeste", "HU", "MTK Sportpark", 2000], ["Zagreb", "HR", "Dom sportova", 5000],
+      ["Liubliana", "SI", "Hala Tivoli", 4500], ["Sófia", "BG", "Universiada Hall", 4000]],
+    CTC: [["Brno", "CZ", "Estúdio CTC", 500], ["Tartu", "EE", "Salão de eventos", 1500], ["Novi Sad", "RS", "Salão de eventos", 1500], ["Poznań", "PL", "Salão de eventos", 1500],
+      ["Košice", "SK", "Salão de eventos", 1500], ["Plovdiv", "BG", "Salão de eventos", 1500], ["Kaunas", "LT", "Salão de eventos", 1500], ["Split", "HR", "Salão de eventos", 1500]],
+    Pulse: [["São Paulo", "BR", "Estúdio Pulse", 800], ["Buenos Aires", "AR", "Salão de eventos", 2000], ["Cidade do México", "MX", "Salão de eventos", 2000],
+      ["Xangai", "CN", "Salão de eventos", 2000], ["Sydney", "AU", "Salão de eventos", 2000], ["Ulan Bator", "MN", "Steppe Arena", 2600]]
+  };
+  // Qual lista de sedes cada evento da grade usa (a organizadora pode ter listas diferentes por nível).
+  const VENUE_LIST = { "Vertex|t1|3": "VertexStudio", "CSL|t2": "CSLRising", "MLG|t2": "MLGPro", "ESA|t3": "ESAOpen" };
+  // RMRs: sempre no mesmo estúdio de cada região, sem público.
+  const RMR_HOST = { "Europa": ["Valeta", "MT", "Estúdio Vertex Malta"], "Américas": ["Columbus", "US", "Estúdio MLG"], "Ásia": ["Xangai", "CN", "Estúdio Xangai"] };
   // Grade de cada bloco: [organizadora, nome, formato, premiação]. {c} = cidade, {n} = número da temporada CSL.
   const GRID = {
     t1: [["Nexus", "Nexus Kickoff {c}", "de16", 750000], ["CSL", "CSL Season {n} · {c}", "swiss16", 1000000], ["Vertex", "Vertex {v} {c}", "de16", 750000],
       ["MLG", "MLG {c}", "swiss16", 1000000], ["CSL", "CSL Season {n} · {c}", "de16", 1000000], ["Nexus", "Nexus Masters {c}", "de16", 1250000], ["Vertex", "Vertex Finals {c}", "swiss16", 1000000]],
     t2: [["ESA", "ESA Challenger {c}", "swiss16", 250000], ["CORTEX", "CORTEX Series {c}", "de16", 200000], ["CSL", "CSL Rising Season {n} · {c}", "swiss16", 250000],
       ["ESA", "ESA Challenger {c}", "de16", 250000], ["MLG", "MLG Pro Circuit {c}", "swiss16", 300000], ["CORTEX", "CORTEX Series {c}", "de16", 200000], ["CSL", "CSL Rising Season {n} · {c}", "de16", 250000]],
-    t3: [["CTC", "CTC Cup {c}", "de16", 60000], ["ESA", "ESA Open {c}", "de16", 80000], ["CTC", "CTC Cup {c}", "de16", 60000],
-      ["MLG", "MLG Open {c}", "swiss16", 100000], ["CTC", "CTC Cup {c}", "de16", 60000], ["ESA", "ESA Open {c}", "de16", 80000], ["MLG", "MLG Open {c}", "swiss16", 100000]]
+    t3: [["CTC", "CTC Cup {c}", "de16", 60000], ["ESA", "ESA Open {c}", "de16", 80000], ["Pulse", "Pulse Series {c}", "swiss16", 80000],
+      ["CTC", "CTC Cup {c}", "de16", 60000], ["Pulse", "Pulse Series {c}", "swiss16", 80000], ["ESA", "ESA Open {c}", "de16", 80000], ["CTC", "CTC Cup {c}", "de16", 60000]]
   };
   // Major: rodízio de regiões alinhado com as organizadoras.
   const MAJOR_ROT = [
-    { reg: "Europa", org: "Nexus", cities: ["Colônia", "Katowice", "Paris", "Copenhague", "Estocolmo", "Budapeste", "Antuérpia", "Berlim"] },
-    { reg: "América do Norte", org: "MLG", cities: ["Austin", "Boston", "Atlanta", "Columbus", "Las Vegas", "Toronto"] },
-    { reg: "América do Sul", org: "CSL", cities: ["Rio de Janeiro", "São Paulo", "Buenos Aires", "Santiago"] },
-    { reg: "Ásia/Oceania", org: "Vertex", cities: ["Xangai", "Singapura", "Sydney", "Bangcoc", "Kuala Lumpur"] }
+    { reg: "Europa", org: "Nexus", arenas: [["Colônia", "DE", "LANXESS Arena", 18500], ["Paris", "FR", "Accor Arena", 20000], ["Copenhague", "DK", "Royal Arena", 16000],
+      ["Estocolmo", "SE", "Avicii Arena", 16000], ["Antuérpia", "BE", "Sportpaleis", 23000], ["Budapeste", "HU", "MVM Dome", 20000]] },
+    { reg: "América do Norte", org: "MLG", arenas: [["Austin", "US", "Moody Center", 16000], ["Las Vegas", "US", "T-Mobile Arena", 20000], ["Columbus", "US", "Nationwide Arena", 18500]] },
+    { reg: "América do Sul", org: "CSL", arenas: [["Rio de Janeiro", "BR", "Farmasi Arena", 19000], ["Buenos Aires", "AR", "Movistar Arena", 15000], ["Santiago", "CL", "Movistar Arena", 15000]] },
+    { reg: "Ásia/Oceania", org: "Vertex", arenas: [["Xangai", "CN", "Oriental Sports Center", 18000], ["Sydney", "AU", "Qudos Bank Arena", 21000]] }
   ];
   // Vagas diretas no Major (regras da Valve): base 5/2/1 nos Stages 3 e 2; depois, o Stage 3 de cada região = equipes
   // dela nos playoffs do Major anterior, e o Stage 2 = equipes dela que passaram do Stage 2. Stage 1: 6/6/4 pelos RMRs.
@@ -118,6 +141,7 @@ const CSSeason = (() => {
     if (!st.db) st.db = cloneWorld(gdb);
     if (!st.mkt) MK.init(st, st.db, CTX);
     if (!st.pool) st.pool = E.defaultPool();             // save de antes da rotação de mapas
+    MK.ensureTraits(st.db);                              // personalidade (fixa por jogador)
     if (!st.career) {                                    // save de antes da carreira: títulos e MVPs a partir dos prêmios dos eventos
       st.career = {};
       for (const y of st.yrEv || []) {
@@ -152,7 +176,13 @@ const CSSeason = (() => {
     const y0 = st.firstYear || year;
     const nSem = (year - y0) * 2 + sem - 1;                      // semestres desde o começo
     const usedCity = new Set();
-    const cityOf = org => { const l = ORG_CITIES[org].filter(c => !usedCity.has(c)); const c = (l.length ? l : ORG_CITIES[org])[Math.floor(r() * (l.length || ORG_CITIES[org].length))]; usedCity.add(c); return c; };
+    const venueOf = (org, tier, b) => {
+      const L = VENUES[VENUE_LIST[`${org}|${tier}|${b}`] || VENUE_LIST[`${org}|${tier}`] || org];
+      const l = L.filter(v => !usedCity.has(v[0])), v = (l.length ? l : L)[Math.floor(r() * (l.length || L.length))];
+      usedCity.add(v[0]);
+      const sd = STUDIO[org], studio = v[3] <= 1000 || tier === "t3";
+      return { city: v[0], cc: v[1], venue: { p: { name: v[2], city: v[0], cc: v[1], cap: v[3] }, g: studio ? { name: v[2], city: v[0], cc: v[1], cap: v[3] } : { name: sd[2], city: sd[0], cc: sd[1], studio: true } } };
+    };
     const phasesOf = (kind, w) => kind === "de16" ? [{ week: w, run: "deGroups" }, { week: w + 1, run: "playoffs6" }] : [{ week: w, run: "swiss" }, { week: w + 1, run: "playoffs8" }];
     const csl = { t1: nSem * 2, t2: nSem * 2 };
     const mains = [], quals = { t1: [], t2: [], t3: [] };
@@ -160,11 +190,11 @@ const CSSeason = (() => {
       const qw = 3 * b + 1;
       for (const tier of ["t1", "t2", "t3"]) {
         const [org, tpl, kind, prize] = GRID[tier][b];
-        const c = cityOf(org);
+        const V = venueOf(org, tier, b + 1), c = V.city;
         const n = org === "CSL" ? ++csl[tier] : 0;
         const name = tpl.replace("{c}", c).replace("{n}", n).replace("{v}", sem === 1 ? "Showdown" : "Gauntlet") + (org === "CSL" ? "" : ` ${year}`);
         const Q = BQ[tier];
-        const e = add({ name, short: tpl.replace(" · {c}", "").replace(" {c}", "").replace("{n}", n).replace("{v}", sem === 1 ? "Showdown" : "Gauntlet"), tier, kind, size: 16, prize, org, city: c, block: b + 1,
+        const e = add({ name, short: tpl.replace(" · {c}", "").replace(" {c}", "").replace("{n}", n).replace("{v}", sem === 1 ? "Showdown" : "Gauntlet"), tier, kind, size: 16, prize, org, city: c, cc: V.cc, venue: V.venue, block: b + 1,
           phases: phasesOf(kind, qw + 1), invSize: Q.inv, qslots: Q.slots });
         mains.push(e);
         for (const reg of REGIONS) quals[tier].push({ name: `Classificatório ${REG_LABEL[reg]} · ${name}`, short: `Classificatório ${reg === "Ásia" ? "Ásia" : reg}`, parent: e.id, region: reg, slots: Q.slots[reg], size: Q.size[reg],
@@ -175,15 +205,15 @@ const CSSeason = (() => {
     for (const tier of ["t1", "t2", "t3"]) for (const q of quals[tier]) add(q);
     // Major e RMRs (convites no corte da semana 21, RMRs na 22, Major de 23 a 26)
     const rot = MAJOR_ROT[nSem % 4];
-    const mc = rot.cities[Math.floor(r() * rot.cities.length)];
+    const ma = rot.arenas[Math.floor(r() * rot.arenas.length)], mc = ma[0];
     const mname = `${rot.org} Major ${mc} ${year}`;
-    const RCITY = { "Europa": ["Malta", "Belgrado", "Varsóvia", "Copenhague"], "Américas": ["Atlanta", "São Paulo", "Cidade do México", "Toronto"], "Ásia": ["Xangai", "Sydney", "Singapura", "Ulan Bator"] };
     for (const reg of REGIONS) {
-      const R = RMR[reg], rc = RCITY[reg][Math.floor(r() * RCITY[reg].length)];
-      add({ name: `RMR ${REG_LABEL[reg]} · ${mname}`, short: `RMR ${REG_LABEL[reg]}`, rmr: reg, slots: R.slots, city: rc, tier: "rmr", kind: R.kind, size: R.size, prize: 0, inviteWeek: 21,
+      const R = RMR[reg], H = RMR_HOST[reg], rc = H[0], rv = { name: H[2], city: H[0], cc: H[1], studio: true };
+      add({ name: `RMR ${REG_LABEL[reg]} · ${mname}`, short: `RMR ${REG_LABEL[reg]}`, rmr: reg, slots: R.slots, city: rc, cc: H[1], venue: { g: rv, p: rv }, tier: "rmr", kind: R.kind, size: R.size, prize: 0, inviteWeek: 21,
         phases: [{ week: 22, run: R.kind === "gsl8" ? "gslGroups" : "swiss" }, { week: 22, run: "rmrClose" }] });
     }
-    add({ name: mname, short: `Major ${mc}`, org: rot.org, city: mc, host: rot.reg, tier: "major", kind: "major", size: 16, prize: 1250000, inviteWeek: 21, keepOrder: true,
+    add({ name: mname, short: `Major ${mc}`, org: rot.org, city: mc, cc: ma[1], host: rot.reg,
+      venue: { g: { name: "Centro de eventos (fases iniciais)", city: mc, cc: ma[1], cap: 2000 }, p: { name: ma[2], city: mc, cc: ma[1], cap: ma[3] } }, tier: "major", kind: "major", size: 16, prize: 1250000, inviteWeek: 21, keepOrder: true,
       phases: [{ week: 23, run: "majorStage", stage: 1 }, { week: 24, run: "majorStage", stage: 2 }, { week: 25, run: "majorStage", stage: 3 }, { week: 26, run: "playoffs8", final: 5 }] });
     st.events = ev;
     news(st, 1, `Começa o ${sem}º semestre de ${year}: 7 blocos com tier 1, tier 2 e tier 3, RMRs na semana 22 e o ${mname} (${rot.reg}) no fim.`);
@@ -284,6 +314,70 @@ const CSSeason = (() => {
     return [[Math.round(kb * (1 - ea) * pm(a)), -Math.round(kb * ea * pm(a))], [Math.round(kb * ea * pm(b)), -Math.round(kb * (1 - ea) * pm(b))]];
   }
   // ---------- Séries ----------
+  // ---------- Imprevistos em eventos presenciais ----------
+  // Visto: o risco depende do país sede e da nacionalidade (EUA, Canadá, Reino Unido, Austrália e Schengen são os
+  // mais rígidos, sobretudo para quem é da CEI e de parte da Ásia). Também há doença e voo atrasado. Quem não pode
+  // jogar dá lugar a um reserva do banco ou, sem banco, a um stand-in sem equipe.
+  const SCHENGEN = new Set("AT BE CZ DE DK EE ES FI FR GR HR HU IT LT LV MT NL NO PL PT SE SI SK CH".split(" "));
+  const CIS = new Set("RU BY KZ UZ KG AZ AM MN".split(" ")), VISA_ASIA = new Set("CN ID PH VN PK IQ LB PS IN TH JO TR ZA MY XK AL".split(" "));
+  const LATAM = new Set("BR AR UY CL CO PE BO PY GT".split(" "));
+  function visaRisk(host, nat) {
+    if (!host || !nat || host === nat) return 0;
+    const c = CIS.has(nat), a = VISA_ASIA.has(nat), l = LATAM.has(nat);
+    if (host === "US" || host === "CA") return c ? 0.04 : a ? 0.02 : l ? 0.006 : 0;
+    if (host === "GB") return c ? 0.03 : a ? 0.015 : 0;
+    if (host === "AU") return c ? 0.03 : a ? 0.015 : l ? 0.004 : 0;
+    if (SCHENGEN.has(host)) return SCHENGEN.has(nat) ? 0 : c ? 0.015 : a ? 0.01 : 0;
+    if (host === "CN") return ["US", "GB", "AU", "CA"].includes(nat) ? 0.008 : 0.003;
+    return c || a ? 0.002 : 0;
+  }
+  function absencesFor(st, db, e, tid) {
+    e.abs = e.abs || {};
+    if (tid in e.abs) return e.abs[tid];
+    const t = db.teams[tid], out = { map: {}, mod: 0 };
+    e.abs[tid] = out;
+    if (!t || !e.cc || e.city === "Online" || e.tier === "qual" || e.tier === "league") return out;
+    const r = E.rngFrom(hash(st.seedBase, e.id, tid, "imprevisto")), host = e.cc;
+    const hostName = MK.countryName(host);
+    const missing = [];
+    for (const pid of t.players.slice(0, 5)) {
+      const p = db.players[pid]; if (!p) continue;
+      if (r() < visaRisk(host, p.country)) missing.push({ pid, why: "visto" });
+      else if (r() < 0.0015) missing.push({ pid, why: "doença" });
+    }
+    const used = e.standins = e.standins || [];
+    const bench = (t.bench || []).filter(id => db.players[id] && !missing.some(m => m.pid === id) && !(db.players[id].country && r() < visaRisk(host, db.players[id].country)));
+    for (const m of missing.slice(0, 2)) {
+      let inn = bench.shift(), fromBench = !!inn;
+      if (!inn) {
+        const nats = new Set(t.players.map(id => db.players[id] && db.players[id].country));
+        const fa = Object.values(db.players).filter(p => !p.team && !p.ret && !used.includes(p.id) && visaRisk(host, p.country) < 0.05)
+          .sort((x, y) => (nats.has(y.country) - nats.has(x.country)) || E.ovr(y) - E.ovr(x)).slice(0, 5);
+        inn = fa.length ? fa[Math.floor(r() * fa.length)].id : null;
+      }
+      if (!inn) continue;
+      used.push(inn); out.map[m.pid] = inn; out.mod -= 0.2;
+      const p = db.players[m.pid], q = db.players[inn];
+      news(st, st.week, m.why === "visto" ? `${t.name} joga o ${e.name} sem ${p.nick}, que teve o visto negado pelo país-sede (${hostName}). ${q.nick} entra ${fromBench ? "do banco" : "como stand-in"}.`
+        : `${p.nick} adoece e desfalca a ${t.name} no ${e.name}. ${q.nick} entra ${fromBench ? "do banco" : "como stand-in"}.`, "imprevisto");
+      PR.incident(st, db, e, tid, { why: m.why, out: [m.pid], in: [inn], nick: p.nick, host: hostName, bench: fromBench });
+    }
+    if (r() < 0.008) {
+      out.flight = true;
+      news(st, st.week, `Voo atrasado: ${t.name} chega a ${e.city} em cima da hora para o ${e.name}.`, "imprevisto");
+      PR.incident(st, db, e, tid, { why: "voo", out: [], in: [], nick: t.name, host: hostName });
+    }
+    if ((st.fatigue[tid] || 0) >= 3.5 && (MK.GM.isManaged(st, tid) || rankList(st, db).indexOf(tid) < 10))
+      news(st, st.week, `Calendário pesado: ${t.name} chega ao ${e.name} desgastada depois de vários eventos seguidos.`, "imprevisto");
+    return out;
+  }
+  // Escalação da série com os desfalques aplicados (o voo atrasado pesa só na primeira série do evento).
+  function lineupFor(st, db, e, tid) {
+    const ab = absencesFor(st, db, e, tid), t = db.teams[tid];
+    let mod = ab.mod;
+    if (ab.flight && !ab.flown) { ab.flown = true; mod -= 0.25; }
+    return { players: t.players.map(id => ab.map[id] || id), mod };
+  }
   function fatigueMod(st, id) { return -0.35 * Math.max(0, (st.fatigue[id] || 0) - 2); }
   function playSeries(st, db, e, a, b, bo, stage) {
     const T0 = db.teams[a], T1 = db.teams[b];
@@ -292,15 +386,18 @@ const CSSeason = (() => {
     const ch = [CH.chem(db, T0), CH.chem(db, T1)];
     const pool = st.pool || E.defaultPool();
     const fo = st.mfocus || {}, wo = st.mworn || {};
-    const A = { ...T0, maps: CH.mapsOf(db, T0, pool), focus: fo[a], worn: wo[a] }, B = { ...T1, maps: CH.mapsOf(db, T1, pool), focus: fo[b], worn: wo[b] };
+    const LA = lineupFor(st, db, e, a), LB = lineupFor(st, db, e, b);
+    const A = { ...T0, players: LA.players, maps: CH.mapsOf(db, T0, pool), focus: fo[a], worn: wo[a] }, B = { ...T1, players: LB.players, maps: CH.mapsOf(db, T1, pool), focus: fo[b], worn: wo[b] };
     const idx = e.series.length;
     const seed = hash(st.seedBase, e.id, idx);
     const rng = E.rngFrom(seed);
     const log = E.autoVeto([A, B], bo, rng, pool);
     const plan = E.seriesMaps(log, [A, B], rng);
     const adapt = T => -0.12 * T.players.filter(id => db.players[id] && db.players[id].roleAdapt).length;   // função nova: período de adaptação
-    const mods = [fatigueMod(st, a) + CH.chemMod(ch[0]) + adapt(T0), fatigueMod(st, b) + CH.chemMod(ch[1]) + adapt(T1)].map(x => Math.round(x * 1000) / 1000);
-    const res = E.simulateSeries(A, B, MK.moraleView(db.players, [...A.players, ...B.players]), plan, { seed, mods, lite: true });
+    const mods = [fatigueMod(st, a) + CH.chemMod(ch[0]) + adapt(T0) + LA.mod, fatigueMod(st, b) + CH.chemMod(ch[1]) + adapt(T1) + LB.mod].map(x => Math.round(x * 1000) / 1000);
+    const bigGame = (typeof stage === "string" && stage.startsWith("Playoffs")) || e.tier === "major";
+    const mv = MK.moraleDelta(db.players, [...A.players, ...B.players], bigGame);
+    const res = E.simulateSeries(A, B, MK.deltaView(db.players, mv), plan, { seed, mods, lite: true });
     const wi = res.winner, draw = wi === -1, win = draw ? null : wi === 0 ? a : b, lose = draw ? null : wi === 0 ? b : a;
     // ELO (empate de MD2 vale 0,5)
     const ra = st.elo[a], rb = st.elo[b];
@@ -321,6 +418,11 @@ const CSSeason = (() => {
     const upset = draw ? 0 : Math.max(0, lElo - wElo);
     // Zebra vira nota só quando é grande (em classificatório, surpresa é rotina) e no máximo uma por torneio na semana.
     if (upset > (e.tier === "qual" ? 230 : 150) && e.tier !== "league" && e.zw !== st.week && (e.zw = st.week)) news(st, st.week, `Zebra em ${e.name}: ${db.teams[win].name} (ELO ${wi === 0 ? ra : rb}) venceu ${db.teams[lose].name} (ELO ${wi === 0 ? rb : ra}) por ${Math.max(...res.wins)}-${Math.min(...res.wins)}.`, "upset");
+    // Mapas de cada jogador pela equipe atual (para o núcleo do CSTV: quem tem 20 mapas faz parte dele).
+    st.tmaps = st.tmaps || {};
+    for (const [tid, L] of [[a, A.players], [b, B.players]]) for (const pid of L.slice(0, 5)) {
+      const x = st.tmaps[pid]; if (!x || x.t !== tid) st.tmaps[pid] = { t: tid, n: res.maps.length }; else x.n += res.maps.length;
+    }
     // Estatísticas
     const big = st.topSet || [], ko = typeof stage === "string" && stage.startsWith("Playoffs");
     for (const m of res.maps) for (const [pid, s] of Object.entries(m.stats)) {
@@ -345,6 +447,16 @@ const CSSeason = (() => {
     const L = (e.city === "Online" ? 0.2 : 0.42) * (bo === 1 ? 0.6 : bo === 5 ? 1.4 : 1);
     st.wload[a] = (st.wload[a] || 0) + L; st.wload[b] = (st.wload[b] || 0) + L;
     const c = { a, b, bo, ro: [A.players.slice(), B.players.slice()], tm: [A.maps, B.maps], ch: ch.map(Math.round), w: res.wins, maps: res.maps.map(m => ({ m: m.map, s: m.score })), seed, mods, stage, wk: st.week, ed: [delta, -deltaB], el: [ra, rb], stk, sw: bo >= 3  };
+    if (Object.keys(mv).length) c.mv = mv;
+    // Lances para os melhores momentos: [mapa, tipo, jogador ou lado, detalhe, placar no lance].
+    const hl = [];
+    res.maps.forEach((m, i) => {
+      const minor = e.tier === "qual" || e.tier === "league";   // em classificatório e liga só os lances raros
+      for (const x of m.hl || []) if (!minor || (x.k === "clutch" && x.vs >= 4)) hl.push(x.k === "ace" ? [i, "ace", x.id, 0, x.sc] : [i, "clutch", x.id, x.vs, x.sc]);
+      const wn = m.score[0] > m.score[1] ? 0 : 1;
+      if (m.low && m.low[wn] <= -7) hl.push([i, "virada", wn, -m.low[wn], m.score]);
+    });
+    if (hl.length) c.hl = hl;
     if (A.focus || B.focus) c.fo = [A.focus || null, B.focus || null];
     if (A.worn || B.worn) c.wn = [A.worn || null, B.worn || null];
     e.series.push(c);
@@ -928,7 +1040,7 @@ const CSSeason = (() => {
     const pool = c.tm && c.tm[0] ? Object.keys(c.tm[0]) : (st.pool || E.defaultPool());
     const log = E.autoVeto([A, B], c.bo, rng, pool);
     const plan = E.seriesMaps(log, [A, B], rng);
-    const res = E.simulateSeries(A, B, db.players, plan, { seed: c.seed, mods: c.mods });
+    const res = E.simulateSeries(A, B, c.mv ? MK.deltaView(db.players, c.mv) : db.players, plan, { seed: c.seed, mods: c.mods });
     res.veto = log; res.plan = plan; res.rules = "MR12";
     res.snap = [A, B].map(t => ({ id: t.id, name: t.name, tag: t.tag, color: t.color }));
     res.matchesStored = res.maps.length === c.maps.length && res.maps.every((m, i) => m.score[0] === c.maps[i].s[0] && m.score[1] === c.maps[i].s[1]);

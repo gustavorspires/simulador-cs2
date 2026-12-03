@@ -661,11 +661,78 @@ test("ranking CSTV: núcleo de 3 mantém os pontos, trocar 3 titulares zera os a
   const keep2 = t.players.slice(); t.players.splice(0, 2, fa[0].id, fa[1].id); fa[0].team = fa[1].team = t.id;
   HL.compute(st, W);
   const after2 = st.hl.rk.find(r => r.id === top.id);
-  assert.ok(after2.ach >= top.ach * 0.85, `com 3 do núcleo perdeu demais: ${top.ach} -> ${after2.ach}`);
+  // eventos em que um dos dois que saíram não tinha 20 mapas (núcleo de 4) perdem os pontos; o resto fica com 90%
+  assert.ok(after2.ach >= top.ach * 0.75, `com 3 do núcleo perdeu demais: ${top.ach} -> ${after2.ach}`);
   t.players.splice(2, 1, fa[2].id); fa[2].team = t.id;
   HL.compute(st, W);
   assert.strictEqual(st.hl.rk.find(r => r.id === top.id).ach, 0, "sem núcleo de 3 ainda tem conquistas");
   t.players = keep2;
+});
+
+test("ranking CSTV: só entra no núcleo quem tem 20 mapas pela equipe", () => {
+  const HL = require("../js/core/hltv.js"), st = { tmaps: {} }, t = { id: "x", players: ["a", "b", "c", "d", "e"] };
+  for (const [id, n] of [["a", 40], ["b", 25], ["c", 20], ["d", 19], ["e", 3]]) st.tmaps[id] = { t: "x", n };
+  assert.deepStrictEqual(HL.coreOf(st, t), ["a", "b", "c"]);
+  st.tmaps.c = { t: "outra", n: 50 };   // mapas por outra equipe não contam; núcleo com menos de 3 vira o elenco todo
+  assert.deepStrictEqual(HL.coreOf(st, t), ["a", "b", "c", "d", "e"]);
+});
+
+test("sedes: tier 1 em arena de 10 mil, Major em 15 mil, RMR fixa em estúdio e sem repetir organizadora no bloco", () => {
+  const st = season();
+  for (const e of st.events.filter(x => x.tier !== "qual")) {
+    if (e.tier === "rmr") { assert.ok(e.venue.p.studio && ["Valeta", "Columbus", "Xangai"].includes(e.city), "RMR fora do estúdio fixo: " + e.city); continue; }
+    assert.ok(e.venue && e.cc, "evento sem sede: " + e.name);
+    if (e.tier === "major") assert.ok(e.venue.p.cap >= 15000, "Major em arena pequena: " + e.venue.p.name);
+    if (e.tier === "t1" && !/Vertex (Showdown|Gauntlet)/.test(e.name)) assert.ok(e.venue.p.cap >= 10000, "tier 1 em arena pequena: " + e.venue.p.name);
+    if (e.tier === "t3") assert.ok(e.venue.p.cap <= 3000, "tier 3 em arena grande: " + e.venue.p.name);
+  }
+  for (let b = 1; b <= 7; b++) { const orgs = st.events.filter(e => e.block === b && e.tier !== "qual").map(e => e.org); assert.strictEqual(new Set(orgs).size, orgs.length, `organizadora repetida no bloco ${b}: ${orgs}`); }
+  const nexus = st.events.filter(e => e.org === "Nexus" && e.tier === "t1").map(e => e.name);
+  assert.ok(nexus.length === 2 && nexus.some(n => /Kickoff/.test(n)) && nexus.some(n => /Masters/.test(n)), "Nexus fora do Kickoff e do Masters: " + nexus);
+});
+
+test("imprevistos: visto negado põe um stand-in só naquele evento e é determinístico", () => {
+  const st = season(), W = st.db;
+  let hit = null;
+  for (let i = 0; i < 26 && !hit; i++) { S.advanceWeek(st, W); for (const e of st.events) for (const [tid, ab] of Object.entries(e.abs || {})) if (Object.keys(ab.map).length) hit = { e, tid, ab }; }
+  assert.ok(hit, "nenhum imprevisto em um semestre");
+  const [out, inn] = Object.entries(hit.ab.map)[0];
+  assert.ok(W.teams[hit.tid].players.includes(out), "titular saiu do elenco por causa do imprevisto");
+  const c = hit.e.series.find(c => c.a === hit.tid || c.b === hit.tid), ro = c.ro[c.a === hit.tid ? 0 : 1];
+  assert.ok(ro.includes(inn) && !ro.includes(out), "a série não usou o substituto");
+  assert.ok(st.news.some(n => n.kind === "imprevisto"), "imprevisto sem nota");
+  const st2 = season(), W2 = st2.db; while (st2.week <= hit.e.phases[0].week + 1) S.advanceWeek(st2, W2);
+  const e2 = st2.events.find(x => x.id === hit.e.id);
+  assert.deepStrictEqual(e2.abs[hit.tid].map, hit.ab.map, "imprevisto mudou com a mesma semente");
+});
+
+test("personalidade: traço fixo, cerca de um terço dos jogadores, e o leal pede menos para renovar", () => {
+  const st = season(), W = st.db, ps = Object.values(W.players);
+  const n = ps.filter(p => MK.traitOf(p)).length / ps.length;
+  assert.ok(n > 0.22 && n < 0.42, "fração com traço: " + n);
+  const p = ps.find(p => p.team && !p.bench && MK.traitOf(p) === "leal");
+  assert.strictEqual(MK.traitOf(p), MK.traitOf({ id: p.id }), "traço não é fixo pelo id");
+  const T1 = GM.renewTerms(st, W, p.team, p.id); const tr = p.trait; p.trait = "";
+  const T0 = GM.renewTerms(st, W, p.team, p.id); p.trait = tr;
+  if (!T0.no && !T1.no) assert.ok(T1.ask < T0.ask, `leal não pediu menos: ${T1.ask} x ${T0.ask}`);
+});
+
+test("melhores momentos: lances da semana ordenados, um por jogador e com a série", () => {
+  const st = season(), W = st.db, PR = require("../js/core/press.js");
+  for (let i = 0; i < 4; i++) S.advanceWeek(st, W);
+  const H = PR.highlights(st, 3);
+  assert.ok(H.length >= 3, "poucos lances: " + H.length);
+  for (let i = 1; i < H.length; i++) assert.ok(H[i - 1].v >= H[i].v, "fora de ordem");
+  const keys = H.map(h => h.pid || h.team); assert.strictEqual(new Set(keys).size, keys.length, "jogador repetido");
+  for (const h of H) { const e = st.events.find(x => x.id === h.ev); assert.ok(e && e.series[h.idx] && e.series[h.idx].wk === 3, "lance sem série"); }
+});
+
+test("notícias: o mesmo assunto não volta antes de 20 semanas", () => {
+  const st = season(), W = st.db;
+  while (st.week <= 26) S.advanceWeek(st, W);
+  const P = (st.press || []).filter(a => a.kind === "pauta");
+  assert.ok(P.length >= 15, "poucas pautas: " + P.length);
+  const kinds = new Set(P.map(a => a.tag)); assert.ok(kinds.size >= 5, "pautas pouco variadas: " + [...kinds]);
 });
 
 const termsOf = (st, W, tid, pid) => GM.filter(st, W, tid, { limit: 9999 }).find(x => x.pid === pid);

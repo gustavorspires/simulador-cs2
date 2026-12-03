@@ -49,6 +49,7 @@ function finishWeek() { if (!LIVE.gen) { if (SS.st.week > 26) { ensureWeek(); wh
   if (SS.st) { try { S.ensureWorld(SS.st, db); applyOvrFix(SS.st); repairDoubleFix(SS.st); applyHome(SS.st); } catch (e) { console.error(e); } }
   if (SS.st && SS.st._repaired) { delete SS.st._repaired; if (LIVE.gen && LIVE.snap) { const o = JSON.parse(LIVE.snap); delete o._repaired; LIVE.snap = JSON.stringify(o); } scheduleSave(); }
 }
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".hl-week [data-mser]"); if (!b) return; ev.preventDefault(); const [e, i] = b.dataset.mser.split("|"); openSeries(e, +i, false); });
 function openSeries(evId, idx, live) {
   const st = SS.st, e = st.events.find(x => x.id === evId), c = e && e.series[idx]; if (!c) return;
   const res = S.rebuildSeries(st, SD(), c);
@@ -285,14 +286,27 @@ function teamMapsPanel(st, id) {
     <p class="mute small" style="margin:0 0 8px">Estilos do elenco: ${Object.entries(styles).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k.toLowerCase())} (${n})`).join(", ") || "—"}. Cada titular com o estilo que o mapa favorece aumenta a afinidade; mapa novo na pool começa pouco conhecido e melhora jogando.</p>
     <table class="table"><tbody>${rows.map(x => `<tr><td><b>${esc(x.m.name)}</b></td><td class="mute small">favorece ${esc((x.m.style || "").toLowerCase())}</td><td class="n"><b>${x.v}</b></td></tr>`).join("")}</tbody></table></div>`;
 }
+// Melhores momentos: a última semana com jogos (ou a anterior, se a atual ainda não teve).
+function weekHighlights(st) {
+  let w = st.week - 1, H = [];
+  for (; w >= 1 && !H.length; w--) H = CSPress.highlights(st, w);
+  if (!H.length) return "";
+  const mn = id => { const m = mapById(id); return m ? m.name : id; };
+  const line = h => h.k === "clutch" ? `<b>1v${h.x}</b> de ${plink(h.pid)} (${tlink(h.team)}) contra a ${tlink(h.opp)}`
+    : h.k === "ace" ? `<b>Ace</b> de ${plink(h.pid)} (${tlink(h.team)}) contra a ${tlink(h.opp)}`
+      : `<b>Virada</b> da ${tlink(h.team)} sobre a ${tlink(h.opp)}, depois de estar ${h.x} rounds atrás`;
+  const where = h => `${esc(mn(h.map))}${h.sc && h.k !== "virada" ? `, no ${h.sc[0] + h.sc[1]}º round` : ""}, ${esc(h.en)}${h.stage && /^Playoffs/.test(h.stage) ? ` (${esc(h.stage.replace(/^Playoffs\s*·\s*/, "").toLowerCase() || "playoffs")})` : ""}`;
+  return `<div class="panel hl-week" style="margin-bottom:14px"><h3 style="margin:0 0 8px">Melhores momentos da semana ${w + 1}</h3>
+    <ol class="hl-list">${H.map(h => `<li><div>${line(h)}</div><div class="mute small">${where(h)} · <a href="#" data-mser="${esc(h.ev)}|${h.idx}">ver a série</a></div></li>`).join("")}</ol></div>`;
+}
 function seasonNews(st) {
   const arts = (st.press || []).map((a, i) => [a, i]).sort((x, y) => (y[0].y - x[0].y) || (y[0].s - x[0].s) || (y[0].w - x[0].w) || (y[1] - x[1])).map(x => x[0]);
   const head = arts.length ? `<div class="panel" style="margin-bottom:14px">${arts.map(a => pressCard(a, false)).join("")}</div>` : `<div class="panel" style="margin-bottom:14px"><p class="mute" style="margin:0">As matérias aparecem aqui ao fim de cada bloco de torneios, dos RMRs e do Major, e no começo de cada semestre, com o resumo da janela.</p></div>`;
-  return head + `<details class="panel" open><summary style="cursor:pointer"><b>Plantão</b> <span class="mute small">notas curtas de cada semana</span></summary>${seasonTicker(st)}</details>`;
+  return weekHighlights(st) + head + `<details class="panel" open><summary style="cursor:pointer"><b>Plantão</b> <span class="mute small">notas curtas de cada semana</span></summary>${seasonTicker(st)}</details>`;
 }
 function seasonTicker(st) {
   const items = [...st.news].reverse().slice(0, 150);
-  const col = { transfer: "var(--t)", title: "var(--good)", major: "var(--t)", upset: "var(--live)", decline: "var(--mute)", rank: "var(--ct)", info: "var(--mute)", mercado: "var(--t)", marca: "var(--good)", bastidores: "var(--live)", jovens: "var(--ct)" };
+  const col = { transfer: "var(--t)", title: "var(--good)", major: "var(--t)", upset: "var(--live)", decline: "var(--mute)", rank: "var(--ct)", info: "var(--mute)", mercado: "var(--t)", marca: "var(--good)", bastidores: "var(--live)", jovens: "var(--ct)", imprevisto: "var(--live)" };
   return `<div style="margin-top:10px"><div class="feed" style="max-height:none">${items.map(n => `<div><span class="small" style="color:${col[n.kind] || "var(--mute)"};min-width:110px">${n.y} · ${n.s}º sem · sem. ${n.w}</span><span>${esc(n.text)}</span></div>`).join("")}</div></div>`;
 }
 function seasonHistory(st) {
@@ -437,7 +451,7 @@ function renderJogadorTemp() {
   el.innerHTML = `<div class="row sp" style="margin-bottom:12px"><button class="btn" id="pl-back">Voltar</button><span class="mute small">Temporada ${st.year} · ${st.sem}º semestre · semana ${Math.min(st.week, 26)}</span></div>
   <div class="panel"><div class="row sp"><div class="row" style="gap:16px">${t ? badge(t, "lg") : `<span class="badge lg" style="background:#333;color:#fff">${p.ret ? "APO" : "FA"}</span>`}<div><h1>${esc(p.nick)}</h1>
       <div class="small" style="margin-top:4px">${bioLine(p)} · ${roleChip(p)}</div><div class="mute small" style="margin-top:4px">${t ? tlink(t.id) + " · " : ""}${esc(sit)}${p.gen ? ` · <span style="color:var(--ct)">nova geração de ${p.gen.y} (${p.gen.s}º sem.), jogador fictício</span>` : ""}</div></div></div>
-    <div class="row"><div style="text-align:right"><div class="small">Potencial ${starsHtml(p)}</div>${p.style ? `<div class="small">Estilo ${esc(p.style.toLowerCase())}</div>` : ""}<div class="small"><a href="#/comparar?a=${esc(p.id)}">Comparar com outro jogador</a></div>${p.team ? `<div class="small">Moral ${moraleHtml(p)}</div>` : ""}</div><div class="ovr" style="font-size:40px" title="Habilidade atual">${E.ovr(p)}</div></div></div>
+    <div class="row"><div style="text-align:right"><div class="small">Potencial ${starsHtml(p)}</div>${MK.traitOf(p) ? `<div class="small">Personalidade: <b>${esc(MK.TRAITS[MK.traitOf(p)])}</b></div><div class="mute small" style="max-width:240px;margin-left:auto">${esc(MK.TRAIT_TXT[MK.traitOf(p)])}</div>` : ""}${p.style ? `<div class="small">Estilo ${esc(p.style.toLowerCase())}</div>` : ""}<div class="small"><a href="#/comparar?a=${esc(p.id)}">Comparar com outro jogador</a></div>${p.team ? `<div class="small">Moral ${moraleHtml(p)}</div>` : ""}</div><div class="ovr" style="font-size:40px" title="Habilidade atual">${E.ovr(p)}</div></div></div>
     <div class="kpis">${kpi(fmt$(MK.value(st, W, p, pct)), "valor de mercado")}${kpi(p.ct ? fmt$(p.ct.sal) : "—", "salário por semestre")}${kpi(p.ct ? semName(p.ct.end) : "—", p.ct && p.ct.talk === "out" ? "contrato até · não será renovado" : p.ct && p.ct.talk === "refused" ? "contrato até · recusou renovar" : p.ct && p.ct.end === MK.si(st) ? "contrato até · último semestre" : "contrato até")}${kpi(p.ct ? fmt$(MK.clause(st, p)) : "—", "multa rescisória")}${kpi(d ? f2(d.rating) : "—", `rating no ano${ps ? ` (${ps.maps} mapas)` : ""}`)}</div>
     <p class="note" style="margin:10px 0 0">O valor mistura habilidade, potencial (pesa mais nos jovens), idade, a fase da equipe e o rating do ano. A multa é semestres restantes × salário semestral × 10 e pode ser paga sem negociar.</p></div>
   ${d ? `<div class="panel" style="margin-top:12px"><h3 style="margin-bottom:6px">No ano</h3><p style="margin:0">${ps.maps} mapas · ${ps.s.k}–${ps.s.d} · ADR ${f1(d.adr)} · KAST ${f1(d.kast)}% · rating <b class="${ratingCls(d.rating)}">${f2(d.rating)}</b></p></div>` : ""}

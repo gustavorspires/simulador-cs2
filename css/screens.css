@@ -98,3 +98,30 @@
 .crest-card .tag{min-width:52px;height:28px;font-size:15px}.crest-card .crest{width:40px;height:40px}
 .pl-filters{margin-bottom:12px;align-items:flex-end}
 .team-head{display:flex;align-items:center;gap:16px;margin-top:6px}.crest-up{cursor:pointer;display:block}
+
+/* Gestão no celular: elenco e contratação viram cartões; filtros numa gaveta */
+.gm-act,.gm-only-m{display:none}
+.gm-fbox>summary{display:none}
+@media(max-width:700px){
+  .gm-fbox>summary{display:inline-flex;margin-bottom:10px;list-style:none}
+  .gm-fbox>summary::-webkit-details-marker{display:none}
+  .gm-only-m{display:inline}
+  .gm-roster,.gm-res{min-width:0!important}
+  .gm-roster thead,.gm-res thead{display:none}
+  .gm-roster,.gm-roster tbody,.gm-res,.gm-res tbody{display:block}
+  .gm-roster tr,.gm-res tr{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .gm-roster td,.gm-res td{display:block;padding:0;border:0;text-align:left}
+  .gm-roster td:first-child,.gm-res td:first-child{flex:1 1 100%;font-size:1.05em}
+  .gm-roster td:nth-child(2) .small{display:inline;margin-left:4px}
+  .gm-roster td:nth-child(3)::before,.gm-res td:nth-child(5)::before{content:"OVR ";color:var(--mute);font-weight:400}
+  .gm-roster td:nth-child(4)::before{content:"Moral ";color:var(--mute)}
+  .gm-roster td:nth-child(5)::before,.gm-res td:nth-child(4)::before{content:"Idade ";color:var(--mute)}
+  .gm-roster td:nth-child(6)::before{content:"Salário ";color:var(--mute)}
+  .gm-roster td:nth-child(7){flex:1 1 100%}
+  .gm-roster td:nth-child(7)::before{content:"Contrato até ";color:var(--mute)}
+  .gm-res td:nth-child(7)::before{content:"Pede ";color:var(--mute)}
+  .gm-res td:nth-child(8)::before{content:"Semestres ";color:var(--mute)}
+  .gm-res td:nth-child(9)::before{content:"Transf. ";color:var(--mute)}
+  .gm-roster td.gm-act,.gm-res td:last-child{display:block;flex:1 1 100%}
+  .gm-roster td.gm-act .btn,.gm-res td:last-child .btn{width:100%;justify-content:center}
+}

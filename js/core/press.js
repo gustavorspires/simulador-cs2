@@ -253,7 +253,7 @@ const CSPress = (() => {
     },
     revelacao(st, db, w) {
       const age = p => st.year - (p.born || st.year - 25);
-      const c = Object.entries(st.pstats || {}).map(([pid, x]) => ({ pid, p: db.players[pid], x })).filter(o => o.p && o.p.team && o.x.maps >= 12 && age(o.p) <= 21).map(o => ({ ...o, r: E.derive(o.x.s).rating })).sort((a, b) => b.r - a.r)[0];
+      const c = Object.entries(st.pstats || {}).map(([pid, x]) => ({ pid, p: db.players[pid], x })).filter(o => o.p && o.p.team && o.x.maps >= 12 && age(o.p) <= 21 && ovrOf(o.p) < 88 && !(st.pressRev || {})[o.pid]).map(o => ({ ...o, r: E.derive(o.x.s).rating })).sort((a, b) => b.r - a.r)[0];
       if (!c || c.r < 1.05) return null;
       const st5 = c.p.pa >= 95 ? "5 estrelas" : c.p.pa >= 90 ? "4 estrelas ou mais" : null;
       return { subj: c.pid, tag: "Revelação", crest: c.p.team, teams: [c.p.team],
@@ -290,6 +290,49 @@ const CSPress = (() => {
         lead: `${P(L[0].id)} (OVR ${ovrOf(L[0])}) tem contrato com a ${T(L[0].team)} até o fim do semestre e ainda não renovou.`,
         body: [`Na mesma situação estão ${list(L.slice(1).map(p => `${P(p.id)} (${T(p.team)}, OVR ${ovrOf(p)})`))}.`, `Sem renovação, eles chegam à janela livres para negociar com qualquer equipe.`] };
     },
+    caixa(st, db, w) {
+      if (w < 8) return null;
+      const L = Object.entries(st.earnings || {}).filter(([id]) => db.teams[id]).sort((a, b) => b[1] - a[1]);
+      if (L.length < 3 || L[0][1] < 200000) return null;
+      const [a, b, c] = L;
+      return { subj: a[0] + "|caixa", tag: "Mercado", crest: a[0], teams: [a[0]],
+        title: pick(`${st.year}${st.sem}${w}cx`, [`${name(db, a[0])} é quem mais fatura no semestre`, `O cofre cheio da ${name(db, a[0])}`, `Prêmios: a ${name(db, a[0])} lidera a arrecadação`]),
+        lead: `A ${T(a[0])} já somou ${money(a[1])} em premiação no semestre, mais que qualquer outra equipe.`,
+        body: [`Logo atrás vêm a ${T(b[0])} (${money(b[1])}) e a ${T(c[0])} (${money(c[1])}).`, `O dinheiro reforça o caixa para a próxima janela de transferências.`] };
+    },
+    veterano(st, db, w) {
+      const age = p => st.year - (p.born || st.year - 25);
+      const c = Object.entries(st.pstats || {}).map(([pid, x]) => ({ pid, p: db.players[pid], x })).filter(o => o.p && o.p.team && o.x.maps >= 15 && age(o.p) >= 30)
+        .map(o => ({ ...o, r: E.derive(o.x.s).rating })).sort((a, b) => b.r - a.r)[0];
+      if (!c || c.r < 1.05) return null;
+      return { subj: c.pid, tag: "Perfil", crest: c.p.team, teams: [c.p.team],
+        title: pick(`${st.year}${st.sem}${w}vt`, [`Aos ${age(c.p)} anos, ${c.p.nick} segue entre os melhores`, `${c.p.nick} desafia o tempo`, `A experiência de ${c.p.nick} ainda decide jogos`]),
+        lead: `Com ${age(c.p)} anos, ${P(c.pid)} tem ${rf(c.r)} de rating em ${c.x.maps} mapas pela ${T(c.p.team)} no ano.`,
+        body: [`É o melhor rating entre os jogadores com 30 anos ou mais.`, `Hoje ele tem OVR ${ovrOf(c.p)}, como ${String(c.p.role || "rifler").toLowerCase()}.`] };
+    },
+    sequencia(st, db, w) {
+      const z = st.story && st.story.streak; if (!z) return null;
+      const x = Object.entries(z).filter(([id, n]) => db.teams[id] && n >= 6).sort((a, b) => b[1] - a[1])[0];
+      if (!x) return null;
+      const [id, n] = x, pos = rankPos(st, db)[id];
+      return { subj: id + "|" + Math.floor(n / 4), tag: "Ranking", crest: id, teams: [id],
+        title: pick(`${st.year}${st.sem}${w}sq`, [`${name(db, id)}: ${n} séries sem perder`, `Quem para a ${name(db, id)}?`, `A sequência da ${name(db, id)} chega a ${n}`]),
+        lead: `A ${T(id)} venceu as últimas ${n} séries que jogou e é a ${pos}ª do ranking, com ${st.elo[id]} de ELO.`,
+        body: [`A última derrota foi há ${n} séries. ${n >= 10 ? "É uma das maiores sequências do circuito." : "O próximo adversário tenta quebrar a série."}`] };
+    },
+    seca(st, db, w) {
+      if (w < 10) return null;
+      const now = st.year * 2 + st.sem;
+      const top = Object.entries(rankPos(st, db)).filter(([, p]) => p <= 10).map(([id]) => id);
+      const dry = top.map(id => { const ts = (st.titles[id] || []).filter(x => x.tier === "t1" || x.tier === "major"); const last = ts.length ? Math.max(...ts.map(x => x.y * 2 + x.s)) : null; return { id, gap: last == null ? 99 : now - last }; })
+        .filter(x => x.gap >= 2).sort((a, b) => rankPos(st, db)[a.id] - rankPos(st, db)[b.id])[0];
+      if (!dry) return null;
+      const pos = rankPos(st, db)[dry.id];
+      return { subj: dry.id + "|seca", tag: "Bastidores", crest: dry.id, teams: [dry.id],
+        title: pick(`${st.year}${st.sem}${w}sc`, [`${name(db, dry.id)}: perto do topo, longe dos troféus`, `A seca da ${name(db, dry.id)}`, `Falta um título para a ${name(db, dry.id)}`]),
+        lead: `A ${T(dry.id)} é a ${pos}ª do ranking, mas ${dry.gap === 99 ? "ainda não ganhou um torneio de tier 1 neste save" : `não ganha um tier 1 há ${dry.gap} semestres`}.`,
+        body: [`A equipe chega longe com frequência, mas tem parado nas fases finais.`] };
+    },
     mapanovo(st, db, w, S) {
       const fresh = (st.pool || []).find(m => Object.values(db.teams).some(t => t.mapN && t.mapN[m] != null && t.mapN[m] < 16));
       if (!fresh || w < 3) return null;
@@ -306,15 +349,21 @@ const CSPress = (() => {
   };
   function weekFeature(st, db, w) {
     st.pressDone = st.pressDone || {};
-    const has = (st.press || []).some(a => a.y === st.year && a.s === st.sem && a.w === w);
+    const has = (st.press || []).some(a => a.y === st.year && a.s === st.sem && a.w === w && a.kind === "pauta");
     const fk = `${st.year}-${st.sem}-f${w}`;
     if (has || st.pressDone[fk]) return;
     const S = seriesSem(st), last = st.pressDone[`${st.year}-${st.sem}-lastf`];
     const order = Object.keys(PAUTAS).sort((a, b) => hs(`${st.seedBase}|${st.year}|${st.sem}|${w}|${a}`) - hs(`${st.seedBase}|${st.year}|${st.sem}|${w}|${b}`));
     for (const pass of [0, 1]) for (const k of order) {
       if (pass === 0 && k === last) continue;
+      if (k === "revelacao" && (st.pressDone[`${st.year}-${st.sem}-revN`] || 0) >= 2) continue;   // no máximo duas revelações por semestre
       const o = PAUTAS[k](st, db, w, S); if (!o) continue;
       const sk = `${st.year}-${st.sem}-p|${k}|${o.subj}`; if (st.pressDone[sk]) continue;
+      // O mesmo jogador ou equipe só volta a ser assunto de pauta depois de 20 semanas.
+      const who = String(o.subj).split("|")[0], aw = (st.year * 2 + st.sem - 1) * 26 + w, ps = st.pressSubj = st.pressSubj || {};
+      if (ps[who] != null && aw - ps[who] < 20) continue;
+      ps[who] = aw;
+      if (k === "revelacao") { (st.pressRev = st.pressRev || {})[o.subj] = 1; st.pressDone[`${st.year}-${st.sem}-revN`] = (st.pressDone[`${st.year}-${st.sem}-revN`] || 0) + 1; }
       st.pressDone[sk] = 1; st.pressDone[fk] = 1; st.pressDone[`${st.year}-${st.sem}-lastf`] = k;
       const { subj, ...rest } = o;
       push(st, art(st, "pauta", w, { ...rest, id: `${st.year}-${st.sem}-pauta-${w}` }));
@@ -339,6 +388,45 @@ const CSPress = (() => {
     weekFeature(st, db, w);
     for (const k of Object.keys(st.pressDone)) if (!k.startsWith(`${st.year}-`) && !k.startsWith(`${st.year - 1}-`)) delete st.pressDone[k];
   }
-  return { afterWeek, windowArticle, yearArticles, push, analyze };
+  // Imprevisto antes de um evento presencial (visto negado, doença, voo): matéria só em tier 1, RMR e Major.
+  function incident(st, db, e, tid, it) {
+    if (!["t1", "major", "rmr"].includes(e.tier)) return;
+    const who = it.out.map(P).join(" e "), sub = it.in.map(P).join(" e ");
+    const where = `${e.city}${e.venue && e.venue.p ? ` (${e.venue.p.name})` : ""}`;
+    const W = st.week, k = it.why;
+    const title = k === "visto" ? pick(`${e.id}${tid}vt`, [`Visto negado: ${it.nick} fora do ${e.name}`, `${name(db, tid)} vai a ${e.city} sem ${it.nick}`, `Problema de visto tira ${it.nick} do ${e.name}`])
+      : k === "doença" ? pick(`${e.id}${tid}dn`, [`${it.nick} fica doente e desfalca a ${name(db, tid)}`, `Desfalque de última hora na ${name(db, tid)}`])
+        : pick(`${e.id}${tid}vo`, [`Voo atrasado: ${name(db, tid)} chega em cima da hora a ${e.city}`, `Correria em ${e.city}: ${name(db, tid)} quase perde a estreia`]);
+    const lead = k === "visto" ? `${who} teve o visto negado pelo país-sede (${it.host}) e está fora do ${e.name}, em ${where}.`
+      : k === "doença" ? `${who} adoeceu às vésperas do ${e.name} e não joga em ${e.city}.`
+        : `O voo da ${T(tid)} atrasou e a equipe chegou a ${e.city} poucas horas antes da estreia no ${e.name}, sem tempo de treinar no local.`;
+    const body = it.in.length ? [`${sub} ${it.in.length > 1 ? "entram" : "entra"} no lugar${it.bench ? ", vindo do banco" : " como stand-in"}.`, `Sem o titular, a equipe perde entrosamento durante o evento.`]
+      : [`A equipe joga a estreia cansada da viagem.`];
+    push(st, art(st, "imprevisto", W, { id: `${e.id}-imp-${tid}-${k}`, subj: tid, tag: "Bastidores", crest: tid, teams: [tid], title, lead, body }));
+  }
+  // ---------- melhores momentos ----------
+  // Lances da semana (aces, clutches contra 3 ou mais, viradas grandes), com peso pelo tamanho do lance, pelo nível do
+  // evento, pela fase e por acontecer no fim de um mapa apertado. No máximo um lance por jogador.
+  const HL_TIER = { major: 1.6, t1: 1.3, rmr: 1.1, t2: 1, t3: 0.7, league: 0.5, qual: 0.4 };
+  function highlights(st, week, n = 6) {
+    const out = [];
+    for (const e of st.events) e.series.forEach((c, idx) => {
+      if (c.wk !== week || !c.hl) return;
+      const stage = String(c.stage || ""), ko = stage.startsWith("Playoffs"), fin = ko && /Final$/.test(stage);
+      for (const [mi, k, who, x, sc] of c.hl) {
+        let v = k === "clutch" ? (x >= 5 ? 10 : x === 4 ? 7 : 3) : k === "virada" ? (x >= 9 ? 9 : 6) : 2.5;
+        if (sc && Math.max(...sc) >= 10 && Math.abs(sc[0] - sc[1]) <= 2) v += 2;
+        v *= (HL_TIER[e.tier] || 0.5) * (fin ? 1.6 : ko ? 1.3 : 1);
+        const side = k === "virada" ? who : c.ro[0].includes(who) ? 0 : 1;
+        out.push({ v, k, pid: k === "virada" ? null : who, x, sc, ev: e.id, en: e.short || e.name, idx, map: (c.maps[mi] || {}).m, final: (c.maps[mi] || {}).s,
+          team: side === 0 ? c.a : c.b, opp: side === 0 ? c.b : c.a, stage });
+      }
+    });
+    out.sort((a, b) => b.v - a.v);
+    const seen = new Set(), pick = [];
+    for (const h of out) { const key = h.pid || h.team; if (seen.has(key)) continue; seen.add(key); pick.push(h); if (pick.length >= n) break; }
+    return pick;
+  }
+  return { afterWeek, windowArticle, yearArticles, push, analyze, incident, highlights };
 })();
 if (typeof module !== "undefined") module.exports = CSPress;

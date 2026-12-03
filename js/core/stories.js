@@ -164,14 +164,14 @@ const CSStories = (() => {
     // Jovens: até 20 anos com rating alto no ano
     const age = p => st.year - (p.born || st.year - 25);
     for (const [pid, x] of Object.entries(st.pstats || {})) {
-      const p = db.players[pid]; if (!p || !p.team || x.maps < 15 || age(p) > 20) continue;
+      const p = db.players[pid]; if (!p || !p.team || x.maps < 15 || age(p) > 20 || E.ovr(p) >= 88) continue;   // estrela já não é "jovem promessa"
       const r = E.derive(x.s).rating;
       if (r >= 1.12) add(`jovem|${pid}|${Sx}`, "jovens", `Com ${age(p)} anos, ${p.nick} (${tname(db, p.team)}) tem ${rf(r)} de rating em ${x.maps} mapas no ano.`);
     }
     // Líder de rating do ano (a cada 4 semanas)
     if (w % 4 === 2) {
       const top = Object.entries(st.pstats || {}).filter(([, x]) => x.maps >= 25).map(([pid, x]) => ({ pid, x, r: E.derive(x.s).rating })).sort((a, b) => b.r - a.r)[0];
-      if (top) add(`lider|${top.pid}|${w}`, "marca", `${top.x.nick} lidera o rating do ano: ${rf(top.r)} em ${top.x.maps} mapas pela ${tname(db, top.x.team)}.`);
+      if (top && st.story.lider !== top.pid) { st.story.lider = top.pid; add(`lider|${top.pid}|${w}`, "marca", `${top.x.nick} assume a liderança do rating do ano: ${rf(top.r)} em ${top.x.maps} mapas pela ${tname(db, top.x.team)}.`); }
     }
     // Funções e moral
     for (const id of live) for (const pid of db.teams[id].players) {

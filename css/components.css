@@ -56,3 +56,7 @@ a.team:hover .nm{text-decoration:underline}
 
 /* Bandeira do país ao lado do jogador */
 span.cc.flag{background:none;padding:0 1px;font-size:1.05em;letter-spacing:0;font-weight:400;color:inherit;min-width:0;vertical-align:0}
+
+/* Melhores momentos da semana */
+.hl-list { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.hl-list li { line-height: 1.35; }

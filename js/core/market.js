@@ -256,7 +256,7 @@ const CSMarket = (() => {
     else w = acceptP(st, db, p, t, pct);
     const [len, lenMin, lenMax] = prefLen(st, p);
     if (w < 0.06) return { no: true, why: kind === "renova" ? (p.wantsOut ? "quer sair da equipe" : "não quer renovar") : "não se interessa pela equipe agora", len, lenMin, lenMax };
-    const personal = 0.96 + gmMood(st, t, p, kind) * 0.12;
+    const tr = traitOf(p), personal = (0.96 + gmMood(st, t, p, kind) * 0.12) * (tr === "ambicioso" ? 1.1 : tr === "leal" && kind === "renova" ? 0.9 : 1);
     const floor = round(base * clamp(1 + (0.6 - w) * 0.9, 0.85, 1.6) * personal, 500);
     return { floor, ask: round(floor * 1.1, 500), len, lenMin, lenMax };
   }
@@ -859,6 +859,9 @@ const CSMarket = (() => {
     const lo = levelOver(st, db, p, t, pct);
     if (lo > 0) return 0.02;                                  // equipe fraca demais para ele: não aceita, nem por dinheiro
     if (lo > -3) a -= 0.15 * (lo + 3);
+    const tr = traitOf(p);
+    if (tr === "ambicioso") a += (dest - cur) * 0.6;
+    if (tr === "leal" && p.team && !p.bench && p.team !== t.id) a -= 0.15;
     return clamp(a + bonus, 0.04, 0.97);
   }
 
@@ -1349,6 +1352,19 @@ const CSMarket = (() => {
   // ---------- Moral ----------
   // 0 a 100. Puxa para um alvo toda semana: titular, salário justo e equipe ganhando sobem; banco, salário baixo e
   // derrotas descem. Em jogo: abaixo de 30 tira até 2 pontos de todos os atributos (moral 0), acima de 80 dá até 1.
+  // ---------- Personalidade ----------
+  // Cerca de um terço dos jogadores tem um traço, fixo e sorteado pelo id (o mesmo save gera sempre o mesmo).
+  const TRAITS = { ambicioso: "Ambicioso", leal: "Leal", instavel: "Instável", decisivo: "Decisivo" };
+  const TRAIT_TXT = { ambicioso: "Quer brigar por título: perde moral em equipe fraca, pede mais e se motiva em equipe de ponta.",
+    leal: "Apegado à equipe: perde menos moral em fase ruim, renova por menos e resiste a propostas de fora.",
+    instavel: "Oscila mais de um mapa para o outro: pode ser o melhor ou o pior do servidor.",
+    decisivo: "Cresce em playoffs, finais e clutches." };
+  function traitOf(p) {
+    if (p.trait !== undefined) return p.trait || null;
+    const h = (E.hashStr(String(p.id) + "|traço") % 10000) / 10000;
+    return h < 0.08 ? "ambicioso" : h < 0.16 ? "leal" : h < 0.24 ? "instavel" : h < 0.32 ? "decisivo" : null;
+  }
+  function ensureTraits(db) { for (const p of Object.values(db.players)) if (p.trait === undefined) p.trait = traitOf(p) || ""; }
   function moraleShift(m) { if (m == null) return 0; return m < 30 ? -Math.round((30 - m) / 30 * 2 * 100) / 100 : m > 80 ? Math.round((m - 80) / 20 * 100) / 100 : 0; }
   function moraleTarget(st, db, p, pct) {
     const t = p.team && db.teams[p.team];
@@ -1366,6 +1382,9 @@ const CSMarket = (() => {
     const titles = (st.titles && st.titles[t.id] || []).filter(x => x.y === st.year && x.s === st.sem).length;
     m += Math.min(10, titles * 5);
     if (p.roleAdapt) m -= 4;
+    const tr = traitOf(p);
+    if (tr === "ambicioso") { const q = pct[t.id] ?? 0.3; m += q >= 0.85 ? 4 : q < 0.6 ? -12 : -4; }
+    if (tr === "leal" && m < 62) m += (62 - m) * 0.4;
     return clamp(m, 5, 98);
   }
   function moraleWeek(st, db, ctx) {
@@ -1373,6 +1392,7 @@ const CSMarket = (() => {
     for (const p of Object.values(db.players)) {
       if (p.ret || !p.team) { if (p.mor != null && !p.team) { p.mor = Math.round(p.mor + (50 - p.mor) * 0.2); } delete p.wantsOut; delete p.lowW; continue; }
       if (p.roleAdapt) { p.roleAdapt--; if (!p.roleAdapt) delete p.roleAdapt; }
+      if (p.trait === undefined) p.trait = traitOf(p) || "";
       const tg = moraleTarget(st, db, p, pct);
       p.mor = p.mor == null ? Math.round(tg) : Math.round(clamp(p.mor + (tg - p.mor) * 0.3, 0, 100));
       p.lowW = p.mor < 30 ? (p.lowW || 0) + 1 : 0;
@@ -1382,21 +1402,27 @@ const CSMarket = (() => {
         p.wantsOut = S;
         const t = db.teams[p.team];
         feed(st, "pedido", `${p.nick} está insatisfeito na ${t.name} e pede para sair.`, { teams: [t.id], pid: p.id });
-        if (ctx && E.ovr(p) >= 75) ctx.news(st, st.week, `${p.nick} (OVR ${E.ovr(p)}) está insatisfeito na ${t.name} e pede para sair.`, "mercado");
+        if (ctx && E.ovr(p) >= 75) ctx.news(st, st.week, traitOf(p) === "ambicioso" ? `${p.nick} (OVR ${E.ovr(p)}) quer brigar por títulos e pede para sair da ${t.name}.` : `${p.nick} (OVR ${E.ovr(p)}) está insatisfeito na ${t.name} e pede para sair.`, "mercado");
       }
     }
   }
-  // Atributos vistos em jogo: cópias com a moral aplicada só para quem joga a série.
-  function moraleView(players, ids) {
+  // Ajuste de atributos de cada jogador na série (moral e traço decisivo em jogo grande). Fica guardado na série
+  // para que ela possa ser refeita igual depois, mesmo com a moral já diferente.
+  function moraleDelta(players, ids, big) {
+    const out = {};
+    for (const id of ids) { const p = players[id], d = p && moraleShift(p.mor) + (big && traitOf(p) === "decisivo" ? 2 : 0); if (d) out[id] = Math.round(d * 100) / 100; }
+    return out;
+  }
+  function deltaView(players, delta) {
     const v = Object.create(players);
-    for (const id of ids) {
-      const p = players[id], d = p && moraleShift(p.mor);
-      if (!d) continue;
+    for (const [id, d] of Object.entries(delta || {})) {
+      const p = players[id]; if (!p) continue;
       const a = {}; for (const [k, x] of Object.entries(p.attrs)) a[k] = k === "leadership" || k === "aggression" ? x : x + d;
       v[id] = { ...p, attrs: a };
     }
     return v;
   }
+  const moraleView = (players, ids, big) => deltaView(players, moraleDelta(players, ids, big));
 
   // ---------- Evolução ----------
   // Roda no fim de cada semestre. Jovens crescem rápido em direção a um teto pessoal (o potencial com uma folga sorteada:
@@ -1724,6 +1750,7 @@ const CSMarket = (() => {
     return `#${f(0)}${f(8)}${f(4)}`;
   }
 
-  return { GM, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  const countryName = cc => (COUNTRIES[cc] || [cc])[0];
+  return { GM, countryName, moraleDelta, deltaView, TRAITS, TRAIT_TXT, traitOf, ensureTraits, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

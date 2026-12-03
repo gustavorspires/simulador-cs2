@@ -15,7 +15,8 @@ const CSHltv = (() => {
     formWeeks: 8, formMin: 6,
     tier: { major: 2.0, t1: 1.0, t2: 0.4, rmr: 0.25, t3: 0.15 },
     pf: [1, 0.5, 0.3, 0.15, 0.05, 0.02],         // 1º, 2º, 3º-4º, 5º-8º, 9º-16º, resto
-    keep: [0, 0, 0, 0.9, 1, 1],                  // fração mantida por titulares que continuam (0 a 5): núcleo de 3
+    keep: [0, 0, 0, 0.9, 1, 1],                  // fração mantida por titulares do núcleo que continuam (0 a 5)
+    coreMaps: 20,                                // mapas pela equipe para entrar no núcleo
     oppLo: 1200, oppSpan: 500,
   };
   const TIER = P.tier;
@@ -37,12 +38,19 @@ const CSHltv = (() => {
   }
   function eventWeek(e, fallback) { let w = 0; for (const c of e.series || []) if (c.wk > w) w = c.wk; return w || fallback; }
 
+  // Núcleo: titulares com pelo menos 20 mapas pela equipe (quem acabou de chegar ou só fez stand-in não conta).
+  // Se o núcleo tiver menos de 3, vale o elenco inteiro (equipe nova).
+  function coreOf(st, t) {
+    const ro = t.players.slice(0, 5), tm = st.tmaps || {};
+    const core = ro.filter(id => tm[id] && tm[id].t === t.id && tm[id].n >= P.coreMaps);
+    return core.length >= 3 ? core : ro;
+  }
   function logEvent(st, db, e, aw) {
     if (!TIER[e.tier] || !e.order || !e.order.length) return;
     const fs = fieldOf(st, e), n = e.order.length;
     e.order.forEach((id, i) => {
       const t = db.teams[id]; if (!t) return;
-      st.hl.log.push({ t: id, aw, tier: e.tier, pl: place(e, id, i), n, fs, ro: t.players.slice(0, 5) });
+      st.hl.log.push({ t: id, aw, tier: e.tier, pl: place(e, id, i), n, fs, ro: coreOf(st, t) });
     });
   }
   function logSeries(st, c, aw) {
@@ -124,6 +132,6 @@ const CSHltv = (() => {
     return compute(st, db);
   }
 
-  return { week, compute, backfill, PF, P };
+  return { week, compute, backfill, coreOf, PF, P };
 })();
 if (typeof module !== "undefined") module.exports = CSHltv;

@@ -122,7 +122,7 @@ const CSEngine = (() => {
       tactics: 0, mom: 0, form: 0, lossCount: 1, timeouts: 0, side: "CT",
       players: ps.map(p => ({
         id: p.id, nick: p.nick, role: p.role, igl: p.igl, a: p.attrs,
-        fsd: 1 + (99 - p.attrs.consistency) / 25,
+        fsd: (1 + (99 - p.attrs.consistency) / 25) * (p.trait === "instavel" ? 1.5 : 1), trait: p.trait || "",
         form: 0,
         m4: hashStr(p.id) % 2 ? "m4a1s" : "m4a4",
         money: 800, gear: null, alive: true, hp: 100,
@@ -238,7 +238,7 @@ const CSEngine = (() => {
     s -= (100 - p.hp) / 9;
     const aliveMe = aliveCount(t), aliveOp = aliveCount(o);
     s += (aliveMe - aliveOp) * TUNE.numbers;
-    if (aliveMe === 1 && aliveOp >= 1) s += ((a.clutch - 70) / 6 + (a.composure - 70) / 10) * TUNE.ctx;
+    if (aliveMe === 1 && aliveOp >= 1) s += ((a.clutch - 70) / 6 + (a.composure - 70) / 10) * TUNE.ctx * (p.trait === "decisivo" ? 1.5 : 1);
     if (ctx.opening && t.side === "T") s += (a.entry - 70) / 10 * TUNE.ctx;
     if (t.side === "CT" && !ctx.planted) s += 3 + ctx.map.ctEdge;
     if (t.side === "T" && ctx.planted) s += 1.0;
@@ -405,11 +405,13 @@ const CSEngine = (() => {
 
     const winT = result.winSide === "T" ? T : CT, loseT = winT === T ? CT : T;
     // KAST, multi-kills, clutches
+    const aces = [];
     for (const t of [T, CT]) for (const p of t.players) {
       const s = p.st[t.side]; s.rp++;
       const info = deaths.get(p);
       if (hadKA.has(p) || p.alive || (info && info.traded)) s.kast++;
       const k = roundK.get(p) || 0; if (k >= 2) s["mk" + Math.min(k, 5)]++;
+      if (k >= 5) aces.push(p.id);
       if (t === winT) s.rw++;
     }
     for (const side of ["T", "CT"]) {
@@ -420,7 +422,7 @@ const CSEngine = (() => {
     let mvp = null, best = -1;
     const defuser = ev.find(e => e.type === "defuse");
     for (const p of winT.players) { const v = (roundK.get(p) || 0) * 10 + (p === plantedBy ? 4 : 0) + (defuser && defuser.p === p.nick ? 6 : 0) + p.hp / 100; if (v > best) { best = v; mvp = p; } }
-    return { ...result, planted, events: ev, winTeam: winT, loseTeam: loseT, mvp: mvp && mvp.nick, clutch: clutch[winT.side] ? { p: clutch[winT.side].p.nick, vs: clutch[winT.side].vs } : null };
+    return { ...result, planted, events: ev, winTeam: winT, loseTeam: loseT, mvp: mvp && mvp.nick, aces, clutch: clutch[winT.side] ? { p: clutch[winT.side].p.nick, id: clutch[winT.side].p.id, vs: clutch[winT.side].vs } : null };
   }
 
   // ---------- Mapa ----------
@@ -432,7 +434,7 @@ const CSEngine = (() => {
     const A = makeRuntime(teamA, players, mapId, rng), B = makeRuntime(teamB, players, mapId, rng);
     A.side = opts.startSideA || "CT"; B.side = A.side === "CT" ? "T" : "CT";
     A.extra = (opts.mods && opts.mods[0]) || 0; B.extra = (opts.mods && opts.mods[1]) || 0;
-    const score = [0, 0], rounds = [], halves = [];
+    const score = [0, 0], rounds = [], halves = [], hl = [], low = [0, 0];
     let halfScore = [0, 0], prevWinner = null;
     const H = rules.half, regTotal = 2 * H;
     const resetMoney = amount => { for (const t of [A, B]) { t.lossCount = 1; t.players.forEach(p => { p.money = amount; p.gear = null; }); } };
@@ -483,6 +485,10 @@ const CSEngine = (() => {
       const res = playRound(A, B, { map, lite: !!opts.lite }, rng);
       const wi = res.winTeam === A ? 0 : 1;
       score[wi]++; halfScore[wi]++;
+      // Lances da partida (guardados mesmo no modo rápido): aces, clutches contra 3 ou mais e o maior buraco de cada lado.
+      for (const id of res.aces || []) hl.push({ k: "ace", id, r, sc: [...score] });
+      if (res.clutch && res.clutch.vs >= 3) hl.push({ k: "clutch", id: res.clutch.id, vs: res.clutch.vs, r, sc: [...score] });
+      low[0] = Math.min(low[0], score[0] - score[1]); low[1] = Math.min(low[1], score[1] - score[0]);
       // Dinheiro de fim de rodada
       const winT = res.winTeam, loseT = res.loseTeam;
       winT.players.forEach(p => { p.money += REWARD[res.reason]; });
@@ -517,7 +523,7 @@ const CSEngine = (() => {
     for (const t of [A, B]) for (const p of t.players) stats[p.id] = { team: t.id, nick: p.nick, role: p.role, CT: p.st.CT, T: p.st.T };
     return {
       map: mapId, mapName: map.name, seed, teams: [teamA.id, teamB.id], teamNames: [teamA.name, teamB.name], startSides: [opts.startSideA || "CT", (opts.startSideA || "CT") === "CT" ? "T" : "CT"],
-      score, halves, rounds, stats, winner: score[0] > score[1] ? 0 : 1, ot: maxOT
+      score, halves, rounds, stats, winner: score[0] > score[1] ? 0 : 1, ot: maxOT, hl, low
     };
   }
 

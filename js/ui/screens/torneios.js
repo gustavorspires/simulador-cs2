@@ -1,3 +1,11 @@
+// Sede: estúdio dos grupos e arena dos playoffs (eventos antigos não têm).
+function venueLine(e) {
+  const v = e.venue; if (!v) return "";
+  const where = x => `${esc(x.name)}${x.name.includes(x.city) ? "" : `, ${esc(x.city)}`} ${flagOf(x.cc)}`;
+  const cap = x => x.cap >= 2000 ? ` (${Math.round(x.cap / 1000)} mil lugares)` : "";
+  if (v.g.name === v.p.name) return `<p class="mute small">Sede: ${where(v.p)}${cap(v.p)}${v.p.studio ? ", sem público" : ""}</p>`;
+  return `<p class="mute small">Grupos: ${where(v.g)} · Playoffs: ${where(v.p)}${cap(v.p)}</p>`;
+}
 // Torneios: lista do semestre por bloco e página de cada torneio no formato real.
 const TIER_F = [["", "Todos"], ["t1", "Tier 1"], ["t2", "Tier 2"], ["t3", "Tier 3"], ["mj", "RMR e Major"]];
 const evStatus = e => e.status === "done" ? "encerrado" : e.status === "live" ? "em andamento" : "a jogar";
@@ -52,7 +60,7 @@ function renderTorneio(el, q) {
   const L = CSFormats.layoutEvent(e, st), tabs = evTabs(e, L), aba = tabs.some(t => t[0] === q.aba) ? q.aba : "visao";
   const secs = aba === "grupos" ? L.sections.filter(s => GROUP_T.test(s.title)) : aba === "playoffs" ? L.sections.filter(s => !GROUP_T.test(s.title)) : [];
   el.innerHTML = `<div class="page-h"><a class="crumb" href="#/torneios">Torneios</a><h1>${esc(e.name)}</h1>
-      <p class="mute">${K.tier(e.tier)} ${[e.org, e.city, weeksTxt(e), e.prize ? fmt$(e.prize) : "", evStatus(e)].filter(Boolean).map(esc).join(" · ")}</p></div>
+      <p class="mute">${K.tier(e.tier)} ${[e.org, e.city, weeksTxt(e), e.prize ? fmt$(e.prize) : "", evStatus(e)].filter(Boolean).map(esc).join(" · ")}</p>${venueLine(e)}</div>
     ${K.tabs(tabs, aba, "data-evtab")}
     <div class="ev-body">${aba === "visao" ? evOverview(st, e) : aba === "jogos" ? evGames(st, e) : aba === "stats" ? evStats(e) : renderLayout({ sections: secs }, e.id)}</div>`;
   wireBracket(el);
