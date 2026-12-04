@@ -40,6 +40,12 @@ function simulateSync(mode, onProgress) {
     setTimeout(step, 30);
   });
 }
+// Resultados já jogados (evento|índice|placares). Serve para garantir que nada que o jogador já viu mude depois.
+function playedKeys(st) {
+  const out = [];
+  for (const e of st.events) e.series.forEach((c, i) => { if (c.maps && c.maps.length) out.push(`${e.id}|${i}|${c.a}|${c.b}|${c.maps.map(m => m.s.join("-")).join(",")}`); });
+  return out;
+}
 // mode: "week" | "event" | "semester". Resolve quando SS.st já é o estado final.
 function simulate(mode, onProgress) {
   if (SIM.busy || !SS.st) return Promise.resolve(false);
@@ -49,9 +55,23 @@ function simulate(mode, onProgress) {
   if (!w) return simulateSync(mode, onProgress).then(finish, e => { SIM.busy = false; throw e; });
   const live = !!LIVE.gen;
   const msg = { type: "run", mode, live, cursor: live ? LIVE.cursor : 0, snap: live ? LIVE.snap : JSON.stringify(SS.st) };
+  // Com a semana em andamento, o worker refaz os jogos já vistos a partir do começo da semana. Se algum sair diferente
+  // (código do worker diferente do da tela, por exemplo logo depois de uma atualização), o resultado do worker é
+  // descartado e a simulação termina na própria tela, a partir do que o jogador já viu.
+  const seen = live ? playedKeys(SS.st) : null;
   return new Promise((resolve, reject) => { SIM.job = { resolve, reject, onProgress }; w.postMessage(msg); })
     .then(m => {
-      SS.st = JSON.parse(m.st);
+      const nst = JSON.parse(m.st);
+      if (seen) {
+        const got = new Set(playedKeys(nst)), lost = seen.filter(k => !got.has(k));
+        if (lost.length) {
+          console.warn("worker refez jogos já vistos com outro resultado; terminando na tela", lost.slice(0, 3));
+          if (SIM.worker) { SIM.worker.terminate(); SIM.worker = null; }
+          if (SIM.mismatch) SIM.broken = true; SIM.mismatch = true;
+          return simulateSync(mode, onProgress).then(finish, e => { SIM.busy = false; throw e; });
+        }
+      }
+      SS.st = nst;
       LIVE.gen = null; LIVE.peek = null; LIVE.snap = null; LIVE.cursor = 0;
       SS.hold = m.ended ? null : SS.st.week - 1;
       if (m.ended) { SS.tab = "hist"; const mj = m.ended.major; toast(`Semestre encerrado. Campeão do Major: ${mj && ST(mj) ? ST(mj).name : "—"}.`); }

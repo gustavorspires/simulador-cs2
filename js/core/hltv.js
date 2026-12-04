@@ -84,7 +84,7 @@ const CSHltv = (() => {
       f.q += oppW(opp) * (won + 0.5 * (share - 0.5)); f.n++;
     }
     for (const [id, f] of Object.entries(fs)) F[id] = Math.max(0, f.q / f.n) * Math.min(1, f.n / P.formMin);
-    const ids = st.teams.filter(id => { const t = db.teams[id]; return t && !t.disbanded && t.players.length >= 5; });
+    const ids = st.teams.filter(id => { const t = db.teams[id]; return t && !t.disbanded && t.players.length >= 3; });   // quem perdeu um jogador (aposentadoria no fim do semestre) segue no ranking
     const part = (v, ref, cap) => v > 0 ? cap * Math.min(1, Math.pow(v / ref, P.g)) : 0;
     const rows = ids.map(id => {
       const a = part(A[id] || 0, P.ref.ach, P.cap.ach), f = part(F[id] || 0, P.ref.form, P.cap.form), l = part(L[id] || 0, P.ref.lan, P.cap.lan);

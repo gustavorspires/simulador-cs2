@@ -22,9 +22,12 @@ function lzPack(text) {
   const id = PERSIST.nextId++;
   return new Promise(resolve => { PERSIST.jobs.set(id, { text, resolve }); w.postMessage({ id, text }); }).then(done);
 }
+function seenSig(st) { let h = 0; for (const k of playedKeys(st)) for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 function savePayload() {
   if (!SS.st) return null;
-  return LIVE.gen ? { prefix: `Z1P${LIVE.cursor}:`, text: LIVE.snap } : { prefix: "Z1:", text: JSON.stringify(SS.st) };
+  // No meio da semana guarda o começo dela, quantos jogos já foram vistos, a versão do código e uma assinatura dos
+  // resultados vistos (para avisar se, ao recarregar com outra versão, a semana sair diferente).
+  return LIVE.gen ? { prefix: `Z1P${LIVE.cursor}.${window.CS_VERSION || ""}.${seenSig(SS.st)}:`, text: LIVE.snap } : { prefix: "Z1:", text: JSON.stringify(SS.st) };
 }
 function writeSave(raw) {
   try { localStorage.setItem(SKEY, raw); return true; }
@@ -52,12 +55,18 @@ function saveSeasonSync() {
 }
 // Descarta saves pendentes (temporada apagada ou save importado por cima).
 function cancelSaves() { clearTimeout(PERSIST.timer); PERSIST.timer = null; PERSIST.dirty = false; PERSIST.seq++; PERSIST.off = true; }
+// Outra aba gravou a temporada: esta para de salvar, para não sobrescrever o progresso de lá com um estado mais velho.
+addEventListener("storage", e => {
+  if (e.key !== SKEY || PERSIST.off) return;
+  cancelSaves();
+  toast("A temporada foi alterada em outra aba. Esta aba parou de salvar; recarregue a página para continuar daqui.", 15000);
+});
 addEventListener("pagehide", () => { if (!PERSIST.off && (PERSIST.dirty || PERSIST.jobs.size)) saveSeasonSync(); });
 function loadSeason() {
   const raw = localStorage.getItem(SKEY);
   if (!raw) return null;
   if (raw.startsWith("Z1:")) return JSON.parse(CSLZ.unpack(raw.slice(3)));
-  if (raw.startsWith("Z1P")) { const i = raw.indexOf(":"); return { v: 3, pending: { cursor: +raw.slice(3, i), snap: CSLZ.unpack(raw.slice(i + 1)) } }; }
+  if (raw.startsWith("Z1P")) { const i = raw.indexOf(":"), [cur, ver, sig] = raw.slice(3, i).split("."); return { v: 3, pending: { cursor: +cur, ver, sig, snap: CSLZ.unpack(raw.slice(i + 1)) } }; }
   return JSON.parse(raw);   // formato antigo, sem compressão
 }
 

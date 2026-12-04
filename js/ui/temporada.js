@@ -44,6 +44,8 @@ function finishWeek() { if (!LIVE.gen) { if (SS.st.week > 26) { ensureWeek(); wh
       SS.st = JSON.parse(stored.pending.snap); S.ensureWorld(SS.st, db); applyOvrFix(SS.st); repairDoubleFix(SS.st); applyHome(SS.st); LIVE.snap = JSON.stringify(SS.st); LIVE.gen = S.weekGen(SS.st, SD());
       let n = 0; while (LIVE.gen && n < stored.pending.cursor) { const r = pull(); if (!r.done && r.value.type === "played") n++; }
       LIVE.cursor = n; peekNext();
+      if (stored.pending.sig && seenSig(SS.st) !== stored.pending.sig)
+        setTimeout(() => toast("O simulador foi atualizado no meio da semana e os jogos já vistos dela foram refeitos com a versão nova. Alguns placares desta semana mudaram.", 15000), 900);
     } catch (e) { SS.st = null; LIVE.gen = null; }
   } else if (stored && stored.v === 3) SS.st = stored;
   if (SS.st) { try { S.ensureWorld(SS.st, db); applyOvrFix(SS.st); repairDoubleFix(SS.st); applyHome(SS.st); } catch (e) { console.error(e); } }

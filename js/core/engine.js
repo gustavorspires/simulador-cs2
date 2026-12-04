@@ -539,7 +539,11 @@ const CSEngine = (() => {
     // me.focus: mapa em que a equipe está investindo no treino (puxa o pick e evita o ban).
     // me.worn: mapa que a equipe jogou demais nas últimas semanas; os rivais já estudaram, então ela foge dele.
     const val = m => (me.maps[m] || 75) - 0.6 * (opp.maps[m] || 75) + rng() * 6 - 3 + (m === me.focus ? 4 : 0) - (m === me.worn ? 4 : 0);
-    const sorted = [...remaining].sort((x, y) => val(x) - val(y));
+    // O sorteio é feito uma vez por mapa, antes de ordenar: com o sorteio dentro da comparação, o resultado dependia de
+    // quantas vezes e em que ordem o navegador chamava a comparação, que muda conforme o motor de JavaScript otimiza o
+    // código. A mesma série podia sair diferente na tela, no worker e ao recarregar a página.
+    const v = {}; for (const m of remaining) v[m] = val(m);
+    const sorted = [...remaining].sort((x, y) => v[x] - v[y]);
     return action === "ban" ? sorted[0] : sorted[sorted.length - 1];
   }
   function aiSideChoice(team, mapId, rng) {
