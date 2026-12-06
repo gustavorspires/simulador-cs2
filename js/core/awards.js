@@ -4,11 +4,11 @@ const CSAwards = (() => {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
   // Peso de cada tier no ano: o Major vale mais que tudo; T3 e liga valem pouco.
-  const TW = { major: 1, t1: 0.8, t2: 0.5, rmr: 0.35, league: 0.3, t3: 0.15, qual: 0.08 };
+  const TW = { major: 1, t1: 0.8, t2: 0.5, rmr: 0.35, league: 0.3, t3: 0.15, t4: 0.05, qual: 0.08 };
   // Quantos EVPs cada tier entrega (além do MVP).
-  const EVP_N = { major: 5, t1: 4, t2: 3, league: 2, t3: 2 };
+  const EVP_N = { major: 5, t1: 4, t2: 3, league: 2, t3: 2, t4: 1 };
   // Pontos de prêmio individual no Top 20.
-  const MVP_PTS = { major: 12, t1: 7, t2: 3, league: 1.5, t3: 0.8 };
+  const MVP_PTS = { major: 12, t1: 7, t2: 3, league: 1.5, t3: 0.8, t4: 0.3 };
   const EVP_SHARE = 0.4;
   // Pontos de colocação: campeã, vice, semis, quartas.
   const PLACE_PTS = [10, 6, 3.5, 1.5, 0];
@@ -148,6 +148,22 @@ const CSAwards = (() => {
     if (news && list.length) {
       news(st, 26, `Top 20 de ${st.year}: ${list[0].nick} é o melhor jogador do ano, à frente de ${list[1] ? list[1].nick : "—"} e ${list[2] ? list[2].nick : "—"}.`, "rank");
       news(st, 26, `Top 20 de ${st.year}, do 4º ao 20º: ${list.slice(3).map(x => `${x.rank}. ${x.nick}`).join(", ")}.`, "rank");
+    }
+    // Revelação do ano: quem tinha no máximo 50 mapas de tier 1 nas temporadas anteriores, jogou 40 mapas no ano e
+    // tem até 22 anos. No primeiro ano do save não há histórico dos jogadores reais, então só concorrem os de até 19 anos.
+    const ageOf = p => st.year - (p.born || st.year - 25);
+    const rev = yearScores(st, db, 40).find(x => {
+      const p = db.players[x.pid]; if (!p || x.maps < 40 || ageOf(p) > 22) return false;
+      const c = (st.career || {})[x.pid] || {};
+      if ((c.t1m || 0) > 50 || (c.top20 || []).length) return false;
+      if (st.year === st.firstYear && p.src !== "g" && ageOf(p) > 19) return false;
+      return true;
+    });
+    if (rev) {
+      st.roty = st.roty || {};
+      st.roty[st.year] = { pid: rev.pid, nick: rev.nick, team: rev.team, rating: +rev.rating.toFixed(2), maps: rev.maps, age: ageOf(db.players[rev.pid]) };
+      (st.honors[rev.pid] = st.honors[rev.pid] || []).push({ y: st.year, s: 2, k: "rev", team: rev.team });
+      if (news) news(st, 26, `Revelação de ${st.year}: ${rev.nick}, de ${ageOf(db.players[rev.pid])} anos, com rating ${rev.rating.toFixed(2)} em ${rev.maps} mapas.`, "rank");
     }
     const toy = teamOfYear(st, db);
     st.toy = st.toy || {}; st.toy[st.year] = toy;

@@ -78,15 +78,16 @@ const CSYouth = (() => {
   // Gera a leva do semestre. countries: mapa de países conhecidos (os que faltarem são ignorados).
   // Um jovem da região (16 ou 17 anos). Potencial: normal em torno da média da região (desvio 6).
   function makeOne(st, db, countries, reg, r, seedKey, used, opts = {}) {
-    const mean = (opts.means && opts.means[reg]) ?? PA_MEAN[reg];
-    let cc = opts.country || weighted(ORIGINS[reg], r); if (!countries[cc]) cc = Object.keys(ORIGINS[reg])[0];
+    let cc = opts.country || weighted(opts.mom ? momWeights(reg, opts.mom) : ORIGINS[reg], r); if (!countries[cc]) cc = Object.keys(ORIGINS[reg])[0];
+    // Momento do país: fase boa ou ruim da cena local, que puxa o potencial dos jovens para cima ou para baixo.
+    const mean = ((opts.means && opts.means[reg]) ?? PA_MEAN[reg]) + ((opts.mom && opts.mom[cc]) || 0) + (opts.paAdd || 0);
     let nick, guard = 0;
     do { nick = makeNick(cc, r); } while ((used.has(nick.toLowerCase()) || nick.length < 3) && guard++ < 30);
     if (used.has(nick.toLowerCase())) nick += Math.floor(r() * 9 + 1);
     used.add(nick.toLowerCase());
-    const age = r() < 0.45 ? 16 : 17;
-    const pa = Math.round(Math.max(62, Math.min(97, mean + gauss(r) * 6)));
-    const ovr0 = Math.max(52, pa - (age === 16 ? 13 + Math.floor(r() * 8) : 10 + Math.floor(r() * 7)));
+    const age = opts.age || (r() < 0.45 ? 16 : 17);
+    const pa = Math.round(Math.max(62, Math.min(97, mean + gauss(r) * (opts.sd || 6))));
+    const ovr0 = opts.gap != null ? Math.max(52, pa - opts.gap - Math.floor(r() * 4)) : Math.max(52, pa - (age === 16 ? 13 + Math.floor(r() * 8) : 10 + Math.floor(r() * 7)));
     const role = weighted(Object.fromEntries(ROLES), r);
     const igl = r() < 0.08;
     let id = nick.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "p"; while (db.players[id]) id += "-y";
@@ -95,6 +96,20 @@ const CSYouth = (() => {
     const diff = ovr0 - E.ovr(p); if (diff) for (const k of Object.keys(p.attrs)) if (k !== "leadership" && k !== "aggression") p.attrs[k] = Math.max(20, Math.min(99, p.attrs[k] + diff));
     db.players[id] = p;
     return p;
+  }
+  // Pesos dos países de uma região ajustados pelo momento (cena em alta forma mais jovens).
+  function momWeights(reg, mom) { const o = {}; for (const [cc, w] of Object.entries(ORIGINS[reg])) o[cc] = w * Math.max(0.4, 1 + (mom[cc] || 0) / 8); return o; }
+  // Geração de ouro: cinco jovens fortes do mesmo país, que já jogam juntos fora do circuito.
+  function golden(st, db, countries, cc, reg, seedKey, opts = {}) {
+    const r = E.rngFrom(E.hashStr(seedKey)), used = new Set(Object.values(db.players).map(p => p.nick.toLowerCase())), out = [];
+    const roles = ["AWPer", "Entry", "Lurker", "Suporte", "Rifler"];
+    for (let i = 0; i < 5; i++) {
+      const p = makeOne(st, db, countries, reg, r, seedKey + "|" + i, used, { ...opts, country: cc, paAdd: 9, sd: 3, age: 17 + Math.floor(r() * 3), gap: 7 });
+      if (p.role !== roles[i]) { p.role = roles[i]; }
+      if (i === 3 && !out.some(x => x.igl)) p.igl = true;
+      out.push(p);
+    }
+    return out;
   }
   // Leva do semestre: tamanho por região (opts.sizes) e média de potencial por região (opts.means).
   function cohort(st, db, countries, seedKey, opts = {}) {
@@ -128,6 +143,6 @@ const CSYouth = (() => {
     const cc = r() < 0.6 && countries[country] ? country : undefined;
     return makeOne(st, db, countries, reg, r, seedKey, used, { ...opts, country: cc });
   }
-  return { adult, replacement, cohort, makeNick, ORIGINS, COHORT, PA_MEAN, GROUP };
+  return { adult, replacement, cohort, golden, makeNick, ORIGINS, COHORT, PA_MEAN, GROUP };
 })();
 if (typeof module !== "undefined") module.exports = CSYouth;

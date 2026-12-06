@@ -1,5 +1,5 @@
 // Calendário: grade das 26 semanas com uma linha por tipo de torneio; cada torneio é uma barra nas semanas que ocupa.
-const CAL_ROWS = [["t1", "Tier 1"], ["t2", "Tier 2"], ["t3", "Tier 3"], ["rmr", "RMR"], ["major", "Major"], ["league", "Ligas"]];
+const CAL_ROWS = [["t1", "Tier 1"], ["t2", "Tier 2"], ["t3", "Tier 3"], ["t4", "Tier 4"], ["rmr", "RMR"], ["major", "Major"], ["league", "Ligas"]];
 // Distribui barras em sublinhas para não se sobreporem.
 function calLanes(evs) {
   const lanes = [];

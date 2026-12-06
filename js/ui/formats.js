@@ -70,6 +70,19 @@ const CSFormats = (() => {
 
   function layoutEvent(e, st) {
     const sections = [], used = new Set(), R = e.rounds || [];
+    if (e.a4) {
+      // Tier 4: uma tabela por grupo (região entre parênteses), jogos dos grupos, chaves regionais e playoff final.
+      const REG = { "Europa": "Europa", "Américas": "Américas", "Ásia": "Ásia-Pacífico" };
+      e.a4.groups.forEach((G, gi) => {
+        const rows = G.teams.map(team => ({ team, ...(e.table[team] || {}) })).sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.rd || 0) - (a.rd || 0));
+        sections.push({ title: `Grupo ${G.name} · ${REG[G.region] || G.region}`, kind: "table", table: { rows } });
+      });
+      const gr = R.filter(r => r.a4);
+      if (gr.length) sections.push({ title: "Jogos dos grupos", kind: "list", list: gr.flatMap(r => r.list.filter(x => x.idx != null).map(x => { used.add(x.idx); return mk(e, x.a, x.b, x.idx, x.idx); })) });
+      for (const r of R.filter(r => /^Chave · /.test(r.label))) sections.push(koSection(e, r.label, [r], used, /^Chave · /));
+      const po = R.filter(r => /^Playoffs · /.test(r.label)); if (po.length) sections.push(koSection(e, "Playoffs", po, used, /^Playoffs · /));
+      return { sections };
+    }
     if (e.tier === "league" || e.table) {
       const rows = Object.entries(e.table || {}).map(([team, v]) => ({ team, ...v })).sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.w || 0) - (a.w || 0));
       sections.push({ title: "Tabela", kind: "table", table: { rows } });

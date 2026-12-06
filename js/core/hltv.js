@@ -13,7 +13,7 @@ const CSHltv = (() => {
     achWeeks: 52, achHalf: 17,
     lanWeeks: 39, lanN: 10,
     formWeeks: 8, formMin: 6,
-    tier: { major: 2.0, t1: 1.0, t2: 0.4, rmr: 0.25, t3: 0.15 },
+    tier: { major: 2.0, t1: 1.0, t2: 0.4, rmr: 0.25, t3: 0.15, t4: 0.04 },
     pf: [1, 0.5, 0.3, 0.15, 0.05, 0.02],         // 1º, 2º, 3º-4º, 5º-8º, 9º-16º, resto
     keep: [0, 0, 0, 0.9, 1, 1],                  // fração mantida por titulares do núcleo que continuam (0 a 5)
     coreMaps: 20,                                // mapas pela equipe para entrar no núcleo

@@ -33,7 +33,7 @@ function weekGames(st, w) {
     }
     if (phases.length || (e.phases || []).some(p => p.week === w)) out.push({ e, phases });
   }
-  const rank = { major: 0, rmr: 1, t1: 2, t2: 3, t3: 4, league: 5, qual: 9 };
+  const rank = { major: 0, rmr: 1, t1: 2, t2: 3, t3: 4, t4: 4.5, league: 5, qual: 9 };
   return out.sort((a, b) => (rank[a.e.tier] ?? 6) - (rank[b.e.tier] ?? 6));
 }
 function gameRow(e, { slot, c }) {

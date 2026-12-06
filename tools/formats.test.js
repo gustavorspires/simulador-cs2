@@ -12,7 +12,7 @@ for (const e of st.events) {
   const ms = all(L, m => m.series != null), seen = new Map();
   for (const m of ms) seen.set(m.series, (seen.get(m.series) || 0) + 1);
   ok(e.series.every((c, i) => seen.get(i) === 1), `${tag}: toda série aparece exatamente uma vez (${seen.size}/${e.series.length})`);
-  ok(!L.sections.some(s => s.kind === "list") || e.kind === "unknown", `${tag}: nenhum jogo caiu na lista genérica`);
+  ok(!L.sections.some(s => s.kind === "list" && s.title !== "Jogos dos grupos") || e.kind === "unknown", `${tag}: nenhum jogo caiu na lista genérica`);
   for (const s of L.sections) {
     ok(!!s.title, `${tag}: seção com título`);
     for (const l of s.lanes || []) for (const c of l.cols) ok(!!c.title, `${tag}/${s.title}: coluna com título`);

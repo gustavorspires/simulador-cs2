@@ -9,7 +9,7 @@ async def main(p, base):
     ms = await timed(pg, "/calendario")
     check(ms < 100, f"calendário abre em menos de 100 ms ({ms:.0f} ms)")
     rows = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .cal-row:not(.cal-head) .cal-lab')].map(x=>x.innerText.trim())")
-    check(rows == ["Tier 1", "Tier 2", "Tier 3", "RMR", "Major"], f"5 linhas {rows}")
+    check(rows == ["Tier 1", "Tier 2", "Tier 3", "Tier 4", "RMR", "Major"], f"6 linhas {rows}")
     c = await pg.evaluate("()=>{const ids=[...document.querySelectorAll('#v-page .cal-bar')].map(b=>b.dataset.ev); const want=SS.st.events.filter(e=>e.tier!=='qual').map(e=>e.id); return [ids.length, want.length, want.every(id=>ids.filter(x=>x===id).length===1)]}")
     check(c[0] == c[1] and c[2], f"cada torneio aparece uma vez ({c[0]} barras)")
     cur = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .cal-now')].map(x=>x.dataset.week)")

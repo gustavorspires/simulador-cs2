@@ -8,7 +8,7 @@ const CSPress = (() => {
   const T = id => `[[t:${id}]]`, P = id => `[[p:${id}]]`;
   const mapName = id => { const m = (D.maps || []).find(x => x.id === id); return m ? m.name : id; };
   const money = v => { if (v < 995000) return `US$ ${Math.round(v / 1000)} mil`; const m = Math.round(v / 1e5) / 10; return `US$ ${String(m).replace(".", ",")} ${m >= 2 ? "milhões" : "milhão"}`; };
-  const TIER = { t1: "tier 1", t2: "tier 2", t3: "tier 3", major: "Major", rmr: "RMR" };
+  const TIER = { t1: "tier 1", t2: "tier 2", t3: "tier 3", t4: "tier 4", major: "Major", rmr: "RMR" };
   const SHARE0 = 0.40;
   const list = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1];
   const rf = r => r.toFixed(2).replace(".", ",");
@@ -201,6 +201,9 @@ const CSPress = (() => {
       out.push(art(st, "top20", 26, { title: pick(year + "top", [`${a.nick} é o melhor jogador de ${year}`, `Top 20 de ${year}: ${a.nick} no topo`]), lead: `${P(a.pid)} fecha ${year} como o melhor jogador do ano (${why(a)}), à frente de ${P(b.pid)} e ${P(c.pid)}.`,
         body: [`Completam o pódio ${P(b.pid)} (${why(b)}) e ${P(c.pid)} (${why(c)}).`, `Do 4º ao 10º: ${list(L.slice(3, 10).map(x => `${x.rank}. ${P(x.pid)}`))}.`, `Do 11º ao 20º: ${list(L.slice(10, 20).map(x => `${x.rank}. ${P(x.pid)}`))}.`], crest: a.team, teams: [a.team], tag: "Top 20" }));
     }
+    const rv = (st.roty || {})[year];
+    if (rv) out.push(art(st, "roty", 26, { title: pick(year + "rev", [`${rv.nick} é a revelação de ${year}`, `Revelação do ano: ${rv.nick}`]), lead: `Com ${rv.age} anos, ${P(rv.pid)} fecha ${year} com rating ${rf(rv.rating)} em ${rv.maps} mapas${rv.team ? ` pela ${T(rv.team)}` : ""}.`,
+      body: [`Concorreram os jogadores com até 22 anos e no máximo 50 mapas de tier 1 antes deste ano.`], crest: rv.team, teams: rv.team ? [rv.team] : [], tag: "Prêmios" }));
     if (toy && Object.keys(toy).length) {
       const S = [["igl", "IGL"], ["awp", "AWPer"], ["entry", "Entry"], ["lurker", "Lurker"], ["rifler", "Rifler"]].filter(([k]) => toy[k]);
       out.push(art(st, "toy", 26, { title: `O time do ano de ${year}`, lead: `${list(S.map(([k, l]) => `${P(toy[k].pid)} (${l})`))} formam o time ideal de ${year}.`,
@@ -407,7 +410,7 @@ const CSPress = (() => {
   // ---------- melhores momentos ----------
   // Lances da semana (aces, clutches contra 3 ou mais, viradas grandes), com peso pelo tamanho do lance, pelo nível do
   // evento, pela fase e por acontecer no fim de um mapa apertado. No máximo um lance por jogador.
-  const HL_TIER = { major: 1.6, t1: 1.3, rmr: 1.1, t2: 1, t3: 0.7, league: 0.5, qual: 0.4 };
+  const HL_TIER = { major: 1.6, t1: 1.3, rmr: 1.1, t2: 1, t3: 0.7, t4: 0.45, league: 0.5, qual: 0.4 };
   function highlights(st, week, n = 6) {
     const out = [];
     for (const e of st.events) e.series.forEach((c, idx) => {

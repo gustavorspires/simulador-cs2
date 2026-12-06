@@ -21,6 +21,21 @@ function peekNext() { // avança sem efeito até o próximo jogo (ou até a sema
     if (v.type === "round") { LIVE.lastRound = v.label; LIVE.roundSeen = true; }
   }
 }
+// Joga, de uma vez, todos os jogos do próximo torneio que ainda acontecem nesta semana (o suíço inteiro, por exemplo).
+function stepEvent() {
+  SS.hold = null;
+  if (!LIVE.gen) { if (SS.st.week > 26) return 0; ensureWeek(); }
+  if (!LIVE.peek) peekNext();
+  if (!LIVE.peek) return stepGame() ? 1 : 0;
+  const ev = LIVE.peek.ev, w = SS.st.week; let n = 0;
+  while (n < 5000 && LIVE.gen && LIVE.peek && LIVE.peek.ev === ev && SS.st.week === w) { if (!stepGame()) break; n++; }
+  return n;
+}
+function nextEventName() {
+  if (!SS.st || SS.st.week > 26) return "";
+  if (LIVE.gen && LIVE.peek) return LIVE.peek.name || "";
+  return "";
+}
 function stepGame() { // joga exatamente um jogo; atravessa semanas sem jogos, mas para no fim do semestre
   SS.hold = null;
   for (let guard = 0; guard < 30; guard++) {
@@ -137,6 +152,7 @@ function applyOvrFix(st) {
 function eventWeeks(e) { const ws = e.phases.map(p => p.week); return [Math.min(...ws), Math.max(...ws)]; }
 const REGN = r => r === "Ásia" ? "Ásia-Pacífico" : r;
 const FORMAT_TXT = {
+  ascend: "Tier 4 para quem ficou fora dos tiers 1 a 3 no bloco. Na 1ª semana, grupos online por região (todos contra todos, MD1), com o tamanho ajustado ao número de equipes; quando há mais grupos que vagas, os primeiros colocados fazem uma chave regional ainda na mesma semana. Na 2ª semana, playoff de 8 em estúdio em Belgrado: 4 vagas da Europa, 2 das Américas e 2 da Ásia-Pacífico.",
   qual: "Classificatório regional online.",
   league: "Liga online da Arena (Nexus) para quem está fora da elite da região (ficam de fora as 8 melhores das Américas, as 3 melhores da Ásia e as 13 melhores da Europa). São duas por semestre, nas semanas 2 a 8 e 11 a 17, em paralelo com os outros torneios. Todos contra todos em MD2: cada equipe escolhe um mapa, e cada mapa vencido vale 1 ponto. Várias rodadas por semana. Américas e Ásia têm conferência única de 12 (11 rodadas); a Europa divide 32 equipes em duas conferências de 16 (15 rodadas). Os 4 melhores de cada conferência vão aos playoffs (MD3, final MD5). Campeão e vice ganham vaga no Arena Challenger seguinte (II ou IV).",
   gsl16: "4 grupos de 4 no formato GSL (MD3, dupla eliminação dentro do grupo). Os 2 primeiros de cada grupo vão para playoffs de 8 em eliminação simples (MD3, final MD5).",
@@ -253,7 +269,7 @@ function seasonAwards(st) {
     const k = h.eid || `${h.s}|${h.ev}`; const g = byEv[k] = byEv[k] || { ev: h.ev, tier: h.tier, s: h.s, eid: h.eid || "", mvp: null, evp: [] };
     if (h.k === "mvp") g.mvp = { pid, team: h.team }; else g.evp.push({ pid, team: h.team });
   }
-  const TO = { major: 0, t1: 1, t2: 2, league: 3, t3: 4 };
+  const TO = { major: 0, t1: 1, t2: 2, league: 3, t3: 4, t4: 5 };
   const evs = Object.values(byEv).sort((a, b) => b.s - a.s || (TO[a.tier] - TO[b.tier]) || (b.eid > a.eid ? 1 : -1));
   const evRow = g => `<tr><td>${tierChip(g.tier)}</td><td class="small">${esc(g.ev)} <span class="mute">${g.s}º sem.</span></td><td>${g.mvp ? `<span class="small mute">MVP</span> <b>${nm(g.mvp)}</b>` : ""}</td><td class="small">${g.evp.length ? `<span class="mute">EVPs</span> ${g.evp.map(nm).join(", ")}` : ""}</td></tr>`;
   const nm = p => plink(p.pid) + (ST(p.team) ? ` <span class="mute small">${esc(ST(p.team).tag)}</span>` : "");
@@ -308,7 +324,7 @@ function seasonNews(st) {
 }
 function seasonTicker(st) {
   const items = [...st.news].reverse().slice(0, 150);
-  const col = { transfer: "var(--t)", title: "var(--good)", major: "var(--t)", upset: "var(--live)", decline: "var(--mute)", rank: "var(--ct)", info: "var(--mute)", mercado: "var(--t)", marca: "var(--good)", bastidores: "var(--live)", jovens: "var(--ct)", imprevisto: "var(--live)" };
+  const col = { transfer: "var(--t)", title: "var(--good)", major: "var(--t)", upset: "var(--live)", decline: "var(--mute)", rank: "var(--ct)", info: "var(--mute)", mercado: "var(--t)", marca: "var(--good)", bastidores: "var(--live)", jovens: "var(--ct)", imprevisto: "var(--live)", rumor: "var(--t)" };
   return `<div style="margin-top:10px"><div class="feed" style="max-height:none">${items.map(n => `<div><span class="small" style="color:${col[n.kind] || "var(--mute)"};min-width:110px">${n.y} · ${n.s}º sem · sem. ${n.w}</span><span>${esc(n.text)}</span></div>`).join("")}</div></div>`;
 }
 function seasonHistory(st) {
@@ -376,6 +392,7 @@ function renderEquipeTemp() {
     <div class="panel scroll"><h3 style="margin-bottom:8px">Elenco e números no ano</h3><table class="sticky1"><thead><tr><th>Jogador</th><th>Função</th><th class="n">OVR</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${roster}</tbody></table></div></div>
   ${teamMapsPanel(st, id)}
   ${teamMoney(st, id)}
+  ${teamHistory(st, id)}
   ${searchPanel(st, id)}
   <div class="panel scroll" style="margin-top:12px"><h3 style="margin-bottom:8px">Campanha no semestre</h3><table><thead><tr><th class="n">Sem.</th><th></th><th>Torneio</th><th>Situação</th></tr></thead><tbody>${camp.map(campRow).join("") || '<tr><td colspan="4" class="mute">Sem torneios ainda.</td></tr>'}</tbody></table></div>
   <div class="panel scroll" style="margin-top:12px"><h3 style="margin-bottom:8px">Últimas séries</h3><table><thead><tr><th class="n">Sem.</th><th></th><th class="n">Placar</th><th>Adversário</th><th>Torneio</th><th>Mapas</th></tr></thead><tbody>${recent || '<tr><td colspan="6" class="mute">Nenhuma série no semestre.</td></tr>'}</tbody></table></div>`;
@@ -425,6 +442,19 @@ function searchPanel(st, id) {
     <div class="scroll" style="margin-top:8px"><table class="tw sr"><thead><tr><th class="n">#</th><th>Jogador</th><th>Equipe</th><th class="n">OVR</th><th class="n x">Transferência</th><th>Situação</th></tr></thead><tbody>${s.list.map((x, i) => { const p = SP(x.pid); const k = SEARCH_ST[x.st]; return `<tr${x.sel ? "" : ' style="opacity:.75"'}><td class="n">${i + 1}${x.sel ? "" : '<span class="mute small">*</span>'}</td><td>${p ? plink(p.id) : esc(x.pid)}${x.pot ? ' <span class="role">potencial</span>' : ""}${x.irr ? ' <span class="role" title="Ainda não jogou um semestre inteiro pelo clube: só sai com proposta irrecusável">irrecusável</span>' : ""}</td><td class="small">${p && p.team && ST(p.team) ? esc(ST(p.team).tag) : '<span class="mute">livre</span>'}</td><td class="n">${p ? E.ovr(p) : ""}</td><td class="n small x">${x.fee ? fmt$(x.fee) : "—"}</td><td class="small">${k ? `<span class="${k[1]}">${k[0]}</span>${x.note && x.st !== "ok" ? ` <span class="mute x">(${esc(x.note)})</span>` : ""}` : '<span class="mute">não tentado</span>'}</td></tr>`; }).join("")}</tbody></table></div>
     <p class="note">A equipe filtra o mercado inteiro pelo que precisa (função, perfil de contratação e dinheiro), monta uma lista e testa primeiro a seleção (3 a 6 nomes, conforme a análise de desempenho e o caixa). Se nada der certo, tenta o resto da lista (*). Com a vaga aberta, a última opção é subir alguém do banco ou trazer alguém de fora da lista. O clube atual mostra onde o jogador está agora.</p></div>`;
 }
+// Enciclopédia: a organização semestre a semestre (posição no ranking, elenco e títulos).
+function teamHistory(st, id) {
+  const W = SD(), rows = [];
+  for (const h of [...(st.history || [])].reverse()) {
+    const ro = h.ro && h.ro[id], tit = (h.champions || []).filter(c => c.winner === id);
+    if (!ro && !tit.length) continue;
+    const nick = pid => W.players[pid] ? plink(pid) : esc(pid);
+    rows.push(`<tr><td class="small" style="white-space:nowrap">${h.y} · ${h.s}º</td><td class="n">${ro ? `${ro[0]}º` : "—"}</td><td class="small">${ro ? ro.slice(1).map(nick).join(", ") : '<span class="mute">fora do top 40</span>'}</td><td class="small">${tit.map(c => `${h.major === id && c.tier === "major" ? "<b>" : ""}${esc(c.name)}${h.major === id && c.tier === "major" ? "</b>" : ""}`).join(", ") || '<span class="mute">—</span>'}</td></tr>`);
+  }
+  if (!rows.length) return "";
+  return `<div class="panel" style="margin-top:12px"><h3>História da organização</h3>
+    <div class="scroll"><table class="tw"><thead><tr><th>Semestre</th><th class="n">Ranking</th><th>Elenco</th><th>Títulos</th></tr></thead><tbody>${rows.join("")}</tbody></table></div></div>`;
+}
 function teamMoney(st, id) {
   if (!st.mkt) return "";
   const W = SD(), t = W.teams[id], pct = mPct(st), pc = pct[id] ?? 0.3;
@@ -433,9 +463,9 @@ function teamMoney(st, id) {
   const led = [...(t.ledger || [])].reverse().slice(0, 12);
   const tf = st.mkt.feed.filter(x => (x.teams || []).includes(id) && !["recusa", "sonda"].includes(x.k)).slice(-10).reverse();
   const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
-  const pay = MK.payroll(W, t), net = MK.sponsorOf(pc) - MK.opsOf(pc) - pay;
+  const pay = MK.payroll(W, t), spon = t.spon ?? MK.sponsorOf(pc), net = spon - MK.opsOf(pc) - pay;
   return `<div class="panel" style="margin-top:12px"><div class="row sp"><h3>Contratos e finanças</h3><button class="btn sm" id="tm-feed">Ver no feed do mercado</button></div>
-    <div class="kpis">${kpi(fmt$(t.budget), "caixa")}${kpi(fmt$(pay), "folha por semestre")}${kpi(fmt$(MK.sponsorOf(pc)), "patrocínio por semestre")}${kpi(`<span class="${net >= 0 ? "good" : "bad"}">${net >= 0 ? "+" : ""}${fmt$(net)}</span>`, "saldo fixo por semestre")}${kpi(`${(t.bench || []).length}/${MK.BENCH_MAX}`, "banco")}${kpi((() => { const y = MK.youthOf(t); return y >= 0.7 ? "Forma jogadores" : y >= 0.45 ? "Equilibrado" : "Resultado já"; })(), "perfil no mercado")}${kpi(`<span style="font-size:16px">${esc(MK.recruitLabel(W, t))}</span>`, "de onde contrata")}${kpi((() => { const sc = MK.scoutOf(t); return sc >= 0.75 ? "Forte" : sc >= 0.5 ? "Média" : "Fraca"; })(), "análise de desempenho")}${(() => { const live = S.rankList(st, W), paper = [...live].sort((a, b) => E.teamOvr(W.teams[b], W.players) - E.teamOvr(W.teams[a], W.players)); const pr = MK.pressOf(st, id); return kpi(`${paper.indexOf(id) + 1}º <span class="small ${pr >= 1.2 ? "bad" : pr >= 0.6 ? "" : "mute"}">${pr >= 1.2 ? "pressão alta" : pr >= 0.6 ? "pressão" : "tranquila"}</span>`, "nível do elenco no papel"); })()}</div>
+    <div class="kpis">${kpi(fmt$(t.budget), "caixa")}${kpi(fmt$(pay), "folha por semestre")}${kpi(fmt$(spon), "patrocínio por semestre")}${kpi(fmt$(MK.spendable(st, W, t)), "orçamento de transferências")}${kpi(`<span class="${net >= 0 ? "good" : "bad"}">${net >= 0 ? "+" : ""}${fmt$(net)}</span>`, "saldo fixo por semestre")}${kpi(`${(t.bench || []).length}/${MK.BENCH_MAX}`, "banco")}${kpi((() => { const y = MK.youthOf(t); return y >= 0.7 ? "Forma jogadores" : y >= 0.45 ? "Equilibrado" : "Resultado já"; })(), "perfil no mercado")}${kpi(`<span style="font-size:16px">${esc(MK.recruitLabel(W, t))}</span>`, "de onde contrata")}${kpi((() => { const sc = MK.scoutOf(t); return sc >= 0.75 ? "Forte" : sc >= 0.5 ? "Média" : "Fraca"; })(), "análise de desempenho")}${(() => { const live = S.rankList(st, W), paper = [...live].sort((a, b) => E.teamOvr(W.teams[b], W.players) - E.teamOvr(W.teams[a], W.players)); const pr = MK.pressOf(st, id); return kpi(`${paper.indexOf(id) + 1}º <span class="small ${pr >= 1.2 ? "bad" : pr >= 0.6 ? "" : "mute"}">${pr >= 1.2 ? "pressão alta" : pr >= 0.6 ? "pressão" : "tranquila"}</span>`, "nível do elenco no papel"); })()}</div>
     <div class="livegrid"><div class="scroll"><table><thead><tr><th>Jogador</th><th></th><th class="n">Salário/sem.</th><th class="n">Contrato até</th><th class="n">Multa</th><th class="n">Valor</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="scroll"><h3 style="margin-bottom:6px" class="small">Últimas movimentações de caixa (prêmios, stickers, compras e vendas)</h3><table class="tw"><tbody>${led.map(l => `<tr><td class="small mute">${l.y} · ${l.s}º · s${l.w}</td><td class="small">${esc(l.txt)}</td><td class="n ${l.amt >= 0 ? "good" : "bad"}" style="white-space:nowrap">${l.amt >= 0 ? "+" : ""}${fmt$(l.amt)}</td></tr>`).join("") || '<tr><td class="mute small">Sem movimentações ainda (salários e patrocínio entram toda semana).</td></tr>'}</tbody></table></div></div>
     ${tf.length ? `<h3 style="margin:12px 0 6px" class="small">Mercado da equipe</h3><div class="feed">${feedRows(tf)}</div>` : ""}</div>`;
@@ -453,7 +483,7 @@ function renderJogadorTemp() {
   el.innerHTML = `<div class="row sp" style="margin-bottom:12px"><button class="btn" id="pl-back">Voltar</button><span class="mute small">Temporada ${st.year} · ${st.sem}º semestre · semana ${Math.min(st.week, 26)}</span></div>
   <div class="panel"><div class="row sp"><div class="row" style="gap:16px">${t ? badge(t, "lg") : `<span class="badge lg" style="background:#333;color:#fff">${p.ret ? "APO" : "FA"}</span>`}<div><h1>${esc(p.nick)}</h1>
       <div class="small" style="margin-top:4px">${bioLine(p)} · ${roleChip(p)}</div><div class="mute small" style="margin-top:4px">${t ? tlink(t.id) + " · " : ""}${esc(sit)}${p.gen ? ` · <span style="color:var(--ct)">nova geração de ${p.gen.y} (${p.gen.s}º sem.), jogador fictício</span>` : ""}</div></div></div>
-    <div class="row"><div style="text-align:right"><div class="small">Potencial ${starsHtml(p)}</div>${MK.traitOf(p) ? `<div class="small">Personalidade: <b>${esc(MK.TRAITS[MK.traitOf(p)])}</b></div><div class="mute small" style="max-width:240px;margin-left:auto">${esc(MK.TRAIT_TXT[MK.traitOf(p)])}</div>` : ""}${p.style ? `<div class="small">Estilo ${esc(p.style.toLowerCase())}</div>` : ""}<div class="small"><a href="#/comparar?a=${esc(p.id)}">Comparar com outro jogador</a></div>${p.team ? `<div class="small">Moral ${moraleHtml(p)}</div>` : ""}</div><div class="ovr" style="font-size:40px" title="Habilidade atual">${E.ovr(p)}</div></div></div>
+    <div class="row"><div style="text-align:right"><div class="small">Potencial ${starsHtml(p)}</div>${p.style ? `<div class="small">Estilo ${esc(p.style.toLowerCase())}</div>` : ""}<div class="small"><a href="#/comparar?a=${esc(p.id)}">Comparar com outro jogador</a></div>${p.team ? `<div class="small">Moral ${moraleHtml(p)}</div>` : ""}</div><div class="ovr" style="font-size:40px" title="Habilidade atual">${E.ovr(p)}</div></div></div>
     <div class="kpis">${kpi(fmt$(MK.value(st, W, p, pct)), "valor de mercado")}${kpi(p.ct ? fmt$(p.ct.sal) : "—", "salário por semestre")}${kpi(p.ct ? semName(p.ct.end) : "—", p.ct && p.ct.talk === "out" ? "contrato até · não será renovado" : p.ct && p.ct.talk === "refused" ? "contrato até · recusou renovar" : p.ct && p.ct.end === MK.si(st) ? "contrato até · último semestre" : "contrato até")}${kpi(p.ct ? fmt$(MK.clause(st, p)) : "—", "multa rescisória")}${kpi(d ? f2(d.rating) : "—", `rating no ano${ps ? ` (${ps.maps} mapas)` : ""}`)}</div>
     <p class="note" style="margin:10px 0 0">O valor mistura habilidade, potencial (pesa mais nos jovens), idade, a fase da equipe e o rating do ano. A multa é semestres restantes × salário semestral × 10 e pode ser paga sem negociar.</p></div>
   ${d ? `<div class="panel" style="margin-top:12px"><h3 style="margin-bottom:6px">No ano</h3><p style="margin:0">${ps.maps} mapas · ${ps.s.k}–${ps.s.d} · ADR ${f1(d.adr)} · KAST ${f1(d.kast)}% · rating <b class="${ratingCls(d.rating)}">${f2(d.rating)}</b></p></div>` : ""}
@@ -478,8 +508,9 @@ function honorsPanel(st, p) {
   if (!h.length) return "";
   const top = h.filter(x => x.k === "top").sort((a, b) => b.y - a.y);
   const toy = h.filter(x => x.k === "toy").sort((a, b) => b.y - a.y);
-  const ev = h.filter(x => x.k !== "top" && x.k !== "toy").slice().reverse();
-  return `<div class="panel" style="margin-top:12px"><div class="row sp"><h3>Prêmios</h3><span class="small">${[...top.map(x => `<b>${x.r}º</b> no Top 20 de ${x.y}`), ...toy.map(x => `<b>Time do ano ${x.y}</b> (${esc(x.slot)})`)].join(" · ")}</span></div>
+  const rev = h.filter(x => x.k === "rev");
+  const ev = h.filter(x => x.k === "mvp" || x.k === "evp").slice().reverse();
+  return `<div class="panel" style="margin-top:12px"><div class="row sp"><h3>Prêmios</h3><span class="small">${[...rev.map(x => `<b>Revelação de ${x.y}</b>`), ...top.map(x => `<b>${x.r}º</b> no Top 20 de ${x.y}`), ...toy.map(x => `<b>Time do ano ${x.y}</b> (${esc(x.slot)})`)].join(" · ")}</span></div>
     <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${ev.map(x => `<span class="role" style="${x.k === "mvp" ? "color:var(--t)" : ""}">${x.k === "mvp" ? "MVP" : "EVP"} · ${esc(x.ev)}${String(x.ev).includes(String(x.y)) ? "" : ` <span class="mute">${x.y}</span>`}</span>`).join("") || '<span class="mute small">Nenhum MVP ou EVP ainda.</span>'}</div></div>`;
 }
 function devPanel(st, p) {

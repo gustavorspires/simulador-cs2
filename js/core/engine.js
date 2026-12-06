@@ -122,7 +122,7 @@ const CSEngine = (() => {
       tactics: 0, mom: 0, form: 0, lossCount: 1, timeouts: 0, side: "CT",
       players: ps.map(p => ({
         id: p.id, nick: p.nick, role: p.role, igl: p.igl, a: p.attrs,
-        fsd: (1 + (99 - p.attrs.consistency) / 25) * (p.trait === "instavel" ? 1.5 : 1), trait: p.trait || "",
+        fsd: 1 + (99 - p.attrs.consistency) / 25,
         form: 0,
         m4: hashStr(p.id) % 2 ? "m4a1s" : "m4a4",
         money: 800, gear: null, alive: true, hp: 100,
@@ -238,7 +238,7 @@ const CSEngine = (() => {
     s -= (100 - p.hp) / 9;
     const aliveMe = aliveCount(t), aliveOp = aliveCount(o);
     s += (aliveMe - aliveOp) * TUNE.numbers;
-    if (aliveMe === 1 && aliveOp >= 1) s += ((a.clutch - 70) / 6 + (a.composure - 70) / 10) * TUNE.ctx * (p.trait === "decisivo" ? 1.5 : 1);
+    if (aliveMe === 1 && aliveOp >= 1) s += ((a.clutch - 70) / 6 + (a.composure - 70) / 10) * TUNE.ctx;
     if (ctx.opening && t.side === "T") s += (a.entry - 70) / 10 * TUNE.ctx;
     if (t.side === "CT" && !ctx.planted) s += 3 + ctx.map.ctEdge;
     if (t.side === "T" && ctx.planted) s += 1.0;

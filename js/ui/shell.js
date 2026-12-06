@@ -12,7 +12,8 @@ function simControls() {
   if (st.week > 26 && !LIVE.gen) return SHELL.endSure
     ? `<span class="sim-prog" id="sb-ask">Encerrar fecha a janela de transferências e vira o semestre. Não dá para desfazer.</span><button type="button" class="btn sm" id="sb-save">Baixar save antes</button><button type="button" class="btn sm" id="sb-cancel">Cancelar</button><button type="button" class="btn primary" id="sb-end-ok">Encerrar semestre</button>`
     : `<button type="button" class="btn primary" id="sb-end">Encerrar semestre</button>`;
-  return `<button type="button" class="btn" id="sb-game">Próximo jogo</button><button type="button" class="btn" id="sb-week">Semana</button><button type="button" class="btn primary" id="sb-sem">Semestre</button>`;
+  const nx = nextEventName();
+  return `<button type="button" class="btn" id="sb-game">Próximo jogo</button><button type="button" class="btn" id="sb-event" title="${nx ? `Joga o resto de ${esc(nx)} nesta semana` : "Joga todos os jogos do próximo torneio nesta semana"}">Torneio</button><button type="button" class="btn" id="sb-week">Semana</button><button type="button" class="btn primary" id="sb-sem">Semestre</button>`;
 }
 function renderShell() {
   const bar = document.getElementById("app-bar"); if (!bar) return;
@@ -34,6 +35,7 @@ document.addEventListener("click", ev => {
   if (t.closest("#theme-btn")) { setTheme(getTheme() === "dark" ? "light" : "dark"); renderShell(); return; }
   if (t.closest("#app-nav a")) { SHELL.menuOpen = false; document.querySelectorAll("#app-bar details[open]").forEach(d => d.removeAttribute("open")); }
   if (t.closest("#sb-game")) { stepGame(); scheduleSave(); rerender(); }
+  else if (t.closest("#sb-event")) { const b = t.closest("#sb-event"); b.disabled = true; b.textContent = "Simulando…"; setTimeout(() => { stepEvent(); scheduleSave(); rerender(); renderShell(); }, 30); }
   else if (t.closest("#sb-end")) { SHELL.endSure = true; renderShell(); }
   else if (t.closest("#sb-cancel")) { SHELL.endSure = false; renderShell(); }
   else if (t.closest("#sb-save")) exportSave().catch(e => toast("Não foi possível exportar: " + e.message));

@@ -7,7 +7,7 @@ function venueLine(e) {
   return `<p class="mute small">Grupos: ${where(v.g)} · Playoffs: ${where(v.p)}${cap(v.p)}</p>`;
 }
 // Torneios: lista do semestre por bloco e página de cada torneio no formato real.
-const TIER_F = [["", "Todos"], ["t1", "Tier 1"], ["t2", "Tier 2"], ["t3", "Tier 3"], ["mj", "RMR e Major"]];
+const TIER_F = [["", "Todos"], ["t1", "Tier 1"], ["t2", "Tier 2"], ["t3", "Tier 3"], ["t4", "Tier 4"], ["mj", "RMR e Major"]];
 const evStatus = e => e.status === "done" ? "encerrado" : e.status === "live" ? "em andamento" : "a jogar";
 function weeksTxt(e) { const ws = (e.phases || []).map(p => p.week).filter(Boolean); if (!ws.length) return ""; const a = Math.min(...ws), b = Math.max(...ws); return a === b ? `semana ${a}` : `semanas ${a} a ${b}`; }
 function noSeason(el) { el.innerHTML = `<h1>Torneios</h1>${K.empty("Comece uma temporada para ver os torneios.", '<a class="btn primary" href="#/inicio">Ir para o início</a>')}`; }
@@ -16,7 +16,7 @@ function renderTorneios(el, q) {
   const f = q.tier || "", keep = e => e.tier !== "qual" && (!f || (f === "mj" ? e.tier === "rmr" || e.tier === "major" : e.tier === f));
   const evs = st.events.filter(keep), blocks = new Map();
   for (const e of evs) { const k = e.block ? `Bloco ${e.block}` : e.tier === "rmr" || e.tier === "major" ? "RMR e Major" : "Outros"; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(e); }
-  const order = { t1: 0, t2: 1, t3: 2, rmr: 3, major: 4 };
+  const order = { t1: 0, t2: 1, t3: 2, t4: 2.5, rmr: 3, major: 4 };
   el.innerHTML = `<div class="page-h"><h1>Torneios</h1><p class="mute">Temporada ${st.year} · ${st.sem}º semestre</p></div>
     ${K.seg(TIER_F, f, "data-tierf")}
     ${[...blocks].map(([k, l]) => `<section class="blk"><h2>${esc(k)}</h2><div class="ev-list">${l.sort((a, b) => (order[a.tier] ?? 9) - (order[b.tier] ?? 9)).map(e => `<a class="ev-row" href="#/torneios/${esc(e.id)}">
@@ -26,7 +26,7 @@ function renderTorneios(el, q) {
 const GROUP_T = /^(Grupo|Suíço|Fase|Tabela|Jogos)/;
 function evTabs(e, L) {
   const t = [["visao", "Visão geral"]];
-  if (L.sections.some(s => GROUP_T.test(s.title))) t.push(["grupos", e.tier === "league" || e.table ? "Tabela" : e.groups ? "Grupos" : e.kind === "major" ? "Fases" : "Suíço"]);
+  if (L.sections.some(s => GROUP_T.test(s.title))) t.push(["grupos", e.a4 ? "Grupos" : e.tier === "league" || e.table ? "Tabela" : e.groups ? "Grupos" : e.kind === "major" ? "Fases" : "Suíço"]);
   if (L.sections.some(s => !GROUP_T.test(s.title))) t.push(["playoffs", e.tier === "qual" ? "Chave" : "Playoffs"]);
   if (e.series.length) t.push(["jogos", "Jogos"]);
   if (Object.keys(e.pstats || {}).length) t.push(["stats", "Estatísticas"]);

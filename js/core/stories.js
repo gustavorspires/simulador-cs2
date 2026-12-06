@@ -226,7 +226,7 @@ const CSStories = (() => {
   }
   // Fim do ano: os números do ano entram na carreira (antes de zerar as estatísticas do ano).
   function archiveYear(st, db, top20) {
-    for (const [pid, x] of Object.entries(st.pstats || {})) { const c = car(st, pid); c.maps += x.maps; E.addStats(c.s, x.s); }
+    for (const [pid, x] of Object.entries(st.pstats || {})) { const c = car(st, pid); c.maps += x.maps; c.t1m = (c.t1m || 0) + (x.t1m || 0); E.addStats(c.s, x.s); }
     for (const x of top20 || []) car(st, x.pid).top20.push({ y: st.year, rank: x.rank });
   }
   // Aposentados com carreira de destaque entram no hall da fama (uma vez).

@@ -95,12 +95,12 @@ function gmDrawer(st, W, id) {
   }
   if (d.kind === "offer") {
     const x = GM.filter(st, W, id, { q: W.players[d.pid] ? W.players[d.pid].nick : "" }).find(y => y.pid === d.pid); if (!x) return "";
-    return K.drawer(`Proposta para ${x.nick || W.players[d.pid].nick}`, `<p class="mute">${esc(x.role)} · OVR ${x.ovr} · ${x.team ? `${esc(W.teams[x.team].name)}${x.bench ? " (banco)" : ""}` : "agente livre"}${CSMarket.traitOf(W.players[d.pid]) ? ` · ${esc(CSMarket.TRAITS[CSMarket.traitOf(W.players[d.pid])])}` : ""}</p>
+    return K.drawer(`Proposta para ${x.nick || W.players[d.pid].nick}`, `<p class="mute">${esc(x.role)} · OVR ${x.ovr} · ${x.team ? `${esc(W.teams[x.team].name)}${x.bench ? " (banco)" : ""}` : "agente livre"}</p>
       <p>${x.no ? `<b>${esc(x.nick)} ${esc(x.noWhy)}.</b>` : `Pede <b>${fmt$(GMV.pctr && GMV.pctr.pid === d.pid ? GMV.pctr.sal : x.sal)}</b> por semestre${GMV.pctr && GMV.pctr.pid === d.pid ? ` (contraproposta para ${GMV.pctr.len} semestres)` : ""} e quer <b>${x.len} semestres</b>; aceita de ${x.lenMin} a ${x.lenMax}. Pagar o pedido no tamanho que ele quer fecha na hora; cada semestre fora disso custa 7% a mais.`}</p>
       <div class="form"><div class="two"><label>Salário por semestre<input type="number" id="gm-o-sal" value="${GMV.pctr && GMV.pctr.pid === d.pid ? GMV.pctr.sal : x.sal}" step="500"></label><label>Semestres<input type="number" id="gm-o-len" value="${GMV.pctr && GMV.pctr.pid === d.pid ? GMV.pctr.len : x.len}" min="1" max="10"></label></div>
       ${x.team ? `<label>Transferência<input type="number" id="gm-o-fee" value="${GMV.ctr && GMV.ctr.pid === d.pid ? GMV.ctr.fee : x.fee}" step="1000"></label>` : ""}
       <div class="row"><button type="button" class="btn primary" data-gm-send="${esc(d.pid)}" ${dis}>Enviar proposta</button>${x.team && x.clause ? `<button type="button" class="btn" data-gm-clause="${esc(d.pid)}" ${dis}>Pagar multa (${fmt$(x.clause)})</button>` : ""}</div>
-      <p class="mute small">Caixa: ${fmt$(t.budget || 0)}. O jogador decide pelo salário, pelo nível da equipe e por mudar de região ou de idioma. O clube responde com uma contraproposta que cede conforme a sua oferta sobe. Dá para negociar quantas vezes quiser: a mesma proposta tem sempre a mesma resposta, e quem recusou aceita quando a proposta melhora.</p></div>
+      <p class="mute small">Pode gastar: ${fmt$(MK.spendable(SS.st, W, t))} (caixa ${fmt$(t.budget || 0)}, com salários e estrutura do semestre reservados). O jogador decide pelo salário, pelo nível da equipe e por mudar de região ou de idioma. O clube responde com uma contraproposta que cede conforme a sua oferta sobe. Dá para negociar quantas vezes quiser: a mesma proposta tem sempre a mesma resposta, e quem recusou aceita quando a proposta melhora.</p></div>
       ${x.team && GM.inWindow(st) ? `<section class="dsec"><h4>Pedir emprestado</h4><label>Taxa do empréstimo<input type="number" id="gm-l-fee" value="${GMV.lctr && GMV.lctr.pid === d.pid ? GMV.lctr.fee : 0}" step="1000"></label><button type="button" class="btn" data-gm-loan="${esc(d.pid)}" ${dis}>Pedir emprestado por um semestre</button><p class="mute small">Ele joga o próximo semestre pela ${esc(t.name)}, que paga o salário inteiro, e volta na virada seguinte. Reserva sai barato; titular só se o clube tiver reserva, e custa caro.</p></section>` : ""}`);
   }
   return "";
@@ -118,7 +118,7 @@ function renderGestao(el, q) {
     return;
   }
   const t = W.teams[id], g = st.gm.teams[id], pay = MK.payroll(W, t), rank = S.rankBoard(st, W).indexOf(id) + 1, win = GM.inWindow(st), idle = gmIdle();
-  const kpis = [[fmt$(t.budget || 0), "caixa"], [fmt$(pay), "folha por semestre"], [`${rank}º`, "ranking"], [Math.round(CSChem.chem(W, t)), "entrosamento"], [`${t.players.length} + ${(t.bench || []).length}`, `titulares + banco (máx. ${MK.BENCH_MAX})`], [esc(t.home || t.region), "região"]];
+  const kpis = [[fmt$(t.budget || 0), "caixa"], [fmt$(MK.spendable(st, W, t)), "pode gastar na janela"], [fmt$(MK.reserveOf(st, W, t)), "reservado para salários e estrutura"], [fmt$(pay), "folha por semestre"], [`${rank}º`, "ranking"], [Math.round(CSChem.chem(W, t)), "entrosamento"], [`${t.players.length} + ${(t.bench || []).length}`, `titulares + banco (máx. ${MK.BENCH_MAX})`], [esc(t.home || t.region), "região"]];
   const body = aba === "elenco" ? gmRoster(st, W, t) : aba === "propostas" ? gmOffers(st, W, id) : aba === "contratar" ? gmMarket(st, W, id, +q.p) : gmLog(st, id);
   const tabs = GM_TABS.map(([k, l]) => [k, k === "propostas" && gmPend(st, id).length ? `${l} (${gmPend(st, id).length})` : l]);
   el.innerHTML = `<div class="page-h"><h1>Gestão</h1></div>${gmChips(st, id, aba)}

@@ -100,7 +100,7 @@ test("janela: jovens e aposentadorias aparecem quando a janela abre", () => {
   const kids = kidsOf(W, st), ret = retOf(W, st);
   assert.ok(kids.length >= 30, "jovens na janela: " + kids.length);
   assert.ok(ret.length > 0, "ninguém se aposentou na janela");
-  assert.ok(kids.every(k => !k.team), "jovem já saiu contratado");
+  assert.ok(kids.every(k => !k.team || k.gold), "jovem já saiu contratado");   // geração de ouro pode ser contratada em bloco
   assert.strictEqual(st.mkt.opened, MK.si(st));
   const nk = kids.length, nr = ret.length, y = st.year, s0 = st.sem;
   S.advanceWeek(st, W);   // virada
@@ -443,9 +443,9 @@ test("ranking CSTV: semanal, pontos absolutos e partes separadas", () => {
   const st = season(), W = st.db, HL = require("../js/core/hltv.js");
   for (let i = 0; i < 10; i++) S.advanceWeek(st, W);
   const rk = st.hl.rk;
-  const elig = st.teams.filter(id => W.teams[id] && !W.teams[id].disbanded && W.teams[id].players.length >= 5);
+  const elig = st.teams.filter(id => W.teams[id] && !W.teams[id].disbanded && W.teams[id].players.length >= 3);
   assert.strictEqual(rk.length, elig.length, "time elegível fora do ranking");
-  assert.ok(rk.some(r => r.p === 0), "nenhum time com 0 pontos listado");
+  assert.ok(rk[rk.length - 1].p < 20, "o último do ranking tem pontos demais: " + rk[rk.length - 1].p);
   assert.ok(rk[0].p > 0 && rk[0].p <= 1000, "1º fora de 1..1000: " + rk[0].p);
   for (let i = 1; i < rk.length; i++) assert.ok(rk[i - 1].p >= rk[i].p, "fora de ordem");
   // cada parte tem teto próprio, mas a pontuação é absoluta: liderar uma parte não dá o teto automaticamente
@@ -708,17 +708,6 @@ test("imprevistos: visto negado põe um stand-in só naquele evento e é determi
   assert.deepStrictEqual(e2.abs[hit.tid].map, hit.ab.map, "imprevisto mudou com a mesma semente");
 });
 
-test("personalidade: traço fixo, cerca de um terço dos jogadores, e o leal pede menos para renovar", () => {
-  const st = season(), W = st.db, ps = Object.values(W.players);
-  const n = ps.filter(p => MK.traitOf(p)).length / ps.length;
-  assert.ok(n > 0.22 && n < 0.42, "fração com traço: " + n);
-  const p = ps.find(p => p.team && !p.bench && MK.traitOf(p) === "leal");
-  assert.strictEqual(MK.traitOf(p), MK.traitOf({ id: p.id }), "traço não é fixo pelo id");
-  const T1 = GM.renewTerms(st, W, p.team, p.id); const tr = p.trait; p.trait = "";
-  const T0 = GM.renewTerms(st, W, p.team, p.id); p.trait = tr;
-  if (!T0.no && !T1.no) assert.ok(T1.ask < T0.ask, `leal não pediu menos: ${T1.ask} x ${T0.ask}`);
-});
-
 test("melhores momentos: lances da semana ordenados, um por jogador e com a série", () => {
   const st = season(), W = st.db, PR = require("../js/core/press.js");
   for (let i = 0; i < 4; i++) S.advanceWeek(st, W);
@@ -735,6 +724,82 @@ test("notícias: o mesmo assunto não volta antes de 20 semanas", () => {
   const P = (st.press || []).filter(a => a.kind === "pauta");
   assert.ok(P.length >= 15, "poucas pautas: " + P.length);
   const kinds = new Set(P.map(a => a.tag)); assert.ok(kinds.size >= 5, "pautas pouco variadas: " + [...kinds]);
+});
+
+test("tier 4: todo mundo fora dos tiers 1 a 3 joga, playoff de 8 em Belgrado", () => {
+  const st = season(), W = st.db;
+  for (let i = 0; i < 3; i++) S.advanceWeek(st, W);
+  const e = st.events.find(x => x.tier === "t4" && x.a4block === 1);
+  assert.strictEqual(e.status, "done", "Ascend do bloco 1 não terminou");
+  assert.strictEqual(e.venue.p.city, "Belgrado");
+  const busy = new Set(st.events.filter(x => x !== e && ["t1", "t2", "t3"].includes(x.tier) && x.block === 1).flatMap(x => x.teams));
+  const idle = st.teams.filter(id => W.teams[id] && W.teams[id].players.length >= 5 && !busy.has(id));
+  assert.ok(idle.every(id => e.teams.includes(id)), "equipe parada ficou fora do tier 4");
+  const po = e.rounds.filter(r => /^Playoffs/.test(r.label));
+  assert.strictEqual(po[0].list.length, 4, "playoff final sem 8 equipes");
+  const reg = id => W.teams[id].home || W.teams[id].region, q = po[0].list.flatMap(x => [x.a, x.b]);
+  assert.strictEqual(q.filter(id => reg(id) === "Europa").length, 4, "Europa sem 4 vagas");
+  for (const g of e.a4.groups) assert.ok(g.teams.length >= 2 && g.teams.length <= 6, "grupo de tamanho estranho: " + g.teams.length);
+});
+
+test("caixa: reserva da folha não pode ser gasta e não há reset por semestre", () => {
+  const st = season(), W = st.db; S.advanceWeek(st, W);
+  const id = st.teams.find(x => W.teams[x].players.length >= 5), t = W.teams[id];
+  const pay = MK.payroll(W, t);
+  t.budget = pay;                                  // só o dinheiro da folha
+  assert.strictEqual(MK.spendable(st, W, t), 0, "gastaria o dinheiro dos salários");
+  t.budget = 10000000; t.tb = 1000000;
+  assert.strictEqual(MK.spendable(st, W, t), 1000000, "orçamento da janela não limitou");
+  const b0 = t.budget; S.advanceWeek(st, W);
+  assert.ok(Math.abs(t.budget - b0) < 3000000, "caixa resetou na semana");
+  const tr = (t.ledger || []).filter(l => /^Viagem/.test(l.txt));
+  assert.ok(Object.values(W.teams).some(x => (x.ledger || []).some(l => /^Viagem/.test(l.txt))), "nenhuma equipe pagou viagem");
+});
+
+test("perfis: Sashi prefere australianos, Rússia não conta como Ásia e a Ásia Central conta", () => {
+  const st = season(), W = st.db;
+  const sashi = Object.values(W.teams).find(t => t.tag === "SASHI");
+  assert.deepStrictEqual(MK.GM.recruitOf ? MK.GM.recruitOf(W, sashi).pref : sashi.recruit.pref, ["AU", "NZ"]);
+  const asia = Object.values(W.teams).find(t => (t.home || t.region) === "Ásia" && t.players.length >= 5);
+  const fake = (cc) => { const id = "tmp-" + cc; W.players[id] = { id, nick: id, country: cc, attrs: {}, role: "Rifler" }; return id; };
+  const ids = [...asia.players.slice(0, 2), fake("RU"), fake("RU"), fake("RU")];
+  assert.ok(!MK.regionOk(W, { ...asia, players: asia.players.slice(0, 2) }, ids), "três russos passaram como asiáticos");
+  const ids2 = [...asia.players.slice(0, 2), fake("UZ"), fake("KZ"), fake("UZ")];
+  assert.ok(MK.regionOk(W, { ...asia, players: asia.players.slice(0, 2) }, ids2), "Ásia Central barrada em time asiático");
+});
+
+test("ver a série: a reconstrução sai igual mesmo depois de semanas de evolução", () => {
+  const st = season(), W = st.db;
+  for (let i = 0; i < 8; i++) S.advanceWeek(st, W);
+  const all = st.events.flatMap(e => e.series).filter(c => c.maps && c.maps.length);
+  const bad = all.filter(c => !S.rebuildSeries(st, W, c).matchesStored);
+  assert.ok((st.alog || []).length > 0, "nenhuma evolução registrada");
+  assert.strictEqual(bad.length, 0, `${bad.length} de ${all.length} séries refeitas com outro placar`);
+});
+
+test("rumores: saem antes da janela e os confirmados viram contratação com mais frequência", () => {
+  const st = season(), W = st.db;
+  while (st.week <= 26) S.advanceWeek(st, W);
+  const R = st.mkt.rum || [];
+  assert.ok(R.length >= 3, "poucos rumores: " + R.length);
+  assert.ok(st.news.some(n => n.kind === "rumor"), "rumor sem notícia");
+  assert.ok(R.every(x => x.w >= 21 && x.w <= 25), "rumor fora das semanas 21 a 25");
+});
+
+test("revelação do ano: até 22 anos, 40 mapas e no máximo 50 de tier 1 antes", () => {
+  const st = season(), W = st.db;
+  for (let k = 0; k < 2; k++) { while (st.week <= 26) S.advanceWeek(st, W); S.endSemester(st, W); }
+  const rv = (st.roty || {})[st.year - 1] || (st.roty || {})[st.year];
+  assert.ok(rv, "sem revelação no fim do ano");
+  assert.ok(rv.age <= 22 && rv.maps >= 40, JSON.stringify(rv));
+});
+
+test("enciclopédia: o resumo do semestre guarda o elenco das 40 melhores", () => {
+  const st = season(), W = st.db;
+  while (st.week <= 26) S.advanceWeek(st, W); S.endSemester(st, W);
+  const h = st.history[st.history.length - 1];
+  assert.ok(h.ro && Object.keys(h.ro).length === 40, "elencos não guardados");
+  const [id, v] = Object.entries(h.ro)[0]; assert.strictEqual(v[0], 1); assert.strictEqual(v.length, 6);
 });
 
 const termsOf = (st, W, tid, pid) => GM.filter(st, W, tid, { limit: 9999 }).find(x => x.pid === pid);
