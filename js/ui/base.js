@@ -157,7 +157,14 @@ function inkOn(hex) { const h = hex.replace("#", ""); const [r, g, b] = [0, 2, 4
 // Escudos dos clubes: imagens pequenas (reduzidas no envio), guardadas à parte da temporada.
 const LOGO_KEY = "cssim-logos-v1";
 const LOGOS = (() => { const o = store.get(LOGO_KEY, {}); return o && typeof o === "object" ? o : {}; })();
-const crestOf = t => t && (LOGOS[t.id] || (t.tag ? LOGOS["tag:" + t.tag] : null));
+// Escudos que vêm com o site (assets/logos/TAG.webp). Um escudo enviado pelo navegador tem prioridade. Os de PLATE são
+// brancos: no tema claro ganham uma placa escura (o "#p" no endereço só marca isso para o CSS).
+const LOGO_TAGS = new Set("100T 9Z AE ALL AST AUR B8 BH BIG BST CHF COL CW DDL DEPO EF EG ENCE EYE F3 FKS FLC FLY FNC FUR FUT FaZe G2 GAL GL GMB GODS HER HOTU HUNS IC ILL IMP JJH K27 KRU LEV LG LGC LOUD LVG M80 MGC MGLZ MIBR MOUZ MTZ NAVI NIP NMG NMS NORTH NOUNS NRG NT NV PHN PRX PUA RA RED RNG SASHI SAW SGL SHD SIN SK SPR Secret T1 TH TL TSM TYL UNT VIT VKS VP WC WIN forZe paiN".split(" "));
+const LOGO_PLATE = new Set("100T B8 BIG BST DEPO FUT HOTU MIBR NORTH NV PHN PRX PUA SAW SPR Secret TSM forZe paiN".split(" "));
+// No arquivo único (dist/simulador.html) os escudos vêm embutidos em window.CS_LOGOS.
+const defCrest = t => t && !t.custom && LOGO_TAGS.has(t.tag) ? (window.CS_LOGOS ? window.CS_LOGOS[t.tag] : `assets/logos/${encodeURIComponent(t.tag)}.webp?v=${window.CS_VERSION || ""}`) + (LOGO_PLATE.has(t.tag) ? "#p" : "") : null;
+const ownCrest = t => t && (LOGOS[t.id] || (t.tag ? LOGOS["tag:" + t.tag] : null));
+const crestOf = t => t && (ownCrest(t) || defCrest(t));
 function setCrest(t, url) {
   if (url) { LOGOS[t.id] = url; if (t.tag) LOGOS["tag:" + t.tag] = url; }
   else { delete LOGOS[t.id]; if (t.tag && LOGOS["tag:" + t.tag]) delete LOGOS["tag:" + t.tag]; }
@@ -571,7 +578,7 @@ function crestPanel() {
   const ts = all.filter(t => !CREST.q || (t.name + " " + t.tag).toLowerCase().includes(CREST.q.toLowerCase()));
   return `<details class="panel" style="margin-bottom:14px" ${CREST.open ? "open" : ""} id="cr-box"><summary style="cursor:pointer"><b>Escudos dos clubes</b> <span class="mute small">${n} de ${all.length} com escudo</span></summary>
     <div class="row" style="gap:8px;margin:10px 0;flex-wrap:wrap;align-items:flex-end"><label>Buscar<input id="cr-q" value="${esc(CREST.q)}" placeholder="nome ou tag" style="width:160px"></label><span class="small mute">Clique no escudo (ou na etiqueta) para enviar uma imagem. PNG com fundo transparente fica melhor; ela é reduzida para 96 px.</span></div>
-    <div class="crestgrid">${ts.map(t => `<div class="cg"><label style="cursor:pointer" title="Enviar escudo">${badge(t)}<input type="file" accept="image/*" data-crest="${esc(t.id)}" style="display:none"></label><span class="nm">${esc(t.name)}</span>${crestOf(t) ? `<button type="button" class="btn sm" data-crestdel="${esc(t.id)}" title="Remover escudo">✕</button>` : ""}</div>`).join("")}</div></details>`;
+    <div class="crestgrid">${ts.map(t => `<div class="cg"><label style="cursor:pointer" title="Enviar escudo">${badge(t)}<input type="file" accept="image/*" data-crest="${esc(t.id)}" style="display:none"></label><span class="nm">${esc(t.name)}</span>${ownCrest(t) ? `<button type="button" class="btn sm" data-crestdel="${esc(t.id)}" title="${defCrest(t) ? "Voltar ao escudo padrão" : "Remover escudo"}">✕</button>` : ""}</div>`).join("")}</div></details>`;
 }
 function bindCrests(el, rerender) {
   const box = el.querySelector("#cr-box"); if (box) box.ontoggle = () => { CREST.open = box.open; };

@@ -195,3 +195,6 @@ th{font-size:13px}.article .meta{font-size:13px}.role,.cc{font-size:13px}.mp,.le
 .btn.go,.btn.ctb{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
 .mute{color:var(--mute)}.small{font-size:13px}
+
+/* Escudos brancos que vêm com o site: placa escura no tema claro. */
+:root[data-theme=light] img[src$="#p"]{background:#1d2027;border-radius:6px;padding:2px;box-sizing:border-box}
