@@ -79,14 +79,17 @@ const CSAwards = (() => {
   //  prêmios  MVP (Major 12, T1 7, T2 3, liga 1,5, T3 0,8) e EVP (40% disso)
   //  constância  eventos de T2 para cima com rating 1,15+ (+1,2), 1,08+ (+0,6) ou abaixo de 0,95 (−1)
   //  Tudo vezes um fator de volume: quem jogou pouco no ano perde pontos.
-  function yearScores(st, db, minMaps = 30) {
+  // Fração do ano já jogada (1 no fim do ano). O corte de mapas e o volume esperado crescem com ela, para que a tabela ao
+  // vivo do começo do ano não fique só com quem jogou classificatório e torneio pequeno.
+  const yearFrac = st => clamp((((st.sem || 1) - 1) * 26 + Math.min(26, st.week || 1)) / 52, 0.04, 1);
+  function yearScores(st, db, minMaps = 30, frac = yearFrac(st)) {
     const evs = (st.yrEv || []).filter(x => x.y === st.year);
     const acc = {};
     for (const ev of evs) {
       const w = TW[ev.t] || 0.1;
       for (const [pid, [maps, r, team, pos]] of Object.entries(ev.pl)) {
-        const a = acc[pid] = acc[pid] || { wm: 0, wr: 0, res: 0, awd: 0, cons: 0, mvp: [], evp: [], ev: 0, best: [] };
-        a.wm += w * maps; a.wr += w * maps * r; a.ev++;
+        const a = acc[pid] = acc[pid] || { wm: 0, wr: 0, m: 0, res: 0, awd: 0, cons: 0, mvp: [], evp: [], ev: 0, best: [] };
+        a.wm += w * maps; a.m += maps; a.wr += w * maps * r; a.ev++;
         a.res += w * PLACE_PTS[pos];
         if (pos <= 1 && TW[ev.t] >= 0.5) a.best.push({ n: ev.n, t: ev.t, pos });
         if (w >= 0.5 && maps >= 5) a.cons += r >= 1.15 ? 1.2 : r >= 1.08 ? 0.6 : r < 0.95 ? -1 : 0;
@@ -96,24 +99,51 @@ const CSAwards = (() => {
     }
     const out = [];
     for (const [pid, p] of Object.entries(st.pstats || {})) {
-      if (p.maps < minMaps) continue;
-      const a = acc[pid] || { wm: 0, wr: 0, res: 0, awd: 0, cons: 0, mvp: [], evp: [], ev: 0, best: [] };
+      if (p.maps < Math.max(6, minMaps * frac)) continue;
+      const a = acc[pid] || { wm: 0, wr: 0, m: 0, res: 0, awd: 0, cons: 0, mvp: [], evp: [], ev: 0, best: [] };
+      if (a.wm < Math.max(2, 10 * frac)) continue;                                  // precisa de mapas em torneios que pesam
       const R = E.derive(p.s).rating;
       const WR = a.wm > 0 ? a.wr / a.wm : R;
-      const lvl = clamp((a.wm / Math.max(1, p.maps)) / 0.55, 0, 1);            // média do peso dos mapas jogados
-      const ratingPts = clamp((WR - 0.9) * 150, 0, 60) * (0.45 + 0.55 * lvl);
+      const lvl = clamp((a.wm / Math.max(1, a.m)) / 0.6, 0, 1);                 // peso médio dos mapas: tier 1 ≈ 1, tier 3 ≈ 0,25
+      const ratingPts = clamp((WR - 0.9) * 150, 0, 60) * (0.2 + 0.8 * lvl);
       const big = p.big && p.big.maps ? p.big : null, MB = big ? big.maps : 0;
       const RB = big ? E.derive(big.s).rating : WR;
       const RBs = (RB * MB + WR * 12) / (MB + 12);
       const bigPts = clamp((RBs - 0.9) * 80, 0, 30) * clamp(MB / 25, 0.25, 1);
       const resPts = Math.min(32, a.res * 0.5);
-      const vol = Math.pow(clamp(p.maps / 70, 0, 1), 0.6);
+      const vol = Math.pow(clamp(p.maps / (70 * frac), 0, 1), 0.6) * Math.pow(clamp(a.wm / (40 * frac), 0, 1), 0.4);
       const total = (ratingPts + bigPts + resPts + a.awd + a.cons) * vol;
       const pl = db.players[pid];
       out.push({ pid, nick: p.nick, team: p.team, country: pl && pl.country, maps: p.maps, rating: R, wr: WR, big: MB ? RB : null, bigMaps: MB,
         pts: { rating: ratingPts, big: bigPts, res: resPts, awd: a.awd, cons: a.cons, vol }, total, mvp: a.mvp, evp: a.evp, best: a.best, ev: a.ev });
     }
     return out.sort((x, y) => y.total - x.total);
+  }
+
+  // Estreante pelo critério da HLTV, com a carreira até o fim do ano anterior: menos de 60 mapas contra o top 20, menos
+  // de 30 deles em LAN, menos de 10 mapas em playoffs de grande evento e nenhum em playoff de Major. A idade não conta.
+  // Jogadores reais só têm carreira registrada a partir do início do simulador, então quem já tinha 21 anos ou mais
+  // naquele ano, ou começou num time do top 20, é tratado como veterano. Saves antigos sem os números novos usam os mapas de tier 1 no lugar.
+  const RK = { vt: 60, vtl: 30, bp: 10, mp: 1 };
+  function isRookie(st, db, pid) {
+    const p = db.players[pid]; if (!p) return false;
+    if (p.src !== "g") {
+      if (p.born && st.firstYear - p.born >= 21) return false;
+      const v0 = st.vet0 || (st.topSet || []).flatMap(id => (db.teams[id] || {}).players || []);
+      if (v0.includes(pid)) return false;
+    }
+    const c = (st.career || {})[pid] || {};
+    const vt = c.vt != null ? c.vt : (c.t1m || 0);
+    return vt < RK.vt && (c.vtl || 0) < RK.vtl && (c.bp || 0) < RK.bp && (c.mp || 0) < RK.mp;
+  }
+  // Tabela da revelação: os estreantes na mesma pontuação do Top 20, com a posição no Top 20 quando entraram nele.
+  function rookies(st, db) {
+    const all = yearScores(st, db), pos = {}; all.slice(0, 20).forEach((x, i) => { pos[x.pid] = i + 1; });
+    return all.filter(x => isRookie(st, db, x.pid)).map(x => {
+      const p = db.players[x.pid];
+      return { pid: x.pid, nick: x.nick, team: x.team, country: x.country, age: p && p.born ? st.year - p.born : null, rank: pos[x.pid] || null,
+        rating: +x.rating.toFixed(2), maps: x.maps, total: +x.total.toFixed(1), mvp: x.mvp.length, evp: x.evp.length };
+    });
   }
 
   // Time do ano: melhor IGL, AWPer, Entry, Lurker e Rifler. O IGL é julgado mais pelos resultados da equipe do que pelo
@@ -151,19 +181,13 @@ const CSAwards = (() => {
     }
     // Revelação do ano: quem tinha no máximo 50 mapas de tier 1 nas temporadas anteriores, jogou 40 mapas no ano e
     // tem até 22 anos. No primeiro ano do save não há histórico dos jogadores reais, então só concorrem os de até 19 anos.
-    const ageOf = p => st.year - (p.born || st.year - 25);
-    const rev = yearScores(st, db, 40).find(x => {
-      const p = db.players[x.pid]; if (!p || x.maps < 40 || ageOf(p) > 22) return false;
-      const c = (st.career || {})[x.pid] || {};
-      if ((c.t1m || 0) > 50 || (c.top20 || []).length) return false;
-      if (st.year === st.firstYear && p.src !== "g" && ageOf(p) > 19) return false;
-      return true;
-    });
-    if (rev) {
+    const rk = rookies(st, db);
+    if (rk.length) {
+      const rev = rk[0];
       st.roty = st.roty || {};
-      st.roty[st.year] = { pid: rev.pid, nick: rev.nick, team: rev.team, rating: +rev.rating.toFixed(2), maps: rev.maps, age: ageOf(db.players[rev.pid]) };
+      st.roty[st.year] = { pid: rev.pid, nick: rev.nick, team: rev.team, rating: rev.rating, maps: rev.maps, age: rev.age, rank: rev.rank, list: rk.slice(0, 10) };
       (st.honors[rev.pid] = st.honors[rev.pid] || []).push({ y: st.year, s: 2, k: "rev", team: rev.team });
-      if (news) news(st, 26, `Revelação de ${st.year}: ${rev.nick}, de ${ageOf(db.players[rev.pid])} anos, com rating ${rev.rating.toFixed(2)} em ${rev.maps} mapas.`, "rank");
+      if (news) news(st, 26, `Revelação de ${st.year}: ${rev.nick}, de ${rev.age} anos, com rating ${rev.rating.toFixed(2)} em ${rev.maps} mapas${rev.rank ? ` (${rev.rank}º do top 20)` : ""}.`, "rank");
     }
     const toy = teamOfYear(st, db);
     st.toy = st.toy || {}; st.toy[st.year] = toy;
@@ -173,6 +197,6 @@ const CSAwards = (() => {
     return list;
   }
 
-  return { TOY, teamOfYear, TW, EVP_N, MVP_PTS, EVP_SHARE, PLACE_PTS, POS_NAME, eventAwards, yearScores, closeYear, eventRating, bagOf };
+  return { TOY, teamOfYear, TW, EVP_N, MVP_PTS, EVP_SHARE, PLACE_PTS, POS_NAME, eventAwards, yearScores, yearFrac, isRookie, rookies, closeYear, eventRating, bagOf };
 })();
 if (typeof module !== "undefined") module.exports = CSAwards;

@@ -135,6 +135,8 @@ const CSSeason = (() => {
     MK.addFranchise(st, db, CTX);
     st.pool = E.defaultPool();
     MK.ensureStyles(db);
+    // Quem começa num time do top 20 já tem carreira de alto nível fora do simulador (critério da revelação).
+    st.vet0 = rankList(st, db).slice(0, 20).flatMap(id => db.teams[id].players);
     setupSemester(st, db);
     return st;
   }
@@ -435,6 +437,7 @@ const CSSeason = (() => {
     }
     // Estatísticas
     const big = st.topSet || [], ko = typeof stage === "string" && stage.startsWith("Playoffs");
+    const vv = e.venue ? (ko ? e.venue.p : e.venue.g) : null, lan = e.city !== "Online" && !(vv && vv.city === "Online");
     for (const m of res.maps) for (const [pid, s] of Object.entries(m.stats)) {
       for (const bag of [st.pstats, e.pstats]) {
         const x = bag[pid] = bag[pid] || { team: s.team, nick: s.nick, maps: 0, s: E.blankStats() };
@@ -444,7 +447,9 @@ const CSSeason = (() => {
       }
       // Recortes para os prêmios: mapas contra o top 20 do ranking (no ano) e mapas de playoffs (no evento).
       const opp = s.team === a ? b : a;
-      if (big.includes(opp)) { const x = st.pstats[pid], y = x.big = x.big || AW.bagOf(); y.maps++; E.addStats(y.s, s.CT); E.addStats(y.s, s.T); }
+      if (big.includes(opp)) { const x = st.pstats[pid], y = x.big = x.big || AW.bagOf(); y.maps++; E.addStats(y.s, s.CT); E.addStats(y.s, s.T); if (lan) x.bl = (x.bl || 0) + 1; }
+      // Critério de estreante da HLTV: mapas em playoffs de grande evento (tier 1 e Major) e em playoffs de Major.
+      if (ko && (e.tier === "t1" || e.tier === "major")) { const x = st.pstats[pid]; x.bp = (x.bp || 0) + 1; if (e.tier === "major") x.mp = (x.mp || 0) + 1; }
       if (ko) { const x = e.pstats[pid], y = x.ko = x.ko || AW.bagOf(); y.maps++; E.addStats(y.s, s.CT); E.addStats(y.s, s.T); }
     }
     st.played[a] = st.played[b] = st.week;

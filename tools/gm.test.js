@@ -2,6 +2,7 @@
 const assert = require("assert");
 const { buildWorld, S, MK } = require("./world.js");
 const GM = MK.GM;
+const AW = require("../js/core/awards.js");
 const ctx = { news: () => { }, provisional: () => { } };
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log("ok", name); };
@@ -786,12 +787,31 @@ test("rumores: saem antes da janela e os confirmados viram contratação com mai
   assert.ok(R.every(x => x.w >= 21 && x.w <= 25), "rumor fora das semanas 21 a 25");
 });
 
-test("revelação do ano: até 22 anos, 40 mapas e no máximo 50 de tier 1 antes", () => {
+test("revelação do ano: critério da HLTV (mapas vs top 20, em LAN, playoffs de grande evento e de Major)", () => {
   const st = season(), W = st.db;
   for (let k = 0; k < 2; k++) { while (st.week <= 26) S.advanceWeek(st, W); S.endSemester(st, W); }
-  const rv = (st.roty || {})[st.year - 1] || (st.roty || {})[st.year];
-  assert.ok(rv, "sem revelação no fim do ano");
-  assert.ok(rv.age <= 22 && rv.maps >= 40, JSON.stringify(rv));
+  const rv = (st.roty || {})[st.year - 1];
+  assert.ok(rv && rv.list && rv.list.length >= 5, "sem tabela de revelação: " + JSON.stringify(rv));
+  const top = st.top20[st.year - 1].map(x => x.pid);
+  const firstRookieInTop = top.find(pid => rv.list.some(x => x.pid === pid));
+  if (firstRookieInTop) assert.strictEqual(rv.pid, firstRookieInTop, "o vencedor é o estreante mais bem colocado no top 20");
+  // A carreira guarda os quatro números, e quem passa de um limite deixa de ser estreante.
+  const c = Object.entries(st.career).find(([, c]) => (c.vt || 0) >= 60);
+  assert.ok(c, "ninguém com 60 mapas contra o top 20 na carreira");
+  assert.ok(!AW.isRookie(st, W, c[0]), "veterano contado como estreante");
+  const big = Object.values(st.career).filter(c => (c.mp || 0) > 0).length;
+  assert.ok(big >= 10, "playoffs de Major não registrados: " + big);
+});
+
+test("top 20 ao vivo: no começo do ano o tier 1 lidera, não quem só jogou tier 3", () => {
+  const st = season(), W = st.db;
+  for (let w = 1; w <= 5; w++) S.advanceWeek(st, W);
+  const L = AW.yearScores(st, W).slice(0, 5);
+  assert.ok(L.length === 5, "lista vazia no começo do ano");
+  for (const x of L) {
+    const evs = st.yrEv.filter(e => e.y === st.year && e.pl[x.pid]).map(e => e.t);
+    assert.ok(evs.some(t => t === "t1" || t === "major"), `${x.nick} no top 5 sem jogar tier 1 (${evs})`);
+  }
 });
 
 test("enciclopédia: o resumo do semestre guarda o elenco das 40 melhores", () => {
