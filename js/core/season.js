@@ -84,6 +84,11 @@ const CSSeason = (() => {
     Pulse: [["São Paulo", "BR", "Estúdio Pulse", 800], ["Buenos Aires", "AR", "Salão de eventos", 2000], ["Cidade do México", "MX", "Salão de eventos", 2000],
       ["Xangai", "CN", "Salão de eventos", 2000], ["Sydney", "AU", "Salão de eventos", 2000], ["Ulan Bator", "MN", "Steppe Arena", 2600]]
   };
+  // Primeira fase: sempre na mesma cidade da arena, num estúdio montado pela organizadora (tier 1) ou num pavilhão
+  // (tier 2). Assim o elenco viaja uma vez só e um problema de visto vale para o campeonato inteiro.
+  const firstPhaseVenue = (org, tier, p) => tier === "t2"
+    ? { name: `Pavilhão de eventos de ${p.city}`, city: p.city, cc: p.cc, cap: 1500 }
+    : { name: `Estúdio ${org} ${p.city}`, city: p.city, cc: p.cc, studio: true, cap: 500 };
   // Qual lista de sedes cada evento da grade usa (a organizadora pode ter listas diferentes por nível).
   const VENUE_LIST = { "Vertex|t1|3": "VertexStudio", "CSL|t2": "CSLRising", "MLG|t2": "MLGPro", "ESA|t3": "ESAOpen" };
   // RMRs: sempre no mesmo estúdio de cada região, sem público.
@@ -153,6 +158,12 @@ const CSSeason = (() => {
     if (!st.mkt) MK.init(st, st.db, CTX);
     if (!st.pool) st.pool = E.defaultPool();             // save de antes da rotação de mapas
     if (!st.vrs) VR.init(st, st.db, (t, id) => eloToVrs(st.elo[id]));   // save de antes do VRS: o ELO vira o ponto de partida
+    else VR.repair(st, st.db);                                         // save do VRS 1: devolve o histórico de quem trocou aos poucos
+    // Save de antes da primeira fase na cidade da arena: eventos ainda não começados passam para um estúdio local.
+    for (const e of st.events || []) {
+      const v = e.venue;
+      if (e.status === "upcoming" && v && v.g && v.p && v.g.city !== "Online" && v.g.city !== v.p.city) v.g = firstPhaseVenue(e.org, e.tier, v.p);
+    }
     for (const p of Object.values(st.db.players)) if (p.trait !== undefined) delete p.trait;   // personalidade removida
     if (!st.career) {                                    // save de antes da carreira: títulos e MVPs a partir dos prêmios dos eventos
       st.career = {};
@@ -192,8 +203,8 @@ const CSSeason = (() => {
       const L = VENUES[VENUE_LIST[`${org}|${tier}|${b}`] || VENUE_LIST[`${org}|${tier}`] || org];
       const l = L.filter(v => !usedCity.has(v[0])), v = (l.length ? l : L)[Math.floor(r() * (l.length || L.length))];
       usedCity.add(v[0]);
-      const sd = STUDIO[org], studio = v[3] <= 1000 || tier === "t3";
-      return { city: v[0], cc: v[1], venue: { p: { name: v[2], city: v[0], cc: v[1], cap: v[3] }, g: studio ? { name: v[2], city: v[0], cc: v[1], cap: v[3] } : { name: sd[2], city: sd[0], cc: sd[1], studio: true } } };
+      const studio = v[3] <= 1000 || tier === "t3", p = { name: v[2], city: v[0], cc: v[1], cap: v[3] };
+      return { city: v[0], cc: v[1], venue: { p, g: studio ? { ...p } : firstPhaseVenue(org, tier, p) } };
     };
     const phasesOf = (kind, w) => kind === "de16" ? [{ week: w, run: "deGroups" }, { week: w + 1, run: "playoffs6" }] : [{ week: w, run: "swiss" }, { week: w + 1, run: "playoffs8" }];
     const csl = { t1: nSem * 2, t2: nSem * 2 };
@@ -932,7 +943,10 @@ const CSSeason = (() => {
       const advPrev = prev ? prev.order.filter(id => prev.rec[id][0] >= 3) : [];
       const entrants = s === 1 ? seeds.slice(16, 32) : s === 2 ? [...seeds.slice(8, 16), ...advPrev] : [...seeds.slice(0, 8), ...advPrev];
       e.rounds = e.rounds || [];
-      const tmp = { swiss: null, seed: entrants, series: e.series, pstats: e.pstats, tier: e.tier, name: e.name, id: e.id, rounds: e.rounds };
+      // A fase usa a sede, a premiação e os desfalques do Major: um visto negado vale para as três fases e os playoffs.
+      e.abs = e.abs || {}; e.standins = e.standins || []; e.trav = e.trav || {};
+      const tmp = { swiss: null, seed: entrants, series: e.series, pstats: e.pstats, tier: e.tier, name: e.name, id: e.id, rounds: e.rounds,
+        city: e.city, cc: e.cc, venue: e.venue, prize: e.prize, kind: e.kind, org: e.org, abs: e.abs, standins: e.standins, trav: e.trav };
       const stage = { n: s, rec: null, log: null, order: entrants };
       e.stages.push(stage);
       e.liveStage = tmp;

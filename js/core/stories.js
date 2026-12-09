@@ -46,7 +46,7 @@ const CSStories = (() => {
         if (!R.mapKills || t.k > R.mapKills.k) R.mapKills = { k: t.k, d: t.d, ...where };
         const line = `${s.nick} (${tname(db, s.team)}) faz ${rf(d.rating)} de rating na ${mapName(m.map)} contra a ${tname(db, opp)}, com ${t.k} abates e ${t.d} mortes`;
         const wk = "rt|" + st.week; z.done[wk] = z.done[wk] || 0;
-        if ((d.rating >= 2.2 || (big && d.rating >= 1.95)) && z.done[wk] < 2 && ++z.done[wk]) news(st, st.week, `${line}${rec && st.week > 3 ? ", a melhor atuação num mapa no semestre" : ""}. (${e.name})`, "marca");
+        if ((d.rating >= 2.25 || (big && d.rating >= 2.0)) && z.done[wk] < 2 && ++z.done[wk]) news(st, st.week, `${line}${rec && st.week > 3 ? ", a melhor atuação num mapa no semestre" : ""}. (${e.name})`, "marca");
       }
     });
     // Destaques do bloco: soma por jogador para a nota de "em alta"

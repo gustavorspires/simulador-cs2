@@ -93,15 +93,65 @@ const CSEngine = (() => {
   const RULESETS = { MR12: defaultRules, MR15: { half: 15, otHalf: 3, startMoney: 800, otMoney: 10000, maxMoney: 16000, timeouts: 4 } };
 
   // ---------- Estatísticas ----------
-  const STAT_KEYS = ["k", "d", "a", "fa", "hs", "dmg", "rp", "kast", "fk", "fd", "mk2", "mk3", "mk4", "mk5", "cw", "ca", "awpk", "plants", "defuses", "trades", "rw"];
+  // r3: rodadas com os números do Rating 3.0; ek/ed: kills e mortes com peso de eco; edm: dano com peso de eco; sw: Round Swing.
+  const STAT_KEYS = ["k", "d", "a", "fa", "hs", "dmg", "rp", "kast", "fk", "fd", "mk2", "mk3", "mk4", "mk5", "cw", "ca", "awpk", "plants", "defuses", "trades", "rw", "r3", "ek", "ed", "edm", "sw"];
   const blankStats = () => { const o = {}; for (let i = 0; i < STAT_KEYS.length; i++) o[STAT_KEYS[i]] = 0; return o; };
-  function addStats(t, s) { for (const k of STAT_KEYS) t[k] += s[k] || 0; return t; }
-  function derive(s) {
+  function addStats(t, s) { for (const k of STAT_KEYS) t[k] = (t[k] || 0) + (s[k] || 0); return t; }
+
+  // ---------- Rating 3.0 ----------
+  // Tabelas geradas por tools/rating3.js simulando rodadas no próprio motor (não edite à mão):
+  //  WP   chance de o TR vencer a rodada por [TR vivos][CT vivos][bomba plantada][economia], 6 × 6 × 2 × 5
+  //  DUEL chance de quem tem o equipamento da linha vencer o duelo contra o da coluna (5 × 5)
+  //  R3   médias por rodada usadas para levar cada sub-rating a 1,00 e a escala do Round Swing
+  // @@RATING3-BEGIN
+  const WP = [0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.353,0.458,0.471,0.485,0.6,0.468,0.548,0.565,0.657,0.704,0.09,0.156,0.183,0.213,0.301,0.162,0.244,0.267,0.373,0.464,0.021,0.042,0.063,0.082,0.12,0.048,0.087,0.109,0.193,0.284,0.003,0.01,0.015,0.029,0.053,0.008,0.028,0.037,0.093,0.161,0,0.002,0.004,0.006,0.011,0.002,0.003,0.01,0.045,0.028,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.678,0.774,0.773,0.797,0.879,0.729,0.81,0.833,0.881,0.923,0.285,0.431,0.473,0.54,0.687,0.379,0.531,0.57,0.684,0.771,0.08,0.188,0.234,0.302,0.436,0.156,0.295,0.324,0.462,0.608,0.021,0.065,0.085,0.134,0.23,0.045,0.137,0.162,0.278,0.4,0.004,0.018,0.026,0.059,0.094,0.017,0.04,0.064,0.168,0.238,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.876,0.919,0.926,0.956,0.972,0.879,0.937,0.949,0.966,0.986,0.537,0.688,0.742,0.8,0.894,0.586,0.747,0.795,0.865,0.926,0.21,0.404,0.48,0.583,0.735,0.328,0.515,0.576,0.713,0.831,0.071,0.183,0.251,0.349,0.531,0.139,0.313,0.361,0.533,0.68,0.019,0.075,0.112,0.191,0.331,0.048,0.146,0.193,0.339,0.518,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.973,0.978,0.981,0.993,0.997,0.949,0.981,0.988,0.992,0.998,0.774,0.868,0.904,0.937,0.977,0.766,0.897,0.927,0.963,0.984,0.429,0.657,0.717,0.811,0.915,0.514,0.722,0.79,0.883,0.949,0.183,0.392,0.484,0.629,0.789,0.282,0.516,0.604,0.766,0.871,0.061,0.196,0.275,0.42,0.627,0.12,0.303,0.398,0.608,0.756,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.999,0.991,0.995,1,1,0.994,0.995,0.998,0.999,1,0.887,0.956,0.967,0.982,0.996,0.907,0.975,0.978,0.992,0.998,0.603,0.802,0.868,0.926,0.978,0.678,0.871,0.914,0.959,0.987,0.343,0.614,0.709,0.832,0.932,0.445,0.716,0.785,0.906,0.963,0.134,0.355,0.466,0.638,0.825,0.5,0.5,0.5,0.5,0.5];
+  const DUEL = [0.5,0.507,0.287,0.288,0.252,0.493,0.5,0.441,0.382,0.347,0.713,0.559,0.5,0.413,0.358,0.712,0.618,0.587,0.5,0.441,0.748,0.653,0.642,0.559,0.5];
+  const R3 = {"k":0.64158,"dmg":72.41989,"d":0.64158,"kast":0.67843,"mk":0.26122,"sw":0.11556,"norm":1.03144,"sp":1.3053};
+  // @@RATING3-END
+  const MK_W = [0, 0, 1, 2.2, 3.6, 5];                 // peso de 2K, 3K, 4K e ace no sub-rating de multi-kills
+  // Pesos depois do ajuste da HLTV de outubro de 2025: kills 25%, Round Swing 33%; o resto é estimativa.
+  const R3W = { k: 0.25, sw: 0.33, dmg: 0.14, srv: 0.14, kast: 0.08, mk: 0.06 };
+  const econBucket = (eqT, eqCT) => { const r = (eqT + 1) / (eqCT + 1); return r < 0.45 ? 0 : r < 0.8 ? 1 : r < 1.25 ? 2 : r < 2.2 ? 3 : 4; };
+  const wpIndex = (tA, cA, pl, eb) => ((tA * 6 + cA) * 2 + (pl ? 1 : 0)) * 5 + eb;
+  function wpT(tA, cA, pl, eb) {
+    if (cA === 0) return 1;
+    if (tA === 0 && !pl) return 0;
+    if (WP) return WP[wpIndex(tA, cA, pl, eb)];
+    const x = (tA - cA) * 0.9 + (pl ? 1.2 : -0.2) + (eb - 2) * 0.5;   // antes de gerar a tabela
+    return 1 / (1 + Math.exp(-x));
+  }
+  function gearTier(g) {
+    const w = W[g.primary || g.pistol];
+    if (g.primary === "awp") return 4;
+    if (w.cls === "rifle") return 3;
+    if (w.cls === "smg" || w.cls === "awp") return 2;
+    return g.armor ? 1 : 0;
+  }
+  const duelP = (a, b) => DUEL ? DUEL[a * 5 + b] : 1 / (1 + Math.exp(-(a - b) * 0.45));
+  // Peso de eco de um duelo: matar com equipamento pior vale mais; morrer para equipamento pior custa mais.
+  const ecoW = p => Math.max(0.35, Math.min(1.8, 2 * (1 - p)));
+
+  function rating2(s) {
     const rp = Math.max(1, s.rp);
     const kpr = s.k / rp, dpr = s.d / rp, apr = s.a / rp, adr = s.dmg / rp, kast = 100 * s.kast / rp;
     const impact = 2.13 * kpr + 0.42 * apr - 0.41;
-    const rating = 0.0073 * kast + 0.3591 * kpr - 0.5329 * dpr + 0.2372 * impact + 0.0032 * adr + 0.1587;
-    return { kpr, dpr, apr, adr, kast, impact, rating: s.rp ? rating : 0, hsp: s.k ? 100 * s.hs / s.k : 0, diff: s.k - s.d, fkdiff: s.fk - s.fd, multi: s.mk2 + s.mk3 + s.mk4 + s.mk5 };
+    return { kpr, dpr, apr, adr, kast, impact, rating: 0.0073 * kast + 0.3591 * kpr - 0.5329 * dpr + 0.2372 * impact + 0.0032 * adr + 0.1587 };
+  }
+  // Sub-ratings do 3.0 (1,00 = média do circuito). Só existe quando todas as rodadas têm os números novos.
+  function rating3(s) {
+    const rp = s.rp; if (!rp || !R3 || (s.r3 || 0) < rp) return null;
+    const mk = (s.mk2 * MK_W[2] + s.mk3 * MK_W[3] + s.mk4 * MK_W[4] + s.mk5 * MK_W[5]) / rp;
+    const sub = {
+      k: (s.ek / rp) / R3.k, dmg: (s.edm / rp) / R3.dmg, srv: (1 - s.ed / rp) / (1 - R3.d),
+      kast: (s.kast / rp) / R3.kast, mk: mk / R3.mk, sw: 1 + (s.sw / rp) / R3.sw
+    };
+    let r = 0; for (const k in R3W) r += R3W[k] * sub[k];
+    return { sub, swing: 100 * s.sw / rp, rating: 1 + (r - R3.norm) * (R3.sp || 1) };   // média 1,00, dispersão como a do 2.0
+  }
+  function derive(s) {
+    const r2 = rating2(s), r3 = rating3(s);
+    return { ...r2, rating: s.rp ? (r3 ? r3.rating : r2.rating) : 0, rating2: s.rp ? r2.rating : 0, r3: r3 && r3.sub, swing: r3 ? r3.swing : null,
+      hsp: s.k ? 100 * s.hs / s.k : 0, diff: s.k - s.d, fkdiff: s.fk - s.fd, multi: s.mk2 + s.mk3 + s.mk4 + s.mk5 };
   }
 
   // ---------- Contexto de equipe ----------
@@ -268,6 +318,12 @@ const CSEngine = (() => {
     const roundK = new Map(), dmgBy = new Map(), deaths = new Map(), hadKA = new Set();
     let time = 115, planted = false, bomb = 40, plantedBy = null, firstKill = true;
     let lastKill = null, clutch = { T: null, CT: null }, saved = { T: false, CT: false }; const saveChecked = new Set();
+    // Rating 3.0: economia da rodada e chance de vitória do TR no estado atual (sem sorteio: o resultado não muda).
+    let eqT = 0, eqCT = 0; for (const p of T.players) eqT += gearValue(p.gear); for (const p of CT.players) eqCT += gearValue(p.gear);
+    const eb = econBucket(eqT, eqCT);
+    const wpNow = () => wpT(aliveCount(T), aliveCount(CT), planted, eb);
+    const rec = ctx.rec, states = rec ? [wpIndex(5, 5, false, eb)] : null;
+    const note = () => { if (rec && aliveCount(T) && aliveCount(CT)) states.push(wpIndex(aliveCount(T), aliveCount(CT), planted, eb)); };
     const aliveOf = t => t.players.filter(p => p.alive);
     const teamOf = p => (A.players.includes(p) ? A : B);
     const markClutch = () => {
@@ -280,6 +336,7 @@ const CSEngine = (() => {
     };
     const kill = (killer, victim, kt, vt, trade) => {
       const w = W[killer.gear.primary || killer.gear.pistol];
+      const pb = wpNow(), ew = ecoW(duelP(gearTier(killer.gear), gearTier(victim.gear)));
       const hsBase = w.cls === "awp" ? 0.08 : w.cls === "pistol" ? 0.5 : 0.22;
       const hs = rng() < hsBase + killer.a.hs * (w.cls === "awp" ? 0.1 : 0.32) / 99;
       const dealt = victim.hp;
@@ -300,13 +357,25 @@ const CSEngine = (() => {
         if (mates.length) { assister = rng.pick(mates); flash = true; }
       }
       if (assister) { assister.st[kt.side].a++; if (flash) assister.st[kt.side].fa++; hadKA.add(assister); }
-      deaths.set(victim, { t: 115 - time + (planted ? 40 - bomb : 0), killer });
-      // Troca: se a vítima matou alguém nos últimos 5 s, aquele aliado foi "trocado".
+      // Eco: kill, morte e o dano da kill pesam pela chance do duelo pelo equipamento.
+      ks.ek += ew; vs.ed += ew; ks.edm += dealt * ew;
+      // Round Swing: a mudança na chance de vitória é dividida entre quem matou (parte fixa + parcela do dano), quem
+      // causou dano na vítima e quem deu a flash; a vítima perde o mesmo tanto.
+      const pa = wpNow(), gain = kt.side === "T" ? pa - pb : pb - pa;
+      let tot = dealt; for (const [, d] of byMap) tot += d;
+      const kd = dealt + (byMap.get(killer) || 0);
+      let kShare = 0.4 + 0.6 * kd / tot;
+      for (const [q, d] of byMap) if (q !== killer) q.st[kt.side].sw += gain * 0.6 * d / tot;
+      if (flash && assister) { assister.st[kt.side].sw += gain * 0.15; kShare -= 0.15; }
+      ks.sw += gain * kShare; vs.sw -= gain;
+      deaths.set(victim, { t: 115 - time + (planted ? 40 - bomb : 0), killer, loss: gain, side: vt.side });
+      // Troca: se a vítima matou alguém nos últimos 5 s, aquele aliado foi "trocado" (e devolve 30% do Swing perdido).
       const now = deaths.get(victim).t;
-      for (const [dead, info] of deaths) if (info.killer === victim && now - info.t <= 5) { info.traded = true; }
+      for (const [dead, info] of deaths) if (info.killer === victim && now - info.t <= 5 && !info.traded) { info.traded = true; dead.st[info.side].sw += 0.3 * info.loss; }
       if (trade) ks.trades++;
       if (!ctx.lite) ev.push({ type: "kill", killer: killer.id, kn: killer.nick, victim: victim.id, vn: victim.nick, w: w.name, hs, ks: kt.side, assist: assister ? assister.nick : null, flash, t: Math.round(planted ? bomb : time), planted });
       lastKill = { killer, kt, vt, at: now };
+      note();
       markClutch();
     };
     const duel = (trade) => {
@@ -324,10 +393,11 @@ const CSEngine = (() => {
       if (trade) sy += 2 + (y.a.teamwork - 70) / 10 * TUNE.ctx;
       const px = 1 / (1 + Math.exp(-(sx - sy) / TUNE.temp));
       const [win, lose, wt, lt] = rng() < px ? [x, y, xt, yt] : [y, x, yt, xt];
+      if (rec) rec.duel(gearTier(x.gear), gearTier(y.gear), win === x);
       // O vencedor pode levar dano antes de matar.
       if (rng() < 0.5) {
         const d = Math.min(win.hp - 1, rng.int(8, 85));
-        if (d > 0) { win.hp -= d; lose.st[lt.side].dmg += d; const m = dmgBy.get(win) || new Map(); m.set(lose, (m.get(lose) || 0) + d); dmgBy.set(win, m); }
+        if (d > 0) { win.hp -= d; lose.st[lt.side].dmg += d; lose.st[lt.side].edm += d; const m = dmgBy.get(win) || new Map(); m.set(lose, (m.get(lose) || 0) + d); dmgBy.set(win, m); }
       }
       kill(win, lose, wt, lt, trade && win !== lastKill?.killer);
     };
@@ -337,7 +407,7 @@ const CSEngine = (() => {
         if (!p.gear.nades.length || rng() > 0.45) continue;
         const v = rng.pick(aliveOf(o)); if (!v) continue;
         const d = Math.min(v.hp - 1, rng.int(5, 30) * (p.a.utility / 85));
-        if (d > 0) { v.hp -= Math.round(d); p.st[t.side].dmg += Math.round(d); const m = dmgBy.get(v) || new Map(); m.set(p, (m.get(p) || 0) + Math.round(d)); dmgBy.set(v, m); }
+        if (d > 0) { v.hp -= Math.round(d); p.st[t.side].dmg += Math.round(d); p.st[t.side].edm += Math.round(d); const m = dmgBy.get(v) || new Map(); m.set(p, (m.get(p) || 0) + Math.round(d)); dmgBy.set(v, m); }
       }
     };
 
@@ -375,7 +445,10 @@ const CSEngine = (() => {
         if (time < 40) pp += 0.25;
         if (time > 8 && rng() < pp) {
           const planter = rng.pick(aliveOf(T));
+          const pb = wpNow();
           planted = true; plantedBy = planter; planter.st.T.plants++; planter.money += 300;
+          const dp = wpNow() - pb, cts = aliveOf(CT); planter.st.T.sw += dp; for (const c of cts) c.st.CT.sw -= dp / cts.length;
+          note();
           time -= 4; bomb = 40;
           ev.push({ type: "plant", p: planter.nick, site: rng() < 0.5 ? "A" : "B", t: Math.round(time) });
           if (rng() < 0.5) chip();
@@ -394,7 +467,7 @@ const CSEngine = (() => {
       const need = (kit ? 5 : 10) + rng.int(1, 4);
       if (bomb >= need) {
         const def = cts.find(p => p.gear.kit) || cts[0];
-        def.st.CT.defuses++; def.money += 300;
+        def.st.CT.defuses++; def.money += 300; def.st.CT.sw += wpNow();   // desarme: a chance do TR que restava vai para quem desarmou
         ev.push({ type: "defuse", p: def.nick, kit });
         result = { winSide: "CT", reason: "defuse" };
       } else { ev.push({ type: "explode" }); result = { winSide: "T", reason: "bomb" }; }
@@ -407,7 +480,7 @@ const CSEngine = (() => {
     // KAST, multi-kills, clutches
     const aces = [];
     for (const t of [T, CT]) for (const p of t.players) {
-      const s = p.st[t.side]; s.rp++;
+      const s = p.st[t.side]; s.rp++; s.r3++;
       const info = deaths.get(p);
       if (hadKA.has(p) || p.alive || (info && info.traded)) s.kast++;
       const k = roundK.get(p) || 0; if (k >= 2) s["mk" + Math.min(k, 5)]++;
@@ -422,6 +495,7 @@ const CSEngine = (() => {
     let mvp = null, best = -1;
     const defuser = ev.find(e => e.type === "defuse");
     for (const p of winT.players) { const v = (roundK.get(p) || 0) * 10 + (p === plantedBy ? 4 : 0) + (defuser && defuser.p === p.nick ? 6 : 0) + p.hp / 100; if (v > best) { best = v; mvp = p; } }
+    if (rec) rec.round(states, winT === T);
     return { ...result, planted, events: ev, winTeam: winT, loseTeam: loseT, mvp: mvp && mvp.nick, aces, clutch: clutch[winT.side] ? { p: clutch[winT.side].p.nick, id: clutch[winT.side].p.id, vs: clutch[winT.side].vs } : null };
   }
 
@@ -482,7 +556,7 @@ const CSEngine = (() => {
         for (const t of [A, B]) { t.form = rho * t.form + k * TUNE.teamForm * rng.normal(); for (const p of t.players) p.form = rho * p.form + k * p.fsd * rng.normal(); }
       }
       A.rform = rng.normal() * TUNE.roundForm; B.rform = rng.normal() * TUNE.roundForm;
-      const res = playRound(A, B, { map, lite: !!opts.lite }, rng);
+      const res = playRound(A, B, { map, lite: !!opts.lite, rec: opts.rec }, rng);
       const wi = res.winTeam === A ? 0 : 1;
       score[wi]++; halfScore[wi]++;
       // Lances da partida (guardados mesmo no modo rápido): aces, clutches contra 3 ou mais e o maior buraco de cada lado.

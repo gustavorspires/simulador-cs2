@@ -453,7 +453,7 @@ function renderLive() {
 
 // ---------- Resultado / box score ----------
 const BASIC = [["K–D", r => `${r.s.k}–${r.s.d}`], ["+/–", r => `<span class="${r.d.diff > 0 ? "good" : r.d.diff < 0 ? "bad" : ""}">${r.d.diff > 0 ? "+" : ""}${r.d.diff}</span>`], ["ADR", r => f1(r.d.adr)], ["KAST", r => f1(r.d.kast) + "%"]];
-const DETAIL = [["HS%", r => f0(r.d.hsp) + "%"], ["A (flash)", r => `${r.s.a} (${r.s.fa})`], ["Abertura", r => `${r.s.fk}–${r.s.fd}`], ["2K", r => r.s.mk2], ["3K", r => r.s.mk3], ["4K", r => r.s.mk4], ["Ace", r => r.s.mk5], ["Clutch", r => `${r.s.cw}/${r.s.ca}`], ["Trocas", r => r.s.trades], ["AWP K", r => r.s.awpk], ["Bombas", r => `${r.s.plants}/${r.s.defuses}`], ["Impacto", r => f2(r.d.impact)]];
+const DETAIL = [["HS%", r => f0(r.d.hsp) + "%"], ["A (flash)", r => `${r.s.a} (${r.s.fa})`], ["Abertura", r => `${r.s.fk}–${r.s.fd}`], ["2K", r => r.s.mk2], ["3K", r => r.s.mk3], ["4K", r => r.s.mk4], ["Ace", r => r.s.mk5], ["Clutch", r => `${r.s.cw}/${r.s.ca}`], ["Trocas", r => r.s.trades], ["AWP K", r => r.s.awpk], ["Bombas", r => `${r.s.plants}/${r.s.defuses}`], ["Swing", r => r.d.swing == null ? "" : `<span class="${r.d.swing > 0 ? "good" : r.d.swing < 0 ? "bad" : ""}">${r.d.swing > 0 ? "+" : r.d.swing < 0 ? "−" : ""}${Math.abs(r.d.swing).toFixed(2)}%</span>`]];
 function boxScore(maps, snap, side, detail) {
   const agg = E.aggregate(maps, side);
   const cols = detail ? [...BASIC, ...DETAIL] : BASIC;
@@ -520,7 +520,7 @@ function renderResult() {
   <div class="livegrid"><div class="panel"><div class="row sp" style="margin-bottom:10px"><h3>Box score${isMap ? "" : " da série"}</h3>
       <div class="row">${seg("r-side", M.side, [["both", "Ambos"], ["CT", "CT"], ["T", "TR"]])}<label class="chk"><input type="checkbox" id="r-detail" ${M.detail ? "checked" : ""}>Detalhado</label></div></div>
       ${boxScore(maps, sn, M.side, M.detail)}
-      <p class="note" style="margin:10px 0 0">Rating calculado com a fórmula do Rating 2.0 (KAST, KPR, DPR, impacto e ADR). Clutch: vencidos/tentados. Bombas: plantadas/desarmadas.</p></div>
+      <p class="note" style="margin:10px 0 0">Rating 3.0: kills (25%), Round Swing (33%), dano, sobrevivência, KAST e multi-kills, com kills, mortes e dano pesados pelo equipamento de cada duelo. Swing: quanto o jogador mudou, em média por rodada, a chance de o time vencer a rodada. Clutch: vencidos/tentados. Bombas: plantadas/desarmadas.</p></div>
     <div style="display:grid;gap:16px;align-content:start">
       <div class="panel"><h3 style="margin-bottom:10px">MVP ${isMap ? "do mapa" : "da série"}</h3>${mvp ? `<div class="mvp">${badge(sn[sn[0].id === mvp.team ? 0 : 1], "lg")}<div><div class="cond" style="font-size:30px;font-weight:700">${esc(mvp.nick)}</div><div class="mute small">${mvp.s.k}–${mvp.s.d} · ADR ${f1(mvp.d.adr)} · KAST ${f1(mvp.d.kast)}% · rating <b class="good">${f2(mvp.d.rating)}</b></div></div></div>` : ""}</div>
       ${isMap ? `<div class="panel"><h3>Economia</h3><p class="small mute" style="margin:2px 0 8px">Valor do equipamento por rodada. Pontos maiores marcam rodadas vencidas.</p>

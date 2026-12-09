@@ -30,16 +30,33 @@ const CSVrs = (() => {
   const same = (x, y) => { let k = 0; for (const id of x) if (y.includes(id)) k++; return k >= P.overlap; };
 
   function ensure(st) {
-    st.vrs = st.vrs || { v: 1, t0: now(st), gen: {}, base: {}, prior: {}, m: [], pz: [], pts: {}, hist: {}, det: {} };
+    st.vrs = st.vrs || { v: 2, t0: now(st), gen: {}, base: {}, prior: {}, m: [], pz: [], pts: {}, hist: {}, det: {} };
     return st.vrs;
   }
 
-  // Elenco (entidade do VRS) de uma equipe: muda quando a escalação deixa de ter 3 jogadores do elenco base.
+  // Elenco (entidade do VRS) de uma equipe: vira outro quando a escalação não tem 3 jogadores da escalação anterior.
+  // A referência anda junto com o elenco: trocar um jogador por janela mantém o histórico, como na Valve, onde conta
+  // o que pelo menos 3 dos jogadores atuais jogaram. Só uma troca de 3 ou mais de uma vez recomeça do zero.
   function key(st, tid, lineup) {
     const V = ensure(st), L = (lineup || []).slice(0, 5);
     if (!V.base[tid]) { V.base[tid] = L; V.gen[tid] = V.gen[tid] || 0; }
-    else if (L.length >= 3 && !same(L, V.base[tid])) { V.gen[tid] = (V.gen[tid] || 0) + 1; V.base[tid] = L; }
+    else if (L.length >= 3) {
+      if (!same(L, V.base[tid])) V.gen[tid] = (V.gen[tid] || 0) + 1;
+      V.base[tid] = L;
+    }
     return tid + "." + (V.gen[tid] || 0);
+  }
+  // Saves da versão 1 (referência fixa): elencos que só foram mudando aos poucos viraram "elencos novos" e perderam o
+  // histórico. Como não dá para saber quais trocas foram de uma vez, o histórico da janela volta para o elenco atual.
+  function repair(st, db) {
+    const V = ensure(st); if ((V.v || 1) >= 2) return false;
+    const re = k => k.replace(/\.\d+$/, ".0");
+    for (const x of V.m) { x[1] = re(x[1]); x[2] = re(x[2]); }
+    for (const x of V.pz) x[1] = re(x[1]);
+    for (const id of Object.keys(V.gen)) { V.gen[id] = 0; const t = db.teams[id]; if (t) V.base[id] = t.players.slice(0, 5); }
+    V.v = 2;
+    compute(st, db);
+    return true;
   }
 
   // Tamanho do evento para o peso: classificatório e RMR valem o prêmio do evento a que dão vaga (como a Valve, que
@@ -158,6 +175,6 @@ const CSVrs = (() => {
   }
 
   const pts = (st, id) => (st.vrs && st.vrs.pts[id] != null) ? st.vrs.pts[id] : (st.elo ? st.elo[id] || 0 : 0);
-  return { P, ensure, key, logMatch, logPrize, compute, week, newSemester, init, pts, now };
+  return { P, ensure, key, repair, logMatch, logPrize, compute, week, newSemester, init, pts, now };
 })();
 if (typeof module !== "undefined") module.exports = CSVrs;

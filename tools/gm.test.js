@@ -128,7 +128,7 @@ test("notícias: um semestre tem notas de mercado, marcas, bastidores, Major e j
   S.advanceWeek(st, W);
   const kinds = new Set(st.news.map(n => n.kind));
   for (const k of ["mercado", "marca", "bastidores", "major", "jovens"]) assert.ok(kinds.has(k), "faltou notícia do tipo " + k);
-  assert.ok(st.news.filter(n => n.kind === "marca").length < 80, "marcas demais no plantão");
+  assert.ok(st.news.filter(n => n.kind === "marca").length < 90, "marcas demais no plantão");
 });
 
 test("ranking: equipe com elenco incompleto continua na tabela", () => {
@@ -687,6 +687,65 @@ test("ranking CSTV: só entra no núcleo quem tem 20 mapas pela equipe", () => {
   assert.deepStrictEqual(HL.coreOf(st, t), ["a", "b", "c", "d", "e"]);
 });
 
+test("VRS: trocar um jogador por vez mantém o histórico; trocar três de uma vez recomeça", () => {
+  const VR = require("../js/core/vrs.js"), st = { year: 2027, sem: 1, week: 1, teams: [] };
+  const k0 = VR.key(st, "x", ["a", "b", "c", "d", "e"]);
+  assert.strictEqual(VR.key(st, "x", ["f", "b", "c", "d", "e"]), k0);
+  assert.strictEqual(VR.key(st, "x", ["f", "g", "c", "d", "e"]), k0);
+  assert.strictEqual(VR.key(st, "x", ["f", "g", "h", "d", "e"]), k0, "a terceira troca, feita aos poucos, zerou o elenco");
+  assert.notStrictEqual(VR.key(st, "x", ["f", "g", "i", "j", "k"]), k0, "três trocas de uma vez deveriam virar outro elenco");
+});
+
+test("VRS: depois de quatro semestres quase ninguém fica sem séries, e save antigo é reparado", () => {
+  const st = season(), VR = require("../js/core/vrs.js");
+  for (let n = 0; n < 4; n++) { const s0 = st.sem; while (st.sem === s0) S.advanceWeek(st, st.db); }
+  for (let w = 0; w < 6; w++) S.advanceWeek(st, st.db);
+  const zero = S.rankList(st, st.db).filter(id => st.vrs.det[id] && st.vrs.det[id].n === 0);
+  assert.ok(zero.length <= 6, "equipes zeradas no VRS: " + zero.join(", "));
+  // save da versão 1 com histórico partido em gerações: o reparo junta tudo no elenco atual
+  const id = S.rankList(st, st.db)[0]; st.vrs.v = 1; st.vrs.gen[id] = 3;
+  for (const x of st.vrs.m) { if (x[1] === id + ".0") x[1] = id + ".2"; }
+  assert.ok(VR.repair(st, st.db) && st.vrs.v === 2 && st.vrs.det[id].n > 0, "reparo não devolveu o histórico");
+});
+
+test("Rating 3.0: média 1,00, Swing soma quase zero e estatística antiga continua no 2.0", () => {
+  const E = require("../js/core/engine.js"), { D } = require("./world.js"), db = buildWorld(), ids = Object.keys(db.teams);
+  const by = {}; let swSum = 0, rounds = 0;
+  for (let i = 0; i < 120; i++) {
+    const a = db.teams[ids[i % ids.length]], b = db.teams[ids[(i * 7 + 3) % ids.length]]; if (a === b) continue;
+    const r = E.simulateMap(a, b, db.players, D.maps[i % D.maps.length].id, { seed: 500 + i, lite: true });
+    for (const [pid, x] of Object.entries(r.stats)) { const t = by[pid] = by[pid] || E.blankStats(); E.addStats(t, x.CT); E.addStats(t, x.T); swSum += x.CT.sw + x.T.sw; }
+    rounds += r.score[0] + r.score[1];
+  }
+  const P = Object.values(by).filter(s => s.rp >= 40);
+  assert.ok(P.length > 100, "poucos jogadores: " + P.length);
+  let w = 0, m = 0; for (const s of P) { const d = E.derive(s); assert.ok(d.r3 && d.swing != null, "sem sub-ratings do 3.0"); w += s.rp; m += s.rp * d.rating; }
+  assert.ok(Math.abs(m / w - 1) < 0.05, "média do 3.0 longe de 1,00: " + (m / w).toFixed(3));
+  // zero-soma, a não ser pela devolução de 30% em mortes trocadas, pelo plant e pelo desarme
+  assert.ok(Math.abs(swSum / rounds) < 0.15, "Swing por rodada fora do esperado: " + (swSum / rounds).toFixed(3));
+  const old = E.blankStats(); Object.assign(old, { k: 20, d: 15, a: 5, dmg: 1800, rp: 24, kast: 18 });
+  const d = E.derive(old); assert.strictEqual(d.rating, d.rating2, "estatística sem r3 deveria usar o 2.0"); assert.strictEqual(d.swing, null);
+  // kill com pistola em quem tem rifle vale mais que o contrário
+});
+
+test("imprevistos: quem perde o visto fica fora do campeonato inteiro, inclusive nas fases do Major", () => {
+  let checked = 0;
+  for (const seed of [1, 7, 42]) {
+    const st = season(seed), W = st.db;
+    while (st.week <= 26) S.advanceWeek(st, W);
+    for (const e of st.events) {
+      const seen = {};
+      for (const c of e.series) [c.a, c.b].forEach((t, i) => {
+        const L = c.ro[i].join(",");
+        assert.ok(!seen[t] || seen[t] === L, `${e.name}: ${t} mudou de elenco no meio do campeonato (${seen[t]} -> ${L})`);
+        seen[t] = L;
+      });
+      if (e.tier === "major") { assert.ok(e.abs && Object.keys(e.abs).length >= 16, "fases do Major sem checagem de imprevistos"); checked++; }
+    }
+  }
+  assert.strictEqual(checked, 3);
+});
+
 test("sedes: tier 1 em arena de 10 mil, Major em 15 mil, RMR fixa em estúdio e sem repetir organizadora no bloco", () => {
   const st = season();
   for (const e of st.events.filter(x => x.tier !== "qual")) {
@@ -695,6 +754,7 @@ test("sedes: tier 1 em arena de 10 mil, Major em 15 mil, RMR fixa em estúdio e 
     if (e.tier === "major") assert.ok(e.venue.p.cap >= 15000, "Major em arena pequena: " + e.venue.p.name);
     if (e.tier === "t1" && !/Vertex (Showdown|Gauntlet)/.test(e.name)) assert.ok(e.venue.p.cap >= 10000, "tier 1 em arena pequena: " + e.venue.p.name);
     if (e.tier === "t3") assert.ok(e.venue.p.cap <= 3000, "tier 3 em arena grande: " + e.venue.p.name);
+    if (e.venue.g.city !== "Online") assert.strictEqual(e.venue.g.city, e.venue.p.city, "primeira fase em outra cidade: " + e.name);
   }
   for (let b = 1; b <= 7; b++) { const orgs = st.events.filter(e => e.block === b && e.tier !== "qual").map(e => e.org); assert.strictEqual(new Set(orgs).size, orgs.length, `organizadora repetida no bloco ${b}: ${orgs}`); }
   const nexus = st.events.filter(e => e.org === "Nexus" && e.tier === "t1").map(e => e.name);

@@ -1,10 +1,10 @@
-// Sede: estúdio dos grupos e arena dos playoffs (eventos antigos não têm).
+// Sede: estúdio ou pavilhão da primeira fase e arena dos playoffs, na mesma cidade (eventos antigos não têm).
 function venueLine(e) {
   const v = e.venue; if (!v) return "";
   const where = x => `${esc(x.name)}${x.name.includes(x.city) ? "" : `, ${esc(x.city)}`} ${flagOf(x.cc)}`;
   const cap = x => x.cap >= 2000 ? ` (${Math.round(x.cap / 1000)} mil lugares)` : "";
   if (v.g.name === v.p.name) return `<p class="mute small">Sede: ${where(v.p)}${cap(v.p)}${v.p.studio ? ", sem público" : ""}</p>`;
-  return `<p class="mute small">Grupos: ${where(v.g)} · Playoffs: ${where(v.p)}${cap(v.p)}</p>`;
+  return `<p class="mute small">Primeira fase: ${where(v.g)} · Playoffs: ${where(v.p)}${cap(v.p)}</p>`;
 }
 // Torneios: lista do semestre por bloco e página de cada torneio no formato real.
 const TIER_F = [["", "Todos"], ["t1", "Tier 1"], ["t2", "Tier 2"], ["t3", "Tier 3"], ["t4", "Tier 4"], ["mj", "RMR e Major"]];

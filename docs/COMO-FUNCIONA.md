@@ -204,9 +204,30 @@ O modo rápido (`lite`) não guarda o detalhe de cada rodada. É o modo usado na
 
 ### Estatísticas e rating
 
-Cada jogador acumula 21 números: abates, mortes, assistências, assistências de flash, headshots, dano, rodadas jogadas, KAST, primeiros abates e mortes, multi-kills de 2 a 5, clutches vencidos e tentados, abates de AWP, plants, desarmes, trocas e rodadas vencidas.
+Cada jogador acumula 26 números: abates, mortes, assistências, assistências de flash, headshots, dano, rodadas jogadas, KAST, primeiros abates e mortes, multi-kills de 2 a 5, clutches vencidos e tentados, abates de AWP, plants, desarmes, trocas, rodadas vencidas e os cinco do Rating 3.0 (rodadas com os números novos, abates, mortes e dano com peso de eco, e Round Swing).
 
-O rating segue a fórmula do HLTV 2.0 aproximada:
+### Rating 3.0
+
+O rating exibido é uma reprodução do Rating 3.0 da HLTV, com seis sub-ratings. Cada um vale 1,00 na média do circuito:
+
+| Sub-rating | Como sai | Peso |
+|---|---|---|
+| Kills | abates por rodada com peso de eco | 25% |
+| Round Swing | `1 + swing por rodada / escala` | 33% |
+| Dano | dano por rodada, com o dano da kill pesado pelo eco | 14% |
+| Sobrevivência | `1 − mortes por rodada com peso de eco` | 14% |
+| KAST | KAST | 8% |
+| Multi-kills | 2K vale 1, 3K 2,2, 4K 3,6 e ace 5, por rodada | 6% |
+
+Os pesos de kills e Swing são os do ajuste da HLTV de outubro de 2025; a divisão dos 42% restantes é estimativa do simulador. A soma ponderada é levada para média 1,00 e para a mesma dispersão do Rating 2.0.
+
+Peso de eco: cada duelo tem uma chance esperada pelo equipamento dos dois lados (pistola sem colete, pistola com colete, SMG ou scout, rifle, AWP). O peso é `2 × (1 − chance de quem matou)`, entre 0,35 e 1,8. Matar com pistola quem tem rifle vale mais; morrer de rifle para quem tem pistola custa mais.
+
+Round Swing: a rodada tem uma chance de vitória do TR por estado (vivos de cada lado, bomba plantada e a diferença de equipamento em cinco faixas). A cada abate, a variação dessa chance é dividida assim: 40% fixos para quem matou, 60% pela parcela do dano causado na vítima naquela rodada, e 15% saem da parte de quem matou para quem deu a flash. A vítima perde a variação inteira e recupera 30% se for trocada em até 5 segundos. O plant credita quem plantou e debita os CTs vivos; o desarme credita quem desarmou.
+
+As tabelas de chance (rodada e duelo) e as médias de cada sub-rating saem de `node tools/rating3.js`, que simula 6 mil mapas no próprio motor e grava o resultado em `js/core/engine.js`. A tabela é global, não por mapa. Esses cálculos não usam o gerador aleatório, então os placares são os mesmos de antes.
+
+Estatísticas acumuladas antes do Rating 3.0 (saves antigos) continuam no 2.0 até o semestre seguinte, porque não têm os números novos de todas as rodadas. A fórmula do 2.0, ainda calculada como `rating2`:
 
 ```
 impacto = 2,13 × KPR + 0,42 × APR − 0,41
@@ -361,7 +382,7 @@ Cada organizadora tem um estúdio e uma lista de arenas. As regras:
 
 - Playoffs de tier 1 em arena de 10 mil lugares ou mais; Major em 15 mil ou mais.
 - Tier 2 em pavilhão ou centro de convenções; tier 3 em estúdio ou salão de até 3 mil.
-- Se a sede tem até mil lugares ou o evento é de tier 3, grupos e playoffs ficam no mesmo lugar. Se não, os grupos ficam no estúdio da organizadora e os playoffs na arena.
+- Se a sede tem até mil lugares ou o evento é de tier 3, grupos e playoffs ficam no mesmo lugar. Se não, a primeira fase fica na mesma cidade da arena: num estúdio da organizadora (tier 1) ou num pavilhão de eventos (tier 2). O Major usa um centro de eventos na cidade da arena.
 - A cidade é sorteada sem repetir dentro do semestre.
 - RMRs sempre no mesmo estúdio de cada região: Valeta (Europa), Columbus (Américas) e Xangai (Ásia).
 - O Major roda entre quatro regiões, uma por semestre: Europa (Nexus), América do Norte (MLG), América do Sul (CSL) e Ásia/Oceania (Vertex). As fases iniciais ficam num centro de eventos de 2 mil lugares e os playoffs na arena.
@@ -474,7 +495,7 @@ A pontuação sai em dois passos.
    Os fatores passam por `1 / (1 + |log10 x|)` onde a Valve usa a mesma curva.
 2. Confrontos. Partindo da base, as séries são aplicadas em ordem com Glicko de desvio fixo (75), pesadas pelo tempo. Quem vence quem é favorito ganha pouco; quem vence com zebra ganha muito.
 
-O VRS segue elencos, não organizações: o elenco mantém o histórico enquanto tiver três titulares em comum com o que gerou os pontos. Trocou três ou mais, o histórico antigo fica para trás e a equipe recomeça só com o que jogar dali em diante.
+O VRS segue elencos, não organizações. Cada escalação é comparada com a anterior: com três jogadores em comum, é o mesmo elenco e a referência passa a ser a escalação nova. Assim, trocar um jogador por janela mantém o histórico. Trocar três ou mais de uma vez cria outro elenco, que recomeça em 400 só com o que jogar dali em diante. Saves feitos antes dessa regra são reparados ao carregar: o histórico da janela volta para o elenco atual.
 
 No primeiro semestre a janela ainda está quase vazia. Por isso os pontos reais do VRS do começo da temporada entram como ponto de partida e perdem peso em linha reta: valem tudo na semana 1 e nada depois de 26 semanas. Sem pontos reais, o ponto de partida vem do ELO inicial.
 
@@ -517,7 +538,7 @@ O desgaste tira força acima de 2 (seção 4), zera na virada do semestre e infl
 
 ### Imprevistos em eventos presenciais
 
-Antes da primeira série de um evento presencial (fora dos classificatórios e do Ascend), cada titular pode ficar de fora:
+Na primeira série de cada equipe num evento presencial (fora dos classificatórios e do Ascend), cada titular pode ficar de fora. O sorteio é um só por evento, e o desfalque vale do começo ao fim: todas as fases, inclusive as três fases do Major e os playoffs. Como a primeira fase fica na cidade da arena, o país que nega o visto é o mesmo do campeonato inteiro.
 
 - Visto: o risco depende do país-sede e da nacionalidade. Estados Unidos, Canadá, Reino Unido, Austrália e o espaço Schengen são os mais rígidos, sobretudo para jogadores da CEI e de parte da Ásia. Exemplo: um jogador da CEI tem 4% de chance de ter o visto negado nos Estados Unidos.
 - Doença: 0,15% por jogador.
@@ -1142,7 +1163,7 @@ Ao abrir uma temporada, `ensureWorld` e as funções de reparo da tela trazem sa
 
 `node tools/golden.js --record` regrava as referências. Só deve ser usado quando uma mudança de regra é intencional.
 
-`tools/world.js` monta o banco a partir de `data/` igual à interface, para os scripts. `tools/bench.js` mede o tempo de um semestre. `tools/rank-study/` grava saves longos e compara métodos de ranking contra a força real simulada.
+`tools/world.js` monta o banco a partir de `data/` igual à interface, para os scripts. `tools/bench.js` mede o tempo de um semestre. `tools/rating3.js` regenera as tabelas do Rating 3.0. `tools/rank-study/` grava saves longos e compara métodos de ranking contra a força real simulada.
 
 ### No navegador
 
