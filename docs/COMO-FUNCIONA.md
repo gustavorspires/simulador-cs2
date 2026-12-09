@@ -505,7 +505,7 @@ A página da equipe mostra os quatro fatores, a base, o ajuste dos confrontos e 
 
 ### ELO interno
 
-O ELO continua existindo, mas fora do ranking: ele mede a força para o motor de partida, as zebras, o mercado e as notícias. Depois de cada série:
+O ELO continua existindo, mas fora do ranking: ele mede a força para o motor de partida, as zebras, o mercado e as notícias. Nas telas e matérias ele aparece como "força em jogo" (as zebras são medidas em pontos de diferença nela), para não ser confundido com o ranking. Depois de cada série:
 
 ```
 esperado = 1 / (1 + 10^((ELO rival − ELO próprio) / 400))
@@ -696,7 +696,7 @@ O encaixe no perfil soma ou subtrai na nota de cada candidato.
 
 ### Pressão por resultado
 
-Toda semana, o simulador compara a posição de cada equipe no ranking com a posição "no papel" (OVR da equipe). Quem está bem abaixo do que o elenco promete fica pressionado (de 0 a 3, com média móvel). Uma equipe recém-reformulada ganha um semestre de carência. A pressão aumenta a chance de ir ao mercado, a disposição a trocar mais gente (mesmo zerando o ELO), o quanto ela paga e o risco de disband. Com pressão 1,2 ou mais a partir da semana 6, sai uma nota de que a diretoria quer mudanças.
+Toda semana, o simulador compara a posição de cada equipe pela força em jogo (ELO interno) com a posição "no papel" (OVR da equipe). Quem está bem abaixo do que o elenco promete fica pressionado (de 0 a 3, com média móvel). A comparação é com a força em jogo, e não com o VRS, porque o VRS leva 6 meses para refletir um elenco novo: com ele, a equipe que acabava de mudar seguia "abaixo do esperado" e voltava a trocar gente. Uma equipe reformulada (3 ou mais titulares trocados) ganha dois semestres de carência. A pressão aumenta a chance de ir ao mercado, a disposição a trocar mais gente (mesmo zerando o ELO), o quanto ela paga e o risco de disband. Com pressão 1,2 ou mais a partir da semana 6, sai uma nota de que a diretoria quer mudanças.
 
 ### Reforço da IA
 
@@ -796,6 +796,14 @@ O caixa muda toda semana em `(patrocínio − estrutura − excesso − folha) /
 
 O caixa inicial de cada equipe é o porte de referência com variação de ±20%, e o patrocínio inicial varia ±15%.
 
+### Dívida
+
+Na abertura de cada janela, a equipe com caixa negativo soma um semestre seguido no vermelho (sair do vermelho zera a conta).
+
+- 2 semestres: venda forçada do titular mais valioso, 25% abaixo do valor, para a equipe mais forte que tenha caixa livre, que respeite o limite de estrangeiros e para quem ele seja reforço na função. O comprador manda o pior da função para o banco (ou dispensa, com o banco cheio) e o vendedor repõe a vaga na mesma janela.
+- 4 semestres: a vaga é vendida. Outra organização da mesma região compra a equipe, quita a dívida e põe o caixa no nível de uma equipe daquela posição. O elenco, os pontos e o histórico continuam; mudam nome, sigla e cor, e o nome antigo fica registrado.
+- Equipe gerida não perde jogador nem vaga: recebe avisos no registro do gestor.
+
 ### Finanças da janela
 
 Na abertura da janela, para cada organização:
@@ -838,12 +846,13 @@ Quem passa quatro semanas abaixo de 30 pede para sair: topa propostas com mais f
 
 Cada jogador tem um teto pessoal (o potencial com uma folga sorteada: a maioria fica um pouco abaixo, alguns bem abaixo, poucos passam um pouco) e um ritmo de trabalho (de 0,75 a 1,25). A evolução acontece toda semana, em 1/26 do valor do semestre:
 
-- Até 28 anos, o jogador cresce em direção ao teto. A taxa cai com a idade: 0,22 aos 18, 0,12 aos 23, 0,045 aos 27, 0,025 aos 28.
-- A partir dos 29, cai: 0,25 por semestre aos 29, 0,45 aos 30, 0,7 aos 31, 0,95 aos 32, 1,2 aos 33 e 1,5 depois.
+- Até 27 anos, o jogador cresce em direção ao teto. A taxa cai com a idade: 0,22 aos 18, 0,12 aos 23, 0,045 aos 27.
+- O teto pessoal vai no máximo a 95: ninguém evolui além disso. Quem já começa acima (ZywOo, com 96) oscila e tende a voltar ao teto.
+- A partir dos 28, cai: 0,25 por semestre aos 28, 0,6 aos 29, 0,95 aos 30, 1,3 aos 31, 1,6 aos 32, 1,9 aos 33 e 2,2 depois.
 - Titular cresce mais; reserva e sem equipe crescem menos (jovem sem equipe joga em categorias de base).
 - Rating do ano de 1,1 ou mais com 20 mapas acelera; abaixo de 0,9 freia.
 - Uma sorte do semestre (a mesma em todos os passos) dá variação.
-- A mudança se divide entre mira (pontaria, reflexos, spray, headshot, AWP, entrada) e leitura de jogo (o resto). Na queda, a mira cai primeiro; a leitura só cai depois dos 30.
+- A mudança se divide entre mira (pontaria, reflexos, spray, headshot, AWP, entrada) e leitura de jogo (o resto). Na queda, a mira cai primeiro (1,6 vez a queda); a leitura cai 0,2 vez a queda aos 28 e 0,6 vez a partir dos 29.
 - O IGL ganha liderança com o tempo, rápido nos três primeiros semestres na função, mais rápido ainda entre 24 e 30 anos. Depois dos 33, a liderança cai devagar.
 - A agressividade cai devagar a partir dos 27.
 
@@ -853,12 +862,14 @@ Saltos e quedas fortes no semestre viram notícia (no máximo três por semana).
 
 A chance anual de parar é `2% × e^(0,55 × (idade − 30))` a partir dos 30, até 98,5%. Ela é aplicada na abertura da janela, metade por semestre. Um agente livre parado há dois semestres com 28 anos ou mais tem pelo menos 15% por semestre.
 
+Quem não acha equipe desiste, em qualquer idade: um agente livre com OVR abaixo de 70 parado há um ano tem 35% por semestre, e um jovem de até 22 anos sem contrato há dois anos tem 50%. A notícia diz que ele "desiste do CS competitivo". Quem desiste não abre vaga para um jovem novo, como faz o veterano que se aposenta. Sem essa regra, a base de jogadores crescia cerca de 65 por ano e os agentes livres passavam de 300.
+
 ### Nova geração
 
-A cada janela surgem jovens de 16 e 17 anos como agentes livres: cerca de 11 da Europa, 10 das Américas e 9 da Ásia (±1).
+A cada janela surgem jovens de 16 e 17 anos como agentes livres: cerca de 10 de cada região (±1).
 
 - O país é sorteado com pesos (Rússia, Brasil e China são os mais comuns em cada região).
-- O potencial segue uma normal com desvio 6, entre 62 e 97. A média de cada região é `78 + 0,5 × (nível da região − média das três regiões)`, em que o nível é a média de OVR dos 40 melhores ativos dela. Somam-se o momento do país e, na geração de ouro, 9 pontos.
+- O potencial segue uma normal com média 76 e desvio 4,5, entre 62 e 94, igual nas três regiões. Somam-se o momento do país e, na geração de ouro, 7 pontos. Antes a média seguia o nível atual de cada região, e a Europa, que já começa mais forte, recebia jovens melhores e se afastava das outras.
 - O OVR começa de 13 a 20 abaixo do potencial aos 16 e de 10 a 16 aos 17, com mínimo de 52.
 - A função é sorteada (Rifler 40%, Entry 20%, AWPer 18%, Lurker 12%, Suporte 10%), e 8% são IGL.
 - O nick é gerado por sílabas típicas do país, com finais, números no lugar de letras e variações de caixa.
@@ -866,6 +877,10 @@ A cada janela surgem jovens de 16 e 17 anos como agentes livres: cerca de 11 da 
 ### Momento dos países
 
 Cada país que forma jogadores tem uma fase que muda uma vez por semestre: um passeio aleatório que volta ao centro (`fase × 0,85 + sorteio`), de −4 a +4 pontos no potencial dos jovens dali. Um país em alta também forma mais jovens. Assim o Brasil pode viver uma fase forte enquanto a Argentina cai.
+
+### Grandes de fora da Europa
+
+Na abertura de cada janela, as 3 melhores equipes das Américas e as 2 melhores da Ásia no VRS (não geridas) podem contratar estrelas de outras regiões: um jogador estrangeiro com OVR 84 ou mais passa a ter encaixe positivo de idioma, jogando em inglês, como as grandes de lá fazem no cenário real. O limite de dois estrangeiros por elenco continua. A marcação vale só para aquela janela.
 
 ### Geração de ouro
 
@@ -1143,6 +1158,8 @@ Antes de encerrar cada semestre, o simulador guarda uma cópia completa de todas
 
 Ao abrir uma temporada, `ensureWorld` e as funções de reparo da tela trazem saves antigos para o formato atual: criam o mundo próprio e o mercado se não existirem, preenchem a pool de mapas, removem o sistema de personalidade, reconstroem a carreira a partir dos prêmios, aplicam as correções de potencial e de OVR uma vez, corrigem mapas novos de versões anteriores, recalculam o ranking CSTV e definem a região de casa. Um save de formato muito antigo (sem `v: 3`) é apagado com aviso.
 
+Saves de antes do teto de 95 têm potencial e teto de evolução cortados em 95, uma vez, ao carregar (`st.devFix`).
+
 ### Arquivo único
 
 `node tools/build-single.js` gera `dist/simulador.html`: um HTML só, com CSS, scripts, dados e escudos embutidos, que abre direto do disco. Ele não usa workers (simula na tela) e serve de backup offline.
@@ -1171,6 +1188,10 @@ Ao abrir uma temporada, `ensureWorld` e as funções de reparo da tela trazem sa
 ### No navegador
 
 `python3 tools/e2e/all.py` roda os testes de navegador com Playwright e o Chrome (`/usr/bin/google-chrome` ou a variável `CHROME`): todas as telas, save, worker, chaves, consistência de resultados, botão de torneio, escudos e ferramentas. `python3 tools/e2e/shots.py` gera as capturas de `docs/shots/` em 1360 e 400 px nos dois temas.
+
+`python3 tools/e2e/varredura.py` não aprova nem reprova: passa por todas as telas (e pelas abas do detalhe de série) em 390 e 1360 px e lista erros no console, página mais larga que a tela e texto vazado (`undefined`, `NaN`, marcações `[[t:...]]` e decimal com ponto).
+
+No `gm.test.js`, `ONLY=trecho node tools/gm.test.js` roda só os testes com esse trecho no nome.
 
 ---
 

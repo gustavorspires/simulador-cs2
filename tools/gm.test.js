@@ -416,6 +416,26 @@ test("reportagem de fim de semestre: resumo por tier e panorama com o mapa que e
   assert.ok(!/undefined|NaN|\[\[t:\]\]|\[\[p:\]\]/.test(txt), "texto com buraco: " + txt.slice(0, 300));
 });
 
+test("dívida: 2 semestres no vermelho vendem o titular mais valioso; 4 semestres vendem a vaga", () => {
+  const st = season(), W = st.db, MK = require("../js/core/market.js");
+  while (st.week <= 25) S.advanceWeek(st, W);
+  const rank = S.rankList(st, W), id = rank[30], t = W.teams[id];
+  const name0 = t.name, star = t.players.map(x => W.players[x]).sort((a, b) => MK.value(st, W, b, {}) - MK.value(st, W, a, {}))[0];
+  t.budget = -800000; t.debt = 1;                          // já vinha de um semestre no vermelho
+  S.advanceWeek(st, W);                                     // semana 26: abre a janela
+  assert.ok(star.team !== id, `${star.nick} deveria ter sido vendido`);
+  assert.ok(t.players.length === 5, "vendedor ficou sem 5 titulares: " + t.players.length);
+  const buyer = W.teams[star.team]; assert.ok(buyer && buyer.players.length === 5, "comprador com elenco errado");
+  // vaga: força 4 semestres seguidos
+  t.budget = -900000; t.debt = 3; delete t.debtSi; st.mkt.opened = -1;
+  const tid = t.id, pts0 = st.elo[tid];
+  MK.windowOpen(st, W, S.CTX);
+  assert.notStrictEqual(t.name, name0, "a vaga não foi vendida (mesmo nome)");
+  assert.ok(t.budget >= 0 && !t.debt, "a nova dona não quitou a dívida");
+  assert.ok(st.teams.includes(tid) && st.elo[tid] === pts0, "a vaga deveria manter a equipe e a força");
+  assert.ok((t.formerly || []).some(x => x.name === name0), "sem registro do nome antigo");
+});
+
 test("votação de mapa: dois candidatos, o mais votado entra e a campeã do Major vale dois", () => {
   const st = season(), W = st.db;
   const cands = S.mapCandidates(st, st.year, st.sem);
@@ -771,7 +791,10 @@ test("VRS: trocar um jogador por vez mantém o histórico; trocar três de uma v
 
 test("VRS: depois de quatro semestres quase ninguém fica sem séries, e save antigo é reparado", () => {
   const st = season(), VR = require("../js/core/vrs.js");
+  const active = () => Object.values(st.db.players).filter(p => !p.ret).length, n0 = active();
   for (let n = 0; n < 4; n++) { const s0 = st.sem; while (st.sem === s0) S.advanceWeek(st, st.db); }
+  // quem não acha equipe desiste: a base de jogadores não cresce sem parar (antes eram uns +65 por ano)
+  assert.ok(active() <= n0 * 1.1, `base de jogadores cresceu demais: ${n0} -> ${active()}`);
   for (let w = 0; w < 6; w++) S.advanceWeek(st, st.db);
   const zero = S.rankList(st, st.db).filter(id => st.vrs.det[id] && st.vrs.det[id].n === 0);
   assert.ok(zero.length <= 6, "equipes zeradas no VRS: " + zero.join(", "));

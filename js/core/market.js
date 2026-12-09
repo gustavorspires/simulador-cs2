@@ -167,6 +167,9 @@ const CSMarket = (() => {
     return (t.recruit = r);
   }
   function recruitFit(db, t, c) {
+    // Grande de fora da Europa (marcada na abertura da janela): estrela de outra região entra, jogando em inglês. O
+    // limite de 2 estrangeiros (regionOk) continua valendo.
+    if (t.intl && bigOf(c.country) !== (t.home || t.region) && E.ovr(c) >= 84) return 0.02;
     const r = recruitOf(db, t), l = langOf(c.country);
     if (r.scope === "country") return c.country === r.pref[0] ? 0.04 : l === r.lang ? -0.1 : -0.35;
     if (r.scope === "lang") return r.pref.includes(c.country) ? (r.soft ? 0.03 : 0.04) : l === r.lang ? (r.soft ? 0.015 : 0.02) : (r.soft ? -0.12 : -0.3);
@@ -792,8 +795,8 @@ const CSMarket = (() => {
       const old = st.elo[t.id];
       if (old === RESET_ELO) { t.core = [...t.players]; return; }
       st.elo[t.id] = RESET_ELO; t.core = [...t.players]; t.resetSem = si(st); if (st.mkt.press) st.mkt.press[t.id] = 0; ctx.provisional(st, t.id, 16);
-      feed(st, "reset", `${t.name} trocou 3 ou mais titulares e perde a pontuação: ELO ${old} vira ${RESET_ELO}.`, { teams: [t.id] });
-      ctx.news(st, Math.min(st.week, 26), `${t.name} reformula o elenco e recomeça do zero no ranking (ELO ${RESET_ELO}).`, "rank");
+      feed(st, "reset", `${t.name} trocou 3 ou mais titulares: a força em jogo volta de ${old} para ${RESET_ELO} e o VRS recomeça para o elenco novo.`, { teams: [t.id] });
+      ctx.news(st, Math.min(st.week, 26), `${t.name} reformula o elenco e recomeça do zero no VRS.`, "rank");
     }
   }
   // Região de casa: fixa para cada organização (a do começo da temporada ou a da criação). A equipe sempre compete nela.
@@ -1194,12 +1197,17 @@ const CSMarket = (() => {
   function updatePressure(st, db, ctx) {
     const M = st.mkt; M.press = M.press || {};
     const live = ctx.rankList(st, db);
-    const paper = [...live].sort((a, b) => E.teamOvr(db.teams[b], db.players) - E.teamOvr(db.teams[a], db.players));
+    // A cobrança compara o elenco no papel com a força em jogo (ELO interno), que reage em semanas. O VRS leva 6 meses
+    // para refletir um elenco novo, e comparar com ele mantinha a pressão no máximo logo depois de cada mudança.
+    const ovr = {}; for (const id of live) ovr[id] = E.teamOvr(db.teams[id], db.players);
+    const paper = [...live].sort((a, b) => ovr[b] - ovr[a]);
+    const force = [...live].sort((a, b) => (st.elo[b] || 0) - (st.elo[a] || 0));
     const out = {};
     live.forEach((id, i) => {
-      const exp = paper.indexOf(id), gap = i - exp;
+      const exp = paper.indexOf(id), gap = force.indexOf(id) - exp;
       const t = db.teams[id];
-      const raw = t.resetSem != null && si(st) - t.resetSem <= 1 ? 0 : clamp(gap / (4 + exp * 0.3), 0, 3); // recém-reformulada ganha tempo
+      // reformulada: dois semestres de carência (o da reformulação e o seguinte), tempo de o elenco se entrosar
+      const raw = t.resetSem != null && si(st) - t.resetSem <= 2 ? 0 : clamp(gap / (4 + exp * 0.3), 0, 3);
       const w = Math.min(1, st.week / 8) * 0.3;                // início do semestre pesa menos
       M.press[id] = Math.round(((M.press[id] || 0) * (1 - w) + raw * w) * 100) / 100;
       out[id] = { rank: i + 1, paper: exp + 1 };
@@ -1508,16 +1516,29 @@ const CSMarket = (() => {
   const MECH = ["aim", "reflexes", "spray", "hs", "awp", "entry"];
   const MIND = ["positioning", "gamesense", "utility", "teamwork", "clutch", "consistency", "composure"];
   const GROW = [[18, 0.22], [19, 0.2], [20, 0.18], [21, 0.16], [22, 0.14], [23, 0.12], [24, 0.1], [25, 0.08], [26, 0.06], [27, 0.045], [28, 0.025]];
-  const DECL = [[29, 0.25], [30, 0.45], [31, 0.7], [32, 0.95], [33, 1.2]];
+  // Queda a partir dos 28 e mais forte a cada ano (antes começava aos 29 e chegava a 1,5 só aos 34).
+  const DECL = [[28, 0.25], [29, 0.6], [30, 0.95], [31, 1.3], [32, 1.6], [33, 1.9]];
+  const CEIL_MAX = 95;   // teto pessoal de evolução: ninguém evolui além de 95
   const growRate = a => a <= 18 ? 0.22 : a >= 29 ? 0 : GROW.find(x => x[0] === a)[1];
-  const declRate = a => a < 29 ? 0 : a >= 34 ? 1.5 : DECL.find(x => x[0] === a)[1];
+  const declRate = a => a < 28 ? 0 : a >= 34 ? 2.2 : DECL.find(x => x[0] === a)[1];
   function devProfile(p) {
     if (p.dev && p.dev.ceil != null) return p.dev;
     const h = k => (hash("dev", k, p.nick) % 10000) / 10000;
     const bell = (h(1) + h(2) + h(3)) / 3;                  // 0..1, concentrado no meio
     const pa = p.pa || E.ovr(p);
-    p.dev = { ceil: Math.round((pa - 4.5 + bell * 7) * 10) / 10, work: Math.round((0.75 + h(4) * 0.5) * 100) / 100, frac: {}, hist: [] };
+    p.dev = { ceil: Math.min(CEIL_MAX, Math.round((pa - 4.5 + bell * 7) * 10) / 10), work: Math.round((0.75 + h(4) * 0.5) * 100) / 100, frac: {}, hist: [] };
     return p.dev;
+  }
+  // Saves de antes do teto de 95: potencial e teto de evolução passam a respeitar o limite (uma vez por save).
+  function capPotential(st, db) {
+    if ((st.devFix || 0) >= 1) return 0;
+    let n = 0;
+    for (const p of Object.values(db.players)) {
+      if (p.pa > CEIL_MAX) { p.pa = CEIL_MAX; n++; }
+      if (p.dev && p.dev.ceil > CEIL_MAX) { p.dev.ceil = CEIL_MAX; n++; }
+    }
+    st.devFix = 1;
+    return n;
   }
   // Correção de potencial (data/potential.json + anos de nascimento corrigidos em data/bio.json).
   // Roda uma vez por save: sobe pa e o teto de evolução, nunca baixa.
@@ -1535,7 +1556,7 @@ const CSMarket = (() => {
       if (want && (p.pa || 0) < want) { p.pa = want; hit = true; }
       if (hit && p.dev && p.dev.ceil != null) {
         const h = k => (hash("dev", k, p.nick) % 10000) / 10000, bell = (h(1) + h(2) + h(3)) / 3;
-        p.dev.ceil = Math.max(p.dev.ceil, Math.round((p.pa - 4.5 + bell * 7) * 10) / 10);
+        p.dev.ceil = Math.min(CEIL_MAX, Math.max(p.dev.ceil, Math.round((p.pa - 4.5 + bell * 7) * 10) / 10));
       }
       if (hit) n++;
     }
@@ -1551,7 +1572,7 @@ const CSMarket = (() => {
     const sr = seasonRating(st, p.id);
     const form = sr && sr.maps >= 20 ? (sr.r >= 1.1 ? 0.4 : sr.r < 0.9 ? -0.3 : 0) : 0;
     let D;
-    if (age < 29) {
+    if (age < 28) {
       const gap = d.ceil - now, g = growRate(age);
       // parte proporcional à distância do teto + parte fixa: quem é jovem chega perto do teto em poucos anos
       if (gap > 0) D = Math.min(gap + 0.4, (gap * g + 4 * g) * d.work * play + noise * 0.6 + form * 0.6);
@@ -1559,7 +1580,7 @@ const CSMarket = (() => {
     } else D = Math.min(0.1, -declRate(age) * (1.15 - d.work * 0.3) + noise * 0.4 + form * 0.15);
     // Divide a mudança entre mira (cai primeiro com a idade) e leitura de jogo (segura mais).
     const dm = D >= 0 ? D * 1.1 : D * 1.6;
-    const dt = D >= 0 ? D * 0.9 : age <= 30 ? 0 : D * 0.4;
+    const dt = D >= 0 ? D * 0.9 : age <= 28 ? D * 0.2 : D * 0.6;   // leitura de jogo também cai, mais devagar que a mira
     const fr = d.frac, jit = 0.4 * Math.sqrt(scale);
     const bump = (k, v) => { fr[k] = (fr[k] || 0) + v * scale + (r() - 0.5) * jit; const n = Math.trunc(fr[k]); if (n) { const a0 = p.attrs[k]; p.attrs[k] = clamp(p.attrs[k] + n, 15, 99); if (p.attrs[k] !== a0) alog(st, p, k, p.attrs[k] - a0); fr[k] -= n; } fr[k] = Math.round(fr[k] * 1000) / 1000; if (!fr[k]) delete fr[k]; };
     MECH.forEach(k => bump(k, dm)); MIND.forEach(k => bump(k, dt));
@@ -1690,6 +1711,7 @@ const CSMarket = (() => {
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded) { CH.initTeam(st, db, t, si(st)); CH.weekly(st, db, t, p => ageOf(st, p), 6); CH.prune(t); } }
     roleChecks(st, db, ctx);
     styleDrift(st, db, r);
+    clearIntl(db);                                      // a abertura para estrangeiros vale só para a janela
     delete st._r; delete st._pct; delete st._win;
   }
   // ---------- Finanças da janela ----------
@@ -1737,6 +1759,8 @@ const CSMarket = (() => {
     const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "mkt-open"));
     const pct = rankPct(st, db, ctx);
     financeWindow(st, db, pct, ctx, E.rngFrom(hash(st.seedBase, st.year, st.sem, "financas")));
+    debtWindow(st, db, pct, ctx);
+    markIntl(st, db, ctx);
     const gaps = [];
     // Aposentadorias (metade da chance anual por semestre). Cada aposentado abre espaço para um jovem da mesma região.
     const retirees = [];
@@ -1744,16 +1768,24 @@ const CSMarket = (() => {
       if (p.ret) continue;
       const age = ageOf(st, p);
       let ch = 1 - Math.sqrt(1 - retireChance(age));
-      if (!p.team && p.faSince != null && S - p.faSince >= 2 && age >= 28) ch = Math.max(ch, 0.15); // parado há um ano
+      // Quem não acha equipe desiste, em qualquer idade: livre fraco (OVR abaixo de 70) depois de um ano, jovem de até
+      // 22 anos depois de dois anos sem contrato. Sem isso a base de jogadores crescia sem parar.
+      const idle = !p.team && p.faSince != null ? S - p.faSince : 0;
+      let quit = false;
+      if (idle >= 2 && age >= 28) ch = Math.max(ch, 0.15);                         // parado há um ano
+      if (idle >= 2 && E.ovr(p) < 70 && ch < 0.35) { ch = 0.35; quit = true; }
+      if (idle >= 4 && age <= 22 && ch < 0.5) { ch = 0.5; quit = true; }
       if (ch > 0 && r() < ch) {
         const t = p.team && db.teams[p.team];
-        feed(st, "aposenta", `${p.nick} se aposenta aos ${age} anos${t ? `, deixando a ${t.name}` : ""}.`, { teams: t ? [t.id] : [], pid: p.id });
+        if (quit && age < 28) feed(st, "aposenta", `${p.nick}, de ${age} anos, desiste do CS competitivo depois de ${Math.round(idle / 2 * 10) / 10 === 1 ? "um ano" : `${String(idle / 2).replace(".", ",")} anos`} sem equipe.`, { pid: p.id });
+        else feed(st, "aposenta", `${p.nick} se aposenta aos ${age} anos${t ? `, deixando a ${t.name}` : ""}.`, { teams: t ? [t.id] : [], pid: p.id });
         if (age >= 32 && t && (pct[t.id] ?? 0) > 0.6) ctx.news(st, w, `${p.nick} anuncia a aposentadoria aos ${age} anos.`, "info");
         const was = t && t.players.includes(p.id) ? { t, role: p.role } : null;
         release(st, db, p, "aposentou");
         p.ret = { y: st.year, s: st.sem, age };
+        if (quit) p.ret.quit = true;
         if (was) gaps.push(was.t.id + "|" + was.role);
-        retirees.push(p);
+        if (!quit) retirees.push(p);          // quem desistiu por falta de equipe não abre vaga para um jovem
       }
     }
     if (retirees.length) {
@@ -1775,8 +1807,9 @@ const CSMarket = (() => {
       const l = Object.values(db.players).filter(p => !p.ret && bigOf(p.country) === reg).map(p => E.ovr(p)).sort((a, b) => b - a).slice(0, 40);
       lv[reg] = l.length ? l.reduce((a, b) => a + b, 0) / l.length : 75;
     }
-    const avg = Object.values(lv).reduce((a, b) => a + b, 0) / 3, out = {};
-    for (const [reg, v] of Object.entries(lv)) out[reg] = Math.round((78 + 0.5 * (v - avg)) * 10) / 10;
+    // O nível atual de cada região só é registrado (tela de dados); o potencial médio dos jovens é o mesmo nas três.
+    const out = {};
+    for (const reg of Object.keys(lv)) out[reg] = Y.PA_MEAN[reg] ?? 78;
     if (st.mkt) st.mkt.paMean = { y: st.year, s: st.sem, lv: Object.fromEntries(Object.entries(lv).map(([k, v]) => [k, Math.round(v * 10) / 10])), mean: out };
     return out;
   }
@@ -1854,6 +1887,77 @@ const CSMarket = (() => {
       feed(st, "aposta", `${t.name} aposta em ${p.nick} (${ageOf(st, p)} anos, ${p.country}) e coloca o jovem no banco para se desenvolver.`, { teams: [t.id], pid: p.id });
     }
   }
+  // ---------- Grandes de fora da Europa ----------
+  // As 3 melhores das Américas e as 2 melhores da Ásia no VRS podem buscar estrelas de outra região na janela, como as
+  // equipes grandes de lá fazem no cenário real (elenco em inglês). Vale para esta janela; equipe gerida fica de fora.
+  const INTL = { "Américas": 3, "Ásia": 2 };
+  function markIntl(st, db, ctx) {
+    const rank = ctx.rankList(st, db), pick = new Set();
+    for (const [reg, n] of Object.entries(INTL))
+      rank.filter(id => db.teams[id] && (db.teams[id].home || db.teams[id].region) === reg && !isManaged(st, id)).slice(0, n).forEach(id => pick.add(id));
+    for (const t of Object.values(db.teams)) { if (pick.has(t.id)) t.intl = true; else delete t.intl; }
+  }
+  function clearIntl(db) { for (const t of Object.values(db.teams)) delete t.intl; }
+  // ---------- Dívida ----------
+  // Conta os semestres seguidos com caixa negativo na abertura da janela. Com 2, a equipe é obrigada a vender o titular
+  // mais valioso (25% abaixo do valor, para quem tiver dinheiro). Com 4, vende a vaga: outra organização compra a equipe,
+  // quita a dívida e segue com o mesmo elenco e os mesmos pontos, com outro nome. Equipe gerida só recebe avisos.
+  function debtWindow(st, db, pct, ctx) {
+    const S = si(st);
+    for (const id of [...st.teams]) {
+      const t = db.teams[id]; if (!t || t.disbanded) continue;
+      if ((t.budget || 0) >= 0) { delete t.debt; continue; }
+      if (t.debtSi === S) continue;
+      t.debtSi = S; t.debt = (t.debt || 0) + 1;
+      if (isManaged(st, id)) {
+        if (t.debt >= 2) gmLog(st, t, `Caixa negativo há ${t.debt} semestres (${money(t.budget)}). Venda jogadores ou corte a folha: equipe de IA nessa situação já teria vendido o titular mais caro${t.debt >= 4 ? " e a vaga" : ""}.`);
+        continue;
+      }
+      if (t.debt >= 4) sellSpot(st, db, t, pct, ctx);
+      else if (t.debt >= 2) forcedSale(st, db, t, pct, ctx);
+    }
+  }
+  function forcedSale(st, db, t, pct, ctx) {
+    const locked = lockedTeams(st);
+    const order = t.players.map(x => db.players[x]).filter(p => p && !p.loan).sort((a, b) => value(st, db, b, pct) - value(st, db, a, pct));
+    for (const p of order.slice(0, 2)) {
+      const fee = round(value(st, db, p, pct) * 0.75, 5000);
+      const buyers = st.teams.map(x => db.teams[x]).filter(b => b && b !== t && !b.disbanded && !isManaged(st, b.id) && !locked.has(b.id)
+        && b.players.length >= 5 && freeCash(st, db, b) >= fee && regionOk(db, b, [...b.players, p.id]))
+        .map(b => { const same = b.players.map(x => db.players[x]).filter(q => q && q.role === p.role).sort((a2, b2) => E.ovr(a2) - E.ovr(b2))[0]; return { b, out: same, gain: same ? E.ovr(p) - E.ovr(same) : -99 }; })
+        .filter(x => x.out && x.gain >= 1).sort((x, y) => (pct[y.b.id] ?? 0) - (pct[x.b.id] ?? 0) || y.gain - x.gain);
+      const best = buyers[0]; if (!best) continue;
+      const { b, out } = best, role = p.role;
+      // o comprador manda o pior da função para o banco (ou dispensa, se o banco estiver cheio)
+      b.players = b.players.filter(x => x !== out.id);
+      if ((b.bench || []).length < BENCH_MAX) { (b.bench = b.bench || []).push(out.id); out.bench = true; out.benchSince = si(st); }
+      else release(st, db, out, "dispensa");
+      sign(st, db, b, p, fee, "compra", pct, t.id);
+      feed(st, "venda", `No vermelho há ${t.debt} semestres, ${t.name} é obrigada a vender ${p.nick} para a ${b.name} por ${money(fee)}.`, { teams: [t.id, b.id], pid: p.id });
+      ctx.news(st, 26, `${t.name}, endividada, vende ${p.nick} para a ${b.name} por ${money(fee)}.`, "transfer");
+      checkRegion(st, db, b, ctx); checkCore(st, db, b, ctx);
+      fillGap(st, db, t, pct, ctx, role);
+      checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
+      return true;
+    }
+    return false;
+  }
+  function sellSpot(st, db, t, pct, ctx) {
+    const reg = t.home || t.region, used = new Set(Object.values(db.teams).map(x => x.name.toLowerCase()));
+    const name = (NEW_ORGS[reg] || []).find(n => !used.has(n.toLowerCase()));
+    if (!name) return forcedSale(st, db, t, pct, ctx);
+    const old = t.name, tags = new Set(Object.values(db.teams).map(x => x.tag));
+    let tag = name.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "NEW";
+    for (let i = 0; tags.has(tag) && i < 60; i++) tag = tag.slice(0, 3) + (i < 26 ? String.fromCharCode(65 + i) : String(i - 26));   // sigla livre, tentativas limitadas
+    const debt = -(t.budget || 0), inj = round(debt + targetBudget(pct[t.id] ?? 0.3) * 0.8, 50000);
+    (t.formerly = t.formerly || []).push({ name: old, tag: t.tag, y: st.year, s: st.sem });
+    t.name = name; t.tag = tag; t.color = hslHex(hash(name) % 360, 60, 52); delete t.custom;
+    ledger(st, t, inj, `Compra da vaga por ${name}`);
+    delete t.debt; delete t.debtSi; delete t.forSale;
+    st.mkt.orgEv = st.mkt.orgEv || []; st.mkt.orgEv.push({ si: si(st), k: "vaga", t: t.id, v: inj, from: old });
+    feed(st, "org", `${old} vende a vaga: a ${name} assume o elenco e os pontos, quita ${money(debt)} de dívida e põe ${money(inj - debt)} no caixa.`, { teams: [t.id] });
+    ctx.news(st, 26, `Fim da ${old} no CS: endividada há dois anos, a organização vende a vaga para a ${name}, que fica com o elenco.`, "mercado");
+  }
   // Disband: a organização dispensa a line inteira e monta outra (comprando, com livres ou subindo o banco).
   function disband(st, db, t, pct, ctx, why) {
     const old = t.players.map(id => db.players[id]).filter(Boolean), S = si(st);
@@ -1918,6 +2022,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { GM, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { GM, capPotential, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

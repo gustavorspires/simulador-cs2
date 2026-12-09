@@ -111,8 +111,8 @@ const CSPress = (() => {
     }
     if (ctx.length) body.push(ctx.join(" "));
     if (R) body.push(pick(key + "r", [`A ${T(R)} fica com o vice e leva ${money(Math.round(e.prize * 0.17))}.`, `Para a ${T(R)}, sobra o vice e ${money(Math.round(e.prize * 0.17))}.`]));
-    if (a.upset && a.upset.w !== W) body.push(`A maior zebra do torneio foi a vitória da ${T(a.upset.w)} sobre a ${T(a.upset.l)} (${a.upset.sc}), que estava ${a.upset.gap} pontos de ELO acima.`);
-    else if (a.upset && a.upset.w === W && angle !== "underdog") body.push(`No caminho, a ${T(W)} derrubou a ${T(a.upset.l)}, que estava ${a.upset.gap} pontos de ELO acima.`);
+    if (a.upset && a.upset.w !== W) body.push(`A maior zebra do torneio foi a vitória da ${T(a.upset.w)} sobre a ${T(a.upset.l)} (${a.upset.sc}), que estava ${a.upset.gap} pontos acima na força em jogo.`);
+    else if (a.upset && a.upset.w === W && angle !== "underdog") body.push(`No caminho, a ${T(W)} derrubou a ${T(a.upset.l)}, que estava ${a.upset.gap} pontos acima na força em jogo.`);
     return { title, lead, body, crest: W, teams: [W, R].filter(Boolean) };
   }
   function shortStory(st, db, a) {
@@ -203,7 +203,7 @@ const CSPress = (() => {
     }
     const rv = (st.roty || {})[year];
     if (rv) out.push(art(st, "roty", 26, { title: pick(year + "rev", [`${rv.nick} é a revelação de ${year}`, `Revelação do ano: ${rv.nick}`]), lead: `Com ${rv.age} anos, ${P(rv.pid)} fecha ${year} com rating ${rf(rv.rating)} em ${rv.maps} mapas${rv.team ? ` pela ${T(rv.team)}` : ""}.`,
-      body: [`Concorreram os jogadores com até 22 anos e no máximo 50 mapas de tier 1 antes deste ano.`], crest: rv.team, teams: rv.team ? [rv.team] : [], tag: "Prêmios" }));
+      body: [`Pelo critério da HLTV, concorreram os estreantes: quem, até o ano passado, tinha menos de 60 mapas contra equipes do top 20, menos de 30 deles em LAN, menos de 10 em playoffs de tier 1 e nenhum em playoff de Major. A idade não conta.`], crest: rv.team, teams: rv.team ? [rv.team] : [], tag: "Prêmios" }));
     if (toy && Object.keys(toy).length) {
       const S = [["igl", "IGL"], ["awp", "AWPer"], ["entry", "Entry"], ["lurker", "Lurker"], ["rifler", "Rifler"]].filter(([k]) => toy[k]);
       out.push(art(st, "toy", 26, { title: `O time do ano de ${year}`, lead: `${list(S.map(([k, l]) => `${P(toy[k].pid)} (${l})`))} formam o time ideal de ${year}.`,

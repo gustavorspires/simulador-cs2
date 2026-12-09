@@ -194,6 +194,7 @@ th{font-size:13px}.article .meta{font-size:13px}.role,.cc{font-size:13px}.mp,.le
 .panel{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:16px 0}
 .btn.go,.btn.ctb{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}}   /* repete a regra do celular: esta .grid2 vem depois e a anulava */
 .mute{color:var(--mute)}.small{font-size:13px}
 
 /* Escudos brancos que vêm com o site: placa escura no tema claro. */

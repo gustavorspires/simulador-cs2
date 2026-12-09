@@ -21,6 +21,8 @@ FIND = r"""(w)=>{
   }
   const txt = document.body.innerText;
   for (const re of [/\bundefined\b/, /\bNaN\b/, /\[\[[tp]:/, /\bnull\b/, /Infinity/, /\[object Object\]/]) { const m = re.exec(txt); if (m) out.leak.push(txt.slice(Math.max(0, m.index - 60), m.index + 40).replace(/\s+/g, ' ')); }
+  // decimal com ponto (0.91, 69.7); milhar tem três dígitos depois do ponto e não entra
+  const dm = /(^|[^\d.,$])(\d{1,3}\.\d{1,2})(?![\d.])/.exec(txt.replace(/Rating [23]\.0/g, '')); if (dm) out.leak.push('decimal com ponto: ' + txt.slice(Math.max(0, dm.index - 40), dm.index + 30).replace(/\s+/g, ' '));
   return out;
 }"""
 

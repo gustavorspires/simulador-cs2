@@ -86,7 +86,9 @@ function listBackups() { return bkTx("readonly", s => s.getAll()).then(l => (l |
 function getBackup(id) { return bkTx("readonly", s => s.get(id)); }
 async function backupNow(reason) {
   if (!SS.st) return null;
-  await flushSave();
+  // Só regrava se houver mudança pendente: na virada o save da semana 27 já está gravado, e serializar o estado
+  // inteiro de novo era o que travava o clique em "Encerrar semestre".
+  if (PERSIST.dirty || PERSIST.timer || PERSIST.jobs.size) await flushSave();
   if (typeof saveDb === "function") saveDb();
   const keys = {};
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (SAVE_KEYS(k)) keys[k] = localStorage.getItem(k); }

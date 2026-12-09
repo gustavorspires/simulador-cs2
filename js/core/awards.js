@@ -179,15 +179,14 @@ const CSAwards = (() => {
       news(st, 26, `Top 20 de ${st.year}: ${list[0].nick} é o melhor jogador do ano, à frente de ${list[1] ? list[1].nick : "—"} e ${list[2] ? list[2].nick : "—"}.`, "rank");
       news(st, 26, `Top 20 de ${st.year}, do 4º ao 20º: ${list.slice(3).map(x => `${x.rank}. ${x.nick}`).join(", ")}.`, "rank");
     }
-    // Revelação do ano: quem tinha no máximo 50 mapas de tier 1 nas temporadas anteriores, jogou 40 mapas no ano e
-    // tem até 22 anos. No primeiro ano do save não há histórico dos jogadores reais, então só concorrem os de até 19 anos.
+    // Revelação do ano: o estreante (isRookie, critério da HLTV) mais bem colocado na pontuação do Top 20.
     const rk = rookies(st, db);
     if (rk.length) {
       const rev = rk[0];
       st.roty = st.roty || {};
       st.roty[st.year] = { pid: rev.pid, nick: rev.nick, team: rev.team, rating: rev.rating, maps: rev.maps, age: rev.age, rank: rev.rank, list: rk.slice(0, 10) };
       (st.honors[rev.pid] = st.honors[rev.pid] || []).push({ y: st.year, s: 2, k: "rev", team: rev.team });
-      if (news) news(st, 26, `Revelação de ${st.year}: ${rev.nick}, de ${rev.age} anos, com rating ${rev.rating.toFixed(2)} em ${rev.maps} mapas${rev.rank ? ` (${rev.rank}º do top 20)` : ""}.`, "rank");
+      if (news) news(st, 26, `Revelação de ${st.year}: ${rev.nick}, de ${rev.age} anos, com rating ${rev.rating.toFixed(2).replace(".", ",")} em ${rev.maps} mapas${rev.rank ? ` (${rev.rank}º do top 20)` : ""}.`, "rank");
     }
     const toy = teamOfYear(st, db);
     st.toy = st.toy || {}; st.toy[st.year] = toy;

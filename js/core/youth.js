@@ -9,8 +9,11 @@ const CSYouth = (() => {
   };
   // Tamanho da leva por semestre e média de potencial por região (desvio padrão 6).
   // Levas mais parecidas entre as regiões (a Ásia e as Américas têm bem menos jogadores que a Europa).
-  const COHORT = { "Europa": 11, "Américas": 10, "Ásia": 9 };
-  const PA_MEAN = { "Europa": 80, "Américas": 77, "Ásia": 75 };   // só se não houver o cálculo pelo estado atual da região
+  // Mesma quantidade de jovens e o mesmo potencial médio nas três regiões. O momento de cada país (±4) é que faz uma
+  // cena viver fase boa ou ruim. Antes a média seguia o nível atual da região e a Europa, já mais forte, só se afastava.
+  const COHORT = { "Europa": 10, "Américas": 10, "Ásia": 10 };
+  const PA_MEAN = { "Europa": 76, "Américas": 76, "Ásia": 76 };
+  const PA_MAX = 94, PA_SD = 4.5;   // teto de potencial de quem surge no simulador (como no FIFA, o auge raro fica em 94/95)
   const ROLES = [["Rifler", 40], ["Entry", 20], ["AWPer", 18], ["Lurker", 12], ["Suporte", 10]];
 
   // Fragmentos de nick. Cada grupo puxa um pouco o estilo do cenário daquele país.
@@ -76,7 +79,7 @@ const CSYouth = (() => {
   const gauss = r => { let u = 0; for (let i = 0; i < 6; i++) u += r(); return (u - 3) / Math.sqrt(0.5); }; // ~N(0,1)
 
   // Gera a leva do semestre. countries: mapa de países conhecidos (os que faltarem são ignorados).
-  // Um jovem da região (16 ou 17 anos). Potencial: normal em torno da média da região (desvio 6).
+  // Um jovem da região (16 ou 17 anos). Potencial: normal em torno da média (desvio 5), até 94.
   function makeOne(st, db, countries, reg, r, seedKey, used, opts = {}) {
     let cc = opts.country || weighted(opts.mom ? momWeights(reg, opts.mom) : ORIGINS[reg], r); if (!countries[cc]) cc = Object.keys(ORIGINS[reg])[0];
     // Momento do país: fase boa ou ruim da cena local, que puxa o potencial dos jovens para cima ou para baixo.
@@ -86,7 +89,7 @@ const CSYouth = (() => {
     if (used.has(nick.toLowerCase())) nick += Math.floor(r() * 9 + 1);
     used.add(nick.toLowerCase());
     const age = opts.age || (r() < 0.45 ? 16 : 17);
-    const pa = Math.round(Math.max(62, Math.min(97, mean + gauss(r) * (opts.sd || 6))));
+    const pa = Math.round(Math.max(62, Math.min(PA_MAX, mean + gauss(r) * (opts.sd || PA_SD))));
     const ovr0 = opts.gap != null ? Math.max(52, pa - opts.gap - Math.floor(r() * 4)) : Math.max(52, pa - (age === 16 ? 13 + Math.floor(r() * 8) : 10 + Math.floor(r() * 7)));
     const role = weighted(Object.fromEntries(ROLES), r);
     const igl = r() < 0.08;
@@ -104,7 +107,7 @@ const CSYouth = (() => {
     const r = E.rngFrom(E.hashStr(seedKey)), used = new Set(Object.values(db.players).map(p => p.nick.toLowerCase())), out = [];
     const roles = ["AWPer", "Entry", "Lurker", "Suporte", "Rifler"];
     for (let i = 0; i < 5; i++) {
-      const p = makeOne(st, db, countries, reg, r, seedKey + "|" + i, used, { ...opts, country: cc, paAdd: 9, sd: 3, age: 17 + Math.floor(r() * 3), gap: 7 });
+      const p = makeOne(st, db, countries, reg, r, seedKey + "|" + i, used, { ...opts, country: cc, paAdd: 7, sd: 3, age: 17 + Math.floor(r() * 3), gap: 7 });
       if (p.role !== roles[i]) { p.role = roles[i]; }
       if (i === 3 && !out.some(x => x.igl)) p.igl = true;
       out.push(p);

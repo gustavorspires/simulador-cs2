@@ -125,3 +125,9 @@
   .gm-roster td.gm-act,.gm-res td:last-child{display:block;flex:1 1 100%}
   .gm-roster td.gm-act .btn,.gm-res td:last-child .btn{width:100%;justify-content:center}
 }
+
+/* Recordes: no celular cada recorde vira um bloco (nome, valor, quando) em vez de três colunas largas */
+@media(max-width:700px){.rec-tbl,.rec-tbl tbody{display:block;width:100%}.rec-tbl tr{display:block;padding:8px 0;border-bottom:1px solid var(--sep)}.rec-tbl td{display:block;border:0;padding:1px 0;white-space:normal}.rec-tbl .team,.rec-tbl .team .nm{white-space:normal}}
+.vrs-f td:first-child{white-space:normal}.vrs-f .small{display:block}
+.mp-tbl .mp-bar{width:45%}
+@media(max-width:700px){.mp-tbl .mp-bar{width:28%}.mp-tbl .mp-out{display:block;white-space:normal}.mp-tbl td{padding-left:6px;padding-right:6px}}

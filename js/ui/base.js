@@ -8,7 +8,8 @@ const mapById = id => MAPS_ALL.find(m => m.id === id);
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt$ = n => (n < 0 ? "−$" : "$") + Math.abs(Math.round(n)).toLocaleString("pt-BR");
-const f2 = n => n.toFixed(2), f1 = n => n.toFixed(1), f0 = n => Math.round(n).toString();
+// Números na tela com vírgula decimal (pt-BR), como nas matérias. Coordenadas de SVG não passam por aqui.
+const f2 = n => n.toFixed(2).replace(".", ","), f1 = n => n.toFixed(1).replace(".", ","), f0 = n => Math.round(n).toString();
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "x";
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -453,7 +454,7 @@ function renderLive() {
 
 // ---------- Resultado / box score ----------
 const BASIC = [["K–D", r => `${r.s.k}–${r.s.d}`], ["+/–", r => `<span class="${r.d.diff > 0 ? "good" : r.d.diff < 0 ? "bad" : ""}">${r.d.diff > 0 ? "+" : ""}${r.d.diff}</span>`], ["ADR", r => f1(r.d.adr)], ["KAST", r => f1(r.d.kast) + "%"]];
-const DETAIL = [["HS%", r => f0(r.d.hsp) + "%"], ["A (flash)", r => `${r.s.a} (${r.s.fa})`], ["Abertura", r => `${r.s.fk}–${r.s.fd}`], ["2K", r => r.s.mk2], ["3K", r => r.s.mk3], ["4K", r => r.s.mk4], ["Ace", r => r.s.mk5], ["Clutch", r => `${r.s.cw}/${r.s.ca}`], ["Trocas", r => r.s.trades], ["AWP K", r => r.s.awpk], ["Bombas", r => `${r.s.plants}/${r.s.defuses}`], ["Swing", r => r.d.swing == null ? "" : `<span class="${r.d.swing > 0 ? "good" : r.d.swing < 0 ? "bad" : ""}">${r.d.swing > 0 ? "+" : r.d.swing < 0 ? "−" : ""}${Math.abs(r.d.swing).toFixed(2)}%</span>`]];
+const DETAIL = [["HS%", r => f0(r.d.hsp) + "%"], ["A (flash)", r => `${r.s.a} (${r.s.fa})`], ["Abertura", r => `${r.s.fk}–${r.s.fd}`], ["2K", r => r.s.mk2], ["3K", r => r.s.mk3], ["4K", r => r.s.mk4], ["Ace", r => r.s.mk5], ["Clutch", r => `${r.s.cw}/${r.s.ca}`], ["Trocas", r => r.s.trades], ["AWP K", r => r.s.awpk], ["Bombas", r => `${r.s.plants}/${r.s.defuses}`], ["Swing", r => r.d.swing == null ? "" : `<span class="${r.d.swing > 0 ? "good" : r.d.swing < 0 ? "bad" : ""}">${r.d.swing > 0 ? "+" : r.d.swing < 0 ? "−" : ""}${f2(Math.abs(r.d.swing))}%</span>`]];
 function boxScore(maps, snap, side, detail) {
   const agg = E.aggregate(maps, side);
   const cols = detail ? [...BASIC, ...DETAIL] : BASIC;

@@ -26,7 +26,13 @@
   #app-nav>a,#app-nav summary{padding:10px 0;box-shadow:none}
   .dd{flex-direction:column}.dd .menu{position:static;border:0;padding:0 0 0 12px}
   #app-sim{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--line);padding:8px 16px;justify-content:stretch;width:auto}
-  #app-sim .btn{flex:1}
+  #app-sim .btn{flex:1 1 0;min-width:0;white-space:nowrap}
+  /* confirmação de encerrar: o aviso ocupa a linha toda e os botões quebram para a linha de baixo */
+  #app-sim{flex-wrap:wrap;row-gap:8px}
+  #app-sim #sb-ask{flex-basis:100%;white-space:normal;font-size:13px;line-height:1.35}
+  #app-sim #sb-save,#app-sim #sb-cancel{flex:1 1 40%}
+  #app-sim #sb-end-ok{flex:1 1 100%}
   body{padding-bottom:60px}
+  body:has(#sb-ask){padding-bottom:150px}
   #theme-btn{padding:4px 6px}
 }

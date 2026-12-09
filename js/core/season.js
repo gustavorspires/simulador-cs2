@@ -175,6 +175,7 @@ const CSSeason = (() => {
     }
     MK.ensureStyles(st.db);
     MK.applyPotential(st, st.db, D);
+    MK.capPotential(st, st.db);                          // teto de 95 no potencial e na evolução
     CH.fixNewMaps(st, st.db);
     if (!st.hl) HL.backfill(st, st.db);
     else if ((st.hl.v || 1) < 4) HL.compute(st, st.db);   // CSTV com o líder de cada parte no teto
@@ -986,7 +987,7 @@ const CSSeason = (() => {
     st.titles[champ[0]] = st.titles[champ[0]] || []; st.titles[champ[0]].push({ y: st.year, s: st.sem, name: e.name, tier: e.tier });
     const { mvp: best, evps } = AW.eventAwards(st, db, e, res);
     ST.champion(st, db, e, champ[0], best);
-    news(st, st.week, `${db.teams[champ[0]].name} é campeã de ${e.name}, vencendo ${db.teams[vice[0]].name} na final.${best ? ` MVP: ${best.nick} (rating ${best.rating.toFixed(2)}).` : ""}${evps.length ? ` EVPs: ${evps.map(x => x.nick).join(", ")}.` : ""}`, e.tier === "major" ? "major" : "title");
+    news(st, st.week, `${db.teams[champ[0]].name} é campeã de ${e.name}, vencendo ${db.teams[vice[0]].name} na final.${best ? ` MVP: ${best.nick} (rating ${best.rating.toFixed(2).replace(".", ",")}).` : ""}${evps.length ? ` EVPs: ${evps.map(x => x.nick).join(", ")}.` : ""}`, e.tier === "major" ? "major" : "title");
   }
 
   // ---------- Semana ----------
@@ -1188,6 +1189,6 @@ const CSSeason = (() => {
   }
 
   const CTX = { rankList, rv, news, regionOf, provisional: (st, id, n) => { st.prov = st.prov || {}; st.prov[id] = Math.min(16, Math.max(st.prov[id] || 0, n)); } };
-  return { mapCandidates, mapVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays };
+  return { CTX, mapCandidates, mapVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays };
 })();
 if (typeof module !== "undefined") module.exports = CSSeason;
