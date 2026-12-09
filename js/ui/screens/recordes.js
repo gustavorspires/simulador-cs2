@@ -58,6 +58,17 @@ document.addEventListener("click", ev => {
   navigate(`/comparar?a=${encodeURIComponent(a.id)}&b=${encodeURIComponent(b.id)}`);
 });
 // ---------- Recordes e hall da fama ----------
+// Quem disputa a vaga na rotação (votação na virada) e o resultado da última votação.
+function mapVoteNote(st, mp) {
+  const W = SD(), mapN = id => (mapById(id) || { name: id }).name, out = [];
+  if (mp.cands && mp.cands.length > 1) out.push(`Na virada, as equipes votam o mapa que entra: <b>${esc(mapN(mp.cands[0]))}</b> ou <b>${esc(mapN(mp.cands[1]))}</b>. O voto da campeã do Major vale dois.`);
+  const v = (st.mapVotes || [])[st.mapVotes ? st.mapVotes.length - 1 : -1];
+  if (v) {
+    const lose = v.cands.find(m => m !== v.win);
+    out.push(`Última votação (${v.y} · ${v.s}º sem.): ${esc(mapN(v.win))} ${v.votes[v.win]} × ${v.votes[lose]} ${esc(mapN(lose))}${v.major && W.teams[v.major] ? `. ${K.team(v.major)}, campeã do Major, votou na ${esc(mapN(v.by[v.major]))}` : ""}.`);
+  }
+  return out.length ? `<p class="mute small" style="margin:10px 0 0">${out.join("<br>")}</p>` : "";
+}
 function renderRecordes(el) {
   showSection("v-page");
   const st = SS.st;
@@ -75,7 +86,7 @@ function renderRecordes(el) {
   const hof = [...(st.hof || [])].sort((a, b) => b.score - a.score);
   const mp = S.mapPlays(st); let mpTot = mp.rows.reduce((x, r) => x + r.n, 0); if (!mpTot) mp.out = null; const mpMax = Math.max(1, ...mp.rows.map(r => r.n));
   const mapsSec = `<section class="sec" id="mapas-semestre"><h2>Mapas do semestre</h2><p class="mute small" style="margin:0 0 10px">${st.year} · ${st.sem}º semestre, ${mpTot ? `${mpTot} mapas jogados. Na virada sai da rotação o menos jogado.` : "Nenhum mapa registrado neste semestre ainda. Se a virada chegar assim, o mapa que sai é sorteado."}</p>
-    <table class="table"><tbody>${mp.rows.map(r => `<tr><td>${esc(mapN(r.id))}${r.id === mp.out ? ' <span class="mute small">sai na virada se continuar assim</span>' : ""}</td><td style="width:45%"><div class="bar"><i style="width:${Math.round(r.n / mpMax * 100)}%;background:${r.id === mp.out ? "var(--bad)" : "var(--ct)"}"></i></div></td><td class="n"><b>${r.n}</b></td><td class="n mute small">${mpTot ? Math.round(r.n / mpTot * 100) : 0}%</td></tr>`).join("")}</tbody></table></section>`;
+    <table class="table"><tbody>${mp.rows.map(r => `<tr><td>${esc(mapN(r.id))}${r.id === mp.out ? ' <span class="mute small">sai na virada se continuar assim</span>' : ""}</td><td style="width:45%"><div class="bar"><i style="width:${Math.round(r.n / mpMax * 100)}%;background:${r.id === mp.out ? "var(--bad)" : "var(--ct)"}"></i></div></td><td class="n"><b>${r.n}</b></td><td class="n mute small">${mpTot ? Math.round(r.n / mpTot * 100) : 0}%</td></tr>`).join("")}</tbody></table>${mapVoteNote(st, mp)}</section>`;
   el.innerHTML = `<div class="page-h"><h1>Recordes e hall da fama</h1><p class="mute">Desde o começo da temporada no simulador.</p></div>
     <section class="sec"><h2>Recordes</h2>${rec.length ? `<table class="table"><tbody>${rec.map(r => `<tr><td class="mute">${r[0]}</td><td>${r[1]}</td><td class="mute small">${r[2]}</td></tr>`).join("")}</tbody></table>` : K.empty("Os recordes aparecem depois dos primeiros jogos.")}</section>
     ${mapsSec}

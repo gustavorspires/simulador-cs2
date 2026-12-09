@@ -340,7 +340,10 @@ const CSPress = (() => {
         body: [`A equipe chega longe com frequência, mas tem parado nas fases finais.`] };
     },
     mapanovo(st, db, w, S) {
-      const fresh = (st.pool || []).find(m => Object.values(db.teams).some(t => t.mapN && t.mapN[m] != null && t.mapN[m] < 16));
+      // Mapa novo é o que entrou na rotação neste semestre (st.mapIn guarda a semana absoluta de entrada).
+      // Antes contava qualquer mapa em que alguma equipe tivesse jogado pouco, e equipes pequenas jogam pouco em todos.
+      const start = (st.year * 2 + st.sem - 1) * 26 + 1;
+      const fresh = (st.pool || []).find(m => st.mapIn && st.mapIn[m] != null && st.mapIn[m] >= start && st.mapIn[m] < start + 26);
       if (!fresh || w < 3) return null;
       const games = S.flatMap(({ c }) => c.maps.filter(m => m.m === fresh).map(m => ({ c, m })));
       if (games.length < 6) return null;
@@ -433,6 +436,83 @@ const CSPress = (() => {
     for (const h of out) { const key = h.pid || h.team; if (seen.has(key)) continue; seen.add(key); pick.push(h); if (pick.length >= n) break; }
     return pick;
   }
-  return { afterWeek, windowArticle, yearArticles, push, analyze, incident, highlights };
+  // ---------- fim de semestre: balanço e panorama ----------
+  // Tier 1 junta tier 1, RMR e Major. Mínimo de mapas para o destaque de rating em cada nível.
+  const SEM_TIERS = [["t1", "tier 1", ["t1", "rmr", "major"], 18], ["t2", "tier 2", ["t2"], 14], ["t3", "tier 3", ["t3"], 10], ["t4", "tier 4", ["t4"], 10]];
+  // Fotografia do semestre que termina, tirada antes de os eventos e as estatísticas serem trocados.
+  function semesterSnapshot(st, db) {
+    const done = (st.events || []).filter(e => e.status === "done" && e.winner && e.tier !== "qual");
+    const major = done.find(e => e.tier === "major");
+    const tiers = {};
+    for (const [k, label, list, minMaps] of SEM_TIERS) {
+      const evs = done.filter(e => list.includes(e.tier));
+      if (!evs.length) continue;
+      const titles = {}; for (const e of evs) if (e.tier !== "rmr") titles[e.winner] = (titles[e.winner] || 0) + 1;
+      // primeiro só os mapas (barato); as estatísticas só de quem chega ao mínimo
+      const maps = {}; for (const e of evs) for (const pid in e.pstats || {}) maps[pid] = (maps[pid] || 0) + e.pstats[pid].maps;
+      const agg = {};
+      for (const e of evs) for (const pid in e.pstats || {}) {
+        if (maps[pid] < minMaps || !db.players[pid]) continue;
+        const x = e.pstats[pid], o = agg[pid] = agg[pid] || { pid, team: x.team, maps: maps[pid], s: E.blankStats() };
+        E.addStats(o.s, x.s); o.team = x.team;
+      }
+      const players = Object.values(agg).map(o => ({ pid: o.pid, team: o.team, maps: o.maps, r: E.derive(o.s).rating })).sort((a, b) => b.r - a.r).slice(0, 3);
+      const champs = Object.entries(titles).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, n }));
+      tiers[k] = { label, n: evs.filter(e => e.tier !== "rmr").length, champs, players };
+    }
+    // Quem mais subiu no VRS no semestre, entre as 30 primeiras do fim.
+    const vrs = st.vrs || {}, hist = vrs.hist || {}, pts = vrs.pts || {};
+    const ranked = Object.keys(pts).filter(id => db.teams[id] && !db.teams[id].disbanded).sort((a, b) => pts[b] - pts[a]);
+    const climb = ranked.slice(0, 30).map(id => ({ id, d: (hist[id] || []).length >= 2 ? hist[id][hist[id].length - 1] - hist[id][0] : 0 })).sort((a, b) => b.d - a.d)[0];
+    return { y: st.year, s: st.sem, major: major ? { id: major.winner, name: major.name, mvp: major.mvp && major.mvp.pid } : null,
+      no1: ranked[0] ? { id: ranked[0], pts: pts[ranked[0]] } : null, climb: climb && climb.d >= 100 ? climb : null, tiers };
+  }
+  function semesterArticle(st, db, snap, rank) {
+    if (!snap || !Object.keys(snap.tiers).length) return null;
+    const { y, s, major, tiers } = snap, body = [];
+    const ageOf = p => p.born ? st.year - p.born : 25;
+    const champLine = t => t.champs.length ? (t.champs[0].n >= 2 ? `a ${T(t.champs[0].id)} foi quem mais ganhou, com ${t.champs[0].n} dos ${t.n} títulos.` : `cada um dos ${t.n} torneios teve um campeão diferente${t.champs.length <= 4 ? `: ${list(t.champs.map(c => T(c.id)))}` : ""}.`) : "";
+    const playerLine = t => t.players.length ? `Melhores ratings: ${list(t.players.map(x => `${P(x.pid)} (${rf(x.r)}, ${x.maps} mapas${x.team ? ` pela ${T(x.team)}` : ""})`))}.` : "";
+    // tier 1 em destaque
+    const t1 = tiers.t1;
+    if (t1) {
+      const bits = [];
+      if (major) bits.push(`o Major ficou com a ${T(major.id)}${major.mvp ? `, com ${P(major.mvp)} de MVP` : ""}.`);
+      bits.push(champLine(t1));
+      if (snap.no1) bits.push(`A ${T(snap.no1.id)} fecha o semestre em 1º no VRS, com ${snap.no1.pts} pontos.`);
+      if (snap.climb) bits.push(`Quem mais subiu foi a ${T(snap.climb.id)}: ${snap.climb.d} pontos a mais que no começo do semestre.`);
+      const b1 = bits.filter(Boolean); b1[0] = b1[0][0].toLowerCase() + b1[0].slice(1);
+      body.push(`No tier 1, ${b1.join(" ")}`);
+      if (t1.players.length) body.push(playerLine(t1));
+    }
+    for (const k of ["t2", "t3", "t4"]) {
+      const t = tiers[k]; if (!t) continue;
+      const c = champLine(t), pl = playerLine(t);
+      body.push(c ? `No ${t.label}, ${c} ${pl}`.trim() : `No ${t.label}: ${pl}`);
+    }
+    // panorama
+    const look = [];
+    const v = (st.mapVotes || []).find(x => x.y === y && x.s === s);
+    if (v) { const lose = v.cands.find(m => m !== v.win); look.push(`Na rotação, sai a ${mapName(v.out)} e entra a ${mapName(v.win)}, que venceu a votação das equipes contra a ${mapName(lose)} por ${v.votes[v.win]} a ${v.votes[lose]}.`); }
+    if (rank && rank.length >= 3) look.push(`As favoritas pelo VRS são ${list(rank.slice(0, 3).map(id => T(id)))}.`);
+    // podem surpreender: elenco bem melhor no papel do que a posição no ranking
+    const ovrT = {}; for (const id of rank || []) ovrT[id] = E.teamOvr(db.teams[id], db.players);   // uma vez por equipe, não a cada comparação
+    const paper = (rank || []).slice().sort((a, b) => ovrT[b] - ovrT[a]);
+    const sur = paper.slice(0, 25).map(id => ({ id, p: paper.indexOf(id) + 1, r: rank.indexOf(id) + 1 })).filter(x => x.r - x.p >= 6).sort((a, b) => (b.r - b.p) - (a.r - a.p)).slice(0, 2);
+    if (sur.length) look.push(`Podem surpreender ${list(sur.map(x => `a ${T(x.id)} (${x.r}ª do VRS com o ${x.p}º elenco no papel)`))}.`);
+    const young = Object.values(db.players).filter(p => p.team && !p.ret && ageOf(p) <= 21 && (p.pa || 0) >= 77 && db.teams[p.team] && !db.teams[p.team].disbanded && !p.bench)
+      .map(p => ({ p, o: E.ovr(p) })).filter(x => x.p.pa >= x.o + 5 && x.o >= 72)
+      .sort((a, b) => b.p.pa - a.p.pa || b.o - a.o).slice(0, 3).map(x => x.p);
+    if (young.length) look.push(`Entre os jogadores, quem pode surpreender: ${list(young.map(p => `${P(p.id)} (${ageOf(p)} anos, ${T(p.team)})`))}.`);
+    if (!sur.length && !young.length) look.push(`Ninguém fora do topo chega com cara de surpreender.`);
+    body.push(`E o próximo semestre? ${look.join(" ")}`);
+    const title = major ? pick(`${y}${s}bal`, [`Balanço do ${s}º semestre de ${y}: a ${name(db, major.id)} campeã do Major`, `O ${s}º semestre de ${y} em revista`, `${name(db, major.id)} fecha o ${s}º semestre de ${y} com o Major`]) : `O ${s}º semestre de ${y} em revista`;
+    const lead = `O que ficou do ${s}º semestre de ${y}, do tier 1 ao tier ${Object.keys(tiers).length >= 4 ? 4 : 3}, e o que esperar do próximo.`;
+    return art(st, "semestre", 1, { title, lead, body, crest: major ? major.id : snap.no1 && snap.no1.id, teams: [major && major.id, snap.no1 && snap.no1.id].filter(Boolean), tag: "Semestre" });
+  }
+
+  // Uma pauta isolada, sem publicar (para testes e conferência).
+  const pauta = (st, db, k, w) => PAUTAS[k] ? PAUTAS[k](st, db, w, seriesSem(st)) : null;
+  return { afterWeek, windowArticle, semesterSnapshot, semesterArticle, yearArticles, push, analyze, incident, highlights, pauta };
 })();
 if (typeof module !== "undefined") module.exports = CSPress;

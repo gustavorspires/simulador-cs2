@@ -1050,21 +1050,45 @@ const CSSeason = (() => {
     const pool = st.pool || E.defaultPool(), count = playCount(st);
     const rows = pool.map(id => ({ id, n: count[id] || 0 })).sort((a, b) => b.n - a.n);
     const reserve = (D.maps || []).some(m => !pool.includes(m.id));
-    return { rows, out: reserve ? leastPlayed(st, pool, count, st.year, st.sem) : null };
+    return { rows, out: reserve ? leastPlayed(st, pool, count, st.year, st.sem) : null, cands: reserve ? mapCandidates(st, st.year, st.sem) : [] };
   }
-  function rotateMaps(st, db, count, py, ps) {
+  // Candidatos a entrar na rotação na virada do semestre (py, ps): dois mapas da reserva, sorteados pela semente.
+  // Fixos desde o começo do semestre, para a tela mostrar quem disputa a vaga.
+  function mapCandidates(st, py, ps) {
+    const pool = st.pool || E.defaultPool(), reserve = (D.maps || []).map(m => m.id).filter(id => !pool.includes(id));
+    return reserve.slice().sort((a, b) => hash(st.seedBase, py, ps, "rot-cand", a) - hash(st.seedBase, py, ps, "rot-cand", b)).slice(0, 2);
+  }
+  // Votação: cada equipe do circuito vota no candidato em que vai jogar melhor (o mesmo gosto que define o nível dela no
+  // mapa depois que ele entra). A campeã do Major do semestre vota com peso 2. Empate: semente.
+  function mapVote(st, db, cands, pool, py, ps, major) {
+    const votes = Object.fromEntries(cands.map(m => [m, 0])), by = {};
+    for (const id of alive(st, db)) {
+      const t = db.teams[id];
+      const pick = cands.slice().sort((a, b) => CH.mapTarget(t, b, pool).rel - CH.mapTarget(t, a, pool).rel || hash(st.seedBase, id, a) - hash(st.seedBase, id, b))[0];
+      const w = id === major ? 2 : 1;
+      votes[pick] += w; by[id] = pick;
+    }
+    const win = cands.slice().sort((a, b) => votes[b] - votes[a] || hash(st.seedBase, py, ps, "rot-tie", a) - hash(st.seedBase, py, ps, "rot-tie", b))[0];
+    return { y: py, s: ps, cands, votes, by, major: major || null, win };
+  }
+  function rotateMaps(st, db, count, py, ps, major) {
     const pool = (st.pool || E.defaultPool()).slice();
     const all = (D.maps || []).map(m => m.id), reserve = all.filter(id => !pool.includes(id));
     if (!reserve.length) return;
     const out = leastPlayed(st, pool, count, py, ps);
-    const inn = reserve[hash(st.seedBase, py, ps, "rot-in") % reserve.length];
+    const cands = mapCandidates(st, py, ps), rest = pool.filter(id => id !== out);
+    const vote = cands.length > 1 ? mapVote(st, db, cands, rest, py, ps, major) : null;
+    const inn = vote ? vote.win : cands[0];
+    if (vote) { vote.out = out; (st.mapVotes = st.mapVotes || []).push(vote); }
     st.pool = pool.map(id => id === out ? inn : id);
     CH.newMap(st, db, inn, st.pool, (py * 2 + ps - 1) * 26 + 27);   // entra na 1ª semana do semestre seguinte
     const nm = id => ((D.maps || []).find(m => m.id === id) || { name: id }).name;
     const known = Object.values(count).some(n => n > 0);   // save restaurado sem os jogos do semestre: sorteio
-    news(st, 1, `Rotação de mapas: ${nm(out)} sai da pool${known ? ` (o menos jogado do semestre, ${count[out] || 0} mapas)` : ""} e ${nm(inn)} entra. Pool do semestre: ${st.pool.map(nm).join(", ")}.`, "info");
+    const how = vote ? ` e ${nm(inn)} entra: venceu a votação das equipes contra a ${nm(cands.find(m => m !== inn))} por ${vote.votes[inn]} a ${vote.votes[cands.find(m => m !== inn)]}${major && db.teams[major] ? ` (o voto da ${db.teams[major].name}, campeã do Major, valeu dois; ela escolheu a ${nm(vote.by[major])})` : ""}` : ` e ${nm(inn)} entra`;
+    news(st, 1, `Rotação de mapas: ${nm(out)} sai da pool${known ? ` (o menos jogado do semestre, ${count[out] || 0} mapas)` : ""}${how}. Pool do semestre: ${st.pool.map(nm).join(", ")}.`, "info");
   }
   function endSemester(st, db) {
+    const semSnap = PR.semesterSnapshot(st, db);         // antes de os eventos e as estatísticas do semestre saírem
     st.alog = [];                                        // registro de evolução vale só para as séries do semestre
     const major = st.events.find(e => e.tier === "major");
     const summary = {
@@ -1131,12 +1155,13 @@ const CSSeason = (() => {
     else st.sem = 2;
     st.week = 1;
     CH.mapSemester(st, db);
-    rotateMaps(st, db, playedCount, py, ps);
+    rotateMaps(st, db, playedCount, py, ps, major && major.winner);
     // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.
     for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; }
     VR.compute(st, db); VR.newSemester(st);   // ranking já com os elencos da janela
     setupSemester(st, db);
     PR.push(st, PR.windowArticle(st, db, py, ps));   // começo do semestre: resumo da janela
+    PR.push(st, PR.semesterArticle(st, db, semSnap, rankList(st, db)));   // balanço do semestre e panorama do próximo
     ST.afterTurnover(st, db, lineup0, news);
     return { semesterEnded: summary };
   }
@@ -1163,6 +1188,6 @@ const CSSeason = (() => {
   }
 
   const CTX = { rankList, rv, news, regionOf, provisional: (st, id, n) => { st.prov = st.prov || {}; st.prov[id] = Math.min(16, Math.max(st.prov[id] || 0, n)); } };
-  return { stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays };
+  return { mapCandidates, mapVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays };
 })();
 if (typeof module !== "undefined") module.exports = CSSeason;

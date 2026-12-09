@@ -5,7 +5,7 @@ const GM = MK.GM;
 const AW = require("../js/core/awards.js");
 const ctx = { news: () => { }, provisional: () => { } };
 let n = 0;
-const test = (name, fn) => { fn(); n++; console.log("ok", name); };
+const test = (name, fn) => { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; fn(); n++; console.log("ok", name); };   // ONLY=trecho roda só os testes com esse nome
 
 function season(seed = 7) { const db = buildWorld(); return S.newSeason(db, 2027, seed); }
 
@@ -398,6 +398,64 @@ test("mapas: estilo comum não infla um mapa para todo mundo", () => {
   for (const id of ids) { const a = CH.mapsOf(W, W.teams[id], st.pool); for (const m of st.pool) { eff[m] += a[m] / ids.length; base[m] += (W.teams[id].maps[m] ?? 70) / ids.length; } }
   const spread = o => Math.max(...Object.values(o)) - Math.min(...Object.values(o));
   assert.ok(spread(eff) <= spread(base) + 1, `efetivo ${spread(eff).toFixed(1)} x base ${spread(base).toFixed(1)}`);
+});
+
+test("reportagem de fim de semestre: resumo por tier e panorama com o mapa que entra", () => {
+  const st = season(), W = st.db;
+  while (st.week <= 26) S.advanceWeek(st, W);
+  const major = st.events.find(e => e.tier === "major").winner, py = st.year, ps = st.sem;
+  S.advanceWeek(st, W);
+  const a = (st.press || []).find(x => x.kind === "semestre" && x.y === st.year && x.s === st.sem);
+  assert.ok(a, "sem reportagem de fim de semestre");
+  const txt = [a.title, a.lead, ...a.body].join(" ");
+  assert.ok(txt.includes(`[[t:${major}]]`) || a.title.includes(W.teams[major].name), "não fala da campeã do Major");
+  const v = st.mapVotes[st.mapVotes.length - 1], nm = id => require("../js/data-node.js").maps.find(m => m.id === id).name;
+  assert.ok(txt.includes(nm(v.win)), "não fala do mapa que entra");
+  for (const k of ["tier 1", "tier 2", "tier 3", "surpreender"]) assert.ok(txt.includes(k), "faltou: " + k);
+  assert.ok(String(py).length && ps, "ok");
+  assert.ok(!/undefined|NaN|\[\[t:\]\]|\[\[p:\]\]/.test(txt), "texto com buraco: " + txt.slice(0, 300));
+});
+
+test("votação de mapa: dois candidatos, o mais votado entra e a campeã do Major vale dois", () => {
+  const st = season(), W = st.db;
+  const cands = S.mapCandidates(st, st.year, st.sem);
+  assert.strictEqual(cands.length, 2); assert.ok(cands.every(m => !st.pool.includes(m)), "candidato já está na pool");
+  while (st.week <= 26) S.advanceWeek(st, W);
+  const major = st.events.find(e => e.tier === "major").winner;
+  S.advanceWeek(st, W);
+  const v = st.mapVotes[st.mapVotes.length - 1];
+  assert.deepStrictEqual(v.cands, cands, "candidatos mudaram entre o semestre e a votação");
+  assert.ok(st.pool.includes(v.win) && !st.pool.includes(cands.find(m => m !== v.win)), "o vencedor não entrou");
+  assert.ok(v.votes[v.win] >= v.votes[cands.find(m => m !== v.win)], "entrou o menos votado");
+  assert.strictEqual(v.major, major);
+  const total = Object.values(v.votes).reduce((a, b) => a + b, 0);
+  assert.strictEqual(total, Object.keys(v.by).length + 1, "o voto da campeã do Major não valeu dois");
+  // o voto segue o gosto: quem vota num mapa fica, em média, mais forte nele que quem votou no outro
+  const CH = require("../js/core/chem.js"), rel = (id, m) => CH.mapTarget(W.teams[id], m, st.pool).rel;
+  const [a] = cands, va = Object.keys(v.by).filter(id => v.by[id] === a), vb = Object.keys(v.by).filter(id => v.by[id] !== a);
+  if (va.length > 3 && vb.length > 3) {
+    const m = xs => xs.reduce((x, y) => x + y, 0) / xs.length;
+    assert.ok(m(va.map(id => rel(id, a))) > m(vb.map(id => rel(id, a))), "quem votou no mapa não é mais forte nele");
+  }
+  assert.ok(st.news.some(n => /venceu a votação das equipes/.test(n.text)), "sem notícia da votação");
+});
+
+test("reportagem de mapa novo fala do mapa que entrou neste semestre, não do primeiro da pool", () => {
+  const st = season(), W = st.db, PR = require("../js/core/press.js");
+  while (st.week <= 26) S.advanceWeek(st, W);
+  S.advanceWeek(st, W);                                    // virada: um mapa entra
+  const abs = (st.year * 2 + st.sem - 1) * 26;
+  const entered = st.pool.filter(m => st.mapIn && st.mapIn[m] != null && st.mapIn[m] > abs - 26);
+  assert.strictEqual(entered.length, 1, "esperava um mapa entrando: " + entered);
+  for (let i = 0; i < 6; i++) S.advanceWeek(st, W);
+  const a = PR.pauta(st, W, "mapanovo", st.week);
+  assert.ok(a, "pauta de mapa novo não saiu");
+  assert.ok(a.subj.startsWith(entered[0] + "|"), `pauta fala de ${a.subj}, mas o mapa novo é ${entered[0]}`);
+  // no semestre seguinte, sem mapa novo pela regra antiga, não pode sair a pauta do mapa velho
+  while (st.week <= 26) S.advanceWeek(st, W); S.advanceWeek(st, W);
+  for (let i = 0; i < 6; i++) S.advanceWeek(st, W);
+  const b = PR.pauta(st, W, "mapanovo", st.week);
+  assert.ok(!b || !b.subj.startsWith(entered[0] + "|"), "o mapa do semestre passado continua tratado como novo");
 });
 
 test("mapas: mapa novo tem fortes e fracos como os outros (não nasce na média de todo mundo)", () => {

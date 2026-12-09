@@ -307,19 +307,24 @@ const CSChem = (() => {
   // O nível que a equipe vai atingir no mapa novo tem a mesma dispersão dos mapas que ela já joga: cada equipe acaba
   // com o mapa entre os fortes ou entre os fracos. Com todo mundo na própria média, o mapa novo quase nunca era o pior de
   // ninguém, escapava dos bans e virava o mais jogado. Mapa que volta à rotação guarda parte do que a equipe sabia dele.
+  // Nível que a equipe vai atingir no mapa m e quanto isso fica acima (+) ou abaixo (−) da média dela nos outros.
+  function mapTarget(t, m, pool) {
+    const vs = (pool || Object.keys(t.maps || {})).filter(x => x !== m).map(x => mapBase(t, x)), mean = vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : 75;
+    const sd = vs.length >= 3 ? Math.max(3, Math.sqrt(vs.reduce((a, b) => a + (b - mean) ** 2, 0) / vs.length)) : 5;
+    const fresh = tasteZ(t.id, m) * sd, old = t.mapA && t.mapA[m] != null ? t.mapA[m] - mean : null;
+    const rel = old == null ? fresh : 0.6 * old + 0.4 * fresh;
+    return { target: mean + rel, rel };
+  }
   function newMap(st, db, m, pool, entryAw) {
     st.mapIn = st.mapIn || {}; st.mapIn[m] = entryAw;
     for (const t of Object.values(db.teams)) {
       t.mapN = t.mapN || {}; t.maps = t.maps || {}; t.mapA = t.mapA || {};
-      const vs = (pool || Object.keys(t.maps)).filter(x => x !== m).map(x => mapBase(t, x)), mean = vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : 75;
-      const sd = vs.length >= 3 ? Math.max(3, Math.sqrt(vs.reduce((a, b) => a + (b - mean) ** 2, 0) / vs.length)) : 5;
-      const fresh = tasteZ(t.id, m) * sd, old = t.mapA[m] != null ? t.mapA[m] - mean : null;
-      const target = mean + (old == null ? fresh : 0.6 * old + 0.4 * fresh);
+      const { target } = mapTarget(t, m, pool);
       t.mapN[m] = 0;
       t.maps[m] = r1(clamp(target - 3.5, MAP_MIN, MAP_MAX));      // começa abaixo e o treino das primeiras semanas fecha
       t.mapA[m] = r1(clamp(target, MAP_MIN, MAP_MAX));
     }
   }
-  return { mapResult, mapWeek, mapSemester, newMap, fixNewMaps, isFresh, styleShares, volOf, native, langName, langs, prof, teamLang, comm, fam, chem, chemMod, mapsOf, initTeam, afterSeries, weekly, prune, addPairs };
+  return { mapResult, mapWeek, mapSemester, newMap, mapTarget, fixNewMaps, isFresh, styleShares, volOf, native, langName, langs, prof, teamLang, comm, fam, chem, chemMod, mapsOf, initTeam, afterSeries, weekly, prune, addPairs };
 })();
 if (typeof module !== "undefined") module.exports = CSChem;
