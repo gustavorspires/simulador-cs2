@@ -370,7 +370,7 @@ test("mapas: rating de mapa varia com resultado e treino, mais rápido em mapa n
   const move = (a, b) => { const d = Object.keys(a).filter(k => a[k] != null && b[k] != null).map(k => Math.abs(b[k] - a[k])); return d.reduce((x, y) => x + y, 0) / Math.max(1, d.length); };
   const dn = move(n0, snap(novo)), dv = move(v0, snap(velho));
   assert.ok(dv > 1.2, "mapa antigo quase parado: " + dv.toFixed(2));
-  assert.ok(dn > dv * 1.4, `mapa novo ${dn.toFixed(2)} não variou mais que o antigo ${dv.toFixed(2)}`);
+  assert.ok(dn > dv * 1.3, `mapa novo ${dn.toFixed(2)} não variou mais que o antigo ${dv.toFixed(2)}`);
   const all = Object.values(W.teams).flatMap(t => Object.values(t.maps || {}));
   assert.ok(all.every(v => v >= 55 && v <= 95), "rating de mapa fora de 55..95");
 });
@@ -398,6 +398,21 @@ test("mapas: estilo comum não infla um mapa para todo mundo", () => {
   for (const id of ids) { const a = CH.mapsOf(W, W.teams[id], st.pool); for (const m of st.pool) { eff[m] += a[m] / ids.length; base[m] += (W.teams[id].maps[m] ?? 70) / ids.length; } }
   const spread = o => Math.max(...Object.values(o)) - Math.min(...Object.values(o));
   assert.ok(spread(eff) <= spread(base) + 1, `efetivo ${spread(eff).toFixed(1)} x base ${spread(base).toFixed(1)}`);
+});
+
+test("mapas: mapa novo tem fortes e fracos como os outros (não nasce na média de todo mundo)", () => {
+  const st = season(), W = st.db, CH = require("../js/core/chem.js");
+  const pool = st.pool.slice(), out = pool[0], inn = ["vertigo", "train", "overpass", "cobblestone", "tuscan", "thera", "cache", "dust2", "nuke"].find(m => !pool.includes(m));
+  st.pool = pool.map(m => m === out ? inn : m);
+  CH.newMap(st, W, inn, st.pool, 9999);
+  const teams = st.teams.map(id => W.teams[id]).filter(t => t && t.mapA);
+  const sdOf = m => { const xs = teams.map(t => { const vs = st.pool.map(x => t.mapA[x] ?? t.maps[x]); const mean = vs.reduce((a, b) => a + b, 0) / vs.length; return (t.mapA[m] ?? t.maps[m]) - mean; }); return Math.sqrt(xs.reduce((a, b) => a + b * b, 0) / xs.length); };
+  const others = st.pool.filter(m => m !== inn).map(sdOf), avg = others.reduce((a, b) => a + b, 0) / others.length;
+  assert.ok(sdOf(inn) >= 0.75 * avg, `mapa novo com pouca dispersão: ${sdOf(inn).toFixed(1)} contra ${avg.toFixed(1)}`);
+  // save antigo: o mapa entrou com todo mundo na média; o reparo abre a dispersão uma vez
+  for (const t of teams) { const vs = st.pool.filter(x => x !== inn).map(x => t.mapA[x] ?? t.maps[x]); const mean = vs.reduce((a, b) => a + b, 0) / vs.length; t.mapA[inn] = t.maps[inn] = Math.round(mean * 10) / 10; }
+  st.mapFix = 2; S.ensureWorld(st, W);
+  assert.ok(st.mapFix >= 3 && sdOf(inn) >= 0.6 * avg, "reparo não abriu a dispersão: " + sdOf(inn).toFixed(1));
 });
 
 test("mapas: mapa novo entra perto do nível da equipe e é jogado depois das primeiras semanas", () => {

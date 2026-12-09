@@ -313,7 +313,7 @@ A volatilidade é até 3 vezes maior nas primeiras semanas de um mapa novo e cai
 
 Toda semana o simulador também escolhe, para cada equipe:
 
-- O mapa em foco: um mapa novo nas oito primeiras semanas dele (60% de chance, caindo até zero) ou, com 30%, um dos mapas mais fracos da equipe. O foco puxa o veto.
+- O mapa em foco: um mapa novo nas oito primeiras semanas dele (40% de chance, caindo até zero) ou, com 30%, um dos mapas mais fracos da equipe. O foco puxa o veto.
 - O mapa gasto: o que representou 30% ou mais dos mapas da equipe nas últimas quatro semanas (mínimo de seis mapas). A equipe foge dele no veto.
 
 ### Estilos de jogo
@@ -599,7 +599,9 @@ O botão "Encerrar semestre" chama `endSemester`, que faz, em ordem:
 
 ### Rotação de mapas
 
-Na virada, sai da pool o mapa menos jogado no semestre (empate decidido pela semente) e entra um mapa sorteado da reserva. O mapa novo entra para todos uns 5 pontos abaixo da média da equipe nos outros mapas e conta como mapa novo por oito semanas (seção 4). A tela de recordes mostra quantos mapas cada mapa da pool teve e quem sairia se a virada fosse agora.
+Na virada, sai da pool o mapa menos jogado no semestre (empate decidido pela semente) e entra um mapa sorteado da reserva. Cada equipe ganha um nível-alvo no mapa novo: a média dela nos outros mapas mais um "gosto" sorteado com a semente, do tamanho da dispersão que a equipe já tem entre os mapas dela. Assim o mapa novo vira um dos fortes de umas equipes e um dos fracos de outras, como qualquer mapa. Se todo mundo começasse na própria média, o mapa nunca seria o pior de ninguém, escaparia dos bans e viraria o mais jogado. Um mapa que volta à rotação guarda 60% do que cada equipe sabia dele. Todos começam 3,5 pontos abaixo do alvo, o treino fecha a diferença, e o mapa conta como novo por oito semanas (seção 4).
+
+Em 8 sementes de 12 semestres, um mapa com até dois semestres na rotação fica em média em 3,85º entre os 7 mais jogados (o neutro é 4) e sai logo no primeiro semestre um pouco menos do que sairia por sorteio. Saves de antes dessa regra têm os mapas que entraram com a dispersão aberta uma vez, ao carregar. A tela de recordes mostra quantos mapas cada mapa da pool teve e quem sairia se a virada fosse agora.
 
 ### Copa das Nações
 

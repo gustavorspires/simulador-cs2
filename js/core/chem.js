@@ -192,7 +192,7 @@ const CSChem = (() => {
       }
       const fresh = pool.filter(m => isFresh(st, m)).sort((a, b) => weeksIn(st, a) - weeksIn(st, b));
       // Investir no mapa novo é coisa das primeiras semanas dele na rotação; o interesse cai até sumir na 8ª.
-      if (fresh.length && r() < 0.6 * Math.max(0, 1 - weeksIn(st, fresh[0]) / FRESH_WEEKS)) st.mfocus[id] = fresh[0];
+      if (fresh.length && r() < 0.4 * Math.max(0, 1 - weeksIn(st, fresh[0]) / FRESH_WEEKS)) st.mfocus[id] = fresh[0];
       else if (r() < 0.3) { const weak = pool.slice().sort((a, b) => mapBase(t, a) - mapBase(t, b)).slice(0, Math.ceil(pool.length / 2)); st.mfocus[id] = weak[Math.floor(r() * weak.length)]; }
     }
   }
@@ -219,12 +219,34 @@ const CSChem = (() => {
     }
   }
   // Mapa que entra na rotação: todo mundo começa do zero nele.
-  // Começa uns 5 pontos abaixo da média da equipe nos outros mapas (± gosto pessoal) e mira o nível dela:
-  // o treino das primeiras semanas fecha a diferença.
   // Saves em que o mapa novo entrou com o ponto de partida antigo (~70 para todos): sobe para o novo, nunca baixa.
   function fixNewMaps(st, db) {
     if ((st.mapFix || 0) < 1) fixNewMapsV1(st, db);
     fixInflation(st, db);
+    fixSpread(st, db);
+  }
+  // Saves com mapas que entraram na rotação todos na média de cada equipe: abre a dispersão deles até a dos outros
+  // mapas da pool, mantendo metade da diferença que a equipe já construiu. Mexe no nível atual e na referência juntos.
+  function fixSpread(st, db) {
+    if ((st.mapFix || 0) >= 3) return;
+    const pool = st.pool || [], teams = (st.teams || []).map(id => db.teams[id]).filter(t => t && t.maps && !t.disbanded);
+    const entered = pool.filter(m => st.mapIn && st.mapIn[m] != null);
+    const rel = (t, m) => { const vs = pool.map(x => mapBase(t, x)), mean = vs.reduce((a, b) => a + b, 0) / vs.length; return mapBase(t, m) - mean; };
+    const sdOf = ms => { const xs = []; for (const t of teams) for (const m of ms) if (t.maps[m] != null) xs.push(rel(t, m)); return xs.length ? Math.sqrt(xs.reduce((a, b) => a + b * b, 0) / xs.length) : 0; };
+    const ref = sdOf(pool.filter(m => !entered.includes(m))) || 5;
+    for (const m of entered) {
+      if (sdOf([m]) >= 0.8 * ref) continue;
+      for (const t of teams) {
+        if (t.maps[m] == null) continue;
+        t.mapA = t.mapA || {};
+        const vs = pool.filter(x => x !== m).map(x => mapBase(t, x)), mean = vs.reduce((a, b) => a + b, 0) / vs.length;
+        const sd = Math.max(3, Math.sqrt(vs.reduce((a, b) => a + (b - mean) ** 2, 0) / vs.length));
+        const base = mapBase(t, m), target = mean + 0.5 * (base - mean) + 0.85 * tasteZ(t.id, m) * sd, d = target - base;
+        t.mapA[m] = r1(clamp(base + d, MAP_MIN, MAP_MAX));
+        t.maps[m] = r1(clamp(t.maps[m] + d, MAP_MIN, MAP_MAX));
+      }
+    }
+    st.mapFix = 3;
   }
   function fixNewMapsV1(st, db) {
     if ((st.mapFix || 0) >= 1) return;
@@ -278,15 +300,24 @@ const CSChem = (() => {
     }
     st.mapFix = 2;
   }
+  // Gosto da equipe pelo mapa novo, perto de uma normal padrão (soma de três sorteios fixos por equipe e mapa).
+  // (o FNV sozinho varia pouco quando só o fim do texto muda; a mistura final espalha os bits)
+  const mix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
+  const tasteZ = (tid, m) => { let z = 0; for (let i = 0; i < 3; i++) z += (mix(hs(tid + "|gosto|" + m + "|" + i)) % 1000) / 1000; return (z - 1.5) * 2; };
+  // O nível que a equipe vai atingir no mapa novo tem a mesma dispersão dos mapas que ela já joga: cada equipe acaba
+  // com o mapa entre os fortes ou entre os fracos. Com todo mundo na própria média, o mapa novo quase nunca era o pior de
+  // ninguém, escapava dos bans e virava o mais jogado. Mapa que volta à rotação guarda parte do que a equipe sabia dele.
   function newMap(st, db, m, pool, entryAw) {
     st.mapIn = st.mapIn || {}; st.mapIn[m] = entryAw;
     for (const t of Object.values(db.teams)) {
       t.mapN = t.mapN || {}; t.maps = t.maps || {}; t.mapA = t.mapA || {};
       const vs = (pool || Object.keys(t.maps)).filter(x => x !== m).map(x => mapBase(t, x)), mean = vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : 75;
-      const taste = hs(t.id + "|gosto|" + m) % 7 - 3;
+      const sd = vs.length >= 3 ? Math.max(3, Math.sqrt(vs.reduce((a, b) => a + (b - mean) ** 2, 0) / vs.length)) : 5;
+      const fresh = tasteZ(t.id, m) * sd, old = t.mapA[m] != null ? t.mapA[m] - mean : null;
+      const target = mean + (old == null ? fresh : 0.6 * old + 0.4 * fresh);
       t.mapN[m] = 0;
-      t.maps[m] = r1(clamp(mean - 5 + taste, MAP_MIN, MAP_MAX));
-      t.mapA[m] = r1(clamp(mean + taste / 2, MAP_MIN, MAP_MAX));
+      t.maps[m] = r1(clamp(target - 3.5, MAP_MIN, MAP_MAX));      // começa abaixo e o treino das primeiras semanas fecha
+      t.mapA[m] = r1(clamp(target, MAP_MIN, MAP_MAX));
     }
   }
   return { mapResult, mapWeek, mapSemester, newMap, fixNewMaps, isFresh, styleShares, volOf, native, langName, langs, prof, teamLang, comm, fam, chem, chemMod, mapsOf, initTeam, afterSeries, weekly, prune, addPairs };

@@ -1269,7 +1269,8 @@ const CSMarket = (() => {
     for (const id of ids) {
       const t = db.teams[id]; if (!t || t.disbanded || locked.has(id)) continue;
       const press = pressOf(st, id);
-      if (press >= 1.2 && t.pressSem !== si(st) && st.week >= 6) {
+      // pos só tem quem está no ranking nesta semana; equipe fora dele (elenco incompleto) guarda a pressão antiga.
+      if (press >= 1.2 && pos[id] && t.pressSem !== si(st) && st.week >= 6) {
         t.pressSem = si(st);
         const x = pos[id];
         feed(st, "pressao", `${t.name} está abaixo do que o elenco promete (${x.rank}º no ranking, ${x.paper}º em nível): a diretoria quer mudanças.`, { teams: [id] });
