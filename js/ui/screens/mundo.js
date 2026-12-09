@@ -7,8 +7,8 @@ function renderEquipesNew(el) {
   showSection("v-page"); const st = SS.st, ts = worldTeams();
   const by = r => ts.filter(t => (t.home || regionOf(t)) === r || (!REG_ORDER.includes(t.home || regionOf(t)) && r === "Outras"));
   const regs = [...REG_ORDER, "Outras"].filter(r => by(r).length);
-  const val = t => st ? st.elo[t.id] : teamOvr(t);
-  el.innerHTML = `<div class="page-h"><div class="row sp"><div><h1>Equipes</h1><p class="mute">${ts.length} equipes${st ? ` na temporada ${st.year}, ordenadas por ELO` : ", ordenadas pela força no simulador"}.</p></div><a class="btn" href="#/criar">Criar equipe</a></div></div>
+  const val = t => st ? vrsPts(st, t.id) : teamOvr(t);
+  el.innerHTML = `<div class="page-h"><div class="row sp"><div><h1>Equipes</h1><p class="mute">${ts.length} equipes${st ? ` na temporada ${st.year}, ordenadas pelo VRS` : ", ordenadas pela força no simulador"}.</p></div><a class="btn" href="#/criar">Criar equipe</a></div></div>
     ${regs.map(r => `<section class="sec"><h2>${esc(r === "Ásia" ? "Ásia-Pacífico" : r)} <span class="mute small">${by(r).length}</span></h2><div class="crest-grid">${by(r).sort((a, b) => val(b) - val(a)).map(t => `<a class="crest-card" href="#/equipe/${esc(t.id)}">${K.team(t.id, { link: false, short: true })}<span class="nm">${esc(t.name)}</span><span class="mute small">${st ? `ELO ${st.elo[t.id]}` : `OVR ${teamOvr(t)}`}</span></a>`).join("")}</div></section>`).join("")}
     <div class="sec">${crestPanel()}</div>`;
   bindCrests(el, () => rerender());

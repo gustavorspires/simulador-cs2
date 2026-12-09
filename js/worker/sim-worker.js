@@ -1,7 +1,7 @@
 // Simula semanas fora da thread da tela (lógica em js/core/simrun.js).
 function init(data) {
   self.CS_DATA = data;
-  importScripts(...["../core/lz.js", "../core/engine.js", "../core/youth.js", "../core/chem.js", "../core/market.js", "../core/awards.js", "../core/press.js", "../core/stories.js", "../core/hltv.js", "../core/nations.js", "../core/season.js", "../core/simrun.js"].map(f => f + self.location.search));
+  importScripts(...["../core/lz.js", "../core/engine.js", "../core/youth.js", "../core/chem.js", "../core/market.js", "../core/awards.js", "../core/press.js", "../core/stories.js", "../core/hltv.js", "../core/nations.js", "../core/vrs.js", "../core/season.js", "../core/simrun.js"].map(f => f + self.location.search));
   CSEngine.setMaps(data.maps); CSMarket.setCountries(data.countries);
 }
 onmessage = ev => {

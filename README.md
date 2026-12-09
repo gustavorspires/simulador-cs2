@@ -12,7 +12,7 @@ Site: https://gustavorspires.github.io/simulador-cs2/
 - Começar uma temporada (com ano e semente opcionais) e simular jogo a jogo, um torneio por vez, semana a semana ou o semestre inteiro.
 - Ver cada torneio no formato real: suíço, grupos em eliminação dupla, GSL, playoffs e as três fases do Major, com sede, chaves e estatísticas.
 - Abrir qualquer série e ver o detalhe rodada a rodada, com economia, compras e box score.
-- Acompanhar o ranking por ELO (que decide convites) e o ranking CSTV, inspirado no da HLTV.
+- Acompanhar o VRS, uma reprodução do ranking da Valve que decide convites, e o ranking CSTV, inspirado no da HLTV.
 - Seguir o mercado: contratações, renovações, empréstimos, rumores, disbands, organizações novas, aposentadorias e as novas gerações de jovens.
 - Gerenciar equipes no modo gestor, pensado para RPs no Discord: contratar, negociar com clubes e jogadores, renovar, emprestar, responder propostas.
 - Ver o Top 20 do ano, a revelação, o time do ano, a Copa das Nações, recordes e o hall da fama.
@@ -20,7 +20,7 @@ Site: https://gustavorspires.github.io/simulador-cs2/
 
 ## Como funciona
 
-O documento [docs/COMO-FUNCIONA.md](docs/COMO-FUNCIONA.md) descreve o simulador inteiro: o motor de partida, o calendário, os formatos, o ELO, o mercado, as finanças, a evolução dos jogadores, os prêmios, a imprensa, o save e os testes.
+O documento [docs/COMO-FUNCIONA.md](docs/COMO-FUNCIONA.md) descreve o simulador inteiro: o motor de partida, o calendário, os formatos, o VRS, o ELO interno, o mercado, as finanças, a evolução dos jogadores, os prêmios, a imprensa, o save e os testes.
 
 Em resumo, o motor simula cada rodada com dinheiro, compras e duelos entre jogadores. A força de cada jogador num duelo vem dos atributos dele, da arma, da situação da rodada e de fatores da equipe (entrosamento, desgaste, moral e o domínio do mapa). Tudo é determinístico: a mesma temporada com a mesma semente dá sempre os mesmos resultados, o que permite retomar uma semana no meio e refazer qualquer série antiga.
 

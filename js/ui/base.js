@@ -412,7 +412,7 @@ function eloStakes(s, done) {
   const x = M.back && M.back.elo; if (!x) return "";
   const sg = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v);
   const side = i => `<div><b>${esc(s.snap[i].tag)}</b> <span class="mute small">ELO ${x.el[i]}</span><div class="small">vitória <span class="good">${sg(x.stk[i][0])}</span> · derrota <span class="bad">${sg(x.stk[i][1])}</span>${done ? ` · <b>${sg(x.ed[i])}</b> (fica com ${x.el[i] + x.ed[i]})` : ""}</div></div>`;
-  return `<div class="panel" style="margin-top:12px"><div class="row sp" style="gap:16px;flex-wrap:wrap"><h3>ELO em jogo</h3>${side(0)}${side(1)}<span class="note" style="margin:0;max-width:340px">${esc(x.tier)} (peso ${x.k}). Quanto maior a diferença de ELO, menos o favorito ganha e mais perde.${x.sw ? " Vitória por 2 ou mais mapas de diferença vale 15% a mais." : " MD1 vale 80%."} Equipe com elenco novo ganha e perde 80% a mais até o ranking se acertar.</span></div></div>`;
+  return `<div class="panel" style="margin-top:12px"><div class="row sp" style="gap:16px;flex-wrap:wrap"><h3>ELO interno em jogo</h3>${side(0)}${side(1)}<span class="note" style="margin:0;max-width:340px">${esc(x.tier)} (peso ${x.k}). Quanto maior a diferença de ELO, menos o favorito ganha e mais perde.${x.sw ? " Vitória por 2 ou mais mapas de diferença vale 15% a mais." : " MD1 vale 80%."} Equipe com elenco novo ganha e perde 80% a mais até o ELO se acertar. Esse ELO mede a força para o motor e as zebras; o ranking que vale para convites é o VRS.</span></div></div>`;
 }
 function renderLive() {
   const el = $("#v-partida"), s = M.series, L = M.live, map = s.maps[Math.min(L.mi, s.maps.length - 1)];

@@ -1,4 +1,4 @@
-# Início: boas-vindas sem temporada; jogos da semana por torneio com fase e ELO; ranking de 20 e até 3 matérias; coluna lateral embaixo a 400 px.
+# Início: boas-vindas sem temporada; jogos da semana por torneio com fase e pontos do VRS; ranking de 20 e até 3 matérias; coluna lateral embaixo a 400 px.
 from _lib import run, page, fresh, check, timed
 async def main(p, base):
     pg = await page(p)
@@ -17,7 +17,7 @@ async def main(p, base):
     check("encerrada" in await pg.evaluate("()=>document.querySelector('#v-page .home-head').innerText"), "depois de simular, mostra a semana que acabou de ser jogada")
     await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}")
     pend = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .g.pend')].map(x=>x.querySelector('.elo').innerText)")
-    check(len(pend) > 0 and all(("+" in x and "−" in x) for x in pend), f"semana nova já mostra os jogos a jogar com +/− de ELO ({len(pend)})")
+    check(len(pend) > 0 and all("VRS" in x for x in pend), f"semana nova já mostra os jogos a jogar com os pontos do VRS ({len(pend)})")
     await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
     await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}")
     main = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .home-main > .wk-ev .wk-h')].map(x=>x.innerText)")

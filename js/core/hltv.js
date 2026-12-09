@@ -1,17 +1,15 @@
-// Ranking CSTV (o HLTV deste universo), só para exibição (convites e chaves continuam pelo ELO).
+// Ranking CSTV (o HLTV deste universo), só para exibição (convites e chaves seguem o VRS).
 // Três partes recalculadas toda semana: conquistas do último ano (até 500), forma das últimas 8 semanas pelo nível
-// dos adversários (até 300) e os 10 últimos eventos presenciais (até 200). O total é a soma.
+// dos adversários (até 200) e eventos presenciais dos últimos 3 meses (até 300). O total é a soma.
 const CSHltv = (() => {
-  // Como no HLTV: cada parte tem teto próprio (conquistas 500, forma 300, LAN 200) e a pontuação é absoluta: cada
-  // parte vale teto · (valor / ref)^g, presa no teto. As referências são o que um líder forte junta num semestre
-  // (perto do 90º percentil do 1º colocado em simulações de 3 anos), então o 1º costuma ficar entre 700 e 900 e só
-  // passa disso quando domina as três partes. O total é a soma. Conquistas perdem metade do valor a cada 17 semanas
-  // (~4 meses). O resultado só conta para o elenco que ainda tem pelo menos 3 dos titulares daquela época.
+  // Como no HLTV: cada parte tem teto próprio (conquistas 500, forma 200, LAN 300) e o líder de cada parte leva o teto
+  // dela; os outros recebem a fração proporcional (valor / valor do líder). Assim o 1º só chega a 1000 quando lidera as
+  // três partes. Conquistas perdem metade do valor a cada 17 semanas (~4 meses). O resultado só conta para o elenco
+  // que ainda tem pelo menos 3 dos titulares daquela época.
   const P = {
-    cap: { ach: 500, form: 300, lan: 200 }, g: 1.1,
-    ref: { ach: 4.6, form: 1.0, lan: 7.1 },
+    cap: { ach: 500, form: 200, lan: 300 },
     achWeeks: 52, achHalf: 17,
-    lanWeeks: 39, lanN: 10,
+    lanWeeks: 13, lanN: 10,
     formWeeks: 8, formMin: 6,
     tier: { major: 2.0, t1: 1.0, t2: 0.4, rmr: 0.25, t3: 0.15, t4: 0.04 },
     pf: [1, 0.5, 0.3, 0.15, 0.05, 0.02],         // 1º, 2º, 3º-4º, 5º-8º, 9º-16º, resto
@@ -85,9 +83,11 @@ const CSHltv = (() => {
     }
     for (const [id, f] of Object.entries(fs)) F[id] = Math.max(0, f.q / f.n) * Math.min(1, f.n / P.formMin);
     const ids = st.teams.filter(id => { const t = db.teams[id]; return t && !t.disbanded && t.players.length >= 3; });   // quem perdeu um jogador (aposentadoria no fim do semestre) segue no ranking
-    const part = (v, ref, cap) => v > 0 ? cap * Math.min(1, Math.pow(v / ref, P.g)) : 0;
+    const top = V => Math.max(0, ...ids.map(id => V[id] || 0));
+    const mA = top(A), mF = top(F), mL = top(L);
+    const part = (v, max, cap) => v > 0 && max > 0 ? cap * v / max : 0;
     const rows = ids.map(id => {
-      const a = part(A[id] || 0, P.ref.ach, P.cap.ach), f = part(F[id] || 0, P.ref.form, P.cap.form), l = part(L[id] || 0, P.ref.lan, P.cap.lan);
+      const a = part(A[id] || 0, mA, P.cap.ach), f = part(F[id] || 0, mF, P.cap.form), l = part(L[id] || 0, mL, P.cap.lan);
       return { id, raw: Math.round((a + f + l) * 100) / 100, a, f, l };
     }).sort((x, y) => y.raw - x.raw || (st.elo[y.id] - st.elo[x.id]));   // sem pontos também aparece, com 0
     const prev = {}; (st.hl.rk || []).forEach((r, i) => prev[r.id] = i + 1);
@@ -95,7 +95,7 @@ const CSHltv = (() => {
       const ach = Math.round(r.a), form = Math.round(r.f), lan = Math.round(r.l);
       return { id: r.id, p: ach + form + lan, raw: r.raw, ach, form, lan, prev: prev[r.id] || null };
     }).sort((x, y) => y.p - x.p || y.raw - x.raw || (st.elo[y.id] - st.elo[x.id]));   // ordem pelo total exibido
-    st.hl.v = 3;
+    st.hl.v = 4;
     return st.hl.rk;
   }
 

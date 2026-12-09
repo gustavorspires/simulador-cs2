@@ -312,7 +312,8 @@ const CSMarket = (() => {
   // recusa aceita quando a proposta melhora. Sem trava semanal.
   const gmMood = (st, t, p, kind) => (hash(st.seedBase, si(st), kind, t.id, p.id) % 100000) / 100000;
   function gmRng(st, t, p) { st.gm.n = (st.gm.n || 0) + 1; return E.rngFrom(hash(st.seedBase, st.year, st.sem, st.week, t.id, p.id, st.gm.n)); }
-  const gmPct = (st, db) => rankPct(st, db, { rankList: (s, d, r) => s.teams.filter(id => d.teams[id] && d.teams[id].players.length === 5 && (!r || d.teams[id].region === r)).sort((a, b) => s.elo[b] - s.elo[a]) });
+  const vrsOf = (s, id) => s.vrs && s.vrs.pts[id] != null ? s.vrs.pts[id] : (s.elo[id] || 0);   // ranking oficial (VRS)
+  const gmPct = (st, db) => rankPct(st, db, { rankList: (s, d, r) => s.teams.filter(id => d.teams[id] && d.teams[id].players.length === 5 && (!r || d.teams[id].region === r)).sort((a, b) => vrsOf(s, b) - vrsOf(s, a)) });
   // Filtro de jogadores para o gestor.
   // Potencial em estrelas, de meia em meia: 95+ = 5, 91 = 4,5, 87 = 4, 83 = 3,5 ... abaixo de 63 = 0,5.
   function potStars(pa) { return pa >= 95 ? 5 : Math.min(4.5, Math.max(0.5, Math.floor((pa - 59) / 4) / 2 + 0.5)); }

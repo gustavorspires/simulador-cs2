@@ -86,8 +86,9 @@ const CSStories = (() => {
     if (w === 22) {
       const mj = st.events.find(e => e.tier === "major");
       if (mj && mj.teams && mj.teams.length) {
-        const fav = [...mj.teams].sort((a, b) => st.elo[b] - st.elo[a]).slice(0, 3);
-        news(st, w, `${mj.name} começa na semana que vem. Favoritas pelo ranking: ${list(fav.map(id => `${tname(db, id)} (${st.elo[id]})`))}.`, "major");
+        const VP = id => st.vrs && st.vrs.pts[id] != null ? st.vrs.pts[id] : st.elo[id];
+        const fav = [...mj.teams].sort((a, b) => VP(b) - VP(a)).slice(0, 3);
+        news(st, w, `${mj.name} começa na semana que vem. Favoritas pelo VRS: ${list(fav.map(id => `${tname(db, id)} (${VP(id)})`))}.`, "major");
       }
     }
     // Mercado: contratos no fim (semana 18) e rumores antes da janela (semana 24)
@@ -148,11 +149,12 @@ const CSStories = (() => {
       if (w >= 4 && w <= 10 && (st.pool || []).length && tot && tot < 0.07 * series.reduce((a, x) => a + (x.c.maps || []).length, 0))
         add(`mpouco|${m}|${Math.floor(w / 3)}`, "bastidores", `A ${mapName(m)} segue pouco escolhida: só ${Math.round(tot)} mapas no semestre até aqui. Se continuar assim, sai da rotação na virada.`);
     }
-    // ELO: quem mais subiu e quem mais caiu nas últimas 4 semanas
-    const d4 = live.map(id => { const h = st.eloHist[id] || []; return { id, d: h.length > 4 ? h[h.length - 1] - h[h.length - 5] : 0 }; }).sort((a, b) => b.d - a.d);
-    if (d4[0] && d4[0].d >= 70) add(`sobe|${d4[0].id}|${Math.floor(w / 4)}`, "marca", `${tname(db, d4[0].id)} ganha ${d4[0].d} pontos de ELO em quatro semanas e chega a ${st.elo[d4[0].id]}.`);
+    // VRS: quem mais subiu e quem mais caiu nas últimas 4 semanas
+    const VH = (st.vrs && st.vrs.hist) || {}, VP = id => st.vrs && st.vrs.pts[id] != null ? st.vrs.pts[id] : st.elo[id];
+    const d4 = live.map(id => { const h = VH[id] || []; return { id, d: h.length > 4 ? h[h.length - 1] - h[h.length - 5] : 0 }; }).sort((a, b) => b.d - a.d);
+    if (d4[0] && d4[0].d >= 80) add(`sobe|${d4[0].id}|${Math.floor(w / 4)}`, "marca", `${tname(db, d4[0].id)} ganha ${d4[0].d} pontos no VRS em quatro semanas e chega a ${VP(d4[0].id)}.`);
     const dn = d4[d4.length - 1];
-    if (dn && dn.d <= -70) add(`cai|${dn.id}|${Math.floor(w / 4)}`, "bastidores", `${tname(db, dn.id)} perde ${-dn.d} pontos de ELO em quatro semanas e liga o alerta.`);
+    if (dn && dn.d <= -80) add(`cai|${dn.id}|${Math.floor(w / 4)}`, "bastidores", `${tname(db, dn.id)} perde ${-dn.d} pontos no VRS em quatro semanas e liga o alerta.`);
     // Reencontros: terceiro confronto ou mais entre as mesmas equipes no semestre
     for (const { c, e } of thisWeek) {
       const vs = series.filter(x => (x.c.a === c.a && x.c.b === c.b) || (x.c.a === c.b && x.c.b === c.a));
@@ -177,7 +179,7 @@ const CSStories = (() => {
     for (const id of live) for (const pid of db.teams[id].players) {
       const p = db.players[pid]; if (!p) continue;
       if (p.roleAdapt >= 5) add(`funcao|${pid}|${p.role}`, "bastidores", `${p.nick} assume a função de ${p.role.toLowerCase()} na ${tname(db, id)} e ainda se adapta.`);
-      if (p.igl && p.iglSince === Sx && w >= 3) add(`igl|${pid}|${Sx}`, "bastidores", `${p.nick} é o novo IGL da ${tname(db, id)}; a equipe tem ${st.elo[id]} de ELO desde que ele assumiu as calls.`);
+      if (p.igl && p.iglSince === Sx && w >= 3) add(`igl|${pid}|${Sx}`, "bastidores", `${p.nick} é o novo IGL da ${tname(db, id)}; a equipe tem ${st.vrs && st.vrs.pts[id] != null ? st.vrs.pts[id] : st.elo[id]} pontos no VRS desde que ele assumiu as calls.`);
       if (p.wantsOut) add(`sair|${pid}|${Sx}`, "mercado", `${p.nick} está insatisfeito na ${tname(db, id)} e quer sair na próxima janela.`);
     }
     // Rumores espalhados pela segunda metade do semestre
@@ -212,7 +214,7 @@ const CSStories = (() => {
       const n = t.players.filter(x => !old.includes(x)).length;
       if (n >= 2) rows.push({ id, n });
     }
-    rows.sort((a, b) => b.n - a.n || st.elo[b.id] - st.elo[a.id]);
+    rows.sort((a, b) => b.n - a.n || (st.vrs ? (st.vrs.pts[b.id] || 0) - (st.vrs.pts[a.id] || 0) : st.elo[b.id] - st.elo[a.id]));
     for (const r of rows.slice(0, 3)) news(st, 1, `${tname(db, r.id)} faz bootcamp antes do semestre com ${r.n} titulares novos.`, "bastidores");
   }
 

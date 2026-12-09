@@ -10,7 +10,7 @@ Sumário:
 4. [Força da equipe fora do motor](#4-força-da-equipe-fora-do-motor)
 5. [Temporada e calendário](#5-temporada-e-calendário)
 6. [Formatos de torneio](#6-formatos-de-torneio)
-7. [Resultados, ELO e desgaste](#7-resultados-elo-e-desgaste)
+7. [Resultados, VRS, ELO e desgaste](#7-resultados-vrs-elo-e-desgaste)
 8. [A semana e a virada do semestre](#8-a-semana-e-a-virada-do-semestre)
 9. [Mercado](#9-mercado)
 10. [Dinheiro das organizações](#10-dinheiro-das-organizações)
@@ -58,11 +58,12 @@ Aberto direto do disco (`file://`), o navegador bloqueia a leitura dos JSON, e o
 | Arquivo | Objeto | Responsabilidade |
 |---|---|---|
 | `engine.js` | `CSEngine` | Atributos, OVR, economia, compra, duelo, rodada, mapa, veto, série, estatísticas e rating |
-| `season.js` | `CSSeason` | Estado da temporada, calendário, convites, formatos, ELO, semana, virada do semestre, reconstrução de séries |
+| `season.js` | `CSSeason` | Estado da temporada, calendário, convites, formatos, ELO interno, semana, virada do semestre, reconstrução de séries |
 | `market.js` | `CSMarket` | Contratos, salários, transferências, caixa, moral, evolução, aposentadoria, novas orgs, modo gestor |
 | `chem.js` | `CSChem` | Idioma, entrosamento, crise, rating de mapa, estilos e mapa novo |
 | `youth.js` | `CSYouth` | Geração de jovens, nicks, geração de ouro, jogadores do cenário local |
 | `awards.js` | `CSAwards` | MVP e EVPs por evento, Top 20 do ano, revelação, time do ano |
+| `vrs.js` | `CSVrs` | Ranking oficial (VRS da Valve): fatores de base, ajuste por confrontos, elencos e janela de 6 meses |
 | `hltv.js` | `CSHltv` | Ranking CSTV, só de exibição |
 | `nations.js` | `CSNations` | Copa das Nações de fim de ano |
 | `press.js` | `CSPress` | Matérias, pautas semanais, imprevistos, melhores momentos |
@@ -322,7 +323,7 @@ Cada jogador tem um estilo, calculado pelos atributos com um bônus pela funçã
 
 Ao criar a temporada, o simulador também abre o mercado (contratos iniciais, caixa), coloca as oito organizações da franquia (seção 9), define a pool de mapas e monta o primeiro semestre.
 
-O ELO inicial vem dos pontos do VRS: `1350 + (pontos − 935) / 1025 × 450`. Sem pontos, 1400.
+O ELO inicial vem dos pontos do VRS: `1350 + (pontos − 935) / 1025 × 450`. Sem pontos, 1400. Os mesmos pontos reais entram no VRS do simulador como ponto de partida (seção 7).
 
 ### Semestres e blocos
 
@@ -405,7 +406,7 @@ Cada torneio é uma lista de fases (`phases`), cada uma com a semana em que roda
 
 ### Grupos em eliminação dupla (`de16`)
 
-- O sorteio é por potes: as 16 equipes ordenadas por ELO formam potes de dois, e cada pote é sorteado entre os dois grupos.
+- O sorteio é por potes: as 16 equipes ordenadas pelo VRS formam potes de dois, e cada pote é sorteado entre os dois grupos.
 - Cada grupo de 8 é uma chave dupla como na IEM: superior 1x8, 4x5, 2x7 e 3x6; quem perde cai para a inferior. Tudo em MD3.
 - Classificação do grupo: 1º é o campeão da superior, 2º o vice da superior, 3º o campeão da inferior, 4º o vice da inferior.
 - Playoffs de 6: os primeiros esperam na semifinal; as quartas são 2ºA contra 3ºB e 2ºB contra 3ºA. Final em MD5.
@@ -454,11 +455,36 @@ O prêmio é dividido assim: 40% para o campeão, 17% para o vice, 8% para cada 
 
 ---
 
-## 7. Resultados, ELO e desgaste
+## 7. Resultados, VRS, ELO e desgaste
 
-### ELO
+### VRS (ranking oficial)
 
-Depois de cada série:
+O ranking que decide convites, vagas, seeds e potes é uma reprodução do Valve Regional Standings (`js/core/vrs.js`), com a mesma lógica do código que a Valve publica. Ele é recalculado toda semana e na virada do semestre.
+
+Cada série jogada é registrada (semana, os dois elencos, vencedor, premiação do evento, LAN ou online), e cada prêmio pago também. Só contam os últimos 6 meses (26 semanas). Dentro da janela, o peso de um registro sobe em linha reta de 0 no começo até 1 nas últimas 4 semanas.
+
+A pontuação sai em dois passos.
+
+1. Base. Quatro fatores, cada um de 0 a 1, e a média deles é levada para a faixa de 400 a 2.000:
+   - prêmios ganhos: soma dos 10 maiores prêmios da equipe, com o peso do tempo, dividida pelo 5º maior valor do circuito;
+   - prêmios dos adversários vencidos: para cada vitória, o fator de prêmios do adversário vezes o peso do tempo vezes o tamanho do evento (premiação até US$ 1 milhão); vale a média das 10 melhores;
+   - rede dos adversários: quantos adversários diferentes cada rival já venceu, dividido pelo 5º maior valor; vale a média das 10 melhores vitórias;
+   - vitórias em LAN: as 10 melhores vitórias presenciais, com o peso do tempo.
+
+   Os fatores passam por `1 / (1 + |log10 x|)` onde a Valve usa a mesma curva.
+2. Confrontos. Partindo da base, as séries são aplicadas em ordem com Glicko de desvio fixo (75), pesadas pelo tempo. Quem vence quem é favorito ganha pouco; quem vence com zebra ganha muito.
+
+O VRS segue elencos, não organizações: o elenco mantém o histórico enquanto tiver três titulares em comum com o que gerou os pontos. Trocou três ou mais, o histórico antigo fica para trás e a equipe recomeça só com o que jogar dali em diante.
+
+No primeiro semestre a janela ainda está quase vazia. Por isso os pontos reais do VRS do começo da temporada entram como ponto de partida e perdem peso em linha reta: valem tudo na semana 1 e nada depois de 26 semanas. Sem pontos reais, o ponto de partida vem do ELO inicial.
+
+A Valve só lista quem tem pelo menos 5 séries e uma vitória na janela. O simulador mantém essas equipes na tabela com um asterisco.
+
+A página da equipe mostra os quatro fatores, a base, o ajuste dos confrontos e o peso que ainda resta dos pontos reais.
+
+### ELO interno
+
+O ELO continua existindo, mas fora do ranking: ele mede a força para o motor de partida, as zebras, o mercado e as notícias. Depois de cada série:
 
 ```
 esperado = 1 / (1 + 10^((ELO rival − ELO próprio) / 400))
@@ -470,11 +496,11 @@ variação = K × margem × (resultado − esperado) × provisório
 - O resultado é 1, 0 ou 0,5 (empate de MD2).
 - Equipe nova, ou com titular novo, tem ELO provisório: a variação é multiplicada por 1,8. Uma equipe nova ou que recomeçou do zero fica provisória por 16 séries; uma contratação de titular feita pela IA deixa a equipe provisória por pelo menos 6.
 
-A tela mostra, antes de cada série, quanto cada lado ganha com a vitória e perde com a derrota.
+A tela da série mostra quanto de ELO interno cada lado ganha com a vitória e perde com a derrota. A tela inicial mostra os pontos do VRS das duas equipes antes do jogo.
 
 Entre semestres o ELO volta 10% do caminho até 1500; na virada do ano, 20%. Uma equipe que troca três ou mais titulares em relação ao núcleo do semestre perde a pontuação e recomeça em 1350, com ELO provisório.
 
-O ranking oficial do simulador é o ELO: ele decide convites, vagas e seeds. O ranking CSTV (seção 13) é só de exibição.
+O ELO não decide convites nem seeds; isso é do VRS. O ranking CSTV (seção 13) é só de exibição.
 
 ### Zebras
 
@@ -524,7 +550,7 @@ A ordem dentro de uma semana:
 3. Completa elencos de equipes geridas que ficaram com menos de cinco.
 4. Completa vagas que sobraram nos torneios do bloco.
 5. Roda as fases de todos os torneios da semana, na ordem em que foram criados.
-6. Atualiza o desgaste e o histórico de ELO.
+6. Atualiza o desgaste, o histórico de ELO e o VRS da semana.
 7. Mercado da semana (caixa, entrosamento, pressão, renovações, reforços, vendas, funções e rumores).
 8. Rating de mapa (treino, foco e mapa gasto).
 9. Evolução semanal dos jogadores.
@@ -546,7 +572,7 @@ O botão "Encerrar semestre" chama `endSemester`, que faz, em ordem:
 4. Guarda o núcleo de cada equipe e fecha as propostas pendentes das equipes geridas.
 5. Aplica o que falta da evolução do semestre.
 6. Fecha o mercado do semestre (seção 9).
-7. Aplica a regressão do ELO e zera o desgaste.
+7. Recalcula o VRS, aplica a regressão do ELO e zera o desgaste.
 8. No fim do ano: fecha o Top 20, a revelação e o time do ano, publica as matérias do ano, guarda o ano na carreira de cada jogador e zera as estatísticas do ano.
 9. Avança para o próximo semestre, gira a pool de mapas, monta o calendário novo e publica a matéria da janela.
 
@@ -915,15 +941,15 @@ Um jogador por função, entre quem tem 40 mapas ou mais: IGL, AWPer, Entry, Lur
 
 ### Ranking CSTV
 
-O CSTV é o HLTV deste universo. Ele só aparece na tela: convites e chaves continuam pelo ELO. É recalculado toda semana com três partes:
+O CSTV é o HLTV deste universo. Ele só aparece na tela: convites e chaves seguem o VRS. É recalculado toda semana com três partes:
 
 | Parte | Janela | Teto | Referência |
 |---|---|---|---|
-| Conquistas | eventos do último ano, perdendo metade do valor a cada 17 semanas | 500 | 4,6 |
-| Forma | séries das últimas 8 semanas, pesadas pelo ELO do adversário (mínimo de 6 séries para valor cheio) | 300 | 1,0 |
-| LAN | os 10 últimos eventos presenciais em 39 semanas | 200 | 7,1 |
+| Conquistas | eventos do último ano, perdendo metade do valor a cada 17 semanas | 500 |
+| Forma | séries das últimas 8 semanas, pesadas pelo ELO do adversário (mínimo de 6 séries para valor cheio) | 200 |
+| LAN | os 10 últimos eventos presenciais nas últimas 13 semanas | 300 |
 
-Cada parte vale `teto × (valor / referência)^1,1`, presa no teto, e o total é a soma. O valor de um evento é `peso do tier × força do campo × fator da colocação`. Os pesos são Major 2, tier 1 1, tier 2 0,4, RMR 0,25, tier 3 0,15 e tier 4 0,04. A força do campo é a média do ELO dos oito melhores participantes. O fator da colocação é 1 para o campeão, 0,5 para o vice, 0,3 para 3º-4º, 0,15 para 5º-8º, 0,05 para 9º-16º e 0,02 depois.
+Como na HLTV, quem lidera uma parte fica com o teto dela e os outros recebem a fração do líder: `teto × valor / valor do líder`. O total é a soma. Por isso o 1º só chega a 1.000 quando lidera as três partes. O valor de um evento é `peso do tier × força do campo × fator da colocação`. Os pesos são Major 2, tier 1 1, tier 2 0,4, RMR 0,25, tier 3 0,15 e tier 4 0,04. A força do campo é a média do ELO dos oito melhores participantes. O fator da colocação é 1 para o campeão, 0,5 para o vice, 0,3 para 3º-4º, 0,15 para 5º-8º, 0,05 para 9º-16º e 0,02 depois.
 
 O resultado de um evento só conta para o elenco que ainda tem pelo menos três dos titulares do núcleo daquela época: com três, vale 90%; com quatro ou cinco, vale inteiro. O núcleo são os titulares com pelo menos 20 mapas pela equipe; com menos de três, vale o elenco inteiro.
 
@@ -1027,10 +1053,10 @@ O roteador (`js/app/router.js`) usa o hash do endereço (`#/torneios/<id>?aba=gr
 | `#/gestao`, `#/gestao/<id>` | Modo gestor: elenco, propostas, contratar e histórico, com as ações num painel lateral |
 | `#/mercado` | Feed do mercado com filtros por tipo, região e equipe, e o resumo da última janela |
 | `#/equipes` | Equipes por região, com escudos |
-| `#/equipe/<id>` | Página da equipe: campanha, ELO, elenco e números, últimas séries, títulos, mapas, entrosamento, dinheiro, última busca no mercado e a história da organização semestre a semestre |
+| `#/equipe/<id>` | Página da equipe: campanha, VRS e seus fatores, elenco e números, últimas séries, títulos, mapas, entrosamento, dinheiro, última busca no mercado e a história da organização semestre a semestre |
 | `#/jogadores` | Jogadores do maior OVR para o menor |
 | `#/jogador/<id>` | Página do jogador: atributos, números do ano, carreira, evolução, idiomas, prêmios e histórico no mercado |
-| `#/ranking` | ELO (que decide convites) ou CSTV, global ou por região |
+| `#/ranking` | VRS (que decide convites) ou CSTV, global ou por região |
 | `#/estatisticas` | Melhores jogadores do ano, com mínimo de mapas ajustável |
 | `#/premios` | Top 20, revelação e time do ano, parciais durante o ano |
 | `#/historico` | Campeões e resumos dos semestres |
@@ -1129,5 +1155,6 @@ Ao abrir uma temporada, `ensureWorld` e as funções de reparo da tela trazem sa
 - O simulador não conhece a carreira real dos jogadores antes do primeiro ano. Isso afeta a revelação do ano e o hall da fama, que usam aproximações (seções 13 e 14).
 - Funções, níveis e atributos dos jogadores reais são estimativas e podem ser editados.
 - O código de temporada ainda tem formatos que o calendário atual não usa: ligas regionais em todos contra todos e convites de eventos fora dos blocos. Eles não aparecem numa temporada nova.
-- O ranking CSTV é só de exibição; o ELO decide tudo.
+- O ranking CSTV é só de exibição; o VRS decide convites e seeds, e o ELO interno decide a força em jogo.
+- O VRS segue a lógica do código publicado pela Valve, mas com a premiação e os resultados do simulador. Os números não batem com o VRS real depois da primeira semana.
 - Os torneios e as séries de um semestre só ficam disponíveis enquanto ele dura. Depois da virada sobra o resumo do semestre: campeões, ranking, melhores jogadores e elencos.

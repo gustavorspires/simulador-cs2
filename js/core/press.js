@@ -218,28 +218,31 @@ const CSPress = (() => {
   const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
   const ovrOf = p => E.ovr(p);
   function seriesSem(st) { return st.events.flatMap(e => e.series.filter(c => c.maps && c.maps.length).map(c => ({ e, c }))); }
-  function rankPos(st, db) { const ids = st.teams.filter(id => db.teams[id] && !db.teams[id].disbanded).sort((a, b) => st.elo[b] - st.elo[a]); const r = {}; ids.forEach((id, i) => r[id] = i + 1); return r; }
+  // Ranking oficial (VRS): pontos e histórico semanal.
+  const VP = (st, id) => st.vrs && st.vrs.pts[id] != null ? st.vrs.pts[id] : st.elo[id];
+  const VH = st => (st.vrs && st.vrs.hist) || st.eloHist;
+  function rankPos(st, db) { const ids = st.teams.filter(id => db.teams[id] && !db.teams[id].disbanded).sort((a, b) => VP(st, b) - VP(st, a)); const r = {}; ids.forEach((id, i) => r[id] = i + 1); return r; }
   function recordOf(S, id, from) { let w = 0, l = 0; for (const { c } of S) { if (c.wk < from || (c.a !== id && c.b !== id) || c.w[0] === c.w[1]) continue; const won = (c.w[0] > c.w[1]) === (c.a === id); won ? w++ : l++; } return [w, l]; }
   const yearRating = (st, pid) => { const x = (st.pstats || {})[pid]; return x && x.maps ? { r: E.derive(x.s).rating, maps: x.maps } : null; };
   function bestOf(st, db, id) { let b = null; for (const pid of (db.teams[id] || {}).players || []) { const y = yearRating(st, pid); if (y && y.maps >= 8 && (!b || y.r > b.r)) b = { pid, ...y }; } return b; }
   function worstOf(st, db, id) { let b = null; for (const pid of (db.teams[id] || {}).players || []) { const y = yearRating(st, pid); if (y && y.maps >= 8 && (!b || y.r < b.r)) b = { pid, ...y }; } return b; }
   const PAUTAS = {
     subida(st, db, w, S) {
-      const d = st.teams.filter(id => db.teams[id] && (st.eloHist[id] || []).length > 4).map(id => { const h = st.eloHist[id]; return { id, d: h[h.length - 1] - h[h.length - 5] }; }).sort((a, b) => b.d - a.d)[0];
+      const d = st.teams.filter(id => db.teams[id] && (VH(st)[id] || []).length > 4).map(id => { const h = VH(st)[id]; return { id, d: h[h.length - 1] - h[h.length - 5] }; }).sort((a, b) => b.d - a.d)[0];
       if (!d || d.d < 50) return null;
       const [vw, vl] = recordOf(S, d.id, w - 3), b = bestOf(st, db, d.id), pos = rankPos(st, db)[d.id];
       return { subj: d.id, tag: "Ranking", crest: d.id, teams: [d.id],
-        title: pick(`${st.year}${st.sem}${w}su`, [`${name(db, d.id)} em ascensão: +${d.d} de ELO em quatro semanas`, `A arrancada da ${name(db, d.id)}`, `${name(db, d.id)} não para de subir`]),
-        lead: `A ${T(d.id)} ganhou ${d.d} pontos de ELO nas últimas quatro semanas e agora é a ${pos}ª do ranking, com ${st.elo[d.id]}.`,
+        title: pick(`${st.year}${st.sem}${w}su`, [`${name(db, d.id)} em ascensão: +${d.d} no VRS em quatro semanas`, `A arrancada da ${name(db, d.id)}`, `${name(db, d.id)} não para de subir`]),
+        lead: `A ${T(d.id)} ganhou ${d.d} pontos no VRS nas últimas quatro semanas e agora é a ${pos}ª do ranking, com ${VP(st, d.id)}.`,
         body: [`No período, a equipe venceu ${vw} ${vw === 1 ? "série" : "séries"} e perdeu ${vl}.`, b ? `O destaque é ${P(b.pid)}, com ${rf(b.r)} de rating em ${b.maps} mapas no ano.` : `O rendimento veio do coletivo, sem um jogador muito acima dos outros.`] };
     },
     crise(st, db, w, S) {
-      const d = st.teams.filter(id => db.teams[id] && db.teams[id].players.length === 5 && (st.eloHist[id] || []).length > 4).map(id => { const h = st.eloHist[id]; return { id, d: h[h.length - 1] - h[h.length - 5] }; }).sort((a, b) => a.d - b.d)[0];
+      const d = st.teams.filter(id => db.teams[id] && db.teams[id].players.length === 5 && (VH(st)[id] || []).length > 4).map(id => { const h = VH(st)[id]; return { id, d: h[h.length - 1] - h[h.length - 5] }; }).sort((a, b) => a.d - b.d)[0];
       if (!d || d.d > -50) return null;
       const [vw, vl] = recordOf(S, d.id, w - 3), b = worstOf(st, db, d.id), pos = rankPos(st, db)[d.id];
       return { subj: d.id, tag: "Bastidores", crest: d.id, teams: [d.id],
         title: pick(`${st.year}${st.sem}${w}cr`, [`Sinal de alerta na ${name(db, d.id)}`, `${name(db, d.id)} perde ${-d.d} pontos e vive a pior fase do semestre`, `O que está errado com a ${name(db, d.id)}?`]),
-        lead: `A ${T(d.id)} perdeu ${-d.d} pontos de ELO em quatro semanas e caiu para a ${pos}ª posição do ranking.`,
+        lead: `A ${T(d.id)} perdeu ${-d.d} pontos no VRS em quatro semanas e caiu para a ${pos}ª posição do ranking.`,
         body: [`Foram ${vw} ${vw === 1 ? "série vencida" : "séries vencidas"} e ${vl} ${vl === 1 ? "derrota" : "derrotas"} no período.`, b ? `${P(b.pid)} é quem mais sofre: ${rf(b.r)} de rating em ${b.maps} mapas no ano.` : `Ninguém do elenco tem jogos suficientes no ano para apontar um culpado.`] };
     },
     mapa(st, db, w, S) {
@@ -281,7 +284,7 @@ const CSPress = (() => {
       return { subj: x.ids.join("|") + "|" + x.n, tag: "Rivalidade", crest: wa >= wb ? a : b, teams: x.ids,
         title: pick(`${st.year}${st.sem}${w}rd`, [`${name(db, a)} x ${name(db, b)}: o clássico do semestre`, `De novo, ${name(db, a)} e ${name(db, b)}`]),
         lead: `${T(a)} e ${T(b)} já se enfrentaram ${x.n} vezes no semestre. ${wa === wb ? `Está empatado em ${wa} a ${wb}.` : `A ${T(wa > wb ? a : b)} leva a melhor, ${Math.max(wa, wb)} a ${Math.min(wa, wb)}.`}`,
-        body: [`No ranking, a ${T(a)} tem ${st.elo[a]} de ELO e a ${T(b)}, ${st.elo[b]}.`] };
+        body: [`No VRS, a ${T(a)} tem ${VP(st, a)} pontos e a ${T(b)}, ${VP(st, b)}.`] };
     },
     contratos(st, db, w) {
       if (w < 12) return null;
@@ -320,7 +323,7 @@ const CSPress = (() => {
       const [id, n] = x, pos = rankPos(st, db)[id];
       return { subj: id + "|" + Math.floor(n / 4), tag: "Ranking", crest: id, teams: [id],
         title: pick(`${st.year}${st.sem}${w}sq`, [`${name(db, id)}: ${n} séries sem perder`, `Quem para a ${name(db, id)}?`, `A sequência da ${name(db, id)} chega a ${n}`]),
-        lead: `A ${T(id)} venceu as últimas ${n} séries que jogou e é a ${pos}ª do ranking, com ${st.elo[id]} de ELO.`,
+        lead: `A ${T(id)} venceu as últimas ${n} séries que jogou e é a ${pos}ª do ranking, com ${VP(st, id)} pontos no VRS.`,
         body: [`A última derrota foi há ${n} séries. ${n >= 10 ? "É uma das maiores sequências do circuito." : "O próximo adversário tenta quebrar a série."}`] };
     },
     seca(st, db, w) {

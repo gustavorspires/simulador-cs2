@@ -40,8 +40,7 @@ function gameRow(e, { slot, c }) {
   const st = SS.st, pk = LIVE.peek, busy = SS.busy || isSimBusy(), next = !busy && !c && pk && pk.ev === e.id && pk.a === slot.a && pk.b === slot.b;
   const w = c && c.w[0] !== c.w[1] ? (c.w[0] > c.w[1] ? 0 : 1) : -1;
   let elo = "";
-  if (c && c.ed) elo = `${K.elo(c.ed[0])} <span class="mute">ELO</span> ${K.elo(c.ed[1])}`;
-  else if (!c && st.elo[slot.a] != null && st.elo[slot.b] != null) { const k = S.stakes(st, e, slot.a, slot.b, slot.bo); elo = `${st.elo[slot.a]} ${K.elo(k[0][0])}/${K.elo(k[0][1])} <span class="mute">ELO</span> ${st.elo[slot.b]} ${K.elo(k[1][0])}/${K.elo(k[1][1])}`; }
+  if (!c && vrsPts(st, slot.a) != null && vrsPts(st, slot.b) != null) elo = `${vrsPts(st, slot.a)} <span class="mute">VRS</span> ${vrsPts(st, slot.b)}`;   // pontos no ranking antes do jogo
   const sc = c ? `<span class="sc">${c.w[0]}<span class="mute">–</span>${c.w[1]}</span>` : `<span class="sc pend">MD${slot.bo}</span>`;
   const maps = c ? `<span class="g-maps">${c.maps.map(m => `${esc(mapById(m.m).name)} ${m.s[0]}–${m.s[1]}`).join(" · ")}</span>` : next ? `<span class="nextg">Próximo jogo</span><button type="button" class="btn sm primary" data-watch>Assistir ao vivo</button>` : "";
   return `<div class="g ${c ? "done" : "pend"}${next ? " next" : ""}"${c ? ` data-ser="${slot.idx}" data-ev="${esc(e.id)}" role="button" tabindex="0"` : ""}>
@@ -55,9 +54,9 @@ function eventBlock({ e, phases }) {
 function rankSide(st) {
   const ids = S.rankBoard(st, SD()).slice(0, 20);
   return `<div class="rank-side"><div class="row sp"><h2>Ranking</h2><a href="#/ranking">Ranking completo</a></div>
-    <table class="table compact"><thead><tr><th class="n">#</th><th>Equipe</th><th class="n">ELO</th><th class="n">Semana</th></tr></thead><tbody>${ids.map((id, i) => {
-      const h = st.eloHist[id] || [], d = h.length >= 2 ? h[h.length - 1] - h[h.length - 2] : 0;
-      return `<tr><td class="n">${i + 1}</td><td>${K.team(id)}</td><td class="n">${st.elo[id]}</td><td class="n">${K.elo(d)}</td></tr>`; }).join("")}</tbody></table></div>`;
+    <table class="table compact"><thead><tr><th class="n">#</th><th>Equipe</th><th class="n">VRS</th><th class="n">Semana</th></tr></thead><tbody>${ids.map((id, i) => {
+      const h = vrsHist(st, id), d = h.length >= 2 ? h[h.length - 1] - h[h.length - 2] : 0;
+      return `<tr><td class="n">${i + 1}</td><td>${K.team(id)}</td><td class="n">${vrsPts(st, id)}</td><td class="n">${K.elo(d)}</td></tr>`; }).join("")}</tbody></table></div>`;
 }
 function newsSide(st) {
   const l = [...(st.press || [])].reverse().slice(0, 3);

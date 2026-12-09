@@ -440,27 +440,34 @@ test("matérias: reportagem quase toda semana, de vários tipos", () => {
   for (const a of A) assert.ok(a.title && a.lead && !/undefined|NaN/.test(a.title + a.lead + (a.body || []).join(" ")), "matéria quebrada: " + a.title);
 });
 
-test("ranking CSTV: semanal, pontos absolutos e partes separadas", () => {
-  const st = season(), W = st.db, HL = require("../js/core/hltv.js");
+test("ranking CSTV: semanal, líder de cada parte leva o teto", () => {
+  const st = season(), W = st.db;
   for (let i = 0; i < 10; i++) S.advanceWeek(st, W);
   const rk = st.hl.rk;
   const elig = st.teams.filter(id => W.teams[id] && !W.teams[id].disbanded && W.teams[id].players.length >= 3);
   assert.strictEqual(rk.length, elig.length, "time elegível fora do ranking");
-  assert.ok(rk[rk.length - 1].p < 20, "o último do ranking tem pontos demais: " + rk[rk.length - 1].p);
   assert.ok(rk[0].p > 0 && rk[0].p <= 1000, "1º fora de 1..1000: " + rk[0].p);
   for (let i = 1; i < rk.length; i++) assert.ok(rk[i - 1].p >= rk[i].p, "fora de ordem");
-  // cada parte tem teto próprio, mas a pontuação é absoluta: liderar uma parte não dá o teto automaticamente
-  assert.ok(Math.max(...rk.map(r => r.ach)) <= 500 && Math.max(...rk.map(r => r.form)) <= 300 && Math.max(...rk.map(r => r.lan)) <= 200, "parte acima do teto");
-  assert.ok(rk[0].p < 1000, "1º preso em 1000 depois de 10 semanas: " + rk[0].p);
-  // o mesmo desempenho vale os mesmos pontos: dobrar as conquistas de todos sobe a pontuação do líder
-  const before = rk[0].p; for (const x of st.hl.log) x.fs *= 2; HL.compute(st, W);
-  assert.ok(st.hl.rk[0].p > before, "pontuação não depende do valor absoluto");
-  for (const x of st.hl.log) x.fs /= 2; HL.compute(st, W);
+  // como na HLTV: quem lidera conquistas, forma ou LAN fica com 500, 200 ou 300; os outros, a fração do líder
+  const mx = k => Math.max(...rk.map(r => r[k]));
+  assert.ok(Math.abs(mx("ach") - 500) <= 1 && Math.abs(mx("form") - 200) <= 1 && Math.abs(mx("lan") - 300) <= 1, `tetos ${mx("ach")}/${mx("form")}/${mx("lan")}`);
   for (const r of rk) assert.ok(Math.abs(r.ach + r.form + r.lan - r.p) <= 2, "total diferente da soma");
   for (const r of rk.slice(0, 10)) assert.ok(r.ach >= 0 && r.form >= 0 && r.lan >= 0 && W.teams[r.id], "linha ruim");
-  // ELO e HLTV medem coisas diferentes, mas o topo não pode ser aleatório
-  const elo10 = S.rankList(st, W).slice(0, 10);
-  assert.ok(rk.slice(0, 10).filter(r => elo10.includes(r.id)).length >= 6, "top 10 sem relação com o ELO");
+  const vrs10 = S.rankList(st, W).slice(0, 10);
+  assert.ok(rk.slice(0, 10).filter(r => vrs10.includes(r.id)).length >= 6, "top 10 sem relação com o VRS");
+});
+
+test("VRS: ordena o ranking, registra séries e reinicia elenco desmontado", () => {
+  const st = season(), W = st.db, VR = require("../js/core/vrs.js");
+  for (let i = 0; i < 12; i++) S.advanceWeek(st, W);
+  assert.ok(st.vrs.m.length > 100, "séries não registradas: " + st.vrs.m.length);
+  const top = S.rankList(st, W);
+  for (let i = 1; i < 20; i++) assert.ok(VR.pts(st, top[i - 1]) >= VR.pts(st, top[i]), "ranking fora da ordem do VRS");
+  const p1 = VR.pts(st, top[0]); assert.ok(p1 > 1300 && p1 < 2400, "pontos do 1º fora da escala: " + p1);
+  const d = st.vrs.det[top[0]]; for (const k of ["bo", "bc", "on", "lan"]) assert.ok(d[k] >= 0 && d[k] <= 1, k + " fora de 0..1");
+  // elenco trocado vira outra entidade e perde o histórico
+  const id = top[0], t = W.teams[id], k0 = VR.key(st, id, t.players);
+  assert.strictEqual(VR.key(st, id, ["x1", "x2", "x3", "x4", "x5"]) !== k0, true, "elenco novo manteve a chave");
 });
 
 test("ranking CSTV: troca de elenco tira pontos e o campeão do Major vai ao topo", () => {
@@ -810,7 +817,8 @@ test("top 20 ao vivo: no começo do ano o tier 1 lidera, não quem só jogou tie
   assert.ok(L.length === 5, "lista vazia no começo do ano");
   for (const x of L) {
     const evs = st.yrEv.filter(e => e.y === st.year && e.pl[x.pid]).map(e => e.t);
-    assert.ok(evs.some(t => t === "t1" || t === "major"), `${x.nick} no top 5 sem jogar tier 1 (${evs})`);
+    // tier 2 pode aparecer (com o VRS, quem vence tier 2 enfrenta times do top 20); só tier 3 para baixo não
+    assert.ok(evs.some(t => t === "t1" || t === "major" || t === "t2"), `${x.nick} no top 5 sem jogar tier 1 ou 2 (${evs})`);
   }
 });
 
