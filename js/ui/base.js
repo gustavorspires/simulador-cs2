@@ -672,9 +672,10 @@ function renderCriar() {
     return `<optgroup label="${esc(nm)}">${ps.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? "selected" : ""}>${esc(p.nick)} · ${p.role} · ${E.ovr(p)}</option>`).join("")}</optgroup>`;
   }).join("");
   const preview = { role: d.role, igl: d.igl, attrs: d.attrs };
-  el.innerHTML = `<div style="margin-bottom:16px"><h1>Criar e editar</h1><p class="mute" style="margin:6px 0 0">Crie jogadores com atributos de 0 a 99 e monte equipes de 5. As mudanças ficam salvas neste navegador.</p></div>
+  el.innerHTML = `<div style="margin-bottom:16px"><h1>Criar e editar</h1><p class="mute" style="margin:6px 0 0">Crie ou edite jogadores (atributos de 0 a 99) e equipes de 5. As mudanças ficam salvas neste navegador.</p>${SS.st ? '<p class="note" style="margin:8px 0 0">Esta tela mexe na base: vale para a próxima temporada nova, não para a que está em andamento.</p>' : ""}</div>
   <div class="grid2">
   <form class="panel" id="f-player" style="display:grid;gap:14px;align-content:start">
+    <label>Jogador para editar<select id="p-pick"><option value="">Novo jogador</option>${groupsOpt(d.id)}</select></label>
     <div class="row sp"><h2>${d.id ? "Editar jogador" : "Novo jogador"}</h2><div class="row"><span class="mute small">OVR</span><span class="ovr" style="font-size:34px" id="p-ovr">${E.ovr(preview)}</span></div></div>
     <div class="grid2" style="gap:10px"><label>Nick<input type="text" id="p-nick" value="${esc(d.nick)}" maxlength="20" required></label><label>Nome (opcional)<input type="text" id="p-name" value="${esc(d.name)}" maxlength="40"></label></div>
     <div class="grid2" style="gap:10px"><label>Função<select id="p-role">${E.ROLES.map(r => `<option ${d.role === r ? "selected" : ""}>${r}</option>`).join("")}</select></label>
@@ -689,6 +690,7 @@ function renderCriar() {
     <div class="row"><button class="btn go" type="submit">Salvar jogador</button><button class="btn" type="button" id="p-clear">Limpar</button>${d.id ? '<button class="btn" type="button" id="p-del">Excluir</button>' : ""}</div>
   </form>
   <form class="panel" id="f-team" style="display:grid;gap:14px;align-content:start">
+    <label>Equipe para editar<select id="t-pick"><option value="">Nova equipe</option>${teamsSorted().map(x => `<option value="${esc(x.id)}" ${x.id === t.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
     <h2>${t.id ? "Editar equipe" : "Nova equipe"}</h2>
     <div class="grid2" style="gap:10px"><label>Nome<input type="text" id="t-name" value="${esc(t.name)}" maxlength="30" required></label><label>Sigla<input type="text" id="t-tag" value="${esc(t.tag)}" maxlength="5" required></label></div>
     <div class="grid2" style="gap:10px"><label>Região<select id="t-region">${[...REGIONS, ""].map(r => `<option value="${r}" ${t.region === r ? "selected" : ""}>${r || "Outra"}</option>`).join("")}</select></label><label>Cor<input type="color" id="t-color" value="${esc(t.color)}" style="height:44px;width:100%;background:none;border:1px solid var(--line);border-radius:4px"></label></div>
@@ -700,6 +702,8 @@ function renderCriar() {
   </form></div>`;
   const fp = el.querySelector("#f-player"), ft = el.querySelector("#f-team");
   const upOvr = () => { el.querySelector("#p-ovr").textContent = E.ovr({ role: d.role, igl: d.igl, attrs: d.attrs }); };
+  fp.querySelector("#p-pick").onchange = e => { C.player = e.target.value || null; C.pDraft = null; renderCriar(); };
+  ft.querySelector("#t-pick").onchange = e => { C.team = e.target.value || null; C.tDraft = null; renderCriar(); };
   fp.querySelector("#p-nick").oninput = e => d.nick = e.target.value;
   fp.querySelector("#p-name").oninput = e => d.name = e.target.value;
   fp.querySelector("#p-role").onchange = e => { d.role = e.target.value; upOvr(); };

@@ -1,0 +1,23 @@
+# Criar e editar: seletores de equipe e jogador existentes; aviso de que a edição vale para a próxima temporada.
+from _lib import run, page, fresh, check
+async def main(p, base):
+    pg = await page(p)
+    await fresh(pg, base, "#/criar"); await pg.wait_for_timeout(300)
+    tid = await pg.evaluate("()=>Object.keys(db.teams)[3]")
+    await pg.select_option("#t-pick", tid); await pg.wait_for_timeout(200)
+    h = await pg.evaluate("()=>[document.querySelector('#f-team h2').innerText, document.querySelector('#t-name').value]")
+    check(h[0] == "Editar equipe" and h[1], f"seletor carrega a equipe {h}")
+    await pg.fill("#t-name", "Equipe Teste"); await pg.evaluate("()=>document.querySelector('#f-team').requestSubmit()"); await pg.wait_for_timeout(200)
+    check(await pg.evaluate(f"()=>db.teams['{tid}'].name") == "Equipe Teste", "salvar edita a equipe existente, sem criar outra")
+    pid = await pg.evaluate("()=>Object.keys(db.players)[5]")
+    await pg.select_option("#p-pick", pid); await pg.wait_for_timeout(200)
+    h = await pg.evaluate("()=>[document.querySelector('#f-player h2').innerText, document.querySelector('#p-nick').value]")
+    check(h[0] == "Editar jogador" and h[1], f"seletor carrega o jogador {h}")
+    await pg.select_option("#t-pick", ""); await pg.wait_for_timeout(200)
+    check(await pg.evaluate("()=>document.querySelector('#f-team h2').innerText") == "Nova equipe", "opção vazia volta para nova equipe")
+    await fresh(pg, base, "#/inicio")
+    await pg.evaluate("()=>{document.querySelector('#t-seed').value='4242';document.querySelector('#t-start').click()}"); await pg.wait_for_timeout(400)
+    await pg.evaluate("()=>navigate('/criar')"); await pg.wait_for_timeout(300)
+    check("próxima temporada nova" in await pg.evaluate("()=>document.querySelector('#v-criar').innerText"), "com temporada, avisa que a edição vale para a próxima")
+    check(not pg.errors, f"sem erros {pg.errors[:3]}")
+run(main)
