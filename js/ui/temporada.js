@@ -121,7 +121,7 @@ function repairDoubleFix(st) {
     for (let g2 = 0; g2 < 15 && E.ovr(p) < target; g2++) for (const k of Object.keys(p.attrs)) if (k !== "leadership" && k !== "aggression") p.attrs[k] = Math.min(99, p.attrs[k] + 1);
     const g = gByNick[p.nick];
     p.pa = Math.max(E.ovr(p), g && g.pa ? g.pa : 0);
-    if (p.dev && p.dev.ceil != null) p.dev.ceil = Math.max(E.ovr(p), p.dev.ceil - delta);
+    if (p.dev && p.dev.tal != null) p.dev.tal = Math.max(E.ovr(p), p.dev.tal - delta);
     n++;
   }
   st.ovrRepair1 = true;
@@ -145,7 +145,7 @@ function applyOvrFix(st) {
     if (E.ovr(p) >= oNew - 2) continue;   // já está no nível corrigido (ou passou dele): não soma de novo
     for (const k of Object.keys(p.attrs)) if (k !== "leadership" && k !== "aggression") p.attrs[k] = Math.min(99, p.attrs[k] + delta);
     p.pa = Math.max(p.pa || 0, E.ovr(p), p.born ? calcPA(p) : 0);
-    if (p.dev && p.dev.ceil != null) p.dev.ceil = Math.max(p.dev.ceil + delta, p.pa - 4.5);
+    if (p.dev && p.dev.tal != null) p.dev.tal = Math.min(95, Math.max(p.dev.tal + delta, p.pa));
   }
   st.ovrFix1 = true; st.ovrFixB = last;
 }

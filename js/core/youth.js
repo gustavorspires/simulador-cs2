@@ -12,8 +12,9 @@ const CSYouth = (() => {
   // Mesma quantidade de jovens e o mesmo potencial médio nas três regiões. O momento de cada país (±4) é que faz uma
   // cena viver fase boa ou ruim. Antes a média seguia o nível atual da região e a Europa, já mais forte, só se afastava.
   const COHORT = { "Europa": 10, "Américas": 10, "Ásia": 10 };
-  const PA_MEAN = { "Europa": 76, "Américas": 76, "Ásia": 76 };
-  const PA_MAX = 94, PA_SD = 4.5;   // teto de potencial de quem surge no simulador (como no FIFA, o auge raro fica em 94/95)
+  const PA_MEAN = { "Europa": 78, "Américas": 78, "Ásia": 78 };
+  // talento: a maioria dos craques de talento 90+ para alguns pontos abaixo (folga pessoal e ambiente, na evolução)
+  const PA_MAX = 95, PA_SD = 6.5;   // teto de potencial de quem surge no simulador (como no FIFA, o auge raro fica em 94/95)
   const ROLES = [["Rifler", 40], ["Entry", 20], ["AWPer", 18], ["Lurker", 12], ["Suporte", 10]];
 
   // Fragmentos de nick. Cada grupo puxa um pouco o estilo do cenário daquele país.

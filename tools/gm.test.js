@@ -295,16 +295,16 @@ test("potencial: lista pesquisada sobe pa, teto de evolução e corrige o ano de
   const st = season(), W = st.db, D = require("../js/data-node.js");
   const ins = Object.values(W.players).find(p => p.nick === "insani"), chr = Object.values(W.players).find(p => p.nick === "Chr1zN");
   // simula um save gravado antes da correção
-  ins.pa = 85; chr.pa = 80; chr.born = 1999; MK.devProfile(ins); ins.dev.ceil = 85.3; MK.devProfile(chr); chr.dev.ceil = 79.5;
+  ins.pa = 85; chr.pa = 80; chr.born = 1999; MK.devProfile(ins); ins.dev.tal = 85; MK.devProfile(chr); chr.dev.tal = 80;
   delete st.paFix;
   MK.applyPotential(st, W, D);
   assert.ok(ins.pa >= D.potential.insani, "pa do insani: " + ins.pa);
-  assert.ok(ins.dev.ceil >= D.potential.insani - 4.5, "teto do insani: " + ins.dev.ceil);
+  assert.ok(ins.dev.tal >= Math.min(95, D.potential.insani), "talento do insani: " + ins.dev.tal);
   assert.strictEqual(chr.born, 2006);
-  assert.ok(chr.pa >= 88 && chr.dev.ceil > 83, "Chr1zN: " + chr.pa + " " + chr.dev.ceil);
-  const before = ins.dev.ceil; ins.dev.ceil = 70; MK.applyPotential(st, W, D);
-  assert.strictEqual(ins.dev.ceil, 70, "rodou duas vezes");
-  ins.dev.ceil = before;
+  assert.ok(chr.pa >= 88 && chr.dev.tal >= 88, "Chr1zN: " + chr.pa + " " + chr.dev.tal);
+  const before = ins.dev.tal; ins.dev.tal = 70; MK.applyPotential(st, W, D);
+  assert.strictEqual(ins.dev.tal, 70, "rodou duas vezes");
+  ins.dev.tal = before;
 });
 
 test("potencial: temporada nova já nasce com o potencial da lista", () => {
@@ -434,6 +434,23 @@ test("dívida: 2 semestres no vermelho vendem o titular mais valioso; 4 semestre
   assert.ok(t.budget >= 0 && !t.debt, "a nova dona não quitou a dívida");
   assert.ok(st.teams.includes(tid) && st.elo[tid] === pts0, "a vaga deveria manter a equipe e a força");
   assert.ok((t.formerly || []).some(x => x.name === name0), "sem registro do nome antigo");
+});
+
+test("evolução: com o mesmo talento, jogar em bom ambiente rende mais; acima do talento volta; estimativa entre OVR e 95", () => {
+  const st = season(), W = st.db, MK = require("../js/core/market.js"), E = require("../js/core/engine.js");
+  const base = Object.values(W.players).find(p => !p.ret && p.born && st.year - p.born === 18 && E.ovr(p) < 75);
+  const clone = env => { const p = JSON.parse(JSON.stringify(base)); p.id = base.id + "_" + env; p.dev = { tal: 90, sf: 1.5, work: 1, env, frac: {}, hist: [], rec: 0, scout: 0 }; return p; };
+  const grow = env => { const p = clone(env); for (let i = 0; i < 6; i++) { p.dev.env = env; MK.devStep(st, p, 1, E.rngFrom(7 + i), 0); } return E.ovr(p); };
+  const hi = grow(1), lo = grow(0.2);
+  assert.ok(hi - lo >= 4, `ambiente não fez diferença suficiente: ${hi} contra ${lo}`);
+  assert.ok(hi < 90, `chegou ao talento cedo demais: ${hi}`);
+  const over = clone(0.8); over.dev.tal = E.ovr(over) - 6; const o0 = E.ovr(over);
+  MK.devStep(st, over, 1, E.rngFrom(3), 0);
+  assert.ok(E.ovr(over) < o0, "acima do talento não voltou");
+  for (const p of Object.values(W.players).filter(p => !p.ret).slice(0, 200)) {
+    MK.devProfile(p); const est = MK.scoutEstimate(st, p);
+    assert.ok(est >= E.ovr(p) && est <= Math.max(95, E.ovr(p)), `estimativa fora da faixa: ${p.nick} ${est} (OVR ${E.ovr(p)})`);
+  }
 });
 
 test("votação de mapa: dois candidatos, o mais votado entra e a campeã do Major vale dois", () => {

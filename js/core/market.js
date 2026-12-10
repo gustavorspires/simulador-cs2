@@ -950,7 +950,7 @@ const CSMarket = (() => {
     if (!pick && !allowLocal) return false;
     if (!pick) {
       // Ninguém da região disponível (nem afrouxando função e IGL): surge um jogador do cenário local para ocupar a vaga.
-      const p = Y.replacement(st, db, COUNTRIES, t.home || t.region, null, `${st.seedBase}|${st.year}|${st.sem}|${st.week}|local|${t.id}|${t.players.length}`, { means: regionMeans(st, db) });
+      const p = scouted(st, Y.replacement(st, db, COUNTRIES, t.home || t.region, null, `${st.seedBase}|${st.year}|${st.sem}|${st.week}|local|${t.id}|${t.players.length}`, { means: regionMeans(st, db) }));
       p.born -= 3; p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, 26), k: "surge", from: null, to: null, fee: 0 }];
       sign(st, db, t, p, 0, "livre", pct);
       feed(st, "livre", `${t.name} não acha ninguém da região no mercado e traz ${p.nick} (${p.country}, ${ageOf(st, p)} anos), do cenário local, para fechar o elenco.`, { teams: [t.id], pid: p.id });
@@ -1510,32 +1510,127 @@ const CSMarket = (() => {
   const moraleView = (players, ids) => deltaView(players, moraleDelta(players, ids));
 
   // ---------- Evolução ----------
-  // Roda no fim de cada semestre. Jovens crescem rápido em direção a um teto pessoal (o potencial com uma folga sorteada:
-  // a maioria fica um pouco abaixo, alguns bem abaixo, poucos passam um pouco). O crescimento desacelera e para por volta
-  // dos 27/28 anos. A partir dos 29 a mira cai a cada semestre; leitura de jogo e liderança seguram mais tempo.
+  // Talento (d.tal) é o teto escondido de cada jogador. A cada semestre ele percorre uma fração da distância até o
+  // talento; a fração cai com a idade e depende do ambiente: mapas jogados (pesados pelo nível), treino, momento da
+  // equipe e forma diante do esperado. Como a fração nunca é 100%, a maioria termina alguns pontos abaixo do talento.
+  // Choques (explosões e quedas) dão a surpresa; a mira amadurece e cai antes da leitura de jogo; a função treina os
+  // atributos dela. O potencial visível (p.pa, as estrelas) é só a estimativa dos olheiros, refeita a cada semestre.
   const MECH = ["aim", "reflexes", "spray", "hs", "awp", "entry"];
   const MIND = ["positioning", "gamesense", "utility", "teamwork", "clutch", "consistency", "composure"];
-  const GROW = [[18, 0.22], [19, 0.2], [20, 0.18], [21, 0.16], [22, 0.14], [23, 0.12], [24, 0.1], [25, 0.08], [26, 0.06], [27, 0.045], [28, 0.025]];
-  // Queda a partir dos 28 e mais forte a cada ano (antes começava aos 29 e chegava a 1,5 só aos 34).
-  const DECL = [[28, 0.25], [29, 0.6], [30, 0.95], [31, 1.3], [32, 1.6], [33, 1.9]];
-  const CEIL_MAX = 95;   // teto pessoal de evolução: ninguém evolui além de 95
-  const growRate = a => a <= 18 ? 0.22 : a >= 29 ? 0 : GROW.find(x => x[0] === a)[1];
-  const declRate = a => a < 28 ? 0 : a >= 34 ? 2.2 : DECL.find(x => x[0] === a)[1];
+  const GROW = { 16: 0.2, 17: 0.2, 18: 0.19, 19: 0.18, 20: 0.16, 21: 0.14, 22: 0.12, 23: 0.1, 24: 0.08, 25: 0.06, 26: 0.04, 27: 0.03 };
+  const DECL = { 28: 0.25, 29: 0.6, 30: 0.95, 31: 1.3, 32: 1.6, 33: 1.9 };      // queda por semestre
+  const CEIL_MAX = 95;                                                            // ninguém tem talento acima de 95
+  const DEV_K = 1.5;                                                              // escala do ambiente no crescimento
+  const growRate = a => a < 16 ? 0.2 : GROW[a] || 0;
+  const declRate = a => a < 28 ? 0 : a >= 34 ? 2.2 : DECL[a];
+  const TIER_W = { major: 1.2, t1: 1, rmr: 1, t2: 0.8, t3: 0.6, t4: 0.45, qual: 0.5, league: 0.5 };
+  const FULL_MAPS = 34;                                                           // mapas de um titular cheio no semestre
+  // Treino da função: o atributo que a função usa evolui mais (e a AWP quase não evolui em quem não é AWPer).
+  const ROLE_TRAIN = { AWPer: { awp: 1.8 }, Entry: { entry: 1.6, aim: 1.2, reflexes: 1.2, awp: 0.4 }, Rifler: { aim: 1.2, spray: 1.3, hs: 1.2, awp: 0.4 },
+    Lurker: { positioning: 1.4, clutch: 1.3, awp: 0.4 }, Suporte: { utility: 1.5, teamwork: 1.3, awp: 0.4 } };
+  const trainW = (role, keys) => { const t = ROLE_TRAIN[role] || {}, w = keys.map(k => t[k] ?? 1), m = w.reduce((a, b) => a + b, 0) / w.length; return w.map(x => x / m); };
+  const gauss = r => { let u = 0; for (let i = 0; i < 6; i++) u += r(); return (u - 3) / Math.sqrt(0.5); };
+  // Alvo real do jogador: o talento menos a folga pessoal e menos até 3 pontos conforme o ambiente for pior.
+  const targetOf = (d, env) => d.tal - (d.sf ?? 1.8) - 3 * (1 - Math.min(1, env ?? 0.55));
   function devProfile(p) {
-    if (p.dev && p.dev.ceil != null) return p.dev;
+    if (p.dev && p.dev.tal != null && p.dev.sf != null) return p.dev;
     const h = k => (hash("dev", k, p.nick) % 10000) / 10000;
-    const bell = (h(1) + h(2) + h(3)) / 3;                  // 0..1, concentrado no meio
-    const pa = p.pa || E.ovr(p);
-    p.dev = { ceil: Math.min(CEIL_MAX, Math.round((pa - 4.5 + bell * 7) * 10) / 10), work: Math.round((0.75 + h(4) * 0.5) * 100) / 100, frac: {}, hist: [] };
-    return p.dev;
+    const d = p.dev = p.dev || { frac: {}, hist: [] };
+    d.frac = d.frac || {}; d.hist = d.hist || [];
+    if (d.work == null) d.work = Math.round((0.75 + h(4) * 0.5) * 100) / 100;
+    // save antigo ou jogador novo: o potencial que existia era o talento real
+    if (d.tal == null) d.tal = Math.min(CEIL_MAX, Math.max(p.pa || E.ovr(p), 40));
+    d.env = d.env ?? 0.55; d.rec = d.rec || 0; d.scout = d.scout || 0;
+    // folga pessoal: quanto abaixo do talento ele tende a parar mesmo jogando muito (a maioria 1 a 3, alguns 4 a 6)
+    if (d.sf == null) { const z = (h(5) + h(6) + h(7) + h(8) - 2) * 1.7; d.sf = Math.round((0.6 + Math.abs(z) * 1.6) * 10) / 10; }
+    delete d.ceil;
+    return d;
   }
+  // Ambiente do jogador no semestre (0,1 a 1,2): mapas ponderados pelo nível, treino, momento da equipe e forma.
+  function envOf(st, p, wm, weeks, ctxR) {
+    const d = p.dev, age = ageOf(st, p);
+    if (!p.team) return age <= 20 ? 0.22 : 0.12;                 // sem equipe: academia, pugs e treino por conta
+    const t = p.team;
+    // minutos (quanto joga) vezes qualidade (em que nível: Major 1,2, tier 1 1, tier 2 0,8, tier 3 0,6, tier 4 0,45)
+    const x = wm[p.id], played = x ? x.m / Math.max(1, FULL_MAPS * Math.max(4, weeks) / 26) : 0, quality = x && x.m ? x.w / x.m : 0.5;
+    let env = (p.bench ? 0.25 : 0.2) + 0.8 * Math.min(1.1, played) * quality;
+    const h = st.eloHist && st.eloHist[t];                          // momento: como a equipe andou no semestre
+    if (h && h.length > 1) env += clamp((h[h.length - 1] - h[0]) / 400, -0.1, 0.1);
+    // forma diante do esperado para o OVR (recalculada a cada 4 semanas: o rating da temporada custa caro)
+    if (d.formW == null || st.week - d.formW >= 4 || st.week < d.formW) {
+      const sr = seasonRating(st, p.id);
+      d.form = sr && sr.maps >= 10 ? Math.round(clamp((sr.r - (1 + (E.ovr(p) - 78) * 0.012)) * 0.6, -0.12, 0.12) * 1000) / 1000 : 0;
+      d.formW = st.week;
+    }
+    env += d.form;
+    return clamp(env, 0.1, 1.2);
+  }
+  // Mapas ponderados de cada jogador no semestre, pelo nível de cada torneio.
+  function weightedMaps(st) {
+    const wm = {};
+    for (const e of st.events || []) { const w = TIER_W[e.tier] ?? 0.5; for (const pid in e.pstats || {}) { const o = wm[pid] = wm[pid] || { m: 0, w: 0 }, n = e.pstats[pid].maps; o.m += n; o.w += n * w; } }
+    return wm;
+  }
+  // Choque do semestre: explosão ou queda de 2 a 5,5 pontos. Jovens tendem a explodir, veteranos a cair; queda antes
+  // dos 30 é recuperada pela metade nos semestres seguintes; explosão grande revela talento acima do esperado.
+  function drawShock(st, p) {
+    const d = p.dev, age = ageOf(st, p), r = E.rngFrom(hash(st.seedBase, st.year, st.sem, p.id, "choque"));
+    const pBig = age <= 21 ? 0.14 : age <= 26 ? 0.1 : 0.11;
+    if (r() >= pBig) return 0;
+    const mag = 2 + r() * 3.5, gap = d.tal - E.ovr(p);
+    const pPos = age <= 21 ? (d.env > 0.7 && gap > 4 ? 0.8 : 0.68) : age <= 26 ? 0.5 : age <= 29 ? 0.35 : 0.2;
+    if (r() < pPos) { if (mag > 5 && age <= 23) d.tal = Math.min(CEIL_MAX, d.tal + mag * 0.4); return mag; }   // só a maior revela talento
+    if (age >= 24 && age < 30) d.rec = (d.rec || 0) + mag * 0.5;   // antes dos 24 o próprio crescimento recupera
+    return -mag;
+  }
+  function devStep(st, p, scale, r, noise) {
+    const d = p.dev, age = ageOf(st, p), now = E.ovr(p), gap = targetOf(d, d.env) - now;
+    // abaixo do alvo: cresce; acima do alvo: cede devagar (uma explosão não dura para sempre); acima do talento: mais rápido
+    let G = gap > 0 ? gap * growRate(age) * d.env * DEV_K * d.work : now > d.tal ? (d.tal - now) * 0.5 : gap * 0.3;
+    const decl = -declRate(age) * (1.15 - d.work * 0.3);
+    let sem = G + (d.shockS || 0) + (d.recS || 0) + noise * 0.5;                // o que é do semestre (sobe/desce)
+    if (now >= CEIL_MAX && sem > 0) sem = 0;                                        // 95 é o limite
+    // mira x leitura: na subida, o jovem ganha mais mira e o mais velho mais leitura; na queda, a mira cai primeiro
+    const up = Math.max(0, sem), down = Math.min(0, sem);
+    const mShare = age <= 21 ? 1.25 : age <= 25 ? 1 : 0.65;
+    const dm = up * mShare + down + decl * 1.6;
+    const dt = up * (2 - mShare) + down + decl * (age <= 28 ? 0.2 : 0.6);
+    const fr = d.frac, jit = 0.4 * Math.sqrt(scale);
+    const bump = (k, v) => { fr[k] = (fr[k] || 0) + v * scale + (r() - 0.5) * jit; const n = Math.trunc(fr[k]); if (n) { const a0 = p.attrs[k]; p.attrs[k] = clamp(p.attrs[k] + n, 15, 99); if (p.attrs[k] !== a0) alog(st, p, k, p.attrs[k] - a0); fr[k] -= n; } fr[k] = Math.round(fr[k] * 1000) / 1000; if (!fr[k]) delete fr[k]; };
+    const wM = trainW(p.role, MECH), wT = trainW(p.role, MIND);
+    MECH.forEach((k, i) => bump(k, dm >= 0 ? dm * wM[i] : dm));
+    MIND.forEach((k, i) => bump(k, dt >= 0 ? dt * wT[i] : dt));
+    if (p.igl) {
+      // IGL novo aprende rápido no começo, mais ainda no auge (24 a 30 anos); depois volta ao ritmo normal.
+      const lead = p.attrs.leadership, fresh = p.iglSince != null && si(st) - p.iglSince <= 3;
+      const boost = fresh && lead < 82 ? (82 - lead) * 0.12 * (age >= 24 && age <= 30 ? 1.3 : age > 30 ? 1.1 : 1) : 0;
+      bump("leadership", (age <= 33 ? 0.4 : -0.3) + boost);
+    }
+    bump("aggression", age >= 27 ? -0.2 : 0);
+  }
+  const semNoise = r => (r() + r() + r() - 1.5) * 0.8;   // variação pequena do semestre: a mesma em todos os passos
+  // Estimativa dos olheiros (p.pa, as estrelas): quanto o jogador ainda deve crescer no ambiente em que está, mais uma
+  // incerteza que anda devagar (passeio aleatório) e encolhe com a idade. Depois dos 27 é o nível atual.
+  function scoutEstimate(st, p) {
+    const d = devProfile(p), age = ageOf(st, p), now = E.ovr(p);
+    if (age >= 28) { p.pa = now; return p.pa; }
+    let left = 0; for (let a = age; a <= 27; a++) left += growRate(a) * (a === age ? 1 : 2);
+    const real = 1 - Math.exp(-left * Math.max(0.45, d.env) * DEV_K * d.work);
+    const sd = age <= 18 ? 3 : age <= 21 ? 2 : age <= 24 ? 1.2 : 0.6;
+    const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, p.id, "olheiro"));
+    d.scout = Math.round((d.scout * 0.5 + gauss(r) * sd * 0.85) * 10) / 10;
+    p.pa = Math.round(clamp(now + Math.max(0, d.tal - 1.8 - 3 * (1 - Math.min(1, Math.max(0.45, d.env))) - now) * real + d.scout, now, CEIL_MAX));
+    return p.pa;
+  }
+  // Jogador recém-criado: o potencial sorteado vira talento escondido e o visível já é a estimativa dos olheiros.
+  const scouted = (st, ps) => { for (const p of [].concat(ps || [])) { devProfile(p); scoutEstimate(st, p); } return ps; };
   // Saves de antes do teto de 95: potencial e teto de evolução passam a respeitar o limite (uma vez por save).
   function capPotential(st, db) {
     if ((st.devFix || 0) >= 1) return 0;
     let n = 0;
     for (const p of Object.values(db.players)) {
       if (p.pa > CEIL_MAX) { p.pa = CEIL_MAX; n++; }
-      if (p.dev && p.dev.ceil > CEIL_MAX) { p.dev.ceil = CEIL_MAX; n++; }
+      if (p.dev && p.dev.tal > CEIL_MAX) { p.dev.tal = CEIL_MAX; n++; }
     }
     st.devFix = 1;
     return n;
@@ -1554,55 +1649,32 @@ const CSMarket = (() => {
       if (b && b[1] && b[2] === "k" && p.born && p.born !== b[1]) { p.born = b[1]; hit = true; }
       const want = pot[p.nick];
       if (want && (p.pa || 0) < want) { p.pa = want; hit = true; }
-      if (hit && p.dev && p.dev.ceil != null) {
-        const h = k => (hash("dev", k, p.nick) % 10000) / 10000, bell = (h(1) + h(2) + h(3)) / 3;
-        p.dev.ceil = Math.min(CEIL_MAX, Math.max(p.dev.ceil, Math.round((p.pa - 4.5 + bell * 7) * 10) / 10));
-      }
+      if (hit && p.dev && p.dev.tal != null) p.dev.tal = Math.min(CEIL_MAX, Math.max(p.dev.tal, p.pa));
       if (hit) n++;
     }
     st.paFix = PA_FIX;
     return n;
   }
-  // Um passo de evolução. scale = fração do semestre (1/26 por semana; 1 = semestre inteiro de uma vez).
-  function devStep(st, p, scale, r, noise) {
-    const d = p.dev, age = ageOf(st, p), now = E.ovr(p);
-    // Minutos em jogo: titular cresce mais; banco e sem time crescem menos.
-    const young = age <= 20;
-    const play = p.team && !p.bench ? 1 : p.team ? (young ? 0.85 : 0.7) : young ? 0.8 : 0.55;  // jovem sem time joga em categorias de base
-    const sr = seasonRating(st, p.id);
-    const form = sr && sr.maps >= 20 ? (sr.r >= 1.1 ? 0.4 : sr.r < 0.9 ? -0.3 : 0) : 0;
-    let D;
-    if (age < 28) {
-      const gap = d.ceil - now, g = growRate(age);
-      // parte proporcional à distância do teto + parte fixa: quem é jovem chega perto do teto em poucos anos
-      if (gap > 0) D = Math.min(gap + 0.4, (gap * g + 4 * g) * d.work * play + noise * 0.6 + form * 0.6);
-      else D = noise * 0.3 + gap * 0.2 + (form > 0 ? 0.15 : 0);   // acima do teto: oscila e tende a voltar
-    } else D = Math.min(0.1, -declRate(age) * (1.15 - d.work * 0.3) + noise * 0.4 + form * 0.15);
-    // Divide a mudança entre mira (cai primeiro com a idade) e leitura de jogo (segura mais).
-    const dm = D >= 0 ? D * 1.1 : D * 1.6;
-    const dt = D >= 0 ? D * 0.9 : age <= 28 ? D * 0.2 : D * 0.6;   // leitura de jogo também cai, mais devagar que a mira
-    const fr = d.frac, jit = 0.4 * Math.sqrt(scale);
-    const bump = (k, v) => { fr[k] = (fr[k] || 0) + v * scale + (r() - 0.5) * jit; const n = Math.trunc(fr[k]); if (n) { const a0 = p.attrs[k]; p.attrs[k] = clamp(p.attrs[k] + n, 15, 99); if (p.attrs[k] !== a0) alog(st, p, k, p.attrs[k] - a0); fr[k] -= n; } fr[k] = Math.round(fr[k] * 1000) / 1000; if (!fr[k]) delete fr[k]; };
-    MECH.forEach(k => bump(k, dm)); MIND.forEach(k => bump(k, dt));
-    if (p.igl) {
-      // IGL novo aprende rápido no começo, mais ainda no auge (24 a 30 anos); depois volta ao ritmo normal.
-      const lead = p.attrs.leadership, fresh = p.iglSince != null && si(st) - p.iglSince <= 3;
-      const boost = fresh && lead < 82 ? (82 - lead) * 0.12 * (age >= 24 && age <= 30 ? 1.3 : age > 30 ? 1.1 : 1) : 0;
-      bump("leadership", (age <= 33 ? 0.4 : -0.3) + boost);
-    }
-    bump("aggression", age >= 27 ? -0.2 : 0);
-  }
-  const semNoise = r => (r() + r() + r() - 1.5) * 0.8;   // sorte do semestre: a mesma em todos os passos
   // Toda semana: 1/26 da evolução do semestre.
   function developWeek(st, db, ctx) {
     const S0 = si(st);
-    if (!st.devW || st.devW.si !== S0) st.devW = { si: S0, n: 0 };
+    const fresh = !st.devW || st.devW.si !== S0;
+    if (fresh) st.devW = { si: S0, n: 0 };
     if (st.devW.n >= 26) return;
     const ann = st.devW.ann = st.devW.ann || {}, notes = [];
+    const wm = weightedMaps(st), weeks = st.devW.n + 1;
     for (const p of Object.values(db.players)) {
       if (p.ret) continue;
       const d = devProfile(p);
       if (!d.hist.length) d.hist.push({ y: st.year, s: st.sem, o: E.ovr(p), start: true });
+      if (fresh || d.semSi !== S0) {                       // começo do semestre do jogador: choque e recuperação
+        d.semSi = S0; d.env0 = d.env;
+        d.shockS = Math.round(drawShock(st, p) * 10) / 10;
+        d.recS = Math.round(Math.min(d.rec || 0, 1.2) * 10) / 10; d.rec = Math.round(((d.rec || 0) - d.recS) * 10) / 10;
+      }
+      // ambiente da semana: o que ele jogou até aqui no semestre (nas 4 primeiras semanas, misturado com o anterior)
+      const now = envOf(st, p, wm, weeks);
+      d.env = Math.round((weeks < 4 ? ((d.env0 ?? 0.55) * (4 - weeks) + now * weeks) / 4 : now) * 100) / 100;
       const noise = semNoise(E.rngFrom(hash(st.seedBase, st.year, st.sem, p.id, "dev")));
       const b0 = E.ovr(p);
       devStep(st, p, 1 / 26, E.rngFrom(hash(st.seedBase, st.year, st.sem, st.week, p.id, "devw")), noise);
@@ -1631,8 +1703,10 @@ const CSMarket = (() => {
       const before = d.hist[d.hist.length - 1].o;
       if (scale > 0) { const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, p.id, "dev")); devStep(st, p, scale, r, semNoise(r)); }
       const after = E.ovr(p);
-      d.hist.push({ y: st.year, s: st.sem, o: after });
+      d.hist.push({ y: st.year, s: st.sem, o: after, env: d.env, sh: d.shockS || 0 });
       if (d.hist.length > 30) d.hist.shift();
+      delete d.shockS; delete d.recS; delete d.env0;
+      scoutEstimate(st, p);                                 // olheiros revisam o potencial (as estrelas)
       if (after !== before) moves.push({ p, d: after - before, age, after });
     }
     const up = moves.filter(m => m.d > 0).sort((a, b) => b.d - a.d || b.after - a.after).slice(0, 6);
@@ -1790,7 +1864,7 @@ const CSMarket = (() => {
     }
     if (retirees.length) {
       const means = regionMeans(st, db);
-      const kids = retirees.map(p => Y.replacement(st, db, COUNTRIES, bigOf(p.country), p.country, `${st.seedBase}|${st.year}|${st.sem}|rep|${p.id}`, { means }));
+      const kids = scouted(st, retirees.map(p => Y.replacement(st, db, COUNTRIES, bigOf(p.country), p.country, `${st.seedBase}|${st.year}|${st.sem}|rep|${p.id}`, { means })));
       for (const k of kids) { k.faSince = S; k.hist = [{ y: st.year, s: st.sem, w: 26, k: "surge", from: null, to: null, fee: 0 }]; k.prospect = true; }
       const by = {}; kids.forEach(k => by[k.gen.reg] = (by[k.gen.reg] || 0) + 1);
       feed(st, "geracao", `Para cada aposentado, surge um jovem da mesma região: ${kids.length} no total (${Object.entries(by).map(([r, n]) => `${r} ${n}`).join(", ")}).`, { pids: kids.map(k => k.id) });
@@ -1838,7 +1912,7 @@ const CSMarket = (() => {
     let x = r() * Object.values(pool).reduce((a, b) => a + b, 0), cc = Object.keys(pool)[0];
     for (const [k, w] of Object.entries(pool)) { x -= w; if (x <= 0) { cc = k; break; } }
     const reg = regs.find(g => Y.ORIGINS[g][cc]), cn = (COUNTRIES[cc] || [cc])[0];
-    const five = Y.golden(st, db, COUNTRIES, cc, reg, `${st.seedBase}|${S}|ouro|${cc}`, { means: regionMeans(st, db) });
+    const five = scouted(st, Y.golden(st, db, COUNTRIES, cc, reg, `${st.seedBase}|${S}|ouro|${cc}`, { means: regionMeans(st, db) }));
     for (const p of five) { p.faSince = S; p.prospect = true; p.gold = S; p.hist = [{ y: st.year, s: st.sem, w: 26, k: "surge", from: null, to: null, fee: 0 }]; }
     st.mkt.gold = (st.mkt.gold || []).concat([{ si: S, cc, pids: five.map(p => p.id) }]).slice(-12);
     const names = five.map(p => p.nick).join(", ");
@@ -1860,7 +1934,7 @@ const CSMarket = (() => {
     ctx.news(st, 26, `${t.name} aposta tudo na geração de ouro de ${cn}: dispensa a line e contrata ${names}.`, "transfer");
   }
   function newGeneration(st, db, ctx) {
-    const kids = Y.cohort(st, db, COUNTRIES, `${st.seedBase}|${st.year}|${st.sem}|gen`, { means: regionMeans(st, db), mom: momentum(st) });
+    const kids = scouted(st, Y.cohort(st, db, COUNTRIES, `${st.seedBase}|${st.year}|${st.sem}|gen`, { means: regionMeans(st, db), mom: momentum(st) }));
     for (const p of kids) { p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: 26, k: "surge", from: null, to: null, fee: 0 }]; p.prospect = true; }
     const by = {}; kids.forEach(p => (by[p.gen.reg] = by[p.gen.reg] || []).push(p));
     const best = [...kids].sort((a, b) => b.pa - a.pa).slice(0, 3);
@@ -2022,6 +2096,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { GM, capPotential, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { GM, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

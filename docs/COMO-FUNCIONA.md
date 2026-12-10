@@ -844,19 +844,32 @@ Quem passa quatro semanas abaixo de 30 pede para sair: topa propostas com mais f
 
 ### Evolução
 
-Cada jogador tem um teto pessoal (o potencial com uma folga sorteada: a maioria fica um pouco abaixo, alguns bem abaixo, poucos passam um pouco) e um ritmo de trabalho (de 0,75 a 1,25). A evolução acontece toda semana, em 1/26 do valor do semestre:
+Cada jogador tem um **talento** escondido (`dev.tal`, até 95), uma **folga pessoal** (`dev.sf`: quanto abaixo do talento ele tende a parar mesmo jogando muito; a maioria fica entre 1 e 3, alguns de 4 a 6) e um **ritmo de trabalho** (de 0,75 a 1,25). O alvo real dele é `talento − folga − 3 × (1 − ambiente)`. A evolução acontece toda semana, em 1/26 do valor do semestre.
 
-- Até 27 anos, o jogador cresce em direção ao teto. A taxa cai com a idade: 0,22 aos 18, 0,12 aos 23, 0,045 aos 27.
-- O teto pessoal vai no máximo a 95: ninguém evolui além disso. Quem já começa acima (ZywOo, com 96) oscila e tende a voltar ao teto.
-- A partir dos 28, cai: 0,25 por semestre aos 28, 0,6 aos 29, 0,95 aos 30, 1,3 aos 31, 1,6 aos 32, 1,9 aos 33 e 2,2 depois.
-- Titular cresce mais; reserva e sem equipe crescem menos (jovem sem equipe joga em categorias de base).
-- Rating do ano de 1,1 ou mais com 20 mapas acelera; abaixo de 0,9 freia.
-- Uma sorte do semestre (a mesma em todos os passos) dá variação.
-- A mudança se divide entre mira (pontaria, reflexos, spray, headshot, AWP, entrada) e leitura de jogo (o resto). Na queda, a mira cai primeiro (1,6 vez a queda); a leitura cai 0,2 vez a queda aos 28 e 0,6 vez a partir dos 29.
+**Ambiente** (`dev.env`, de 0,1 a 1,2), recalculado toda semana com o que ele jogou no semestre:
+
+- Minutos: mapas jogados no semestre diante de um titular cheio (34 mapas no semestre).
+- Nível: média de peso dos mapas (Major 1,2; tier 1 e RMR 1; tier 2 0,8; tier 3 0,6; tier 4 0,45; classificatórios e ligas 0,5).
+- `0,2 + 0,8 × minutos × nível` (0,25 de base no banco), mais o momento da equipe (variação da força em jogo no semestre, até ±0,1) e a forma diante do esperado para o OVR (rating da temporada já descontada a força dos adversários, até ±0,12, recalculada a cada 4 semanas).
+- Sem equipe: 0,22 até 20 anos (academia e pugs) e 0,12 depois.
+- Nas quatro primeiras semanas do semestre o ambiente é misturado com o do semestre anterior.
+
+**Crescimento.** Abaixo do alvo, o jogador anda por semestre `(alvo − OVR) × taxa da idade × ambiente × 1,5 × trabalho`. A taxa é 0,2 aos 16 e 17, 0,18 aos 19, 0,14 aos 21, 0,1 aos 23, 0,06 aos 25, 0,03 aos 27 e zero depois. Como a fração nunca é 100%, quem joga pouco ou em nível baixo para mais longe do talento. Acima do alvo ele cede 30% da diferença por semestre (uma explosão não dura para sempre); acima do talento, 50%.
+
+**Queda.** A partir dos 28: 0,25 por semestre aos 28, 0,6 aos 29, 0,95 aos 30, 1,3 aos 31, 1,6 aos 32, 1,9 aos 33 e 2,2 depois, menos para quem trabalha mais.
+
+**Choques.** No começo de cada semestre, cada jogador tem chance de uma explosão ou de uma queda de 2 a 5,5 pontos: 14% até 21 anos, 10% entre 22 e 26 e 11% depois. A chance de ser explosão é 68% até os 21 (80% para quem joga em bom ambiente e está longe do alvo), 50% até os 26, 35% até os 29 e 20% depois. Uma explosão de mais de 5 pontos até os 23 anos revela talento: o talento sobe 40% dela. Uma queda entre os 24 e os 29 é recuperada pela metade nos semestres seguintes (até 1,2 por semestre). Há ainda uma variação pequena por semestre. Nenhum choque passa de 95.
+
+**Atributos.** A variação se divide entre mira (pontaria, reflexos, spray, headshot, AWP, entrada) e leitura de jogo (o resto). Na subida, até 21 anos a mira recebe 1,25 da parte e a leitura 0,75; de 22 a 25, partes iguais; depois, mira 0,65 e leitura 1,35. Na queda, a mira cai 1,6 vez e a leitura 0,2 vez até os 28 e 0,6 vez depois. A função treina os atributos dela: AWPer evolui a AWP; entry, abertura, pontaria e reflexos; rifler, spray, pontaria e headshot; lurker, posicionamento e clutch; suporte, utilitária e trabalho em equipe. Quem não é AWPer quase não evolui a AWP.
+
 - O IGL ganha liderança com o tempo, rápido nos três primeiros semestres na função, mais rápido ainda entre 24 e 30 anos. Depois dos 33, a liderança cai devagar.
 - A agressividade cai devagar a partir dos 27.
 
-Saltos e quedas fortes no semestre viram notícia (no máximo três por semana).
+**Potencial visível (as estrelas).** `p.pa` é a estimativa dos olheiros, refeita no fim de cada semestre: o OVR mais o quanto ele ainda deve crescer no ambiente em que está, com uma incerteza que anda devagar e encolhe com a idade (desvio de 3 até 18 anos, 2 até 21, 1,2 até 24, 0,6 depois). Depois dos 27 é o próprio OVR. Por isso as estrelas de um jovem sobem e descem; o mercado da IA também decide por essa estimativa. Jogador recém-criado já sai com a estimativa no lugar do talento.
+
+Saltos e quedas fortes no semestre viram notícia (no máximo três por semana). O histórico de cada semestre guarda OVR, ambiente e choque.
+
+`node tools/evolucao.js [anos] [semente]` mede tudo isso. Em 8 anos e duas sementes: os jogadores 90+ ficam entre 5 e 11 (eram 12 no começo, com estrelas reais envelhecendo), os 85+ entre 36 e 61; entre os titulares que entram com até 21 anos, uns 80% param abaixo do talento (média de 3 pontos), 10% chegam a ele e 5 a 9% passam; quem não é titular para em média 5 a 6 pontos abaixo; há cerca de 7 explosões ou quedas por semestre no top 50; e as estrelas de uns 55% dos jovens mudam em um ano.
 
 ### Aposentadoria
 
@@ -869,7 +882,7 @@ Quem não acha equipe desiste, em qualquer idade: um agente livre com OVR abaixo
 A cada janela surgem jovens de 16 e 17 anos como agentes livres: cerca de 10 de cada região (±1).
 
 - O país é sorteado com pesos (Rússia, Brasil e China são os mais comuns em cada região).
-- O potencial segue uma normal com média 76 e desvio 4,5, entre 62 e 94, igual nas três regiões. Somam-se o momento do país e, na geração de ouro, 7 pontos. Antes a média seguia o nível atual de cada região, e a Europa, que já começa mais forte, recebia jovens melhores e se afastava das outras.
+- O talento segue uma normal com média 78 e desvio 6,5, entre 62 e 95, igual nas três regiões. Somam-se o momento do país e, na geração de ouro, 7 pontos. O talento fica escondido; o que aparece é a estimativa dos olheiros (seção "Evolução"), e a maioria para alguns pontos abaixo dele. Antes a média seguia o nível atual de cada região, e a Europa, que já começa mais forte, recebia jovens melhores e se afastava das outras.
 - O OVR começa de 13 a 20 abaixo do potencial aos 16 e de 10 a 16 aos 17, com mínimo de 52.
 - A função é sorteada (Rifler 40%, Entry 20%, AWPer 18%, Lurker 12%, Suporte 10%), e 8% são IGL.
 - O nick é gerado por sílabas típicas do país, com finais, números no lugar de letras e variações de caixa.
@@ -1158,7 +1171,7 @@ Antes de encerrar cada semestre, o simulador guarda uma cópia completa de todas
 
 Ao abrir uma temporada, `ensureWorld` e as funções de reparo da tela trazem saves antigos para o formato atual: criam o mundo próprio e o mercado se não existirem, preenchem a pool de mapas, removem o sistema de personalidade, reconstroem a carreira a partir dos prêmios, aplicam as correções de potencial e de OVR uma vez, corrigem mapas novos de versões anteriores, recalculam o ranking CSTV e definem a região de casa. Um save de formato muito antigo (sem `v: 3`) é apagado com aviso.
 
-Saves de antes do teto de 95 têm potencial e teto de evolução cortados em 95, uma vez, ao carregar (`st.devFix`).
+Saves de antes do teto de 95 têm potencial e talento cortados em 95, uma vez, ao carregar (`st.devFix`). Saves de antes da evolução nova passam a usá-la direto: o potencial que havia vira o talento escondido de cada jogador, e a folga pessoal, o ambiente e a estimativa dos olheiros são criados no primeiro uso.
 
 ### Arquivo único
 
@@ -1183,7 +1196,7 @@ Saves de antes do teto de 95 têm potencial e teto de evolução cortados em 95,
 
 `node tools/golden.js --record` regrava as referências. Só deve ser usado quando uma mudança de regra é intencional.
 
-`tools/world.js` monta o banco a partir de `data/` igual à interface, para os scripts. `tools/bench.js` mede o tempo de um semestre. `tools/rating3.js` regenera as tabelas do Rating 3.0. `tools/rank-study/` grava saves longos e compara métodos de ranking contra a força real simulada.
+`tools/world.js` monta o banco a partir de `data/` igual à interface, para os scripts. `tools/bench.js` mede o tempo de um semestre. `tools/rating3.js` regenera as tabelas do Rating 3.0. `tools/evolucao.js` mede a evolução dos jogadores contra as metas. `tools/rank-study/` grava saves longos e compara métodos de ranking contra a força real simulada.
 
 ### No navegador
 
