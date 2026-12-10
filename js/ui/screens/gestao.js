@@ -19,6 +19,14 @@ function gmChips(st, cur, aba) {
     <button type="button" class="btn sm" data-gm-add>Adicionar equipe</button></div>`;
 }
 function gmHelp(text) { return `<details class="gm-help"><summary>Como funciona</summary><p>${text}</p></details>`; }
+// Voto da equipe na rotação de mapas do fim do semestre.
+function gmMapVote(st, W, t) {
+  const cands = S.mapCandidates(st, st.year, st.sem); if (cands.length < 2) return "";
+  const nm = id => (MAPS_ALL.find(m => m.id === id) || { name: id }).name, mine = S.myVote(st, t.id), auto = S.autoVote(st, W, t.id);
+  const major = (st.events || []).find(e => e.tier === "major" && e.winner === t.id);
+  return `<div class="gm-vote row"><label>Voto na rotação de mapas<select data-gm-vote="${esc(t.id)}" ${gmIdle() ? "" : "disabled"}><option value="">Automático (${esc(nm(auto))})</option>${cands.map(m => `<option value="${esc(m)}" ${m === mine ? "selected" : ""}>${esc(nm(m))}</option>`).join("")}</select></label>
+    <span class="mute small">Na virada do semestre entra ${esc(nm(cands[0]))} ou ${esc(nm(cands[1]))}. Cada equipe do circuito tem um voto; a campeã do Major tem dois${major ? " (é a sua)" : ""}. No automático, a equipe vota no mapa em que vai jogar melhor.</span></div>`;
+}
 // ---------- abas ----------
 function gmRoster(st, W, t) {
   const Sx = MK.si(st);
@@ -119,7 +127,7 @@ function renderGestao(el, q) {
   }
   const t = W.teams[id], g = st.gm.teams[id], pay = MK.payroll(W, t), rank = S.rankBoard(st, W).indexOf(id) + 1, win = GM.inWindow(st), idle = gmIdle();
   const kpis = [[fmt$(t.budget || 0), "caixa"], [fmt$(MK.spendable(st, W, t)), "pode gastar na janela"], [fmt$(MK.reserveOf(st, W, t)), "reservado para salários e estrutura"], [fmt$(pay), "folha por semestre"], [`${rank}º`, "ranking"], [Math.round(CSChem.chem(W, t)), "entrosamento"], [`${t.players.length} + ${(t.bench || []).length}`, `titulares + banco (máx. ${MK.BENCH_MAX})`], [esc(t.home || t.region), "região"]];
-  const body = aba === "elenco" ? gmRoster(st, W, t) : aba === "propostas" ? gmOffers(st, W, id) : aba === "contratar" ? gmMarket(st, W, id, +q.p) : gmLog(st, id);
+  const body = aba === "elenco" ? gmRoster(st, W, t) + gmMapVote(st, W, t) : aba === "propostas" ? gmOffers(st, W, id) : aba === "contratar" ? gmMarket(st, W, id, +q.p) : gmLog(st, id);
   const tabs = GM_TABS.map(([k, l]) => [k, k === "propostas" && gmPend(st, id).length ? `${l} (${gmPend(st, id).length})` : l]);
   el.innerHTML = `<div class="page-h"><h1>Gestão</h1></div>${gmChips(st, id, aba)}
     <div class="gm-head"><div class="gm-title">${K.team(id, { link: true })}<span class="mute">gestor: ${esc(g.who || "—")}</span><span class="chip${win ? " major" : ""}">${win ? "Janela aberta" : "Janela fechada: só livres e banco"}</span><button type="button" class="btn sm ghost" data-gm-del="${esc(id)}" ${idle ? "" : "disabled"}>Devolver para a IA</button></div>
@@ -163,6 +171,11 @@ document.addEventListener("click", ev => {
   if ((x = b("[data-gm-acc]"))) return gmAct((st, W) => GM.respond(st, W, x.dataset.gmAcc, "aceitar", null, gmCtx));
   if ((x = b("[data-gm-rej]"))) return gmAct((st, W) => GM.respond(st, W, x.dataset.gmRej, "recusar", null, gmCtx));
   if ((x = b("[data-gm-ctr]"))) { const v = +$(`[data-gm-cv="${CSS.escape(x.dataset.gmCtr)}"]`).value; return gmAct((st, W) => GM.respond(st, W, x.dataset.gmCtr, "contra", v, gmCtx)); }
+});
+document.addEventListener("change", ev => {
+  const v = ev.target.closest && ev.target.closest("[data-gm-vote]"); if (!v) return;
+  const tid = v.dataset.gmVote, map = v.value || null;
+  gmAct((st, W) => S.setMapVote(st, W, tid, map));
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches && ev.target.matches("tr[data-gm-player]")) ev.target.click(); if (ev.key === "Escape" && GMV.drawer) { GMV.drawer = null; rerender(); } });
 defineView("/gestao", renderGestao, { title: "Gestão", section: "gestao" });

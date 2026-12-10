@@ -1073,5 +1073,26 @@ test("idioma: quem chega sem falar a língua da equipe aprende rápido no começ
   assert.ok(p.lang.en >= 65 && p.lang.en < 92, `depois de um semestre: ${p.lang.en}`);
 });
 
+test("votação de mapa: gestor escolhe o voto da equipe gerida; automático segue o gosto; notícia conta o voto", () => {
+  const st = season(), W = st.db, tid = "g2";
+  GM.setTeam(st, W, tid, "teste", true);
+  const cands = S.mapCandidates(st, st.year, st.sem);
+  assert.ok(!S.setMapVote(st, W, "navi", cands[0]).ok, "votou por equipe não gerida");
+  assert.ok(!S.setMapVote(st, W, tid, "dust2").ok, "aceitou mapa que não é candidato");
+  const auto = S.autoVote(st, W, tid);
+  assert.ok(cands.includes(auto));
+  const mine = cands.find(m => m !== auto);
+  const r = S.setMapVote(st, W, tid, mine); assert.ok(r.ok, r.msg);
+  assert.strictEqual(S.myVote(st, tid), mine);
+  while (st.week <= 26) S.advanceWeek(st, W);
+  S.advanceWeek(st, W);
+  const v = st.mapVotes[st.mapVotes.length - 1];
+  assert.strictEqual(v.by[tid], mine, "o voto do gestor não valeu");
+  assert.strictEqual(v.gm[tid], mine);
+  const nm = id => require("../js/data-node.js").maps.find(m => m.id === id).name;
+  assert.ok(st.news.some(n => n.text.includes(`${W.teams[tid].name} votou na ${nm(mine)}`)), "notícia não conta o voto da equipe gerida");
+  assert.strictEqual(S.myVote(st, tid), null, "o voto do semestre anterior ficou valendo");
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

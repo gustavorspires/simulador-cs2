@@ -1061,16 +1061,47 @@ const CSSeason = (() => {
   }
   // Votação: cada equipe do circuito vota no candidato em que vai jogar melhor (o mesmo gosto que define o nível dela no
   // mapa depois que ele entra). A campeã do Major do semestre vota com peso 2. Empate: semente.
+  const managed = (st, id) => !!(st.gm && st.gm.teams && st.gm.teams[id]);
+  // Voto automático: o candidato em que a equipe vai jogar melhor.
+  function pickFor(st, t, cands, pool) {
+    return cands.slice().sort((a, b) => CH.mapTarget(t, b, pool).rel - CH.mapTarget(t, a, pool).rel || hash(st.seedBase, t.id, a) - hash(st.seedBase, t.id, b))[0];
+  }
+  // Voto do gestor para a rotação do fim deste semestre (null = automático).
+  function myVote(st, tid) {
+    const v = st.gm && st.gm.mapVote && st.gm.mapVote[tid];
+    return v && v.y === st.year && v.s === st.sem && mapCandidates(st, st.year, st.sem).includes(v.map) ? v.map : null;
+  }
+  function autoVote(st, db, tid) {
+    const t = db.teams[tid], cands = mapCandidates(st, st.year, st.sem);
+    if (!t || cands.length < 2) return null;
+    const pool = st.pool || E.defaultPool(), out = mapPlays(st).out;
+    return pickFor(st, t, cands, pool.filter(id => id !== out));
+  }
+  function setMapVote(st, db, tid, map) {
+    const t = db.teams[tid];
+    if (!t || !managed(st, tid)) return { ok: false, msg: "Só dá para votar por uma equipe gerida." };
+    const cands = mapCandidates(st, st.year, st.sem), nm = id => ((D.maps || []).find(m => m.id === id) || { name: id }).name;
+    if (map && !cands.includes(map)) return { ok: false, msg: "Esse mapa não está na votação deste semestre." };
+    st.gm.mapVote = st.gm.mapVote || {};
+    if (!map) { delete st.gm.mapVote[tid]; return { ok: true, msg: `${t.name} volta a votar no automático.` }; }
+    st.gm.mapVote[tid] = { y: st.year, s: st.sem, map };
+    return { ok: true, msg: `${t.name} vai votar na ${nm(map)} na rotação do fim do semestre.` };
+  }
+  // Votação: cada equipe do circuito vota no candidato em que vai jogar melhor (o mesmo gosto que define o nível dela no
+  // mapa depois que ele entra); a equipe gerida pode ter o voto escolhido pelo gestor. A campeã do Major do semestre vota
+  // com peso 2. Empate: semente.
   function mapVote(st, db, cands, pool, py, ps, major) {
-    const votes = Object.fromEntries(cands.map(m => [m, 0])), by = {};
+    const votes = Object.fromEntries(cands.map(m => [m, 0])), by = {}, gm = {};
     for (const id of alive(st, db)) {
-      const t = db.teams[id];
-      const pick = cands.slice().sort((a, b) => CH.mapTarget(t, b, pool).rel - CH.mapTarget(t, a, pool).rel || hash(st.seedBase, id, a) - hash(st.seedBase, id, b))[0];
-      const w = id === major ? 2 : 1;
-      votes[pick] += w; by[id] = pick;
+      const t = db.teams[id], g = managed(st, id) && st.gm.mapVote && st.gm.mapVote[id];
+      const mine = g && g.y === py && g.s === ps && cands.includes(g.map) ? g.map : null;
+      const pick = mine || pickFor(st, t, cands, pool);
+      if (mine) gm[id] = mine;
+      votes[pick] += id === major ? 2 : 1; by[id] = pick;
     }
+    if (st.gm && st.gm.mapVote) for (const id of Object.keys(st.gm.mapVote)) if (st.gm.mapVote[id].y === py && st.gm.mapVote[id].s === ps) delete st.gm.mapVote[id];
     const win = cands.slice().sort((a, b) => votes[b] - votes[a] || hash(st.seedBase, py, ps, "rot-tie", a) - hash(st.seedBase, py, ps, "rot-tie", b))[0];
-    return { y: py, s: ps, cands, votes, by, major: major || null, win };
+    return { y: py, s: ps, cands, votes, by, gm, major: major || null, win };
   }
   function rotateMaps(st, db, count, py, ps, major) {
     const pool = (st.pool || E.defaultPool()).slice();
@@ -1085,7 +1116,7 @@ const CSSeason = (() => {
     CH.newMap(st, db, inn, st.pool, (py * 2 + ps - 1) * 26 + 27);   // entra na 1ª semana do semestre seguinte
     const nm = id => ((D.maps || []).find(m => m.id === id) || { name: id }).name;
     const known = Object.values(count).some(n => n > 0);   // save restaurado sem os jogos do semestre: sorteio
-    const how = vote ? ` e ${nm(inn)} entra: venceu a votação das equipes contra a ${nm(cands.find(m => m !== inn))} por ${vote.votes[inn]} a ${vote.votes[cands.find(m => m !== inn)]}${major && db.teams[major] ? ` (o voto da ${db.teams[major].name}, campeã do Major, valeu dois; ela escolheu a ${nm(vote.by[major])})` : ""}` : ` e ${nm(inn)} entra`;
+    const how = vote ? ` e ${nm(inn)} entra: venceu a votação das equipes contra a ${nm(cands.find(m => m !== inn))} por ${vote.votes[inn]} a ${vote.votes[cands.find(m => m !== inn)]}${major && db.teams[major] ? ` (o voto da ${db.teams[major].name}, campeã do Major, valeu dois; ela escolheu a ${nm(vote.by[major])})` : ""}${Object.keys(vote.gm).length ? `. ${Object.keys(vote.gm).filter(id => db.teams[id]).map(id => `${db.teams[id].name} votou na ${nm(vote.gm[id])}`).join("; ")}` : ""}` : ` e ${nm(inn)} entra`;
     news(st, 1, `Rotação de mapas: ${nm(out)} sai da pool${known ? ` (o menos jogado do semestre, ${count[out] || 0} mapas)` : ""}${how}. Pool do semestre: ${st.pool.map(nm).join(", ")}.`, "info");
   }
   function endSemester(st, db) {
@@ -1189,6 +1220,6 @@ const CSSeason = (() => {
   }
 
   const CTX = { rankList, rv, news, regionOf, provisional: (st, id, n) => { st.prov = st.prov || {}; st.prov[id] = Math.min(16, Math.max(st.prov[id] || 0, n)); } };
-  return { CTX, mapCandidates, mapVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays };
+  return { CTX, mapCandidates, mapVote, setMapVote, myVote, autoVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays };
 })();
 if (typeof module !== "undefined") module.exports = CSSeason;
