@@ -83,11 +83,11 @@ const tname = id => ST(id) ? esc(ST(id).name) : esc(id);
 const tbadge = id => ST(id) ? miniBadge(ST(id)) : "";
 const tlink = id => ST(id) ? `<a class="tl" href="#" data-team="${esc(id)}">${esc(ST(id).name)}</a>` : esc(id);
 document.addEventListener("click", ev => {
-  const a = ev.target.closest && ev.target.closest("[data-team]"); if (!a || !(a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;
+  const a = ev.target.closest && ev.target.closest("[data-team]"); if (!a || !(a.matches("a.tl") || a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;   // a.tl: link de texto (notícias), vale em qualquer tela
   ev.preventDefault(); ev.stopPropagation(); navigate("/equipe/" + a.dataset.team);
 }, true);
 document.addEventListener("click", ev => {
-  const a = ev.target.closest && ev.target.closest("[data-player]"); if (!a || !(a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;
+  const a = ev.target.closest && ev.target.closest("[data-player]"); if (!a || !(a.matches("a.tl") || a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;   // a.tl: link de texto (notícias), vale em qualquer tela
   ev.preventDefault(); ev.stopPropagation(); navigate("/jogador/" + a.dataset.player);
 }, true);
 const plink = id => { const p = SP(id); return p ? `<a class="tl" href="#" data-player="${esc(id)}">${esc(p.nick)}</a>` : esc(id); };
