@@ -53,13 +53,14 @@ const CSChem = (() => {
 
   // Tempo junto: "mapas" por dupla (jogos oficiais + treino). Duplas com o IGL pesam 1,5x.
   const pk = (a, b) => a < b ? a + "|" + b : b + "|" + a;
+  const FAM_K = 100;   // mapas por dupla para chegar a 63% do entrosamento de tempo (uns 3 meses de calendário cheio)
   function fam(db, t) {
     const ids = t.players; let s = 0, w = 0;
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
       const m = (t.pairs || {})[pk(ids[i], ids[j])] || 0;
       const pi = db.players[ids[i]], pj = db.players[ids[j]];
       const wt = (pi && pi.igl) || (pj && pj.igl) ? 1.5 : 1;
-      s += wt * (1 - Math.exp(-m / 150)); w += wt;
+      s += wt * (1 - Math.exp(-m / FAM_K)); w += wt;
     }
     return w ? s / w : 0;
   }
@@ -67,14 +68,16 @@ const CSChem = (() => {
     t.pairs = t.pairs || {};
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const k = pk(ids[i], ids[j]); t.pairs[k] = Math.round(((t.pairs[k] || 0) + maps) * 10) / 10; }
   }
+  const capOf = c => 55 + 0.45 * c;   // teto do entrosamento pela comunicação: 100 com todos fluentes, uns 80 com inglês razoável
   // Entrosamento (0 a 100): o idioma define o teto, o tempo junto leva até ele, a crise derruba.
   function chem(db, t) {
     if (!t || !t.players || !t.players.length) return 0;
     const c = comm(db, t), f = fam(db, t);
-    return clamp((35 + 0.65 * c) * (0.3 + 0.7 * f) - (t.crisis || 0), 0, 100);
+    return clamp(capOf(c) * (0.5 + 0.5 * f) - (t.crisis || 0), 0, 100);
   }
-  // Na partida: soma na força da equipe (o mesmo lugar do desgaste). 30 pontos de diferença valem uns 4 de OVR médio (≈ 57% dos mapas entre equipes iguais).
-  const chemMod = ch => (ch - 65) * 0.02;
+  // Na partida: soma na força da equipe (o mesmo lugar do desgaste). Elenco recém-montado contra o mesmo elenco
+  // veterano vence uns 40% dos mapas (≈ 3 de OVR médio).
+  const chemMod = ch => (ch - 75) * 0.012;
   // Nota de mapa efetiva: com a line nova, a vantagem da equipe no mapa encolhe e volta com o tempo junto.
   // Afinidade com os mapas da pool: conhecimento do mapa (t.maps; mapa novo começa entre 68 e 73), entrosamento e
   // estilo do elenco (cada titular com o estilo do mapa soma 1,5; nenhum, tira 1).
@@ -97,7 +100,7 @@ const CSChem = (() => {
       const v = t.maps && t.maps[m] != null ? t.maps[m] : 68 + hs(t.id + "|" + m) % 6;
       // Estilo conta em relação ao normal do circuito: estilo comum não infla o mapa para todo mundo.
       const n = styles[MSTYLE[m]] || 0, st = anyStyle ? STY_ON * (n - 5 * (share[MSTYLE[m]] || 0)) : 0;
-      out[m] = Math.round(75 + (v - 75) * (0.4 + 0.6 * f) + st);
+      out[m] = Math.round(75 + (v - 75) * (0.6 + 0.4 * f) + st);
     }
     return out;
   }
@@ -113,6 +116,13 @@ const CSChem = (() => {
       t.pairs[pk(a.id, b.id)] = Math.max(0, ten) * 45;
     }
     t.lang = teamLang(db, t);
+    // Quem já joga na equipe já fala a língua dela: piso de 65, mais 6 por semestre de casa (até 88).
+    for (const id of ids) {
+      const p = db.players[id]; if (!p || native(p.country) === t.lang) continue;
+      const ten = p.ct && p.ct.since != null ? Math.max(0, si - p.ct.since) : 1;
+      const L = langs(p), floor = Math.min(88, 65 + 6 * ten);
+      if (prof(p, t.lang) < floor) L[t.lang] = floor;
+    }
   }
   // Depois de cada série: duplas de titulares somam os mapas; sequência de derrotas vira crise.
   function afterSeries(t, ids, maps, won, sweep) {
@@ -127,7 +137,8 @@ const CSChem = (() => {
     t.lang = teamLang(db, t);
     for (const id of ids) {
       const p = db.players[id]; if (!p) continue;
-      const L = langs(p), age = ageOf(p), r = 0.015 * (age <= 22 ? 1.3 : age >= 30 ? 0.7 : 1);
+      // Curva de aprendizado: quanto mais longe do fluente, mais rápido sobe (de 45 a uns 75 em um semestre).
+      const L = langs(p), age = ageOf(p), r = 0.035 * (age <= 22 ? 1.3 : age >= 30 ? 0.7 : 1);
       if (native(p.country) !== t.lang) { const cur = prof(p, t.lang); L[t.lang] = Math.round((cur + r * (92 - cur)) * 10) / 10; }
       if (L.en != null && L.en < 90 && t.lang !== "en") L.en = Math.round((L.en + 0.003 * (90 - L.en)) * 10) / 10;   // o inglês do cenário sobe devagar
     }
@@ -325,6 +336,6 @@ const CSChem = (() => {
       t.mapA[m] = r1(clamp(target, MAP_MIN, MAP_MAX));
     }
   }
-  return { mapResult, mapWeek, mapSemester, newMap, mapTarget, fixNewMaps, isFresh, styleShares, volOf, native, langName, langs, prof, teamLang, comm, fam, chem, chemMod, mapsOf, initTeam, afterSeries, weekly, prune, addPairs };
+  return { capOf, mapResult, mapWeek, mapSemester, newMap, mapTarget, fixNewMaps, isFresh, styleShares, volOf, native, langName, langs, prof, teamLang, comm, fam, chem, chemMod, mapsOf, initTeam, afterSeries, weekly, prune, addPairs };
 })();
 if (typeof module !== "undefined") module.exports = CSChem;

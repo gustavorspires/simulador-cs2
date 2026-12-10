@@ -1051,5 +1051,27 @@ test("renovação: pagar o que o jogador pede renova", () => {
   assert.ok(r.ok, r.msg);
 });
 
+test("entrosamento: equipe que já fala inglês começa com o idioma em dia e elenco novo não despenca", () => {
+  const st = season(), W = st.db, CH = require("../js/core/chem.js");
+  const fur = Object.values(W.teams).find(t => t.tag === "FUR");
+  assert.strictEqual(CH.teamLang(W, fur), "en");
+  for (const id of fur.players) assert.ok(CH.prof(W.players[id], "en") >= 65, `${W.players[id].nick} começa com inglês ${CH.prof(W.players[id], "en")}`);
+  assert.ok(CH.chem(W, fur) >= 75, `FURIA começa com entrosamento ${CH.chem(W, fur)}`);
+  // Elenco recém-montado, todo mundo fluente: metade do teto; a diferença para o veterano vale menos que 0,4 de força.
+  const novo = { ...fur, pairs: {}, crisis: 0 }, vet = { ...fur, pairs: Object.fromEntries(Object.keys(fur.pairs).map(k => [k, 1000])), crisis: 0 };
+  const gap = CH.chemMod(CH.chem(W, vet)) - CH.chemMod(CH.chem(W, novo));
+  assert.ok(gap > 0.2 && gap < 0.6, `diferença de força ${gap}`);
+});
+
+test("idioma: quem chega sem falar a língua da equipe aprende rápido no começo e devagar perto da fluência", () => {
+  const st = season(), W = st.db, CH = require("../js/core/chem.js");
+  const t = Object.values(W.teams).find(t => t.tag === "FUR"), p = W.players[t.players.find(id => CH.native(W.players[id].country) !== "en")];
+  p.lang.en = 30; const ages = () => 24;
+  for (let w = 0; w < 13; w++) CH.weekly(st, W, t, ages);
+  const half = p.lang.en; for (let w = 0; w < 13; w++) CH.weekly(st, W, t, ages);
+  assert.ok(half - 30 > p.lang.en - half, `primeiro trimestre +${half - 30}, segundo +${p.lang.en - half}`);
+  assert.ok(p.lang.en >= 65 && p.lang.en < 92, `depois de um semestre: ${p.lang.en}`);
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

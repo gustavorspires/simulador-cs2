@@ -37,11 +37,21 @@ const CSMarket = (() => {
   const STICKERS = [1600000, 1100000, 800000, 800000, 550000, 550000, 550000, 550000]; // Major: 1º ao 8º; depois por fase
   const STICK_STAGE = { 3: 300000, 2: 160000, 1: 80000 };
   const RESET_ELO = 1350;
+  // Orgs que entram no lugar de quem fecha ou vende a vaga, na ordem em que são usadas. A sigla acha o escudo em assets/logos/SIGLA.webp.
   const NEW_ORGS = {
-    "Europa": ["ENCE", "OG", "HAVU", "Apeks", "Monte", "Sprout", "Endpoint", "ECSTATIC", "Rebels", "Passion UA", "Johnny Speeds", "Fire Flux", "Partizan", "Bad News Eagles", "Into the Breach", "Permitta", "ATK", "Movistar KOI", "Copenhagen Wolves", "Dynamo Eclot"],
-    "Américas": ["Fluxo", "RED Canids", "ODDIK", "Sharks", "Case Esports", "Isurus", "Dusty Roots", "2GAME", "Flamengo Esports", "Complexity", "Cloud9", "Party Astronauts", "Elevate", "MIBR Academy", "Players"],
-    "Ásia": ["Gods Reign", "Grayhound", "ATOX", "MindFreak", "Bleed Esports", "Rooster", "Talon", "Vici Gaming", "Wings Up", "Eruption", "IHC", "Steel Helmet", "ThunderFlash", "Big Time Regal Gamers"]
+    "Europa": ["ENCE:ENCE", "SK Gaming:SK", "OG:OG", "HAVU:HAVU", "Apeks:APEKS", "Monte:MONTE", "Sprout:SPRT", "Endpoint:END", "ECSTATIC:ECS", "Rebels:RBLS", "Passion UA:PUA", "Johnny Speeds:JS", "Fire Flux:FF", "Partizan:PRTZ", "Bad News Eagles:BNE", "Into the Breach:ITB", "Permitta:PERM", "ATK:ATK", "Movistar KOI:KOI", "Copenhagen Wolves:CPHW", "Dynamo Eclot:ECLOT"],
+    "Américas": ["Fluxo:FLX", "RED Canids:RED", "KRÜ Esports:KRU", "Leviatán:LEV", "Complexity:COL", "ODDIK:ODDIK", "Sharks:SHK", "Case Esports:CASE", "Isurus:ISU", "Dusty Roots:DR", "2GAME:2GAME", "Flamengo Esports:FLA", "Cloud9:C9", "Party Astronauts:PA", "Elevate:ELV", "MIBR Academy:MIBRA", "Players:PLRS"],
+    "Ásia": ["Gods Reign:GR", "T1:T1", "Grayhound:GRAY", "ATOX:ATOX", "MindFreak:MF", "Bleed Esports:BLEED", "Rooster:ROOST", "Talon:TLN", "Vici Gaming:VG", "Wings Up:WU", "Eruption:ERU", "IHC:IHC", "Steel Helmet:SH", "ThunderFlash:TF", "Big Time Regal Gamers:BTRG"]
   };
+  // Próxima org livre da região: nome e sigla (se a sigla já estiver em uso, troca a última letra).
+  function nextOrg(db, reg) {
+    const used = new Set(Object.values(db.teams).map(t => t.name.toLowerCase())), tags = new Set(Object.values(db.teams).map(t => t.tag));
+    const e = (NEW_ORGS[reg] || []).map(x => x.split(":")).find(([n]) => !used.has(n.toLowerCase()));
+    if (!e) return null;
+    let tag = e[1];
+    for (let i = 0; tags.has(tag) && i < 60; i++) tag = e[1].slice(0, 4) + (i < 26 ? String.fromCharCode(65 + i) : String(i - 26));   // tentativas limitadas
+    return { name: e[0], tag };
+  }
 
   // ---------- Utilidades ----------
   const hash = (...xs) => E.hashStr(xs.join("|"));
@@ -2017,12 +2027,9 @@ const CSMarket = (() => {
     return false;
   }
   function sellSpot(st, db, t, pct, ctx) {
-    const reg = t.home || t.region, used = new Set(Object.values(db.teams).map(x => x.name.toLowerCase()));
-    const name = (NEW_ORGS[reg] || []).find(n => !used.has(n.toLowerCase()));
-    if (!name) return forcedSale(st, db, t, pct, ctx);
-    const old = t.name, tags = new Set(Object.values(db.teams).map(x => x.tag));
-    let tag = name.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "NEW";
-    for (let i = 0; tags.has(tag) && i < 60; i++) tag = tag.slice(0, 3) + (i < 26 ? String.fromCharCode(65 + i) : String(i - 26));   // sigla livre, tentativas limitadas
+    const reg = t.home || t.region, org = nextOrg(db, reg);
+    if (!org) return forcedSale(st, db, t, pct, ctx);
+    const old = t.name, { name, tag } = org;
     const debt = -(t.budget || 0), inj = round(debt + targetBudget(pct[t.id] ?? 0.3) * 0.8, 50000);
     (t.formerly = t.formerly || []).push({ name: old, tag: t.tag, y: st.year, s: st.sem });
     t.name = name; t.tag = tag; t.color = hslHex(hash(name) % 360, 60, 52); delete t.custom;
@@ -2062,9 +2069,9 @@ const CSMarket = (() => {
     ctx.news(st, 26, `${t.name} encerra as atividades no CS (${why}).`, "decline");
   }
   function createOrg(st, db, reg, pct, ctx) {
-    const used = new Set(Object.values(db.teams).map(t => t.name.toLowerCase()));
-    const name = (NEW_ORGS[reg] || []).find(n => !used.has(n.toLowerCase()));
-    if (!name) return false;
+    const org = nextOrg(db, reg);
+    if (!org) return false;
+    const { name, tag } = org;
     const fas = Object.values(db.players).filter(p => !p.team && !p.ret && bigOf(p.country) === reg).sort((a, b) => score(st, b) - score(st, a));
     if (fas.length < 5) return false;
     // Monta 5 com um AWPer e um IGL quando possível
@@ -2076,8 +2083,7 @@ const CSMarket = (() => {
     const igl = pool.find(p => p.igl && !pick.includes(p)); if (igl) pick.push(igl);
     for (const p of pool) { if (pick.length >= 5) break; if (!pick.includes(p) && !(p.role === "AWPer" && awp)) pick.push(p); }
     if (pick.length < 5) return false;
-    let id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); while (db.teams[id]) id += "-n";
-    const tag = name.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "NEW";
+    let id = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); while (db.teams[id]) id += "-n";
     const hue = hash(name) % 360, color = hslHex(hue, 60, 52);
     const t = db.teams[id] = { id, name, tag, region: reg, home: reg, color, pairs: {}, maps: { ...(Object.values(db.teams)[0] || {}).maps }, players: [], bench: [], budget: round(targetBudget(0.15)), ledger: [], created: { y: st.year, s: st.sem } };
     for (const m of Object.keys(t.maps)) t.maps[m] = 70 + hash(name, m) % 12;

@@ -263,7 +263,7 @@ O motor recebe, para cada lado, um modificador somado à força de todos os joga
 
 | Parcela | Valor |
 |---|---|
-| Entrosamento | `(entrosamento − 65) × 0,02` |
+| Entrosamento | `(entrosamento − 75) × 0,012` |
 | Desgaste | `−0,35 × max(0, desgaste − 2)` |
 | Função nova | −0,12 por jogador em adaptação de função |
 | Desfalque | −0,2 por titular substituído no evento |
@@ -277,28 +277,30 @@ Cada jogador fala a língua do país (os países da CEI falam russo, Brasil e Po
 
 O idioma da equipe é o da maioria se três ou mais titulares o falam; se não, inglês. Entre os dois, fica o que comunica melhor, e só troca quando o outro fica 5 pontos acima. A comunicação num idioma é `0,6 × média + 0,4 × pior nota` dos titulares.
 
-Toda semana, quem não fala o idioma da equipe aprende 1,5% da distância até 92 (mais rápido até 22 anos, mais devagar depois dos 30). O inglês de todo mundo sobe devagar até 90.
+No começo da temporada, quem já joga na equipe já fala a língua dela: o piso é 65, mais 6 por semestre de casa, até 88. Por isso uma equipe que fala inglês, como a FURIA, não começa com o inglês de base de cada jogador.
+
+Toda semana, quem não fala o idioma da equipe aprende 3,5% da distância até 92 (×1,3 até 22 anos, ×0,7 depois dos 30). É uma curva de aprendizado: de 45 chega a uns 75 em um semestre, e perto da fluência sobe devagar. O inglês de todo mundo sobe devagar até 90.
 
 ### Tempo junto e crise
 
-O tempo junto é contado por dupla de jogadores, em "mapas". Cada dupla vale `1 − e^(−mapas/150)`, e as duplas com o IGL pesam 1,5. Duplas ganham mapas com jogos oficiais, com treino (1 por semana, incluindo o banco) e com o bootcamp da janela (6). No começo da temporada, cada dupla recebe 45 mapas por semestre que já jogam juntos. Na virada, duplas de quem saiu do elenco são esquecidas.
+O tempo junto é contado por dupla de jogadores, em "mapas". Cada dupla vale `1 − e^(−mapas/100)`, e as duplas com o IGL pesam 1,5. Duplas ganham mapas com jogos oficiais, com treino (1 por semana, incluindo o banco) e com o bootcamp da janela (6). No começo da temporada, cada dupla recebe 45 mapas por semestre que já jogam juntos. Na virada, duplas de quem saiu do elenco são esquecidas.
 
 A crise sobe 3 (4 em derrota por 2 a 0 ou mais) a partir da quarta série perdida seguida, até 30. Cada vitória tira 2 e cada semana tira 1.
 
 O entrosamento, de 0 a 100, é:
 
 ```
-entrosamento = (35 + 0,65 × comunicação) × (0,3 + 0,7 × tempo junto) − crise
+entrosamento = (55 + 0,45 × comunicação) × (0,5 + 0,5 × tempo junto) − crise
 ```
 
-O idioma define o teto, o tempo junto leva até ele e a crise derruba. Trinta pontos de diferença valem uns 4 de OVR médio.
+O idioma define o teto (100 com todos fluentes, uns 85 com inglês razoável), o tempo junto leva até ele e a crise derruba. Um elenco recém-montado vence uns 40% dos mapas contra o mesmo elenco veterano, o que vale uns 3 de OVR médio. Com 60 mapas juntos, já vence 44%.
 
 ### Nota dos mapas
 
 Cada equipe tem uma nota por mapa (`t.maps`, de 55 a 95) e uma referência (`t.mapA`), que é o nível estável dela no mapa. A nota que o motor usa é:
 
 ```
-nota efetiva = 75 + (nota − 75) × (0,4 + 0,6 × tempo junto) + 2,5 × (titulares com o estilo do mapa − 5 × fatia do estilo no circuito)
+nota efetiva = 75 + (nota − 75) × (0,6 + 0,4 × tempo junto) + 2,5 × (titulares com o estilo do mapa − 5 × fatia do estilo no circuito)
 ```
 
 Uma line nova ainda não domina os mapas do elenco anterior. O estilo conta em relação ao normal do circuito, para que um estilo comum não infle o mapa de todo mundo.
@@ -1133,7 +1135,7 @@ As páginas de equipe, jogador, ranking, estatísticas, prêmios, histórico e n
 
 ### Escudos
 
-Os 88 escudos ficam em `assets/logos/TAG.webp` (128 px). O usuário pode enviar outro escudo pela página da equipe ou pelo painel de escudos; ele é reduzido para até 96 px e guardado no navegador, separado da temporada, e tem prioridade sobre o padrão. Escudos brancos ganham uma placa escura no tema claro. Equipes sem escudo mostram um badge com a sigla.
+Os 88 escudos ficam em `assets/logos/TAG.webp` (128 px). As organizações reservas, que entram quando uma equipe fecha ou vende a vaga, têm sigla fixa em `NEW_ORGS` (`market.js`), no formato `Nome:SIGLA`; um escudo com essa sigla, somado a `LOGO_TAGS` em `base.js`, aparece sozinho. O usuário pode enviar outro escudo pela página da equipe ou pelo painel de escudos; ele é reduzido para até 96 px e guardado no navegador, separado da temporada, e tem prioridade sobre o padrão. Escudos brancos ganham uma placa escura no tema claro. Equipes sem escudo mostram um badge com a sigla.
 
 ### Tema
 

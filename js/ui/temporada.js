@@ -445,7 +445,7 @@ function feedRows(items) {
 function chemPanel(st, id) {
   const W = SD(), t = ST(id), C = CSChem;
   if (!t || !t.players.length) return "";
-  const l = C.teamLang(W, t), cm = C.comm(W, t), f = C.fam(W, t), ch = C.chem(W, t), cap = 35 + 0.65 * cm;
+  const l = C.teamLang(W, t), cm = C.comm(W, t), f = C.fam(W, t), ch = C.chem(W, t), cap = C.capOf(cm);
   const bar = (v, c) => `<span style="display:inline-block;width:70px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle"><span style="display:block;height:6px;border-radius:3px;width:${Math.max(2, Math.min(100, v))}%;background:${c}"></span></span>`;
   const rows = t.players.map(pid => W.players[pid]).filter(Boolean).map(p => { const v = C.prof(p, l), n = C.native(p.country);
     const others = t.players.filter(x => x !== p.id), pm = others.map(o => (t.pairs || {})[p.id < o ? p.id + "|" + o : o + "|" + p.id] || 0), avg = pm.reduce((a, b) => a + b, 0) / Math.max(1, pm.length);
