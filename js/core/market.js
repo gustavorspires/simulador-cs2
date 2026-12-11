@@ -116,14 +116,28 @@ const CSMarket = (() => {
   function reserveOf(st, db, t) { return Math.round((payroll(db, t) + opsOf(pcOf(st, t))) * (weeksLeft(st) + 4) / 26); }
   function freeCash(st, db, t) { return Math.round((t.budget || 0) - reserveOf(st, db, t)); }
   function spendable(st, db, t) { return Math.max(0, Math.min(t.tb ?? Infinity, freeCash(st, db, t))); }
-  // Viagem para um evento presencial: custo pelo nível do evento e por ser fora da região de casa.
-  const TRAVEL = { major: 60000, t1: 45000, rmr: 25000, t2: 25000, t3: 12000, t4: 8000 };
+  // Viagem para um evento presencial: custo pelo nível do evento e por ser fora da região de casa. Major, RMR e tier 1
+  // pagam a viagem dos participantes (como os organizadores fazem); a equipe só paga tier 2 a 4.
+  const TRAVEL = { t2: 25000, t3: 12000, t4: 8000 };
+  const BOOTCAMP = 70000, CAMP_TRIPS = 3;   // gaming house na Europa por semestre; monta com 3+ viagens longas à Europa
   function travel(st, db, tid, e, stage) {
     const t = db.teams[tid]; if (!t || !st.mkt || !e.cc || e.city === "Online" || !TRAVEL[e.tier]) return;
     if (e.tier === "t4" && !String(stage || "").startsWith("Playoffs")) return;   // tier 4: só a fase final é presencial
     e.trav = e.trav || {}; if (e.trav[tid]) return; e.trav[tid] = 1;
-    const far = bigOf(e.cc) !== (t.home || t.region);
+    const home = t.home || t.region, to = bigOf(e.cc), S = si(st);
+    const far = to !== home && !(to === "Europa" && t.camp === S);
+    if (to === "Europa" && to !== home) { if (!t.eu || t.eu.si !== S) t.eu = { si: S, n: 0 }; t.eu.n++; }
     ledger(st, t, -Math.round(TRAVEL[e.tier] * (far ? 2.2 : 1)), `Viagem: ${e.name}`);
+  }
+  // Na abertura da janela: equipe de fora da Europa que viajou muito para lá (ou que já está lá e segue no circuito
+  // europeu) monta bootcamp no semestre seguinte. Lá, viajar para eventos na Europa custa como em casa.
+  function bootcamps(st, db) {
+    const S = si(st);
+    for (const id of st.teams) {
+      const t = db.teams[id]; if (!t || t.disbanded || (t.home || t.region) === "Europa") continue;
+      const trips = t.eu && t.eu.si === S ? t.eu.n : 0;
+      if (trips >= CAMP_TRIPS) { t.camp = S + 1; ledger(st, t, -BOOTCAMP, "Bootcamp na Europa (próximo semestre)"); }
+    }
   }
   const payroll = (db, t) => [...t.players, ...(t.bench || [])].reduce((s, id) => s + ((db.players[id] && db.players[id].ct && db.players[id].ct.sal) || 0), 0);
 
@@ -1843,6 +1857,7 @@ const CSMarket = (() => {
     const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "mkt-open"));
     const pct = rankPct(st, db, ctx);
     financeWindow(st, db, pct, ctx, E.rngFrom(hash(st.seedBase, st.year, st.sem, "financas")));
+    bootcamps(st, db);
     debtWindow(st, db, pct, ctx);
     markIntl(st, db, ctx);
     const gaps = [];

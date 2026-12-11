@@ -1094,5 +1094,23 @@ test("votação de mapa: gestor escolhe o voto da equipe gerida; automático seg
   assert.strictEqual(S.myVote(st, tid), null, "o voto do semestre anterior ficou valendo");
 });
 
+test("viagem: organizador paga Major, RMR e tier 1; quem vive na Europa sem ser europeu monta bootcamp", () => {
+  const st = season(), W = st.db, MK = require("../js/core/market.js");
+  const mgl = Object.values(W.teams).find(t => t.tag === "MGLZ"), b0 = mgl.budget;
+  MK.travel(st, W, mgl.id, { tier: "t1", cc: "DE", city: "Colônia", name: "T1 teste" });
+  MK.travel(st, W, mgl.id, { tier: "major", cc: "DE", city: "Colônia", name: "Major teste" });
+  MK.travel(st, W, mgl.id, { tier: "rmr", cc: "DE", city: "Colônia", name: "RMR teste" });
+  assert.strictEqual(mgl.budget, b0, "a equipe pagou viagem de evento do circuito principal");
+  for (let i = 0; i < 4; i++) MK.travel(st, W, mgl.id, { tier: "t2", cc: "DE", city: "Colônia", name: "T2 " + i });
+  assert.strictEqual(b0 - mgl.budget, 4 * 55000, "tier 2 fora de casa custa 2,2x");
+  // Na abertura da janela, com 3 ou mais viagens longas à Europa no semestre, monta bootcamp para o próximo.
+  while (st.week <= 26) S.advanceWeek(st, W);
+  assert.ok(mgl.eu && mgl.camp === mgl.eu.si + 1, `sem bootcamp (${mgl.camp}, ${JSON.stringify(mgl.eu)})`);
+  assert.ok(mgl.ledger.some(l => l.txt.startsWith("Bootcamp na Europa")), "bootcamp não foi cobrado");
+  S.endSemester(st, W);
+  const b1 = mgl.budget; MK.travel(st, W, mgl.id, { tier: "t2", cc: "DE", city: "Colônia", name: "T2 depois" });
+  assert.strictEqual(b1 - mgl.budget, 25000, "no bootcamp, viagem à Europa custa como local");
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

@@ -792,9 +792,12 @@ Toda compra respeita o "pode gastar". A taxa de transferência sai do caixa e do
 | Porte de referência do caixa | `300.000 + 4.000.000 × pct²` |
 | Prêmios | 25% do prêmio da equipe vai para o caixa |
 | Stickers do Major | 1,6M ao campeão, 1,1M ao vice, 800 mil aos semifinalistas, 550 mil aos quadrifinalistas; 300 mil a quem caiu na fase 3, 160 mil na fase 2, 80 mil na fase 1 |
-| Viagem por evento presencial | Major 60 mil, tier 1 45 mil, RMR e tier 2 25 mil, tier 3 12 mil, tier 4 8 mil; ×2,2 fora da região de casa |
+| Viagem por evento presencial | Major, RMR e tier 1: o organizador paga. Tier 2 25 mil, tier 3 12 mil, tier 4 8 mil; ×2,2 fora da região de casa |
+| Bootcamp na Europa | 70 mil por semestre (veja abaixo) |
 
 O caixa muda toda semana em `(patrocínio − estrutura − excesso − folha) / 26`. O excesso é 10% do caixa acima de duas vezes o porte de referência: uma organização com dinheiro sobrando investe em estrutura. A viagem é cobrada uma vez por evento; no Ascend, só de quem vai à fase final.
+
+Bootcamp: na abertura da janela, uma equipe de fora da Europa que fez 3 ou mais viagens à Europa no semestre monta uma gaming house lá para o semestre seguinte e paga 70 mil. Durante o bootcamp, viajar para eventos na Europa custa como em casa. Sem a regra, quase todo evento de tier 2 a 4 na Europa custava 2,2 vezes para as equipes asiáticas e americanas, e em 8 semestres 15 das 25 vendas por falta de caixa eram da Ásia.
 
 O caixa inicial de cada equipe é o porte de referência com variação de ±20%, e o patrocínio inicial varia ±15%.
 
