@@ -1190,5 +1190,19 @@ test("orgs da franquia (ENCE, SK, T1...) estão na base como ativas e sem elenco
   assert.deepStrictEqual(st.mkt.regionCount, { "Europa": 48, "Américas": 24, "Ásia": 16 });
 });
 
+test("equipe sem elenco e sem padrão contrata na própria região, não no mundo todo", () => {
+  const db = buildWorld();
+  const t = db.teams.nouns; t.players.forEach(id => db.players[id].team = null); t.players = []; delete t.recruit;
+  const a = db.teams.sashi; a.players.forEach(id => db.players[id].team = null); a.players = []; delete a.recruit;
+  assert.strictEqual(MK.recruitOf(db, { ...t, recruit: null }).scope, "region");
+  const st = S.newSeason(db, 2027, 7), W = st.db;
+  for (const [id, reg] of [["nouns", "Américas"], ["sashi", "Ásia"]]) {
+    const cs = W.teams[id].players.map(x => W.players[x].country);
+    assert.strictEqual(cs.length, 5);
+    assert.ok(cs.filter(c => MK.bigOf(c) === reg).length >= 4, `${id} montou fora da região: ${cs}`);
+    assert.notStrictEqual(MK.recruitOf(W, W.teams[id]).scope, "world", `${id} ficou com padrão mundo todo`);
+  }
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

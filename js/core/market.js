@@ -196,6 +196,8 @@ const CSMarket = (() => {
     if (t.recruit) return t.recruit;
     if (RECRUIT_SET[t.tag]) return (t.recruit = { ...RECRUIT_SET[t.tag], lang: RECRUIT_SET[t.tag].lang || (RECRUIT_SET[t.tag].pref ? langOf(RECRUIT_SET[t.tag].pref[0]) : null) });
     const ps = t.players.map(id => db.players[id]).filter(Boolean);
+    // Elenco com menos de 3: não dá para ler o padrão; contrata na própria região e decide de novo quando o elenco existir.
+    if (ps.length < 3) return { scope: "region", region: t.home || t.region };
     const cnt = (f) => { const c = {}; ps.forEach(p => { const k = f(p); c[k] = (c[k] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
     const byC = cnt(p => p.country), byL = cnt(p => langOf(p.country)), byR = cnt(p => bigOf(p.country));
     let r;
@@ -257,7 +259,7 @@ const CSMarket = (() => {
   // se faltar, jogadores do cenário local, 10 a 18 de OVR abaixo do nível da região, de 19 a 29 anos.
   function stock(st, db, t, pct) {
     const reg = t.region, lv = (regionMeans(st, db), st.mkt.paMean.lv), rec = recruitOf(db, t);
-    const fits = c => recruitFit(db, t, c) >= 0 && (bigOf(c.country) === reg || reg === "Ásia" || rec.scope === "world" || rec.scope === "set");
+    const fits = c => recruitFit(db, t, c) >= 0 && (bigOf(c.country) === reg || (rec.scope === "set" && rec.pref.includes(c.country)) || (t.recruit && t.recruit.user && rec.scope === "world"));   // fora da região, só se o padrão escolhido mandar
     const fas = Object.values(db.players).filter(c => !c.team && !c.ret && fits(c) && ageOf(st, c) >= 18).sort((a, b) => score(st, b) + recruitFit(db, t, b) - score(st, a) - recruitFit(db, t, a));
     const have = t.players.map(id => db.players[id]).filter(Boolean), pick = [];
     const hasAwp = () => [...have, ...pick].some(c => c.role === "AWPer"), hasIgl2 = () => [...have, ...pick].some(c => c.igl);

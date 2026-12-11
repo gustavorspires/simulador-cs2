@@ -140,8 +140,21 @@ function ensureReserves(d) {
   const known = new Set(d.knownTeams || []), had = Object.values(d.teams), before = JSON.stringify(d.knownTeams || []);
   const has = (name, tag) => had.some(t => t.name.toLowerCase() === name.toLowerCase() || t.tag === tag) || known.has(tag);
   const add = t => { let id = t.id; while (d.teams[id]) id += "-n"; d.teams[id] = { ...t, id }; had.push(d.teams[id]); };
-  for (const t of CS_DATA.teams) if (!has(t.name, t.tag)) add({ id: slug(t.tag), name: t.name, tag: t.tag, region: t.region, vrsRank: t.vrsRank, vrsPts: t.vrsPts, color: t.color, maps: { ...t.maps }, players: [] });
+  let ref = null;   // base padrão, só para ler o padrão de contratação do elenco original
+  for (const t of CS_DATA.teams) if (!has(t.name, t.tag)) {
+    ref = ref || buildDefault();
+    const rt = Object.values(ref.teams).find(x => x.tag === t.tag), recruit = rt ? { ...CSMarket.recruitOf(ref, { ...rt, recruit: null }), fixed: 1 } : null;
+    add({ id: slug(t.tag), name: t.name, tag: t.tag, region: t.region, vrsRank: t.vrsRank, vrsPts: t.vrsPts, color: t.color, maps: { ...t.maps }, players: [], ...(recruit ? { recruit } : {}) });
+  }
   for (const t of CSMarket.franchiseTeams(d)) if (!has(t.name, t.tag)) add(t);
+  // Conserto: equipes dos dados que já tinham voltado sem elenco e sem padrão (versão de 10/12) ganham o padrão do elenco original.
+  if (!d.recruitFix) {
+    for (const t of Object.values(d.teams)) if (!t.players.length && !t.recruit && CS_DATA.teams.some(x => x.tag === t.tag)) {
+      ref = ref || buildDefault();
+      const rt = Object.values(ref.teams).find(x => x.tag === t.tag); if (rt) t.recruit = { ...CSMarket.recruitOf(ref, { ...rt, recruit: null }), fixed: 1 };
+    }
+    d.recruitFix = 1; store.set("cssim-db-v1", d);
+  }
   if (!d.reserves) { for (const t of CSMarket.reserveTeams(d)) if (!has(t.name, t.tag)) add(t); d.reserves = 1; }
   d.knownTeams = [...new Set([...known, ...Object.values(d.teams).map(t => t.tag)])];
   if (JSON.stringify(d.knownTeams) !== before) store.set("cssim-db-v1", d);
