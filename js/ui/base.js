@@ -133,11 +133,19 @@ function loadDb() {
   store.set("cssim-db-v1", fresh);
   return fresh;
 }
-// Orgs reservas (inativas): entram na base uma vez; depois o editor manda nelas.
+// Equipes que a base salva ainda não conhece entram uma vez (depois o editor manda nelas; excluir é para sempre):
+// equipes novas dos dados (sem elenco: os jogadores continuam onde você deixou), as orgs da franquia (ativas, sem
+// elenco: a temporada monta) e as reservas (inativas).
 function ensureReserves(d) {
-  if (d.reserves) return d;
-  for (const t of CSMarket.reserveTeams(d)) d.teams[t.id] = t;
-  d.reserves = 1; store.set("cssim-db-v1", d); return d;
+  const known = new Set(d.knownTeams || []), had = Object.values(d.teams), before = JSON.stringify(d.knownTeams || []);
+  const has = (name, tag) => had.some(t => t.name.toLowerCase() === name.toLowerCase() || t.tag === tag) || known.has(tag);
+  const add = t => { let id = t.id; while (d.teams[id]) id += "-n"; d.teams[id] = { ...t, id }; had.push(d.teams[id]); };
+  for (const t of CS_DATA.teams) if (!has(t.name, t.tag)) add({ id: slug(t.tag), name: t.name, tag: t.tag, region: t.region, vrsRank: t.vrsRank, vrsPts: t.vrsPts, color: t.color, maps: { ...t.maps }, players: [] });
+  for (const t of CSMarket.franchiseTeams(d)) if (!has(t.name, t.tag)) add(t);
+  if (!d.reserves) { for (const t of CSMarket.reserveTeams(d)) if (!has(t.name, t.tag)) add(t); d.reserves = 1; }
+  d.knownTeams = [...new Set([...known, ...Object.values(d.teams).map(t => t.tag)])];
+  if (JSON.stringify(d.knownTeams) !== before) store.set("cssim-db-v1", d);
+  return d;
 }
 let db = ensureReserves(loadDb());
 let hist = store.get("cssim-hist-v1", []);

@@ -344,7 +344,9 @@ Cada jogador tem um estilo, calculado pelos atributos com um bônus pela funçã
 | `history` | Resumo de cada semestre encerrado |
 | `career`, `honors`, `hof`, `records` | Carreira, honrarias, hall da fama e recordes |
 
-Ao criar a temporada, o simulador também abre o mercado (contratos iniciais, caixa), coloca as oito organizações da franquia (seção 9), define a pool de mapas e monta o primeiro semestre.
+Ao criar a temporada, o simulador também abre o mercado (contratos iniciais, caixa), monta o elenco de quem começa incompleto, define a pool de mapas e monta o primeiro semestre.
+
+As oito organizações da franquia (ENCE, SK Gaming, Passion UA, RED Canids, Complexity, KRÜ Esports, Leviatán e T1) estão na base como equipes ativas, sem elenco e com o padrão de contratação delas, e aparecem no editor como as outras. No começo da temporada, cada equipe ativa sem ninguém monta o elenco com os melhores livres que encaixam no perfil (um AWPer e um IGL quando possível) e, se faltar gente, com jogadores do cenário local. O ELO de partida sai da reta ELO x OVR médio das outras equipes, entre 1250 e 1500 (com 1350 fixo, um elenco bom vencendo parecia zebra toda semana). Uma equipe com 1 a 4 jogadores completa pelo mercado normal e só cria jogadores locais se ainda faltar alguém. Ao carregar, a base salva ganha uma vez as equipes que ela ainda não conhece: equipes novas dos dados (sem elenco, porque os jogadores ficam onde você deixou), as da franquia e as reservas inativas. Uma equipe que você excluir no editor não volta.
 
 O ELO inicial vem dos pontos do VRS: `1350 + (pontos − 935) / 1025 × 450`. Sem pontos, 1400. Os mesmos pontos reais entram no VRS do simulador como ponto de partida (seção 7).
 

@@ -3,6 +3,17 @@ from _lib import run, page, fresh, check
 async def main(p, base):
     pg = await page(p)
     await fresh(pg, base, "#/criar"); await pg.wait_for_timeout(300)
+    fr = await pg.evaluate("()=>{const g=[...document.querySelectorAll('#t-pick optgroup')].find(x=>x.label==='Ativas'); return ['ENCE','SK Gaming','Passion UA','RED Canids','Complexity','KRÜ Esports','Leviatán','T1','Evil Geniuses'].map(n=>[...g.querySelectorAll('option')].some(o=>o.textContent.startsWith(n)))}")
+    check(all(fr), f"orgs da franquia e EG aparecem entre as ativas {fr}")
+    # Base salva antes delas existirem: entram ao recarregar, ativas e sem elenco; uma excluída depois não volta
+    await pg.evaluate("()=>{const d=JSON.parse(localStorage.getItem('cssim-db-v1')); for(const [k,t] of Object.entries(d.teams)) if(['ENCE','T1'].includes(t.tag)) delete d.teams[k]; delete d.knownTeams; localStorage.setItem('cssim-db-v1', JSON.stringify(d));}")
+    await pg.reload(); await pg.wait_for_timeout(600)
+    back = await pg.evaluate("()=>['ENCE','T1'].map(g=>{const t=Object.values(db.teams).find(x=>x.tag===g); return t && t.active!==false && t.players.length===0})")
+    check(all(back), f"base antiga ganha ENCE e T1 ativas e sem elenco {back}")
+    await pg.evaluate("()=>{const t=Object.values(db.teams).find(x=>x.tag==='T1'); delete db.teams[t.id]; saveDb()}")
+    await pg.reload(); await pg.wait_for_timeout(600)
+    check(not await pg.evaluate("()=>Object.values(db.teams).some(x=>x.tag==='T1')"), "equipe excluída no editor não volta")
+    await pg.evaluate("()=>navigate('/criar')"); await pg.wait_for_timeout(300)
     tid = await pg.evaluate("()=>Object.keys(db.teams)[3]")
     await pg.select_option("#t-pick", tid); await pg.wait_for_timeout(200)
     h = await pg.evaluate("()=>[document.querySelector('#f-team h2').innerText, document.querySelector('#t-name').value]")

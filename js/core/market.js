@@ -241,37 +241,56 @@ const CSMarket = (() => {
   ];
   // Monta cada org com livres que se encaixam no perfil; se faltar, cria jogadores do cenário local:
   // OVR 10 a 18 abaixo do nível da região, idades de 19 a 29, sempre com um AWPer e um IGL.
+  const recruitFull = o => ({ ...o.recruit, lang: o.recruit.lang || (o.recruit.pref ? langOf(o.recruit.pref[0]) : null), fixed: 1 });
+  const franchiseId = (db, name) => { let id = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); while (db.teams[id]) id += "-n"; return id; };
+  // Base: as orgs da franquia entram como equipes ativas, sem elenco; a temporada monta o elenco delas (stock).
+  function franchiseTeams(db) {
+    const names = new Set(Object.values(db.teams).map(t => t.name.toLowerCase())), mk = Object.keys((Object.values(db.teams)[0] || {}).maps || {}), out = [];
+    for (const o of FRANCHISE_NEW) {
+      if (names.has(o.name.toLowerCase())) continue;
+      const id = franchiseId({ teams: { ...db.teams, ...Object.fromEntries(out.map(t => [t.id, t])) } }, o.name);
+      out.push({ id, name: o.name, tag: o.tag, region: o.region, color: o.color, maps: Object.fromEntries(mk.map(m => [m, 70 + hash(o.name, m) % 12])), players: [], recruit: recruitFull(o) });
+    }
+    return out;
+  }
+  // Monta o elenco de uma equipe que começa incompleta: livres que encaixam no perfil (um AWPer e um IGL quando possível);
+  // se faltar, jogadores do cenário local, 10 a 18 de OVR abaixo do nível da região, de 19 a 29 anos.
+  function stock(st, db, t, pct) {
+    const reg = t.region, lv = (regionMeans(st, db), st.mkt.paMean.lv), rec = recruitOf(db, t);
+    const fits = c => recruitFit(db, t, c) >= 0 && (bigOf(c.country) === reg || reg === "Ásia" || rec.scope === "world" || rec.scope === "set");
+    const fas = Object.values(db.players).filter(c => !c.team && !c.ret && fits(c) && ageOf(st, c) >= 18).sort((a, b) => score(st, b) + recruitFit(db, t, b) - score(st, a) - recruitFit(db, t, a));
+    const have = t.players.map(id => db.players[id]).filter(Boolean), pick = [];
+    const hasAwp = () => [...have, ...pick].some(c => c.role === "AWPer"), hasIgl2 = () => [...have, ...pick].some(c => c.igl);
+    if (!hasAwp()) { const a = fas.find(c => c.role === "AWPer"); if (a) pick.push(a); }
+    if (!hasIgl2()) { const g = fas.find(c => c.igl && !pick.includes(c)); if (g) pick.push(g); }
+    for (const c of fas) { if (have.length + pick.length >= 5) break; if (!pick.includes(c) && !(c.role === "AWPer" && hasAwp()) && !(c.igl && hasIgl2())) pick.push(c); }
+    const r = E.rngFrom(hash(st.seedBase, "franchise", t.tag)), pool = [...(rec.pref || []), ...(rec.ok || [])];
+    let k = 0;
+    while (have.length + pick.length < 5) {
+      const needAwp = !hasAwp(), needIgl = !hasIgl2();
+      const role = needAwp ? "AWPer" : ["Rifler", "Entry", "Lurker", "Suporte"][Math.floor(r() * 4)];
+      const age = 19 + Math.floor(r() * 11), ovr = Math.round((lv[reg] || 80) - 10 - r() * 8);
+      const cc = pool.length ? pool[Math.min(pool.length - 1, Math.floor(r() * r() * pool.length))] : null;
+      const p = Y.adult(st, db, COUNTRIES, reg, cc, `${st.seedBase}|fr|${t.tag}|${k++}`, { ovr, age, role, igl: needIgl && !needAwp, pa: ovr + Math.max(0, Math.round((26 - age) * 0.8 + r() * 3)) });
+      p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, 26), k: "surge", from: null, to: null, fee: 0 }];
+      pick.push(p);
+    }
+    for (const c of pick) sign(st, db, t, c, 0, "livre", pct);
+    if (!hasIgl(db, t.players)) { const l = t.players.map(id => db.players[id]).sort((a, b) => (b.attrs.leadership || 0) - (a.attrs.leadership || 0))[0]; l.igl = true; }
+    return pick;
+  }
+  // Saves antigos, sem as orgs da franquia na base: elas entram aqui, já com elenco.
   function addFranchise(st, db, ctx) {
     st.mkt.franchise = st.mkt.franchise || [];
-    if (FRANCHISE_NEW.every(o => st.mkt.franchise.includes(o.tag))) return;
+    if (FRANCHISE_NEW.every(o => st.mkt.franchise.includes(o.tag) || Object.values(db.teams).some(t => t.name === o.name))) return;
     const ownR = !st._r; if (ownR) st._r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "franchise"));
-    const pct = st._pct || rankPct(st, db, ctx), lv = (regionMeans(st, db), st.mkt.paMean.lv);
+    const pct = st._pct || rankPct(st, db, ctx);
     for (const o of FRANCHISE_NEW) {
       if (st.mkt.franchise.includes(o.tag) || Object.values(db.teams).some(t => t.name === o.name)) continue;
-      let id = o.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); while (db.teams[id]) id += "-n";
-      const t = db.teams[id] = { id, name: o.name, tag: o.tag, region: o.region, home: o.region, color: o.color, pairs: {}, maps: {}, players: [], bench: [], budget: round(targetBudget(0.3)), ledger: [], created: { y: st.year, s: st.sem }, recruit: { ...o.recruit, lang: o.recruit.lang || (o.recruit.pref ? langOf(o.recruit.pref[0]) : null) } };
+      const id = franchiseId(db, o.name);
+      const t = db.teams[id] = { id, name: o.name, tag: o.tag, region: o.region, home: o.region, color: o.color, pairs: {}, maps: {}, players: [], bench: [], budget: round(targetBudget(0.3)), ledger: [], created: { y: st.year, s: st.sem }, recruit: recruitFull(o) };
       for (const m of Object.keys((Object.values(db.teams)[0] || {}).maps || {})) t.maps[m] = 70 + hash(o.name, m) % 12;
-      const fits = c => recruitFit(db, t, c) >= 0 && bigOf(c.country) === o.region || (o.region === "Ásia" && recruitFit(db, t, c) >= 0);
-      const fas = Object.values(db.players).filter(c => !c.team && !c.ret && fits(c) && ageOf(st, c) >= 18).sort((a, b) => score(st, b) - score(st, a));
-      const pick = [];
-      const awp = fas.find(c => c.role === "AWPer"); if (awp) pick.push(awp);
-      const igl = fas.find(c => c.igl && !pick.includes(c)); if (igl) pick.push(igl);
-      for (const c of fas) { if (pick.length >= 5) break; if (!pick.includes(c) && !(c.role === "AWPer" && awp) && !(c.igl && igl)) pick.push(c); }
-      // Faltou gente: jogadores do cenário local
-      const r = E.rngFrom(hash(st.seedBase, "franchise", o.tag));
-      const pool = [...(o.recruit.pref || []), ...(o.recruit.ok || [])];
-      let k = 0;
-      while (pick.length < 5) {
-        const needAwp = !pick.some(c => c.role === "AWPer"), needIgl = !pick.some(c => c.igl);
-        const role = needAwp ? "AWPer" : ["Rifler", "Entry", "Lurker", "Suporte"][Math.floor(r() * 4)];
-        const age = 19 + Math.floor(r() * 11), ovr = Math.round((lv[o.region] || 80) - 10 - r() * 8);
-        const cc = pool.length ? pool[Math.min(pool.length - 1, Math.floor(r() * r() * pool.length))] : null;
-        const p = Y.adult(st, db, COUNTRIES, o.region, cc, `${st.seedBase}|fr|${o.tag}|${k++}`, { ovr, age, role, igl: needIgl && !needAwp, pa: ovr + Math.max(0, Math.round((26 - age) * 0.8 + r() * 3)) });
-        p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, 26), k: "surge", from: null, to: null, fee: 0 }];
-        pick.push(p);
-      }
-      for (const c of pick) sign(st, db, t, c, 0, "livre", pct);
-      if (!hasIgl(db, t.players)) { const l = pick.sort((a, b) => (b.attrs.leadership || 0) - (a.attrs.leadership || 0))[0]; l.igl = true; }
+      const pick = stock(st, db, t, pct);
       t.core = [...t.players]; ctx.provisional(st, id, 16);
       st.teams.push(id); st.elo[id] = RESET_ELO; st.eloHist[id] = [RESET_ELO]; st.fatigue[id] = 0; st.earnings[id] = 0; st.titles[id] = [];
       st.mkt.franchise.push(o.tag); st.mkt.created.push({ id, y: st.year, s: st.sem });
@@ -2173,11 +2192,29 @@ const CSMarket = (() => {
     ctx.news(st, 26, `${t.name} monta uma equipe de CS com ${nicks.join(", ")}.`, "info");
     return true;
   }
+  // ELO de partida de quem nasce sem histórico: a reta ELO x OVR médio das equipes que já têm ELO, sem passar de 1500
+  // (ELO 1350 fixo fazia elencos bons parecerem zebras a cada vitória).
+  function eloFor(st, db, t) {
+    const xs = st.teams.filter(id => id !== t.id && db.teams[id] && db.teams[id].players.length === 5 && db.teams[id].vrsPts).map(id => [E.teamOvr(db.teams[id], db.players), st.elo[id]]);
+    if (xs.length < 10) return RESET_ELO;
+    const n = xs.length, mx = xs.reduce((a, b) => a + b[0], 0) / n, my = xs.reduce((a, b) => a + b[1], 0) / n;
+    let sxy = 0, sxx = 0; for (const [x, y] of xs) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; }
+    return Math.round(clamp(my + (sxx ? sxy / sxx : 0) * (E.teamOvr(t, db.players) - mx), 1250, 1500));
+  }
   // Começo da temporada: equipe ativa com menos de 5 completa com agentes livres.
   function fillStart(st, db, ctx) {
     if (ctx) CTXX = ctx;
     const pct = rankPct(st, db, ctx); st._r = E.rngFrom(hash(st.seedBase, "inicio-elenco"));
-    for (const id of st.teams) { const t = db.teams[id]; if (t && t.players.length < 5) fillGap(st, db, t, pct, ctx, null); }
+    for (const id of st.teams) {
+      const t = db.teams[id]; if (!t || t.players.length >= 5) continue;
+      const empty = !t.players.length;
+      if (!empty) fillGap(st, db, t, pct, ctx, null);
+      if (t.players.length < 5) stock(st, db, t, pct);
+      t.core = [...t.players];
+      if (empty) { ctx.provisional(st, id, 16); st.elo[id] = eloFor(st, db, t); st.eloHist[id] = [st.elo[id]]; if (FRANCHISE_NEW.some(o => o.name === t.name)) (st.mkt.franchise = st.mkt.franchise || []).push(t.tag); }
+    }
+    // A franquia mantém o tamanho de cada região do começo (quem sai é reposto).
+    st.mkt.regionCount = {}; for (const id of st.teams) { const t = db.teams[id]; if (t) st.mkt.regionCount[t.region] = (st.mkt.regionCount[t.region] || 0) + 1; }
     delete st._r;
   }
   function hslHex(h, s, l) {
@@ -2187,6 +2224,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { GM, preseason, reserveTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { GM, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

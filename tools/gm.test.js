@@ -822,7 +822,7 @@ test("VRS: depois de quatro semestres quase ninguém fica sem séries, e save an
 });
 
 test("Rating 3.0: média 1,00, Swing soma quase zero e estatística antiga continua no 2.0", () => {
-  const E = require("../js/core/engine.js"), { D } = require("./world.js"), db = buildWorld(), ids = Object.keys(db.teams);
+  const E = require("../js/core/engine.js"), { D } = require("./world.js"), db = buildWorld(), ids = Object.keys(db.teams).filter(id => db.teams[id].players.length === 5);
   const by = {}; let swSum = 0, rounds = 0;
   for (let i = 0; i < 120; i++) {
     const a = db.teams[ids[i % ids.length]], b = db.teams[ids[(i * 7 + 3) % ids.length]]; if (a === b) continue;
@@ -1170,6 +1170,24 @@ test("padrão de contratação definido na base: nacionalidade, ambição e apos
   assert.strictEqual(MK.ambOf(t), 0.9);
   assert.strictEqual(MK.youthOf(t), 1);
   assert.ok(MK.recruitAuto(W, t).length > 0, "sem rótulo do padrão automático");
+});
+
+test("orgs da franquia (ENCE, SK, T1...) estão na base como ativas e sem elenco; a temporada monta o elenco delas", () => {
+  const db = buildWorld();
+  for (const tag of ["ENCE", "SK", "PUA", "RED", "COL", "KRU", "LEV", "T1"]) {
+    const t = Object.values(db.teams).find(x => x.tag === tag);
+    assert.ok(t, `${tag} não está na base`);
+    assert.ok(t.active !== false && t.players.length === 0, `${tag}: ativa ${t.active}, ${t.players.length} jogadores`);
+    assert.ok(t.recruit && t.recruit.fixed, `${tag} sem padrão de contratação`);
+  }
+  assert.ok(Object.values(db.teams).some(t => t.tag === "EG" && t.active !== false));
+  const st = S.newSeason(db, 2027, 7), W = st.db;
+  const t1 = Object.values(W.teams).find(x => x.tag === "T1");
+  assert.ok(st.teams.includes(t1.id) && t1.players.length === 5, "T1 não entrou com 5");
+  assert.ok(t1.players.every(id => ["KR", "JP", "CN"].includes(W.players[id].country)), "T1 montou fora do perfil");
+  assert.strictEqual(st.teams.filter(id => W.teams[id].tag === "T1").length, 1, "T1 duplicada");
+  assert.ok(st.elo[t1.id] >= 1250 && st.elo[t1.id] <= 1500, "ELO de partida fora da faixa: " + st.elo[t1.id]);
+  assert.deepStrictEqual(st.mkt.regionCount, { "Europa": 48, "Américas": 24, "Ásia": 16 });
 });
 
 module.exports = { season, test };
