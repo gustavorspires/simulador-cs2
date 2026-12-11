@@ -1156,6 +1156,18 @@ As páginas de equipe, jogador, ranking, estatísticas, prêmios, histórico e n
 - Partida avulsa: escolhe duas equipes do banco, formato (MD1, MD2, MD3 ou MD5), veto automático ou manual, regras (MR12 ou MR15), semente opcional e modo ao vivo ou instantâneo. O modo ao vivo mostra rodada a rodada com velocidade ajustável. O resultado traz o placar por metade, o box score por lado, o gráfico de economia e o detalhe de cada rodada.
 - Previsão: simula a mesma série 100, 300 ou 1.000 vezes, com veto automático e sementes diferentes, e mostra a chance de vitória, a distribuição de placares, o resultado por mapa e as estatísticas agregadas.
 - Criar e editar: cria e edita jogadores (atributos, função, país, nascimento, potencial) e equipes (elenco, mapas, cor). O editor mexe no banco padrão: vale para a partida avulsa, a previsão e as temporadas novas. Uma temporada em andamento tem a própria cópia do mundo e não recebe essas mudanças.
+
+### Calculadora de OVR pelo HLTV
+
+No editor de jogador, "Calcular OVR pelo HLTV" (`js/core/ovrcalc.js`) transforma o Rating 3.0 da HLTV em OVR e no nível base que gera os atributos. Os números ficam guardados no jogador (`p.hltv`).
+
+1. Rating equivalente vs top 30. Os recortes da HLTV são acumulados (o top 30 inclui o top 20), então cada um entra só com os mapas que acrescenta. Cada mapa pesa 1 nos recortes top 20 e top 30, 0,8 no top 50 e 0,4 no total. Cada recorte leva um ajuste para o nível top 30: +0,01 no top 20, −0,01 no top 50 e −0,04 no total, porque contra times piores todo mundo rende mais.
+2. Amostra pequena puxa para o time. O jogador pesa `mapas efetivos / (mapas efetivos + 25)`; o resto é o rating típico de um titular pelo ranking VRS do time (1,05 no top 5, 1,03 até 10, 1,01 até 20, 0,99 até 30, 0,96 até 50, 0,93 até 100, 0,90 depois). Com 2 mapas contra o top 30 e um rating alto contra times fracos, o resultado fica perto do nível do time.
+3. Função. IGL +0,07 (o simulador mede IGLs 0,07 abaixo do que o OVR prevê, porque o OVR deles inclui liderança), suporte +0,03, AWPer −0,02.
+4. Rating para OVR por pontos de ancoragem calibrados na base: 0,80 → 66, 0,90 → 72, 1,00 → 78, 1,10 → 85, 1,15 → 88, 1,20 → 90, 1,30 → 93, 1,40 → 95, teto 97. A mediana dos titulares da base é 77 e o top 3% passa de 89; frozen (1,14 contra o top 20 em 2025) fica em 88 e donk (1,39) em 95.
+5. Nível base: o maior nível cujos atributos gerados dão exatamente esse OVR. Os 7 números opcionais da página do jogador (Firepower, Entrying, Trading, Opening, Closing, Sniping, Utility, de 0 a 100) puxam atributos 0,12 ponto por ponto acima ou abaixo de 50 (Firepower: mira, spray e headshot; Entrying: entrada e agressividade; Trading: trabalho em equipe; Opening: reflexos e entrada; Closing: clutch e sangue-frio; Sniping: AWP; Utility: utilitários); o nível é recalculado para o OVR não mudar.
+
+Exemplo: FalleN com 0,90 em 198 mapas contra o top 20, 0,90 em 221 contra o top 30 e 0,91 em 240 no total, IGL num time top 20: rating equivalente 0,91, pesa 90%, base 0,92, +0,07 de IGL, OVR 78.
 - Dados: exportar e importar o banco em JSON, restaurar os elencos padrão, baixar e carregar o save e restaurar backups.
 
 ### Escudos

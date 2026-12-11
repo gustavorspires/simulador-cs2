@@ -689,6 +689,33 @@ const C = { player: null, team: null, pDraft: null, tDraft: null };
 function newPlayerDraft() { const lvl = 75; return { id: null, nick: "", name: "", role: "Rifler", igl: false, team: "", level: lvl, country: "BR", born: BIO_YEAR - 20, pa: 85, attrs: E.genAttrs(lvl, "Rifler", false, "novo" + Date.now()) }; }
 function newTeamDraft() { return { id: null, name: "", tag: "", region: "", color: "#5ab0f0", players: ["", "", "", "", ""], maps: Object.fromEntries(MAPS_ALL.map(m => [m.id, 75])), active: true }; }
 // Seletor de equipe do editor: ativas por região e inativas na ordem de entrada.
+// Calculadora de OVR pelo HLTV (js/core/ovrcalc.js). Os números ficam guardados no jogador (p.hltv).
+const HL_ROWS = [["r20", "m20", "vs top 20"], ["r30", "m30", "vs top 30"], ["r50", "m50", "vs top 50"], ["r", "m", "Total"]];
+const HL_SHAPE = [["firepower", "Firepower"], ["entrying", "Entrying"], ["trading", "Trading"], ["opening", "Opening"], ["closing", "Closing"], ["sniping", "Sniping"], ["utility", "Utility"]];
+function hltvInput(d) {
+  const h = d.hltv || {}, tm = d.team && db.teams[d.team];
+  return { ...h, role: d.role, igl: d.igl, rank: h.rank ?? (tm && tm.vrsRank) ?? "" };
+}
+function hltvResult(d) {
+  const x = hltvInput(d);
+  if (!HL_ROWS.some(([r, m]) => +x[r] > 0 && +x[m] > 0)) return `<p class="mute small">Preencha pelo menos um rating com o número de mapas.</p>`;
+  const c = CSOvrCalc.calc(x), f = v => v.toFixed(2).replace(".", ",");
+  return `<p class="hl-out"><b>OVR ${c.ovr}</b> · rating equivalente vs top 30 ${f(c.own)} em ${Math.round(c.maps)} mapas efetivos; o jogador pesa ${Math.round(c.weight * 100)}% e o nível do time (${f(c.prior)}) o resto = ${f(c.base)}${c.roleAdj ? `; ${d.igl ? "IGL" : d.role} ${c.roleAdj > 0 ? "+" : "−"}${f(Math.abs(c.roleAdj))}` : ""} → ${f(c.adj)}</p>`;
+}
+function hltvCalc(d) {
+  const x = hltvInput(d), h = d.hltv || {}, v = k => x[k] ?? "";
+  return `<details class="hl-calc"${d.hltv ? " open" : ""}><summary>Calcular OVR pelo HLTV</summary>
+    <p class="mute small">Rating 3.0 do mesmo período para todos, sem "eco-adjust". Os recortes da HLTV são acumulados (o top 30 inclui o top 20); deixe em branco o que não existir.</p>
+    <div class="hl-grid"><span></span><span class="mute small">Rating</span><span class="mute small">Mapas</span>
+      ${HL_ROWS.map(([r, m, l]) => `<span>${l}</span><input type="number" step="0.01" min="0" max="3" data-hl="${r}" value="${v(r)}" aria-label="Rating ${l}"><input type="number" step="1" min="0" data-hl="${m}" value="${v(m)}" aria-label="Mapas ${l}">`).join("")}
+      <span>Ranking VRS do time</span><input type="number" step="1" min="1" data-hl="rank" value="${v("rank")}" aria-label="Ranking VRS do time"><span class="mute small">pesa quando há poucos mapas</span></div>
+    <details><summary class="small">Perfil (opcional): os 7 números da página do jogador</summary>
+      <div class="hl-grid hl-7">${HL_SHAPE.map(([k, l]) => `<span>${l}</span><input type="number" step="1" min="0" max="100" data-hls="${k}" value="${(h.shape || {})[k] ?? ""}" aria-label="${l}">`).join("")}</div>
+      <p class="mute small">De 0 a 100, "Compared to: Everyone". Mudam quais atributos ficam acima ou abaixo do nível, não o OVR.</p></details>
+    <div id="hl-out">${hltvResult(d)}</div>
+    <button type="button" class="btn" id="hl-apply">Aplicar: nível base e atributos para esse OVR</button>
+  </details>`;
+}
 function teamPickOpts(sel) {
   const ts = Object.values(db.teams), o = x => `<option value="${esc(x.id)}" ${x.id === sel ? "selected" : ""}>${esc(x.name)}${x.players.length < 5 ? ` (${x.players.length}/5)` : ""}</option>`;
   const act = ts.filter(x => x.active !== false).sort((a, b) => regionOf(a).localeCompare(regionOf(b)) || a.name.localeCompare(b.name));
@@ -733,6 +760,7 @@ function renderCriar() {
       <label>Ano de nascimento<input type="number" id="p-born" min="1980" max="2015" value="${d.born || BIO_YEAR - 20}"></label></div>
     <div class="sl"><span>Potencial (PA, escondido nas outras telas)</span><input type="range" id="p-pa" min="40" max="99" value="${d.pa || 80}"><span class="n" id="p-pav">${d.pa || 80}</span></div>
     <label class="chk"><input type="checkbox" id="p-igl" ${d.igl ? "checked" : ""}>Capitão (IGL)</label>
+    ${hltvCalc(d)}
     <div class="sl"><span>Nível base para gerar atributos</span><input type="range" id="p-level" min="40" max="99" value="${d.level || 75}"><span class="n" id="p-lv">${d.level || 75}</span></div>
     <button type="button" class="btn" id="p-gen">Gerar atributos pela função e nível</button>
     ${E.ATTR_GROUPS.map(g => `<fieldset style="border:1px solid var(--line);border-radius:4px;padding:10px 12px;display:grid;gap:6px"><legend class="cond" style="font-size:17px;padding:0 6px">${g.name}</legend>${g.attrs.map(([k, l]) => `<div class="sl"><span>${l}</span><input type="range" min="0" max="99" value="${d.attrs[k]}" data-k="${k}" aria-label="${l}"><span class="n" id="v-${k}">${d.attrs[k]}</span></div>`).join("")}</fieldset>`).join("")}
@@ -767,6 +795,16 @@ function renderCriar() {
   fp.querySelector("#p-born").oninput = e => d.born = +e.target.value;
   fp.querySelector("#p-pa").oninput = e => { d.pa = +e.target.value; fp.querySelector("#p-pav").textContent = d.pa; };
   fp.querySelector("#p-level").oninput = e => { d.level = +e.target.value; fp.querySelector("#p-lv").textContent = d.level; };
+  const hlOut = () => { fp.querySelector("#hl-out").innerHTML = hltvResult(d); };
+  fp.querySelectorAll("[data-hl]").forEach(i => i.oninput = () => { d.hltv = d.hltv || {}; d.hltv[i.dataset.hl] = i.value === "" ? null : +i.value; hlOut(); });
+  fp.querySelectorAll("[data-hls]").forEach(i => i.oninput = () => { d.hltv = d.hltv || {}; d.hltv.shape = d.hltv.shape || {}; d.hltv.shape[i.dataset.hls] = i.value === "" ? null : +i.value; });
+  fp.querySelector("#hl-apply").onclick = () => {
+    const x = hltvInput(d);
+    if (!HL_ROWS.some(([r, m]) => +x[r] > 0 && +x[m] > 0)) return toast("Preencha pelo menos um rating com o número de mapas.");
+    const c = CSOvrCalc.calc(x), sh = d.hltv && d.hltv.shape && Object.values(d.hltv.shape).some(v => v != null) ? d.hltv.shape : null;
+    const g = CSOvrCalc.levelFor(c.ovr, d.role, d.igl, d.id || d.nick || "novo", sh);
+    d.level = g.level; d.attrs = g.attrs; d.hltv = { ...(d.hltv || {}), ovr: c.ovr }; renderCriar(); toast(`OVR ${g.ovr} (nível base ${g.level}).`);
+  };
   fp.querySelector("#p-gen").onclick = () => { d.attrs = E.genAttrs(d.level || 75, d.role, d.igl, (d.nick || "novo") + Date.now()); renderCriar(); };
   fp.querySelectorAll("[data-k]").forEach(r => r.oninput = () => { d.attrs[r.dataset.k] = +r.value; fp.querySelector("#v-" + r.dataset.k).textContent = r.value; upOvr(); });
   fp.querySelector("#p-clear").onclick = () => { C.player = null; C.pDraft = null; renderCriar(); };
@@ -784,7 +822,7 @@ function renderCriar() {
     if (d.team && (!old || old.team !== d.team) && Tm(d.team).players.length >= 5) return toast("Essa equipe já tem 5 jogadores. Edite a equipe para trocar alguém.");
     let id = d.id; if (!id) { id = slug(nick); while (db.players[id]) id += "-1"; }
     if (old && old.team && old.team !== d.team && Tm(old.team)) Tm(old.team).players = Tm(old.team).players.filter(x => x !== id);
-    db.players[id] = { id, nick, name: d.name.trim(), role: d.role, igl: d.igl, team: d.team || null, level: d.level, attrs: { ...d.attrs }, custom: true, src: "u", country: d.country, born: d.born, bioSrc: "u", pa: Math.max(d.pa || 0, E.ovr({ role: d.role, igl: d.igl, attrs: d.attrs })) };
+    db.players[id] = { id, nick, name: d.name.trim(), role: d.role, igl: d.igl, team: d.team || null, level: d.level, attrs: { ...d.attrs }, custom: true, src: "u", country: d.country, born: d.born, bioSrc: "u", pa: Math.max(d.pa || 0, E.ovr({ role: d.role, igl: d.igl, attrs: d.attrs })), ...(d.hltv ? { hltv: { ...d.hltv } } : {}) };
     if (d.team && !Tm(d.team).players.includes(id)) Tm(d.team).players.push(id);
     saveDb(); C.player = id; C.pDraft = null; toast("Jogador salvo."); renderCriar();
   };
