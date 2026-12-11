@@ -11,6 +11,7 @@ function buildWorld() {
     db.teams[id] = { id, name: t.name, tag: t.tag, region: t.region, vrsPts: t.vrsPts, color: t.color, maps: t.maps, players: pids };
   });
   D.freeAgents.forEach(([nick, role, igl, lvl, ov]) => { let id = slug(nick); while (db.players[id]) id += "-fa"; db.players[id] = { id, nick, role, igl, team: null, country: (D.bio[nick] || ["SE"])[0], born: born(nick), pa: Math.max(lvl + 6, D.potential[nick] || 0), attrs: E.genAttrs(lvl, role, igl, nick, ov) }; });
+  for (const t of MK.reserveTeams(db)) db.teams[t.id] = t;   // orgs reservas, inativas
   return db;
 }
 module.exports = { buildWorld, D, E, MK, S: require("../js/core/season.js") };

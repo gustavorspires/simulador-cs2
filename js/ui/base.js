@@ -133,7 +133,13 @@ function loadDb() {
   store.set("cssim-db-v1", fresh);
   return fresh;
 }
-let db = loadDb();
+// Orgs reservas (inativas): entram na base uma vez; depois o editor manda nelas.
+function ensureReserves(d) {
+  if (d.reserves) return d;
+  for (const t of CSMarket.reserveTeams(d)) d.teams[t.id] = t;
+  d.reserves = 1; store.set("cssim-db-v1", d); return d;
+}
+let db = ensureReserves(loadDb());
 let hist = store.get("cssim-hist-v1", []);
 const saveDb = () => store.set("cssim-db-v1", db);
 const saveHist = () => { while (hist.length && !store.set("cssim-hist-v1", hist)) hist.pop(); };
@@ -593,7 +599,7 @@ function bindCrests(el, rerender) {
 }
 function renderEquipes() {
   const el = $("#v-equipes");
-  let ts = Object.values(db.teams).filter(t => EQ.region === "Todas" || regionOf(t) === EQ.region);
+  let ts = Object.values(db.teams).filter(t => t.active !== false && (EQ.region === "Todas" || regionOf(t) === EQ.region));   // inativas só no editor
   ts.sort(EQ.sort === "vrs" ? (a, b) => (b.vrsPts || 0) - (a.vrsPts || 0) || teamOvr(b) - teamOvr(a) : (a, b) => teamOvr(b) - teamOvr(a));
   el.innerHTML = `<div class="row sp" style="margin-bottom:16px"><div><h1>Equipes</h1><p class="mute" style="margin:6px 0 0">${ts.length} equipes. Elencos titulares do ranking regional da Valve de 2 de novembro de 2026, sem stand-ins. "est." marca função estimada.</p></div><button class="btn go" id="e-new">Nova equipe</button></div>
   <div class="panel row" style="margin-bottom:14px;align-items:flex-end"><label>Região${seg("e-region", EQ.region, [["Todas", "Todas"], ["Américas", "Américas"], ["Ásia", "Ásia e Oceania"], ["Europa", "Europa"]])}</label>
@@ -660,7 +666,29 @@ function renderJogadores() {
 // ================= CRIAR E EDITAR =================
 const C = { player: null, team: null, pDraft: null, tDraft: null };
 function newPlayerDraft() { const lvl = 75; return { id: null, nick: "", name: "", role: "Rifler", igl: false, team: "", level: lvl, country: "BR", born: BIO_YEAR - 20, pa: 85, attrs: E.genAttrs(lvl, "Rifler", false, "novo" + Date.now()) }; }
-function newTeamDraft() { return { id: null, name: "", tag: "", region: "", color: "#5ab0f0", players: ["", "", "", "", ""], maps: Object.fromEntries(MAPS_ALL.map(m => [m.id, 75])) }; }
+function newTeamDraft() { return { id: null, name: "", tag: "", region: "", color: "#5ab0f0", players: ["", "", "", "", ""], maps: Object.fromEntries(MAPS_ALL.map(m => [m.id, 75])), active: true }; }
+// Seletor de equipe do editor: ativas por região e inativas na ordem de entrada.
+function teamPickOpts(sel) {
+  const ts = Object.values(db.teams), o = x => `<option value="${esc(x.id)}" ${x.id === sel ? "selected" : ""}>${esc(x.name)}${x.players.length < 5 ? ` (${x.players.length}/5)` : ""}</option>`;
+  const act = ts.filter(x => x.active !== false).sort((a, b) => regionOf(a).localeCompare(regionOf(b)) || a.name.localeCompare(b.name));
+  const ina = ts.filter(x => x.active === false).sort((a, b) => regionOf(a).localeCompare(regionOf(b)) || (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name));
+  return `<optgroup label="Ativas">${act.map(o).join("")}</optgroup>${[...REGIONS, "Outras"].filter(g => ina.some(x => regionOf(x) === g)).map(g => `<optgroup label="Inativas · ${g}">${ina.filter(x => regionOf(x) === g).map(o).join("")}</optgroup>`).join("")}`;
+}
+const REC_SCOPES = [["", "Automático"], ["country", "Só um país"], ["lang", "Um idioma"], ["region", "Uma região"], ["set", "Lista de países"], ["world", "Mundo todo"]];
+const AMB_OPTS = [["", "Automática"], ["0.35", "Contida (35% do caixa livre)"], ["0.55", "Média (55%)"], ["0.75", "Alta (75%)"], ["0.9", "Agressiva (90%)"]];
+const YOUTH_OPTS = [["", "Automática"], ["0.1", "Prefere prontos"], ["0.4", "Equilibrada"], ["0.75", "Gosta de jovens"], ["1", "Aposta forte na base"]];
+function recruitFields(t) {
+  const r = t.recruit || {}, sc = t.recruit ? r.scope : "", cs = Object.entries(COUNTRIES).sort((a, b) => a[1][0].localeCompare(b[1][0]));
+  const cOpt = (sel, multi) => cs.map(([cc, [nm]]) => `<option value="${cc}" ${(multi ? (sel || []).includes(cc) : sel === cc) ? "selected" : ""}>${esc(nm)}</option>`).join("");
+  const auto = (() => { try { return CSMarket.recruitAuto(db, t); } catch (e) { return ""; } })();
+  return `<label>Nacionalidade<select id="t-rscope">${REC_SCOPES.map(([v, l]) => `<option value="${v}" ${sc === v ? "selected" : ""}>${l}${!v && auto ? ` (${esc(auto)})` : ""}</option>`).join("")}</select></label>
+    ${sc === "country" ? `<label>País<select id="t-rcc">${cOpt((r.pref || [])[0])}</select></label>` : ""}
+    ${sc === "lang" ? `<div class="grid2" style="gap:10px"><label>Idioma<select id="t-rlang">${Object.entries(CSMarket.LANG_NAME).map(([k, l]) => `<option value="${k}" ${r.lang === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label><label class="chk" style="align-self:end"><input type="checkbox" id="t-rsoft" ${r.soft ? "checked" : ""}>Flexível (aceita outros com menos vontade)</label></div>` : ""}
+    ${sc === "region" ? `<label>Região<select id="t-rreg">${REGIONS.map(g => `<option ${r.region === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>` : ""}
+    ${sc === "set" ? `<label>Países (segure Ctrl ou Cmd para escolher vários)<select id="t-rset" multiple size="6">${cOpt(r.pref, true)}</select></label>` : ""}
+    <div class="grid2" style="gap:10px"><label>Ambição de gasto na janela<select id="t-amb">${AMB_OPTS.map(([v, l]) => `<option value="${v}" ${String(t.amb ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label>Jovens ou prontos<select id="t-youth">${YOUTH_OPTS.map(([v, l]) => `<option value="${v}" ${String(t.youth ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>`;
+}
 function renderCriar() {
   const el = $("#v-criar");
   if (!C.pDraft || C.pDraft.id !== C.player) C.pDraft = C.player && P(C.player) ? JSON.parse(JSON.stringify({ ...P(C.player), team: P(C.player).team || "" })) : newPlayerDraft();
@@ -690,11 +718,16 @@ function renderCriar() {
     <div class="row"><button class="btn go" type="submit">Salvar jogador</button><button class="btn" type="button" id="p-clear">Limpar</button>${d.id ? '<button class="btn" type="button" id="p-del">Excluir</button>' : ""}</div>
   </form>
   <form class="panel" id="f-team" style="display:grid;gap:14px;align-content:start">
-    <label>Equipe para editar<select id="t-pick"><option value="">Nova equipe</option>${teamsSorted().map(x => `<option value="${esc(x.id)}" ${x.id === t.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+    <label>Equipe para editar<select id="t-pick"><option value="">Nova equipe</option>${teamPickOpts(t.id)}</select></label>
     <h2>${t.id ? "Editar equipe" : "Nova equipe"}</h2>
     <div class="grid2" style="gap:10px"><label>Nome<input type="text" id="t-name" value="${esc(t.name)}" maxlength="30" required></label><label>Sigla<input type="text" id="t-tag" value="${esc(t.tag)}" maxlength="5" required></label></div>
     <div class="grid2" style="gap:10px"><label>Região<select id="t-region">${[...REGIONS, ""].map(r => `<option value="${r}" ${t.region === r ? "selected" : ""}>${r || "Outra"}</option>`).join("")}</select></label><label>Cor<input type="color" id="t-color" value="${esc(t.color)}" style="height:44px;width:100%;background:none;border:1px solid var(--line);border-radius:4px"></label></div>
-    <h3>Elenco</h3><p class="note" style="margin:-8px 0 0">Escolher um jogador de outra equipe faz a transferência; a equipe de origem fica incompleta até ganhar um substituto.</p>
+    <h3>Situação</h3>
+    <label class="chk"><input type="checkbox" id="t-active" ${t.active !== false ? "checked" : ""}>Ativa: joga desde o começo de cada temporada nova</label>
+    ${t.active === false ? `<label>Ordem de entrada na região<input type="number" id="t-order" min="-99" max="999" value="${t.order ?? 0}"></label><p class="mute small" style="margin:-8px 0 0">Inativa fica na reserva. Quando uma equipe da região fecha ou vende a vaga, entra a inativa de menor ordem.</p>` : ""}
+    <h3>Padrão de contratação</h3>
+    ${recruitFields(t)}
+    <h3>Elenco</h3><p class="note" style="margin:-8px 0 0">Até 5 jogadores. Uma equipe ativa com menos de 5 completa com agentes livres no começo da temporada; uma inativa completa quando entrar. Escolher um jogador de outra equipe faz a transferência.</p>
     ${t.players.map((pid, i) => `<label>Jogador ${i + 1}<select data-slot="${i}"><option value="">—</option>${groupsOpt(pid)}</select></label>`).join("")}
     <h3>Força por mapa</h3>
     ${MAPS_ALL.map(m => `<div class="sl"><span>${m.name}</span><input type="range" min="40" max="99" value="${t.maps[m.id] || 75}" data-map="${m.id}" aria-label="${m.name}"><span class="n" id="m-${m.id}">${t.maps[m.id] || 75}</span></div>`).join("")}
@@ -738,6 +771,17 @@ function renderCriar() {
   ft.querySelector("#t-tag").oninput = e => t.tag = e.target.value;
   ft.querySelector("#t-region").onchange = e => t.region = e.target.value;
   ft.querySelector("#t-color").oninput = e => t.color = e.target.value;
+  ft.querySelector("#t-active").onchange = e => { t.active = e.target.checked; if (!t.active && t.order == null) t.order = 99; renderCriar(); };
+  const q = s => ft.querySelector(s);
+  if (q("#t-order")) q("#t-order").oninput = e => t.order = +e.target.value;
+  q("#t-rscope").onchange = e => { const v = e.target.value; t.recruit = v ? { scope: v, pref: [], fixed: 1, user: 1, ...(v === "lang" ? { lang: "en" } : v === "region" ? { region: t.region || "Europa" } : {}) } : null; if (v === "country") { t.recruit.pref = ["BR"]; t.recruit.lang = "pt"; } renderCriar(); };
+  if (q("#t-rcc")) q("#t-rcc").onchange = e => { t.recruit.pref = [e.target.value]; t.recruit.lang = null; };
+  if (q("#t-rlang")) q("#t-rlang").onchange = e => t.recruit.lang = e.target.value;
+  if (q("#t-rsoft")) q("#t-rsoft").onchange = e => t.recruit.soft = e.target.checked;
+  if (q("#t-rreg")) q("#t-rreg").onchange = e => t.recruit.region = e.target.value;
+  if (q("#t-rset")) q("#t-rset").onchange = e => t.recruit.pref = [...e.target.selectedOptions].map(o => o.value);
+  q("#t-amb").onchange = e => t.amb = e.target.value === "" ? null : +e.target.value;
+  q("#t-youth").onchange = e => t.youth = e.target.value === "" ? null : +e.target.value;
   ft.querySelectorAll("[data-slot]").forEach(s => s.onchange = () => t.players[+s.dataset.slot] = s.value);
   ft.querySelectorAll("[data-map]").forEach(r => r.oninput = () => { t.maps[r.dataset.map] = +r.value; ft.querySelector("#m-" + r.dataset.map).textContent = r.value; });
   ft.querySelector("#t-clear").onclick = () => { C.team = null; C.tDraft = null; renderCriar(); };
@@ -751,12 +795,18 @@ function renderCriar() {
     const name = t.name.trim(), tag = t.tag.trim();
     if (!name || !tag) return toast("Informe nome e sigla.");
     const ids = t.players.filter(Boolean);
-    if (ids.length !== 5 || new Set(ids).size !== 5) return toast("Escolha 5 jogadores diferentes.");
+    if (new Set(ids).size !== ids.length) return toast("Escolha jogadores diferentes.");
+    if (t.recruit && t.recruit.scope === "set" && !t.recruit.pref.length) return toast("Escolha pelo menos um país na lista.");
     let id = t.id; if (!id) { id = slug(tag); while (db.teams[id]) id += "-1"; }
     const prev = db.teams[id]?.players || [];
     for (const pid of prev) if (!ids.includes(pid) && P(pid)) P(pid).team = null;
     for (const pid of ids) { const p = P(pid); if (p.team && p.team !== id && Tm(p.team)) Tm(p.team).players = Tm(p.team).players.filter(x => x !== pid); p.team = id; }
-    db.teams[id] = { id, name, tag, region: t.region.trim(), vrsRank: db.teams[id]?.vrsRank || null, vrsPts: db.teams[id]?.vrsPts || null, color: t.color, maps: { ...t.maps }, players: ids, custom: true };
+    const keep = { ...(db.teams[id] || {}) };
+    db.teams[id] = { ...keep, id, name, tag, region: t.region.trim(), vrsRank: keep.vrsRank || null, vrsPts: keep.vrsPts || null, color: t.color, maps: { ...t.maps }, players: ids, custom: true, active: t.active !== false };
+    const nt = db.teams[id];
+    if (nt.active) delete nt.order; else nt.order = t.order ?? 99;
+    if (t.recruit) nt.recruit = { ...t.recruit, fixed: 1, user: 1 }; else delete nt.recruit;
+    for (const k of ["amb", "youth"]) if (t[k] == null) delete nt[k]; else nt[k] = t[k];
     saveDb(); C.team = id; C.tDraft = null; toast("Equipe salva."); renderCriar();
   };
 }
@@ -945,5 +995,5 @@ function renderDados() {
       db = x; saveDb(); toast("Dados importados."); renderDados();
     } catch (e) { toast("JSON inválido."); }
   };
-  el.querySelector("#d-reset").onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = "Clique de novo para restaurar"; return; } db = buildDefault(); saveDb(); const f = teamsSorted().filter(playable); M.a = f[0].id; M.b = f[2].id; toast("Elencos padrão restaurados."); renderDados(); };
+  el.querySelector("#d-reset").onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = "Clique de novo para restaurar"; return; } db = ensureReserves(buildDefault()); saveDb(); const f = teamsSorted().filter(playable); M.a = f[0].id; M.b = f[2].id; toast("Elencos padrão restaurados."); renderDados(); };
 }

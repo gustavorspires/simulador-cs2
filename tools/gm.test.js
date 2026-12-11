@@ -1131,5 +1131,46 @@ test("semana 0: depois da virada, gestor ainda compra de outro clube e o contrat
   assert.ok(holes.every(id => W.teams[id].players.length === 5), "sobrou equipe incompleta: " + holes.filter(id => W.teams[id].players.length < 5));
 });
 
+test("equipes inativas: ficam fora da temporada e entram na ordem da lista quando a região perde uma equipe", () => {
+  const db = buildWorld();
+  const inat = Object.values(db.teams).filter(t => t.active === false);
+  assert.ok(inat.length >= 40, `só ${inat.length} reservas na base`);
+  const eu = inat.filter(t => t.region === "Europa").sort((a, b) => a.order - b.order);
+  // A segunda da lista europeia vai para o topo e ganha dois jogadores da base.
+  eu[1].order = -1;
+  const fas = Object.values(db.players).filter(p => !p.team).slice(0, 2); fas.forEach(p => { p.team = eu[1].id; eu[1].players.push(p.id); });
+  const st = S.newSeason(db, 2027, 7), W = st.db;
+  assert.ok(!st.teams.includes(eu[1].id) && !st.teams.includes(eu[0].id), "equipe inativa entrou na temporada");
+  const ctx2 = S.CTX, pct = {};
+  assert.ok(MK.createOrgFor(st, W, "Europa", pct, ctx2), "não criou a org");
+  const t = W.teams[eu[1].id];
+  assert.ok(st.teams.includes(t.id) && t.active !== false, "a primeira da ordem não entrou");
+  assert.strictEqual(t.players.length, 5);
+  assert.ok(fas.every(p => t.players.includes(p.id)), "o elenco que ela tinha na base não veio junto");
+});
+
+test("equipe ativa com elenco incompleto entra na temporada e completa com agentes livres", () => {
+  const db = buildWorld();
+  const t = Object.values(db.teams).find(x => x.tag === "FUR");
+  const out = t.players.splice(3); out.forEach(id => db.players[id].team = null);
+  const st = S.newSeason(db, 2027, 7), W = st.db;
+  assert.ok(st.teams.includes(t.id));
+  assert.strictEqual(W.teams[t.id].players.length, 5, "não completou o elenco");
+  assert.ok(W.teams[t.id].players.every(id => W.players[id].ct), "quem entrou ficou sem contrato");
+});
+
+test("padrão de contratação definido na base: nacionalidade, ambição e aposta em jovens valem na temporada", () => {
+  const db = buildWorld(), g2 = db.teams.g2;
+  g2.recruit = { scope: "country", pref: ["BR"], lang: "pt", fixed: 1, user: 1 }; g2.amb = 0.9; g2.youth = 1;
+  const st = S.newSeason(db, 2027, 7), W = st.db, t = W.teams.g2;
+  assert.strictEqual(MK.recruitOf(W, t).scope, "country");
+  assert.deepStrictEqual(MK.recruitOf(W, t).pref, ["BR"]);
+  const br = Object.values(W.players).find(p => p.country === "BR" && !p.ret), fr = Object.values(W.players).find(p => p.country === "FR" && !p.ret);
+  assert.ok(MK.recruitFit(W, t, br) > 0 && MK.recruitFit(W, t, fr) < 0, "o filtro de país não vale");
+  assert.strictEqual(MK.ambOf(t), 0.9);
+  assert.strictEqual(MK.youthOf(t), 1);
+  assert.ok(MK.recruitAuto(W, t).length > 0, "sem rótulo do padrão automático");
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

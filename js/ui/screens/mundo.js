@@ -2,7 +2,7 @@
 const REG_ORDER = ["Europa", "Américas", "Ásia"];
 const PL = { q: "", region: "", role: "", team: "", page: 1 };
 const PL_PAGE = 50;
-function worldTeams() { const W = SD(); return SS.st ? SS.st.teams.filter(id => W.teams[id]).map(id => W.teams[id]) : Object.values(W.teams); }
+function worldTeams() { const W = SD(); return SS.st ? SS.st.teams.filter(id => W.teams[id]).map(id => W.teams[id]) : Object.values(W.teams).filter(t => t.active !== false); }
 function renderEquipesNew(el) {
   showSection("v-page"); const st = SS.st, ts = worldTeams();
   const by = r => ts.filter(t => (t.home || regionOf(t)) === r || (!REG_ORDER.includes(t.home || regionOf(t)) && r === "Outras"));

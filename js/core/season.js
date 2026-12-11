@@ -134,7 +134,7 @@ const CSSeason = (() => {
   const cloneWorld = db => JSON.parse(JSON.stringify({ players: db.players, teams: db.teams }));
   function newSeason(gdb, year = 2027, seedBase) {
     const db = cloneWorld(gdb);
-    const teams = Object.values(db.teams).filter(t => t.players.length === 5).map(t => t.id);
+    const teams = Object.values(db.teams).filter(t => t.active !== false).map(t => t.id);   // inativas ficam de fora (reservas)
     const st = {
       v: 3, year, firstYear: year, majorQuota: { ...DEFAULT_QUOTA }, sem: 1, week: 1, seedBase: seedBase ?? Math.floor(Math.random() * 1e9),
       teams, elo: {}, eloHist: {}, eloPrev: {}, fatigue: {}, earnings: {}, titles: {}, played: {},
@@ -143,6 +143,7 @@ const CSSeason = (() => {
     for (const id of teams) { st.elo[id] = initialElo(db.teams[id]); st.eloHist[id] = [st.elo[id]]; st.fatigue[id] = 0; st.earnings[id] = 0; st.titles[id] = []; }
     st.db = db;
     MK.init(st, db, CTX);
+    MK.fillStart(st, db, CTX);   // equipe com elenco incompleto completa com livres
     MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
     st.pool = E.defaultPool();
@@ -1190,7 +1191,7 @@ const CSSeason = (() => {
     CH.mapSemester(st, db);
     rotateMaps(st, db, playedCount, py, ps, major && major.winner);
     // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.
-    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; }
+    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; }
     VR.compute(st, db); VR.newSemester(st);   // ranking já com os elencos da janela
     setupSemester(st, db);
     PR.push(st, PR.windowArticle(st, db, py, ps));   // começo do semestre: resumo da janela

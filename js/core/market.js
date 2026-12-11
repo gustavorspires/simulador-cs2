@@ -52,6 +52,21 @@ const CSMarket = (() => {
     for (let i = 0; tags.has(tag) && i < 60; i++) tag = e[1].slice(0, 4) + (i < 26 ? String.fromCharCode(65 + i) : String(i - 26));   // tentativas limitadas
     return { name: e[0], tag };
   }
+  // Base: as orgs reservas viram equipes inativas (sem elenco, fora das temporadas) que o editor pode mudar.
+  // "order" é a ordem de entrada dentro da região.
+  function reserveTeams(db) {
+    const names = new Set([...Object.values(db.teams), ...FRANCHISE_NEW].map(t => t.name.toLowerCase())), mk = Object.keys((Object.values(db.teams)[0] || {}).maps || {}), out = [];
+    for (const [reg, list] of Object.entries(NEW_ORGS)) list.forEach((x, i) => {
+      const [name, tag] = x.split(":"); if (names.has(name.toLowerCase())) return;
+      let id = tag.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "org"; while (db.teams[id] || out.some(o => o.id === id)) id += "-r";
+      out.push({ id, name, tag, region: reg, color: hslHex(hash(name) % 360, 60, 52), maps: Object.fromEntries(mk.map(m => [m, 70 + hash(name, m) % 12])), players: [], active: false, order: i });
+    });
+    return out;
+  }
+  // Próxima equipe inativa da região no mundo da temporada (a de menor ordem).
+  function nextInactive(st, db, reg) {
+    return Object.values(db.teams).filter(t => t.active === false && !st.teams.includes(t.id) && !t.disbanded && t.region === reg).sort((a, b) => (a.order ?? 999) - (b.order ?? 999))[0] || null;
+  }
 
   // ---------- Utilidades ----------
   const hash = (...xs) => E.hashStr(xs.join("|"));
@@ -202,6 +217,8 @@ const CSMarket = (() => {
     return 0;
   }
   const LANG_NAME = { ru: "CEI (fala russo)", pt: "lusófonos", es: "hispânicos", en: "anglófonos", scan: "escandinavos", yu: "ex-Iugoslávia", de: "germanófonos", fr: "francófonos", cs: "tchecos e eslovacos" };
+  // Rótulo do padrão que a equipe teria sem o que foi definido no editor (pelo elenco ou pelo padrão conhecido da org).
+  const recruitAuto = (db, t) => recruitLabel(db, { ...t, recruit: null });
   function recruitLabel(db, t) {
     const r = recruitOf(db, t), cn = cc => (COUNTRIES[cc] || [cc])[0];
     if (r.scope === "country") return `Só ${cn(r.pref[0])}`;
@@ -792,7 +809,8 @@ const CSMarket = (() => {
     }
     for (const id of st.teams) { const t = db.teams[id]; if (t) CH.initTeam(st, db, t, S); }
     // Agentes livres e jogadores de equipes que não estão no circuito
-    for (const p of Object.values(db.players)) if (!p.team || !st.teams.includes(p.team)) { p.team = null; p.ct = null; p.bench = false; p.faSince = S; p.hist = p.hist || []; }
+    for (const p of Object.values(db.players)) if (!p.team || (!st.teams.includes(p.team) && !(db.teams[p.team] && db.teams[p.team].active === false))) { p.team = null; p.ct = null; p.bench = false; p.faSince = S; p.hist = p.hist || []; }
+    // Quem está numa equipe inativa fica guardado com ela (sem contrato) até ela entrar no circuito.
     feed(st, "info", `Mercado aberto: ${st.teams.length} equipes, ${Object.values(db.players).filter(p => !p.team).length} agentes livres.`);
   }
 
@@ -1832,7 +1850,7 @@ const CSMarket = (() => {
   // ---------- Finanças da janela ----------
   // Patrocínio se aproxima do que a posição da equipe atrai; eventos de organização; a diretoria define o orçamento de
   // transferências da janela (uma fração do caixa livre, pela ambição da org).
-  const ambOf = t => 0.45 + 0.3 * ((hash(t.id, "ambição") % 1000) / 1000);
+  const ambOf = t => t.amb != null ? t.amb : 0.45 + 0.3 * ((hash(t.id, "ambição") % 1000) / 1000);   // t.amb: definida no editor
   function financeWindow(st, db, pct, ctx, r) {
     const S = si(st), w = 26;
     st.mkt.orgEv = (st.mkt.orgEv || []).filter(x => x.si >= S - 8);
@@ -2059,12 +2077,17 @@ const CSMarket = (() => {
     return false;
   }
   function sellSpot(st, db, t, pct, ctx) {
-    const reg = t.home || t.region, org = nextOrg(db, reg);
+    const reg = t.home || t.region, inact = nextInactive(st, db, reg), org = inact ? { name: inact.name, tag: inact.tag } : nextOrg(db, reg);
     if (!org) return forcedSale(st, db, t, pct, ctx);
     const old = t.name, { name, tag } = org;
+    if (inact) {   // a org inativa compra a vaga: os jogadores que ela tinha na base ficam livres
+      for (const id of inact.players) { const p = db.players[id]; if (p && p.team === inact.id) p.team = null; }
+      if (inact.recruit) t.recruit = { ...inact.recruit };
+      delete db.teams[inact.id];
+    }
     const debt = -(t.budget || 0), inj = round(debt + targetBudget(pct[t.id] ?? 0.3) * 0.8, 50000);
     (t.formerly = t.formerly || []).push({ name: old, tag: t.tag, y: st.year, s: st.sem });
-    t.name = name; t.tag = tag; t.color = hslHex(hash(name) % 360, 60, 52); delete t.custom;
+    t.name = name; t.tag = tag; t.color = inact ? inact.color : hslHex(hash(name) % 360, 60, 52); delete t.custom;
     ledger(st, t, inj, `Compra da vaga por ${name}`);
     delete t.debt; delete t.debtSi; delete t.forSale;
     st.mkt.orgEv = st.mkt.orgEv || []; st.mkt.orgEv.push({ si: si(st), k: "vaga", t: t.id, v: inj, from: old });
@@ -2101,6 +2124,8 @@ const CSMarket = (() => {
     ctx.news(st, 26, `${t.name} encerra as atividades no CS (${why}).`, "decline");
   }
   function createOrg(st, db, reg, pct, ctx) {
+    const inact = nextInactive(st, db, reg);
+    if (inact) return activate(st, db, inact, pct, ctx);
     const org = nextOrg(db, reg);
     if (!org) return false;
     const { name, tag } = org;
@@ -2127,6 +2152,34 @@ const CSMarket = (() => {
     ctx.news(st, 26, `${name} monta uma equipe de CS com ${pick.map(p => p.nick).join(", ")}.`, "info");
     return true;
   }
+  // Uma equipe inativa entra no circuito: fica com quem ela tinha no elenco e completa com os melhores livres da região.
+  function activate(st, db, t, pct, ctx) {
+    const own = t.players.map(id => db.players[id]).filter(p => p && !p.ret && p.team === t.id);
+    t.players = []; own.forEach(p => { p.team = null; });
+    const reg = t.region;
+    const fas = Object.values(db.players).filter(p => !p.team && !p.ret && !own.includes(p) && (bigOf(p.country) === reg || recruitFit(db, t, p) > 0)).sort((a, b) => (score(st, b) + recruitFit(db, t, b)) - (score(st, a) + recruitFit(db, t, a)));
+    const pick = [...own];
+    if (!pick.some(p => p.role === "AWPer")) { const a = fas.find(p => p.role === "AWPer"); if (a) pick.push(a); }
+    if (!pick.some(p => p.igl)) { const g = fas.find(p => p.igl && !pick.includes(p)); if (g) pick.push(g); }
+    for (const p of fas) { if (pick.length >= 5) break; if (!pick.includes(p) && !(p.role === "AWPer" && pick.some(x => x.role === "AWPer"))) pick.push(p); }
+    if (pick.length < 5) { own.forEach(p => { p.team = t.id; t.players.push(p.id); }); return false; }
+    Object.assign(t, { active: true, home: reg, pairs: {}, bench: [], budget: round(targetBudget(0.3)), ledger: [], spon: null });
+    for (const p of pick.slice(0, 5)) sign(st, db, t, p, 0, "livre", pct);
+    t.core = [...t.players]; ctx.provisional(st, t.id, 16);
+    st.teams.push(t.id); st.elo[t.id] = RESET_ELO; st.eloHist[t.id] = [RESET_ELO]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = [];
+    st.mkt.created.push({ id: t.id, y: st.year, s: st.sem });
+    const nicks = t.players.map(id => db.players[id].nick);
+    feed(st, "nova", `Nova equipe em ${reg}: ${t.name} entra no circuito com ${nicks.join(", ")} (ELO ${RESET_ELO}).`, { teams: [t.id] });
+    ctx.news(st, 26, `${t.name} monta uma equipe de CS com ${nicks.join(", ")}.`, "info");
+    return true;
+  }
+  // Começo da temporada: equipe ativa com menos de 5 completa com agentes livres.
+  function fillStart(st, db, ctx) {
+    if (ctx) CTXX = ctx;
+    const pct = rankPct(st, db, ctx); st._r = E.rngFrom(hash(st.seedBase, "inicio-elenco"));
+    for (const id of st.teams) { const t = db.teams[id]; if (t && t.players.length < 5) fillGap(st, db, t, pct, ctx, null); }
+    delete st._r;
+  }
   function hslHex(h, s, l) {
     s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
     const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))))).toString(16).padStart(2, "0");
@@ -2134,6 +2187,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { GM, preseason, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { GM, preseason, reserveTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

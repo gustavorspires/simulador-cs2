@@ -701,6 +701,14 @@ Cada equipe tem um perfil de onde busca jogadores, deduzido do elenco no começo
 
 O encaixe no perfil soma ou subtrai na nota de cada candidato.
 
+No editor (`#/criar`), cada equipe da base pode ter o perfil definido à mão, e ele vale desde o começo de cada temporada nova:
+
+| Campo | Opções | Guardado em |
+|---|---|---|
+| Nacionalidade | Automático (pelo elenco, como acima), um país, um idioma (rígido ou flexível), uma região, uma lista de países ou o mundo todo | `t.recruit` com `fixed: 1` |
+| Ambição de gasto | Automática (45% a 75% por hash) ou 35%, 55%, 75%, 90% do caixa livre na janela | `t.amb` |
+| Jovens ou prontos | Automática ou 0,1 (prontos) a 1 (aposta forte na base) | `t.youth` (o mesmo número que decide apostas em jovens e o peso do potencial) |
+
 ### Pressão por resultado
 
 Toda semana, o simulador compara a posição de cada equipe pela força em jogo (ELO interno) com a posição "no papel" (OVR da equipe). Quem está bem abaixo do que o elenco promete fica pressionado (de 0 a 3, com média móvel). A comparação é com a força em jogo, e não com o VRS, porque o VRS leva 6 meses para refletir um elenco novo: com ele, a equipe que acabava de mudar seguia "abaixo do esperado" e voltava a trocar gente. Uma equipe reformulada (3 ou mais titulares trocados) ganha dois semestres de carência. A pressão aumenta a chance de ir ao mercado, a disposição a trocar mais gente (mesmo zerando o ELO), o quanto ela paga e o risco de disband. Com pressão 1,2 ou mais a partir da semana 6, sai uma nota de que a diretoria quer mudanças.
@@ -756,7 +764,11 @@ Assim as equipes geridas podem contratar os jovens e repor quem parou antes da I
 1. Empréstimos que terminam: o jogador volta ao dono.
 2. Contratos que terminam: renovação ou saída. Vagas de titular abertas são repostas.
 3. Disband e saída do circuito: uma organização da IA dá disband na line com 0,4% de chance por semestre, mais 6% se perdeu 120 de ELO no semestre e está na metade de baixo, mais 5% com pressão 1,5 ou mais. Ela dispensa os titulares e monta outro elenco (primeiro o AWPer, depois o IGL). Sair do CS é raríssimo (0,1%): a organização some e todos ficam livres. Falta de dinheiro não fecha organização.
-4. Organizações novas repõem a região que perdeu equipes. O circuito mantém 48 equipes na Europa, 24 nas Américas e 16 na Ásia. A nova org nasce com cinco agentes livres da região (um AWPer e um IGL quando possível, com preferência por um mesmo idioma) e ELO 1350.
+4. Organizações novas repõem a região que perdeu equipes. O circuito mantém o número de equipes de cada região do começo da temporada (48 na Europa, 24 nas Américas e 16 na Ásia na base padrão). Entra a equipe inativa da região com a menor ordem de entrada (veja Equipes ativas e inativas). Ela fica com os jogadores que tinha na base e completa com os melhores agentes livres que encaixam no perfil dela (um AWPer e um IGL quando possível), com ELO 1350. Sem inativa na região, vale a lista antiga `NEW_ORGS`.
+
+### Equipes ativas e inativas
+
+Cada equipe da base tem `active`. As ativas jogam desde o começo de cada temporada nova; uma ativa com menos de 5 jogadores completa o elenco com agentes livres no começo. As inativas ficam fora: são as orgs reservas (ENCE, SK Gaming, Apeks e as outras de `NEW_ORGS`, criadas na base como inativas, sem elenco) e qualquer equipe que você desmarcar no editor. Jogadores de uma equipe inativa ficam guardados com ela, sem contrato, até ela entrar. Quando uma equipe vende a vaga por dívida, quem compra também é a primeira inativa da região: os jogadores que ela tinha ficam livres e o nome, a sigla, a cor e o perfil de contratação passam para a vaga.
 5. Apostas em jovens: equipes com caixa e vaga no banco contratam um jovem de até 19 anos com potencial 80 ou mais, com salário de 60%, e o colocam no banco.
 6. Alvos de rumor.
 7. Equipes com projeto de supertime fazem três tentativas de reforço.
