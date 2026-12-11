@@ -21,6 +21,7 @@ async def main(p, base):
     for i in range(5):
         ms = await pg.evaluate("()=>{const t=performance.now(); document.querySelector('#sb-game').click(); return performance.now()-t}")
         worst = max(worst, ms); await pg.wait_for_timeout(50)
+        await pg.wait_for_function("()=>!SS.busy && !isSimBusy() && document.querySelector('#sb-game')", timeout=120000)   # semana 0 roda no worker
     check(worst < 100, f"cliques em 'Próximo jogo' abaixo de 100 ms (pior {worst:.0f} ms)")
     await pg.evaluate("()=>typeof flushSave==='function' ? flushSave() : (typeof saveSeason==='function' && saveSeason())")
     head = await pg.evaluate("()=>localStorage.getItem('cssim-season-v1').slice(0,5)")

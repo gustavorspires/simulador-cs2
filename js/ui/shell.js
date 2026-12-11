@@ -34,6 +34,8 @@ document.addEventListener("click", ev => {
   if (t.closest("#app-menu")) { SHELL.menuOpen = !SHELL.menuOpen; renderShell(); return; }
   if (t.closest("#theme-btn")) { setTheme(getTheme() === "dark" ? "light" : "dark"); renderShell(); return; }
   if (t.closest("#app-nav a")) { SHELL.menuOpen = false; document.querySelectorAll("#app-bar details[open]").forEach(d => d.removeAttribute("open")); }
+  // Semana 0 (pré-temporada) não tem jogo: o mercado dela roda no worker, fora do clique; o jogo seguinte fica para o próximo clique.
+  if ((t.closest("#sb-game") || t.closest("#sb-event")) && SS.st && SS.st.week === 0 && !LIVE.gen) { runWeeks(1); return; }
   if (t.closest("#sb-game")) { stepGame(); scheduleSave(); rerender(); }
   else if (t.closest("#sb-event")) { const b = t.closest("#sb-event"); b.disabled = true; b.textContent = "Simulando…"; setTimeout(() => { stepEvent(); scheduleSave(); rerender(); renderShell(); }, 30); }
   else if (t.closest("#sb-end")) { SHELL.endSure = true; renderShell(); }
