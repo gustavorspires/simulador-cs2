@@ -1112,5 +1112,24 @@ test("viagem: organizador paga Major, RMR e tier 1; quem vive na Europa sem ser 
   assert.strictEqual(b1 - mgl.budget, 25000, "no bootcamp, viagem à Europa custa como local");
 });
 
+test("semana 0: depois da virada, gestor ainda compra de outro clube e o contrato vale já neste semestre", () => {
+  const st = season(), W = st.db, tid = "g2";
+  GM.setTeam(st, W, tid, "teste", true);
+  while (st.week <= 26) S.advanceWeek(st, W);
+  S.endSemester(st, W);
+  assert.strictEqual(st.week, 0);
+  W.teams[tid].budget = 9e9; W.teams[tid].tb = 9e9;
+  const p = sellable(st, W, tid, true)[0];
+  let r; for (let i = 0; i < 8 && !(r && r.ok); i++) { r = GM.offer(st, W, tid, p.id, { fee: (r && r.counter) || 9e6, sal: 9e6, len: 2 }, ctx); delete st.gm.block[`${tid}|${p.id}`]; }
+  assert.ok(r && r.ok, "compra na semana 0 não fechou: " + (r && r.msg));
+  assert.strictEqual(p.team, tid);
+  assert.strictEqual(p.ct.since, st.year * 2 + st.sem - 1, "contrato começou no semestre errado");
+  // A IA fecha os buracos da virada na semana 0.
+  const holes = st.teams.filter(id => W.teams[id] && !GM.isManaged(st, id) && W.teams[id].players.length < 5);
+  S.advanceWeek(st, W);
+  assert.strictEqual(st.week, 1);
+  assert.ok(holes.every(id => W.teams[id].players.length === 5), "sobrou equipe incompleta: " + holes.filter(id => W.teams[id].players.length < 5));
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

@@ -995,6 +995,7 @@ const CSSeason = (() => {
   // Gerador da semana: convites (1 semana antes), jogos um a um, e o fechamento da semana.
   function* weekGen(st, db) {
     if (st.week > 26) return endSemester(st, db);
+    if (st.week === 0) { MK.preseason(st, db, CTX); st.week = 1; return { preseason: true }; }   // semana 0: só mercado
     const w = st.week;
     MK.ensureStyles(db);
     st.topSet = rankList(st, db).slice(0, 20);
@@ -1185,7 +1186,7 @@ const CSSeason = (() => {
     ST.hallOfFame(st, db, news);   // save antigo: aposentadorias feitas na virada
     if (newYear) { ST.archiveYear(st, db, summary.top20); st.year++; st.sem = 1; st.pstats = {}; }
     else st.sem = 2;
-    st.week = 1;
+    st.week = 0;   // semana 0: pré-temporada (janela curta, sem jogos)
     CH.mapSemester(st, db);
     rotateMaps(st, db, playedCount, py, ps, major && major.winner);
     // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.

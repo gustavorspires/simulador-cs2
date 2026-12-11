@@ -78,4 +78,5 @@ async def main(p, base):
             for l in r["leak"]: print(f"  [{w}] texto vazado: …{l}…")
     print(f"\n{len(routes)} rotas em 2 larguras; {len(report)} com algum problema")
     await pg.browser_.close()
-run(main)
+if __name__ == "__main__":
+    run(main)

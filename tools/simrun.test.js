@@ -18,5 +18,7 @@ ok(w.week === 2, "modo semana avança uma semana");
 const e = JSON.parse(JSON.stringify(base)); R.run(S, e, { mode: "event" });
 ok(e.events.some(x => x.status === "done" && x.tier !== "qual"), "modo torneio para quando um torneio termina");
 const end = JSON.parse(refJ); const res = R.run(S, end, { mode: "week" });
-ok(!!res.ended && end.week === 1, "na semana 27 encerra o semestre e devolve o resumo");
+ok(!!res.ended && end.week === 0, "na semana 27 encerra o semestre, devolve o resumo e para na semana 0");
+const done0 = end.events.filter(x => x.status === "done").length; R.run(S, end, { mode: "week" });
+ok(end.week === 1 && end.events.filter(x => x.status === "done").length === done0, "semana 0 avança para a 1 sem jogos");
 process.exit(fail ? 1 : 0);

@@ -67,14 +67,16 @@ function renderInicio(el) {
   const st = SS.st; if (!st) return welcome(el);
   if (!SS.busy && !isSimBusy()) autoStartWeek(st);   // abre a semana para mostrar os jogos a jogar
   const held = SS.hold != null && !LIVE.gen, w = held ? SS.hold : Math.min(st.week, 26), ended = st.week > 26 && !LIVE.gen;
+  const pre = st.week === 0 && !LIVE.gen && !held;   // semana 0: pré-temporada
+  const first = pre ? st.events.filter(e => e.tier !== "qual" && e.phases.some(p => p.week === 1)).map(e => e.name) : [];
   const [d0, d1] = S.weekDates(st.year, st.sem, w);
   const groups = weekGames(st, w), main = groups.filter(x => x.e.tier !== "qual"), quals = groups.filter(x => x.e.tier === "qual");
   const nq = quals.reduce((a, x) => a + x.phases.reduce((b, p) => b + p.games.length, 0), 0);
   const pend = st.gm && st.gm.inbox ? st.gm.inbox.filter(o => o.status === "pendente").length : 0;
   el.innerHTML = `<div class="home-head"><h1>Temporada ${st.year} · ${st.sem}º semestre</h1>
-      <p class="mute">${ended ? `Semestre encerrado. A janela de transferências está aberta: faça as mudanças na Gestão e use "Encerrar semestre" para ver o resumo e abrir o próximo.${pend ? ` ${pend} proposta${pend > 1 ? "s" : ""} em aberto.` : ""}` : `Semana ${w} de 26 · ${fmtDay(d0)} a ${fmtDay(d1)}${held ? " · encerrada" : ""}`}</p></div>
+      <p class="mute">${pre ? `Pré-temporada (semana 0) · ${fmtDay(d0)} a ${fmtDay(d1)}` : ended ? `Semestre encerrado. A janela de transferências está aberta: faça as mudanças na Gestão e use "Encerrar semestre" para ver o resumo e abrir o próximo.${pend ? ` ${pend} proposta${pend > 1 ? "s" : ""} em aberto.` : ""}` : `Semana ${w} de 26 · ${fmtDay(d0)} a ${fmtDay(d1)}${held ? " · encerrada" : ""}`}</p></div>
     <div class="home">
-      <div class="home-main">${main.length ? main.map(eventBlock).join("") : K.empty(ended ? "Nenhum jogo: o semestre acabou." : "Nenhum torneio principal nesta semana.")}
+      <div class="home-main">${pre ? `<div class="panel pre-week"><h2>Semana 0: pré-temporada</h2><p>A rotina de fim de semestre já rodou: evolução, aposentadorias, base, contratos e o calendário novo. As contratações continuam liberadas nesta semana, para você ajustar o elenco na <a href="#/gestao">Gestão</a> e no <a href="#/mercado">Mercado</a>. As equipes da IA também fecham os buracos que a virada deixou.${pend ? ` ${pend} proposta${pend > 1 ? "s" : ""} em aberto.` : ""}</p><p class="mute">Avançar a semana começa o semestre${first.length ? `: na semana 1 tem ${esc(first.slice(0, 3).join(", "))}${first.length > 3 ? " e mais" : ""}` : ""}.</p></div>` : main.length ? main.map(eventBlock).join("") : K.empty(ended ? "Nenhum jogo: o semestre acabou." : "Nenhum torneio principal nesta semana.")}
         ${quals.length ? `<details class="wk-quals"${main.length ? "" : " open"}><summary>Classificatórios desta semana <span class="mute">${quals.length} chaves · ${nq} jogos</span></summary>${quals.map(eventBlock).join("")}</details>` : ""}
       </div>
       <aside class="home-side">${rankSide(st)}${newsSide(st)}</aside>

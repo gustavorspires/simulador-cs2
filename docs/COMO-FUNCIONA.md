@@ -332,7 +332,7 @@ Cada jogador tem um estilo, calculado pelos atributos com um bônus pela funçã
 
 | Campo | Conteúdo |
 |---|---|
-| `year`, `sem`, `week` | Ano, semestre (1 ou 2) e semana (1 a 26; 27 é a janela) |
+| `year`, `sem`, `week` | Ano, semestre (1 ou 2) e semana (0 é a pré-temporada, 1 a 26 têm jogos, 27 é a janela) |
 | `seedBase` | Semente da temporada; tudo o que é sorteado parte dela |
 | `teams` | Equipes do circuito |
 | `elo`, `eloHist` | ELO atual e histórico semanal do semestre |
@@ -598,6 +598,11 @@ O botão "Encerrar semestre" chama `endSemester`, que faz, em ordem:
 7. Recalcula o VRS, aplica a regressão do ELO e zera o desgaste.
 8. No fim do ano: fecha o Top 20, a revelação e o time do ano, publica as matérias do ano, guarda o ano na carreira de cada jogador e zera as estatísticas do ano.
 9. Avança para o próximo semestre, gira a pool de mapas, monta o calendário novo e publica a matéria da janela.
+10. O semestre novo começa na semana 0.
+
+### Semana 0 (pré-temporada)
+
+Depois da rotina de fim de semestre vem a semana 0, sem jogos. É uma segunda janela, curta: o gestor pode comprar, emprestar e transferir como na semana 27, já sabendo quem se aposentou, quem saiu da base e qual é o calendário. Um contrato assinado na semana 0 já conta para o semestre que está começando. Ao avançar, as equipes da IA completam o elenco que a virada deixou incompleto, umas poucas fazem mais um ajuste (12% de chance, mais com pressão), e o semestre segue para a semana 1.
 
 ### Rotação de mapas
 
