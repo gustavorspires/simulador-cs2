@@ -542,10 +542,10 @@ O desgaste tira força acima de 2 (seção 4), zera na virada do semestre e infl
 
 ### Imprevistos em eventos presenciais
 
-Na primeira série de cada equipe num evento presencial (fora dos classificatórios e do Ascend), cada titular pode ficar de fora. O sorteio é um só por evento, e o desfalque vale do começo ao fim: todas as fases, inclusive as três fases do Major e os playoffs. Como a primeira fase fica na cidade da arena, o país que nega o visto é o mesmo do campeonato inteiro.
+Em eventos presenciais (fora dos classificatórios e do Ascend), cada titular pode ficar de fora. O sorteio é um só por evento, e o desfalque vale do começo ao fim: todas as fases, inclusive as três fases do Major e os playoffs. Como a primeira fase fica na cidade da arena, o país que nega o visto é o mesmo do campeonato inteiro.
 
-- Visto: o risco depende do país-sede e da nacionalidade. Estados Unidos, Canadá, Reino Unido, Austrália e o espaço Schengen são os mais rígidos, sobretudo para jogadores da CEI e de parte da Ásia. Exemplo: um jogador da CEI tem 4% de chance de ter o visto negado nos Estados Unidos.
-- Doença: 0,15% por jogador.
+- Visto: decidido na semana anterior ao evento, quando saem os convites (`announceVisas`, no fim da semana). A equipe já anuncia quem entra, e a notícia sai antes do torneio, como na vida real. Quem entra depois dos convites (pelos classificatórios ou no tier 3) é checado na primeira série. O risco relativo depende do país-sede e da nacionalidade: Estados Unidos, Canadá, Reino Unido, Austrália e o espaço Schengen são os mais rígidos, sobretudo para jogadores da CEI e de parte da Ásia. A tabela é multiplicada por 0,35 (`VISA_SCALE`): um jogador da CEI tem 1,4% de chance de ter o visto negado nos Estados Unidos. Com a tabela cheia saíam uns 10 vistos negados por semestre, e quase toda semana tinha um; agora são uns 3. Se o substituto anunciado for contratado por outra equipe antes do evento, entra outro, com uma nota.
+- Doença: 0,15% por jogador, sorteada na primeira série da equipe no evento.
 
 No máximo dois titulares são substituídos. O substituto vem do banco ou, sem banco, é um agente livre (entre os cinco melhores com chance baixa de visto, preferindo a mesma nacionalidade do elenco). Cada desfalque tira 0,2 de força durante o evento.
 
@@ -1137,16 +1137,16 @@ O roteador (`js/app/router.js`) usa o hash do endereço (`#/torneios/<id>?aba=gr
 
 | Rota | Tela |
 |---|---|
-| `#/inicio` | Jogos da semana por torneio e fase, ranking e últimas matérias. Sem temporada: boas-vindas, com ano inicial e semente opcional |
+| `#/inicio` | Jogos da semana por torneio e fase, a semana que vem (torneios principais com participantes e desfalques por visto já anunciados), ranking e últimas matérias. Torneio que ainda não sorteou os confrontos mostra os participantes. Os classificatórios ficam recolhidos. Sem temporada: boas-vindas, com ano inicial e semente opcional |
 | `#/torneios` | Torneios do semestre por bloco |
 | `#/torneios/<id>` | Página do torneio: visão geral (formato, sede, participantes), chaves e grupos, jogos e estatísticas |
 | `#/calendario` | Grade das 26 semanas, uma linha por tipo de torneio |
 | `#/gestao`, `#/gestao/<id>` | Modo gestor: elenco, propostas, contratar e histórico, com as ações num painel lateral |
 | `#/mercado` | Feed do mercado com filtros por tipo, região e equipe, e o resumo da última janela |
 | `#/equipes` | Equipes por região, com escudos |
-| `#/equipe/<id>` | Página da equipe: campanha, VRS e seus fatores, elenco e números, últimas séries, títulos, mapas, entrosamento, dinheiro, última busca no mercado e a história da organização semestre a semestre |
+| `#/equipe/<id>` | Página da equipe em quatro abas (`?aba=`): visão geral (números, VRS e seus fatores, campanha e últimas séries), elenco e mapas (elenco e números, entrosamento, mapas), mercado e finanças (dinheiro e última busca no mercado) e história (história da organização e títulos) |
 | `#/jogadores` | Jogadores do maior OVR para o menor |
-| `#/jogador/<id>` | Página do jogador: atributos, números do ano, carreira, evolução, idiomas, prêmios e histórico no mercado |
+| `#/jogador/<id>` | Página do jogador em quatro abas (`?aba=`). Visão geral: forma por torneio (uma coluna por evento, altura pelo rating, linha no 1,00, colocação e equipe), números do ano, últimas séries do semestre (abrem a série) e, ao lado, contrato e conquistas. Estatísticas: do ano ou da carreira no simulador, com o percentil entre quem jogou 20 mapas ou mais no ano, e uma tabela por torneio. Atributos: barras por grupo com um traço na média dos titulares da mesma função, evolução do OVR e idiomas. Carreira: totais, prêmios, movimentações e histórico no mercado. Sem temporada: cabeçalho, atributos, partidas salvas e o botão de editar |
 | `#/ranking` | VRS (que decide convites) ou CSTV, global ou por região |
 | `#/estatisticas` | Melhores jogadores do ano, com mínimo de mapas ajustável |
 | `#/premios` | Top 20, revelação e time do ano, parciais durante o ano |
@@ -1161,7 +1161,7 @@ O roteador (`js/app/router.js`) usa o hash do endereço (`#/torneios/<id>?aba=gr
 | `#/criar` | Criar e editar equipes e jogadores |
 | `#/dados` | Save, backups e banco em JSON |
 
-As páginas de equipe, jogador, ranking, estatísticas, prêmios, histórico e notícias ainda usam o código antigo (`js/ui/temporada.js` e `js/ui/base.js`) dentro do visual novo. As telas novas ficam em `js/ui/screens/`. `js/ui/kit.js` tem os componentes comuns (equipe, abas, painel lateral, estados vazios). `js/ui/formats.js` transforma um torneio em seções para exibir (chave, suíço, grupos, tabela), e `js/ui/bracket.js` desenha as chaves com conectores.
+As páginas de equipe, ranking, estatísticas, prêmios, histórico e notícias ainda usam o código antigo (`js/ui/temporada.js` e `js/ui/base.js`) dentro do visual novo, mas com os componentes do kit: equipe com escudo e nome (`K.team`; nas tabelas estreitas do celular, só o escudo), etiqueta de tier (`K.tier`) e torneios como links. A página da equipe tem caminho e abas como as telas novas. A página do jogador é nova (`js/ui/screens/jogador.js`). O histórico de torneios de cada jogador fica em `st.pev` (os 16 últimos, com rating e colocação), porque o registro do ano (`st.yrEv`) zera no fim de cada ano. As telas novas ficam em `js/ui/screens/`. `js/ui/kit.js` tem os componentes comuns (equipe, abas, painel lateral, estados vazios). `js/ui/formats.js` transforma um torneio em seções para exibir (chave, suíço, grupos, tabela), e `js/ui/bracket.js` desenha as chaves com conectores.
 
 ### Ferramentas fora da temporada
 

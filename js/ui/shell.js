@@ -54,7 +54,6 @@ function legacy(id, render) { return () => { showSection(id); render(); }; }
 function seasonView(opts) { return (el, params) => { showSection("v-temporada"); Object.assign(SS, { event: null, team: null, player: null }, typeof opts === "function" ? opts(params) : opts); renderTemporada(); }; }
 const _renderTemporada = renderTemporada;
 renderTemporada = function () { _renderTemporada(); renderShell(); };
-defineView("/jogador/:id", (el, p) => { if (SS.st) seasonView({ player: p.id })(el, p); else { showSection("v-jogadores"); J.open = p.id; renderJogadores(); } }, { title: "Jogador", section: "mundo" });
 defineView("/partida", legacy("v-partida", renderPartida), { title: "Partida avulsa", section: "ferramentas" });
 defineView("/partidas", legacy("v-historico", renderHistorico), { title: "Histórico de partidas", section: "ferramentas" });
 defineView("/previsao", legacy("v-previsao", renderPrevisao), { title: "Previsão", section: "ferramentas" });

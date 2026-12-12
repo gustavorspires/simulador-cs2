@@ -69,7 +69,7 @@ document.addEventListener("click", ev => {
 document.addEventListener("change", ev => { if (ev.target.id === "t-minmaps" && ev.target.closest("#v-page")) { SS.minMaps = Math.max(1, +ev.target.value || 1); rerender(); } });
 defineView("/equipes", renderEquipesNew, { title: "Equipes", section: "mundo" });
 defineView("/jogadores", renderJogadoresNew, { title: "Jogadores", section: "mundo" });
-defineView("/equipe/:id", (el, p) => { if (SS.st) seasonView({ team: p.id })(el, p); else renderEquipeBase(el, p.id); }, { title: "Equipe", section: "mundo" });
+defineView("/equipe/:id", (el, p) => { if (SS.st) seasonView({ team: p.id, teamTab: p.aba || "visao" })(el, p); else renderEquipeBase(el, p.id); }, { title: "Equipe", section: "mundo" });
 defineView("/ranking", seasonPage("Ranking", st => seasonRanking(st)), { title: "Ranking", section: "mundo" });
 defineView("/estatisticas", seasonPage("Estatísticas", st => seasonStats(st)), { title: "Estatísticas", section: "mundo" });
 defineView("/premios", seasonPage("Prêmios", st => seasonAwards(st)), { title: "Prêmios", section: "mundo" });
