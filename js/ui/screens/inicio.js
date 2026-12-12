@@ -1,4 +1,5 @@
-// Início: jogos da semana agrupados por torneio e fase, ranking e últimas matérias. Sem temporada: boas-vindas.
+// Início: jogos da semana agrupados por torneio e fase, o que vem na semana seguinte, ranking e últimas matérias.
+// Sem temporada: boas-vindas.
 function welcome(el) {
   el.innerHTML = `<div class="welcome"><h1>Comece uma temporada</h1>
     <p>Você acompanha um circuito de 88 equipes por semestres de 26 semanas, com torneios de três tiers, RMRs e um Major no fim.</p>
@@ -47,9 +48,39 @@ function gameRow(e, { slot, c }) {
     <span class="ga ${w === 0 ? "w" : w === 1 ? "l" : ""}">${K.team(slot.a, { link: false })}</span>${sc}<span class="gb ${w === 1 ? "w" : w === 0 ? "l" : ""}">${K.team(slot.b, { link: false })}</span>
     <span class="gx"><span class="elo">${elo}</span>${maps}</span></div>`;
 }
+// Participantes de um torneio que ainda não sorteou os confrontos (siglas/escudos com link).
+function teamChips(ids) { return `<div class="wk-teams">${ids.map(id => K.team(id, { short: true })).join("")}</div>`; }
+// Desfalques já anunciados (visto negado na semana anterior ao evento).
+function visaNotes(e) {
+  const l = Object.entries(e.visa || {}).flatMap(([tid, v]) => v.map(m => ({ tid, ...m })));
+  if (!l.length) return "";
+  return `<ul class="wk-abs">${l.map(m => `<li>${K.team(m.tid)} sem ${K.player(m.pid)} (visto negado)${m.inn ? `: ${K.player(m.inn)} ${m.bench ? "sobe do banco" : "joga como stand-in"}` : ""}</li>`).join("")}</ul>`;
+}
+function waitText(e) {
+  if (e.teams && e.teams.length) return `${e.teams.length} equipes${e.qslots ? ` · mais ${Math.max(0, (e.size || 0) - e.teams.length)} vagas pelos classificatórios` : ""}. Os confrontos aparecem quando a rodada começar.`;
+  return e.block ? "As vagas saem dos classificatórios." : "Os participantes saem quando o torneio começar.";
+}
 function eventBlock({ e, phases }) {
+  const wait = !phases.length;
   return `<div class="wk-ev"><div class="wk-h"><a href="#/torneios/${esc(e.id)}">${esc(e.name)}</a> ${K.tier(e.tier)}</div>
-    ${phases.length ? phases.map(p => `<div class="wk-ph">${esc(p.label)}</div><div class="wk-gs">${p.games.map(g => gameRow(e, g)).join("")}</div>`).join("") : `<p class="mute small wk-wait">Os confrontos aparecem quando a rodada deste torneio começar.</p>`}</div>`;
+    ${wait ? `<p class="mute small wk-wait">${esc(waitText(e))}</p>${e.teams && e.teams.length ? teamChips(e.teams) : ""}${visaNotes(e)}`
+      : phases.map(p => `<div class="wk-ph">${esc(p.label)}</div><div class="wk-gs">${p.games.map(g => gameRow(e, g)).join("")}</div>`).join("")}</div>`;
+}
+// Próxima semana: torneios principais que jogam na semana seguinte, com participantes e desfalques anunciados.
+function nextWeek(st, w) {
+  if (w >= 26) return "";
+  const evs = st.events.filter(e => e.tier !== "qual" && (e.phases || []).some(p => p.week === w + 1));
+  if (!evs.length) return "";
+  const rank = { major: 0, rmr: 1, t1: 2, t2: 3, t3: 4, t4: 4.5, league: 5 };
+  evs.sort((a, b) => (rank[a.tier] ?? 6) - (rank[b.tier] ?? 6));
+  const [d0, d1] = S.weekDates(st.year, st.sem, w + 1);
+  return `<section class="wk-next"><div class="row sp"><h2>Semana que vem</h2><span class="mute small">Semana ${w + 1} · ${fmtDay(d0)} a ${fmtDay(d1)}</span></div>
+    ${evs.map(e => {
+      const starts = Math.min(...e.phases.map(p => p.week)) === w + 1;
+      const info = [e.city, e.prize ? fmt$(e.prize) : "", starts ? "começa" : "continua"].filter(Boolean).join(" · ");
+      return `<div class="wk-ev"><div class="wk-h"><a href="#/torneios/${esc(e.id)}">${esc(e.name)}</a> ${K.tier(e.tier)}<span class="mute small wk-info">${esc(info)}</span></div>
+        ${starts ? `${e.teams && e.teams.length ? teamChips(e.teams) : `<p class="mute small wk-wait">${esc(waitText(e))}</p>`}${visaNotes(e)}` : ""}</div>`;
+    }).join("")}</section>`;
 }
 function rankSide(st) {
   const ids = S.rankBoard(st, SD()).slice(0, 20);
@@ -72,12 +103,14 @@ function renderInicio(el) {
   const [d0, d1] = S.weekDates(st.year, st.sem, w);
   const groups = weekGames(st, w), main = groups.filter(x => x.e.tier !== "qual"), quals = groups.filter(x => x.e.tier === "qual");
   const nq = quals.reduce((a, x) => a + x.phases.reduce((b, p) => b + p.games.length, 0), 0);
+  const nxt = pre || ended ? "" : nextWeek(st, w);
   const pend = st.gm && st.gm.inbox ? st.gm.inbox.filter(o => o.status === "pendente").length : 0;
   el.innerHTML = `<div class="home-head"><h1>Temporada ${st.year} · ${st.sem}º semestre</h1>
       <p class="mute">${pre ? `Pré-temporada (semana 0) · ${fmtDay(d0)} a ${fmtDay(d1)}` : ended ? `Semestre encerrado. A janela de transferências está aberta: faça as mudanças na Gestão e use "Encerrar semestre" para ver o resumo e abrir o próximo.${pend ? ` ${pend} proposta${pend > 1 ? "s" : ""} em aberto.` : ""}` : `Semana ${w} de 26 · ${fmtDay(d0)} a ${fmtDay(d1)}${held ? " · encerrada" : ""}`}</p></div>
     <div class="home">
       <div class="home-main">${pre ? `<div class="panel pre-week"><h2>Semana 0: pré-temporada</h2><p>A rotina de fim de semestre já rodou: evolução, aposentadorias, base, contratos e o calendário novo. As contratações continuam liberadas nesta semana, para você ajustar o elenco na <a href="#/gestao">Gestão</a> e no <a href="#/mercado">Mercado</a>. As equipes da IA também fecham os buracos que a virada deixou.${pend ? ` ${pend} proposta${pend > 1 ? "s" : ""} em aberto.` : ""}</p><p class="mute">Avançar a semana começa o semestre${first.length ? `: na semana 1 tem ${esc(first.slice(0, 3).join(", "))}${first.length > 3 ? " e mais" : ""}` : ""}.</p></div>` : main.length ? main.map(eventBlock).join("") : K.empty(ended ? "Nenhum jogo: o semestre acabou." : "Nenhum torneio principal nesta semana.")}
-        ${quals.length ? `<details class="wk-quals"${main.length ? "" : " open"}><summary>Classificatórios desta semana <span class="mute">${quals.length} chaves · ${nq} jogos</span></summary>${quals.map(eventBlock).join("")}</details>` : ""}
+        ${nxt}
+        ${quals.length ? `<details class="wk-quals"${main.length || nxt ? "" : " open"}><summary>Classificatórios desta semana <span class="mute">${quals.length} chaves · ${nq} jogos</span></summary>${quals.map(eventBlock).join("")}</details>` : ""}
       </div>
       <aside class="home-side">${rankSide(st)}${newsSide(st)}</aside>
     </div>

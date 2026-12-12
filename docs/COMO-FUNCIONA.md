@@ -542,10 +542,10 @@ O desgaste tira força acima de 2 (seção 4), zera na virada do semestre e infl
 
 ### Imprevistos em eventos presenciais
 
-Na primeira série de cada equipe num evento presencial (fora dos classificatórios e do Ascend), cada titular pode ficar de fora. O sorteio é um só por evento, e o desfalque vale do começo ao fim: todas as fases, inclusive as três fases do Major e os playoffs. Como a primeira fase fica na cidade da arena, o país que nega o visto é o mesmo do campeonato inteiro.
+Em eventos presenciais (fora dos classificatórios e do Ascend), cada titular pode ficar de fora. O sorteio é um só por evento, e o desfalque vale do começo ao fim: todas as fases, inclusive as três fases do Major e os playoffs. Como a primeira fase fica na cidade da arena, o país que nega o visto é o mesmo do campeonato inteiro.
 
-- Visto: o risco depende do país-sede e da nacionalidade. Estados Unidos, Canadá, Reino Unido, Austrália e o espaço Schengen são os mais rígidos, sobretudo para jogadores da CEI e de parte da Ásia. Exemplo: um jogador da CEI tem 4% de chance de ter o visto negado nos Estados Unidos.
-- Doença: 0,15% por jogador.
+- Visto: decidido na semana anterior ao evento, quando saem os convites (`announceVisas`, no fim da semana). A equipe já anuncia quem entra, e a notícia sai antes do torneio, como na vida real. Quem entra depois dos convites (pelos classificatórios ou no tier 3) é checado na primeira série. O risco relativo depende do país-sede e da nacionalidade: Estados Unidos, Canadá, Reino Unido, Austrália e o espaço Schengen são os mais rígidos, sobretudo para jogadores da CEI e de parte da Ásia. A tabela é multiplicada por 0,35 (`VISA_SCALE`): um jogador da CEI tem 1,4% de chance de ter o visto negado nos Estados Unidos. Com a tabela cheia saíam uns 10 vistos negados por semestre, e quase toda semana tinha um; agora são uns 3. Se o substituto anunciado for contratado por outra equipe antes do evento, entra outro, com uma nota.
+- Doença: 0,15% por jogador, sorteada na primeira série da equipe no evento.
 
 No máximo dois titulares são substituídos. O substituto vem do banco ou, sem banco, é um agente livre (entre os cinco melhores com chance baixa de visto, preferindo a mesma nacionalidade do elenco). Cada desfalque tira 0,2 de força durante o evento.
 
@@ -1137,7 +1137,7 @@ O roteador (`js/app/router.js`) usa o hash do endereço (`#/torneios/<id>?aba=gr
 
 | Rota | Tela |
 |---|---|
-| `#/inicio` | Jogos da semana por torneio e fase, ranking e últimas matérias. Sem temporada: boas-vindas, com ano inicial e semente opcional |
+| `#/inicio` | Jogos da semana por torneio e fase, a semana que vem (torneios principais com participantes e desfalques por visto já anunciados), ranking e últimas matérias. Torneio que ainda não sorteou os confrontos mostra os participantes. Os classificatórios ficam recolhidos. Sem temporada: boas-vindas, com ano inicial e semente opcional |
 | `#/torneios` | Torneios do semestre por bloco |
 | `#/torneios/<id>` | Página do torneio: visão geral (formato, sede, participantes), chaves e grupos, jogos e estatísticas |
 | `#/calendario` | Grade das 26 semanas, uma linha por tipo de torneio |

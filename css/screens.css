@@ -8,6 +8,9 @@
 .wk-h a{color:var(--ink);text-decoration:none}.wk-h a:hover{text-decoration:underline}
 .wk-ph{font-size:13px;color:var(--mute);margin:12px 0 6px}
 .wk-gs{display:grid;gap:0}
+.wk-teams{display:flex;flex-wrap:wrap;gap:6px 10px;margin:8px 0 4px}.wk-teams .team .crest,.wk-teams .team .tag{flex:none}
+.wk-abs{margin:8px 0 0;padding-left:18px;font-size:14px}.wk-abs li{margin:3px 0}.wk-abs .team{display:inline-flex;vertical-align:middle}
+.wk-next{margin:30px 0 24px;padding-top:6px}.wk-next>.row{margin-bottom:10px}.wk-next .wk-h{font-size:17px}.wk-info{font-weight:400;font-stretch:100%;font-size:13px}
 .g{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px 12px;padding:9px 8px;border-bottom:1px solid var(--sep)}
 .g.done{cursor:pointer}.g.done:hover{background:var(--raise)}
 .g.next{background:var(--accent-soft);border-radius:6px}
