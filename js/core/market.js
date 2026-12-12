@@ -944,6 +944,7 @@ const CSMarket = (() => {
     const raise = curSal ? newSal / curSal : 1.5;
     let a = 0.55 + (dest - cur) * 1.3 + clamp(raise - 1, -0.5, 1) * 0.5;
     if (p.team && !p.bench && p.team !== t.id && dest - cur < 0.15) a -= 0.2;   // titular não troca de equipe por uma do mesmo nível
+    if (p.team && !p.bench && p.team !== t.id) a -= 0.25 * hotOf(st, p.team);   // quem está ganhando quer ficar
     if (bigOf(p.country) !== t.region) a -= 0.18;              // mudar de continente pesa
     const cul = culture(db, t.players); if (cul.n >= 3 && langOf(p.country) !== cul.lang && langOf(p.country) !== "en") a -= 0.1; // idioma diferente do grupo
     if (!p.team) a += 0.2;                                    // livre quer jogar
@@ -1075,7 +1076,10 @@ const CSMarket = (() => {
       if (fs[0] && search(st, db, t, pct, locked, ctx, r, { outId: fs[0].id, fix: true, offseason })) return true;
     }
     const changes = t.players.filter(id => !(t.core || []).includes(id)).length;
-    const press = pressOf(st, t.id);
+    const press = pressOf(st, t.id), hot = hotOf(st, t.id);
+    // elenco vencedor: quase nunca mexe, só por um ganho bem maior e no máximo uma contratação por semestre
+    if (hot && r() < 0.75 * hot) return;
+    if (hot >= 0.5 && ((t.signed || {})[si(st)] || 0) >= 1) return;
     // evita a terceira troca, que zera o ranking; equipe muito pressionada aceita recomeçar
     if (changes >= 2 && !(press >= 1.5 && r() < 0.35) && !(press >= 0.8 && r() < 0.1)) return;
     const sigs = (t.signed || {})[si(st)] || 0;
@@ -1089,7 +1093,7 @@ const CSMarket = (() => {
     // Quem ainda não jogou um semestre inteiro só perde a vaga se estiver jogando muito mal.
     const outId = order.slice(0, 2).find(id => tenure(st, db.players[id]) >= MIN_STAY || poorForm(st, db.players[id]));
     if (!outId) return;
-    return search(st, db, t, pct, locked, ctx, r, { outId, fw, offseason });
+    return search(st, db, t, pct, locked, ctx, r, { outId, fw, offseason, thrAdd: 0.08 * hot });
   }
 
   // ---------- Busca no mercado ----------
@@ -1108,7 +1112,7 @@ const CSMarket = (() => {
     let refSc, refFut;
     if (out) { refSc = evalFor(st, t, out, heavy); refFut = projScore(st, out); }
     else { const fa = Object.values(db.players).filter(c => !c.team && !c.ret && S0(c) && okGap(c)).map(c => evalFor(st, t, c)); refSc = fa.length ? Math.max(...fa) : 0.85; refFut = refSc; }
-    const thr = 0.05 - 0.012 * Math.min(press, 1.5);
+    const thr = 0.05 - 0.012 * Math.min(press, 1.5) + (o.thrAdd || 0);
     const cap = spendable(st, db, t);
     const cands = [];
     for (const c of Object.values(db.players)) {
@@ -1223,6 +1227,7 @@ const CSMarket = (() => {
       const wouldReset = !c.bench && chNow + ((seller.core || []).includes(c.id) ? 1 : 0) >= 3;
       if (wouldReset) ask = round(ask * 1.6);
       if (!c.bench && (pct[seller.id] ?? 0) >= (pct[t.id] ?? 0) - 0.15) ask = round(ask * 1.4);   // não vende titular para rival do mesmo nível
+      if (!c.bench && hotOf(st, seller.id)) ask = round(ask * (1 + 0.8 * hotOf(st, seller.id)));   // elenco vencedor: titular sai caro
       const pr = pressOf(st, t.id);
       const maxPay = Math.min(spendable(st, db, t), v * ((o.irr ? 2.8 : o.gap ? 2.4 : 2) + 0.2 * Math.min(pr, 2)));
       if (multa && multa <= maxPay && multa <= ask * 1.05) {
@@ -1279,10 +1284,33 @@ const CSMarket = (() => {
     return out;
   }
   const pressOf = (st, id) => (st.mkt && st.mkt.press && st.mkt.press[id]) || 0;
+  // Fase vencedora (0 a 1): quem ganha protege o elenco. Pontos do semestre em tier 1 e Major: título 1, final 0,5,
+  // semifinal 0,25. Até 0,5 ponto não conta; com 2 pontos ou mais a proteção é cheia. Vale da janela até a próxima.
+  const hotOf = (st, id) => (st.mkt && st.mkt.hot && st.mkt.hot[id]) || 0;
+  function markHot(st) {
+    const pts = {};
+    for (const e of st.events || []) {
+      if ((e.tier !== "t1" && e.tier !== "major") || !e.place) continue;
+      for (const [id, p] of Object.entries(e.place)) pts[id] = (pts[id] || 0) + (p === "1º" ? 1 : p === "2º" ? 0.5 : p === "3º-4º" ? 0.25 : 0);
+    }
+    st.mkt.hot = {};
+    for (const [id, x] of Object.entries(pts)) { const h = clamp((x - 0.5) / 1.5, 0, 1); if (h > 0) st.mkt.hot[id] = Math.round(h * 100) / 100; }
+  }
 
   // ---------- Renovação ----------
   // No último semestre do contrato, numa semana sorteada entre a 6 e a 21, a equipe decide se quer renovar e faz a proposta.
   const talkWeek = (st, p) => 6 + hash(st.seedBase, p.id, p.ct.end) % 16;
+  // Chance de o jogador aceitar renovar. Ele já está ali, então continente e idioma não pesam (a disposição de
+  // transferência, com origem e destino iguais, anulava o peso do nível da equipe e metade dos titulares saía livre).
+  // Pesam o nível da equipe, o salário e a fase vencedora; um titular bem acima do resto do elenco numa equipe fraca
+  // prefere testar o mercado.
+  function renewP(st, db, p, t, pct, sal) {
+    const lvl = pct[t.id] ?? 0.3, raise = p.ct && p.ct.sal ? sal / p.ct.sal : 1.2;
+    let a = 0.45 + 0.45 * lvl + clamp(raise - 1, -0.5, 1) * 0.5 + 0.2 * hotOf(st, t.id);
+    const gap = levelGap(db, p, t);
+    if (gap > 3) a -= Math.min(0.3, 0.05 * (gap - 3)) * (1 - lvl);
+    return clamp(a, 0.05, 0.97);
+  }
   function renewalTalk(st, db, t, p, pct, ctx, r, atEnd) {
     const S = si(st), age = ageOf(st, p);
     const starter = t.players.includes(p.id);
@@ -1294,6 +1322,7 @@ const CSMarket = (() => {
     let wants = (starter && (!worst || young || r() < 0.5)) || prospect;
     if (wants && worst && press >= 1) wants = false;                         // time pressionado não segura o pior titular
     if (wants && age >= 33 && starter && order.indexOf(p.id) < 2 && r() < 0.6) wants = false; // veterano em queda
+    if (!wants && starter && !p.wantsOut && age < 33 && hotOf(st, t.id) >= 0.5) wants = true;    // elenco vencedor renova os titulares
     if (wants && p.wantsOut) { p.ct.talk = "refused"; feed(st, "fim", `${p.nick} recusa renovar com a ${t.name}: está insatisfeito e quer sair.`, { teams: [t.id], pid: p.id }); return; }
     if (!wants) {
       p.ct.talk = "out";
@@ -1302,7 +1331,7 @@ const CSMarket = (() => {
     }
     const sal = salaryFor(st, db, p, t, pct);
     // O jogador topa mais fácil quando a equipe é boa ou o salário sobe; jogador valorizado em equipe fraca quer testar o mercado.
-    if (accepts(st, db, p, t, { ...pct, [t.id]: (pct[t.id] ?? 0.3) + 0.4 }, r)) {
+    if (r() < renewP(st, db, p, t, pct, sal)) {
       const len = age >= 32 ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * (age >= 29 ? 3 : 5));
       const old = p.ct.sal;
       p.ct = { team: t.id, sal: prospect ? round(sal * 0.7, 500) : sal, end: S + len, since: p.ct.since };
@@ -1912,6 +1941,7 @@ const CSMarket = (() => {
     st.mkt.opened = S;
     const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "mkt-open"));
     const pct = rankPct(st, db, ctx);
+    markHot(st);                                        // fase vencedora do semestre que acaba
     financeWindow(st, db, pct, ctx, E.rngFrom(hash(st.seedBase, st.year, st.sem, "financas")));
     bootcamps(st, db);
     debtWindow(st, db, pct, ctx);
@@ -2226,6 +2256,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { GM, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

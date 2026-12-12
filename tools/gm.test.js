@@ -1204,5 +1204,33 @@ test("equipe sem elenco e sem padrão contrata na própria região, não no mund
   }
 });
 
+test("renovação: titular de equipe forte quase sempre aceita; nível da equipe pesa (antes se anulava)", () => {
+  const st = season(), W = st.db, t = W.teams.vit, p = W.players[t.players[1]];
+  const sal = p.ct.sal, top = { [t.id]: 0.95 }, weak = { [t.id]: 0.2 };
+  assert.ok(MK.renewP(st, W, p, t, top, sal) >= 0.85, "top: " + MK.renewP(st, W, p, t, top, sal));
+  assert.ok(MK.renewP(st, W, p, t, top, sal) - MK.renewP(st, W, p, t, weak, sal) >= 0.3, "o nível da equipe precisa pesar");
+});
+
+test("fase vencedora: título 1, final 0,5, semifinal 0,25; meio ponto não conta e 2 pontos dão proteção cheia", () => {
+  const st = season();
+  st.events = [
+    { tier: "t1", place: { vit: "1º", mouz: "2º", fur: "3º-4º" } },
+    { tier: "major", place: { vit: "1º", mouz: "3º-4º", fur: "3º-4º" } },
+    { tier: "t2", place: { g2: "1º" } }
+  ];
+  MK.markHot(st);
+  assert.strictEqual(MK.hotOf(st, "vit"), 1);
+  assert.strictEqual(MK.hotOf(st, "mouz"), 0.17);   // 0,75 ponto
+  assert.strictEqual(MK.hotOf(st, "fur"), 0);       // 0,5 ponto
+  assert.strictEqual(MK.hotOf(st, "g2"), 0);        // tier 2 não conta
+});
+
+test("fase vencedora: titular renova mais fácil", () => {
+  const st = season(), W = st.db, t = W.teams.vit, p = W.players[t.players[1]], pct = { [t.id]: 0.6, navi: 0.6 };
+  const r0 = MK.renewP(st, W, p, t, pct, p.ct.sal);
+  st.mkt.hot = { vit: 1 };
+  assert.ok(MK.renewP(st, W, p, t, pct, p.ct.sal) > r0, "renovação não subiu");
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");

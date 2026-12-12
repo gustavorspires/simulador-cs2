@@ -163,7 +163,7 @@ Na compra completa ou meia, quem tem dinheiro sobrando dá um fuzil a quem não 
 `strength()` calcula um número para cada jogador no momento do duelo. Os ingredientes:
 
 - Habilidade de mira: `0,32 pontaria + 0,2 reflexos + 0,16 spray + 0,14 headshot + 0,18 posicionamento`. Com AWP, a fórmula troca para `0,46 AWP + 0,2 reflexos + 0,14 pontaria + 0,2 posicionamento`, e quem tem menos de 70 de AWP perde um quarto da diferença.
-- O número é centralizado na média da equipe: a diferença entre equipes pesa 0,08 e a diferença dentro da equipe pesa 0,35. O resto da força vem do contexto.
+- O número é centralizado na média da equipe: a diferença entre equipes pesa 0,2 e a diferença dentro da equipe pesa 0,35. O resto da força vem do contexto. O peso entre equipes foi calibrado contra o cenário real (seção 18): com 0,08, um elenco 4 de OVR acima do segundo ganhava os mesmos 29% de títulos que um #1 comum; com 0,2 ele ganha perto da metade e fica no top-4 em mais de 80% dos eventos, e o #1 comum segue abaixo de um terço. As viradas não mudam com esse peso.
 - Leitura de jogo, forma do jogador, arma (`pow`), sem colete (−1,6 a −2,4), sem capacete (−1), vida perdida (−1 a cada 9 de dano).
 - Vantagem numérica: 0,9 por jogador a mais vivo.
 - Clutch: o último vivo soma clutch e sangue-frio.
@@ -666,7 +666,8 @@ O mercado fica em `js/core/market.js`. Ele roda toda semana, na abertura da jane
 - Contratos iniciais: de 1 a 6 semestres (mais curtos para veteranos), e todos começam com 2 a 5 semestres de casa.
 - Contrato novo: de 2 a 10 semestres, os curtos mais comuns. Com 29 anos ou mais, no máximo 5; com 32 ou mais, no máximo 3.
 - Rescisão: dispensar alguém custa 30% do salário por semestre restante.
-- Renovação: no último semestre de contrato, numa semana sorteada entre a 6 e a 21, a equipe decide se renova. Ela quer renovar os titulares; o pior titular só fica se for jovem com margem de evolução ou em metade dos casos, e nunca se a equipe estiver pressionada. Veteranos de 33 anos ou mais entre os dois mais fracos saem com 60% de chance. Reservas só são renovados se forem prospectos de até 20 anos. O jogador aceita com a mesma lógica de uma transferência (seção abaixo), com a equipe contada como 0,4 acima em `pct`. Quem pediu para sair recusa.
+- Renovação: no último semestre de contrato, numa semana sorteada entre a 6 e a 21, a equipe decide se renova. Ela quer renovar os titulares; o pior titular só fica se for jovem com margem de evolução ou em metade dos casos, e nunca se a equipe estiver pressionada. Veteranos de 33 anos ou mais entre os dois mais fracos saem com 60% de chance. Reservas só são renovados se forem prospectos de até 20 anos. Uma equipe em fase vencedora de 0,5 ou mais (seção abaixo) renova todos os titulares com menos de 33 anos. Quem pediu para sair recusa.
+- O jogador aceita renovar com chance `0,45 + 0,45 × pct da equipe + metade do aumento de salário (limitado) + 0,2 × fase vencedora`, entre 5% e 97% (`renewP`). Continente e idioma não pesam, porque ele já está ali. Um titular mais de 3 pontos de OVR acima da média do resto do elenco perde até 0,3, proporcional ao quanto a equipe é fraca: ele prefere testar o mercado. Antes, a renovação usava a disposição de transferência com a origem e o destino iguais, o que anulava o peso do nível da equipe; metade dos titulares do top 10 recusava e saía livre, e essa era a maior fonte de troca nos melhores times.
 - No fim do contrato sem renovação, o jogador vira agente livre e não volta para a mesma equipe no semestre seguinte.
 
 ### O jogador aceita?
@@ -678,6 +679,7 @@ O mercado fica em `js/core/market.js`. Ele roda toda semana, na abertura da jane
 - Titular não troca de equipe por uma do mesmo nível (−0,2).
 - Mudar de continente pesa −0,18. Um grupo de três ou mais de outro idioma pesa −0,1 (o inglês é neutro).
 - Agente livre soma 0,2; reserva soma 0,25; quem pediu para sair soma 0,2; quem acabou de chegar perde 0,2.
+- Titular de uma equipe em fase vencedora perde `0,25 × fase vencedora`: quem está ganhando quer ficar.
 - Seletividade: o jogador não vai para uma equipe cujos titulares sejam, em média, bem piores que ele. A tolerância começa em 6 pontos de OVR e cresce para craques, com o tempo parado como livre, com a idade (31+ e 34+) e para quem tem até 19 anos. Acima da tolerância, a chance cai para 2%. Equipes do top 20% do ranking nunca são recusadas por isso.
 
 O resultado fica entre 4% e 97%.
@@ -716,6 +718,16 @@ No editor (`#/criar`), cada equipe da base pode ter o perfil definido à mão, e
 ### Pressão por resultado
 
 Toda semana, o simulador compara a posição de cada equipe pela força em jogo (ELO interno) com a posição "no papel" (OVR da equipe). Quem está bem abaixo do que o elenco promete fica pressionado (de 0 a 3, com média móvel). A comparação é com a força em jogo, e não com o VRS, porque o VRS leva 6 meses para refletir um elenco novo: com ele, a equipe que acabava de mudar seguia "abaixo do esperado" e voltava a trocar gente. Uma equipe reformulada (3 ou mais titulares trocados) ganha dois semestres de carência. A pressão aumenta a chance de ir ao mercado, a disposição a trocar mais gente (mesmo zerando o ELO), o quanto ela paga e o risco de disband. Com pressão 1,2 ou mais a partir da semana 6, sai uma nota de que a diretoria quer mudanças.
+
+### Fase vencedora
+
+O contrário da pressão: quem está ganhando protege o elenco. Na abertura da janela (`markHot`), cada equipe soma os pontos do semestre que acaba nos torneios de tier 1 e no Major: título 1, final 0,5, semifinal 0,25. A fase vencedora é `(pontos − 0,5) / 1,5`, entre 0 e 1: até meio ponto não conta, e com 2 pontos ou mais a proteção é cheia. Ela vale da janela até a janela seguinte (`st.mkt.hot`). Efeitos:
+
+- A equipe desiste de procurar reforço com chance `0,75 × fase`; com fase de 0,5 ou mais, faz no máximo uma contratação por semestre; e o ganho mínimo para trocar alguém sobe `0,08 × fase`.
+- O clube cobra `1 + 0,8 × fase` vezes o preço por um titular. A multa rescisória continua valendo como teto.
+- O titular topa sair com chance menor (seção acima) e renova mais fácil (seção 9, contratos).
+
+Dinastias reais quase não mexeram no elenco no auge (Astralis em 2018, Liquid em 2019, Vitality em 2025). Sem essa regra, os cinco melhores elencos mantinham 4,0 dos 5 titulares por semestre, duas trocas por ano; com ela e a correção da renovação, mantêm uns 4,6.
 
 ### Reforço da IA
 
@@ -1235,7 +1247,28 @@ Saves de antes do teto de 95 têm potencial e talento cortados em 95, uma vez, a
 
 `node tools/golden.js --record` regrava as referências. Só deve ser usado quando uma mudança de regra é intencional.
 
-`tools/world.js` monta o banco a partir de `data/` igual à interface, para os scripts. `tools/bench.js` mede o tempo de um semestre. `tools/rating3.js` regenera as tabelas do Rating 3.0. `tools/evolucao.js` mede a evolução dos jogadores contra as metas. `tools/rank-study/` grava saves longos e compara métodos de ranking contra a força real simulada.
+`tools/world.js` monta o banco a partir de `data/` igual à interface, para os scripts. `tools/bench.js` mede o tempo de um semestre. `tools/rating3.js` regenera as tabelas do Rating 3.0. `tools/evolucao.js` mede a evolução dos jogadores contra as metas. `tools/rank-study/` grava saves longos e compara métodos de ranking contra a força real simulada. `tools/calibrate.js` mede a consistência das equipes contra o cenário real (abaixo).
+
+### Calibragem da consistência
+
+`node tools/calibrate.js [--anos 5] [--sementes 1,2,3] [--tune '{"skill":0.2}']` joga várias temporadas e compara com metas tiradas do cenário real. `--tune` troca constantes do motor só nessa execução. Uma semente de 5 anos leva uns 40 segundos.
+
+| Métrica | Meta | Referência real |
+|---|---|---|
+| Campeões distintos por ano (16 eventos de tier 1 e Major) | 7 a 10 | 9 em 17 eventos grandes de 2018; 11 em 24 em 2025 |
+| Fatia de títulos do maior campeão do ano | 28% a 40% | 25-30% em anos abertos; Vitality 9 de 24 em 2025 |
+| Maior fatia de um ano | 44% a 70% | Liquid 8 de 14 eventos jogados em 2019 |
+| Maior sequência de top-4 | 9 a 19 | recorde 19: Astralis e Vitality 2025 |
+| Maior sequência de títulos | 3 a 7 | 6 seguidos de Astralis e Liquid; 7 da Vitality em 2025 |
+| Melhor elenco: top-4 no semestre seguinte | 55% a 85% | |
+| Top 5 elencos: titulares mantidos por semestre | 4,3 a 4,8 | uma troca por ano |
+| Viradas (líder por 2, 4 e 6 no intervalo) e prorrogação | 66%, 80%, 90% e 12%, com folga de 2 a 4 pontos | 30.712 mapas profissionais (seção 3) |
+
+`--dominio` joga um ano com a Vitality normal e outro com +4 em todos os atributos dela (uns 4 de OVR acima da segunda). Metas: o #1 comum ganha até 35% dos títulos; o time superior ganha de 40% a 65% e fica no top-4 em 80% ou mais.
+
+Com `skill` 0,2, quatro sementes de 5 anos ficam dentro de todas as metas menos uma: campeões distintos dá 6,6 por ano, um pouco fechado. O teste de domínio passa (33%; 48% e 81%). Os resultados variam bastante de semente para semente: compare valores com pelo menos quatro sementes. O Major real teve 16 campeões diferentes em 24 edições (2013 a 2026); a temporada simulada fica entre 8 e 15 em 20.
+
+A evolução dos jogadores não deixa o cenário mais caótico com os anos: em 10 anos, os campeões distintos por ano ficam entre 6,7 e 9 sem tendência, e o OVR do melhor elenco cai uns 1,5 nos dois primeiros anos (as estrelas reais envelhecem) e depois estabiliza.
 
 ### No navegador
 
