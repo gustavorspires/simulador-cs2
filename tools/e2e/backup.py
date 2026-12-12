@@ -9,6 +9,10 @@ async def main(p, base):
     await pg.evaluate("()=>document.querySelector('#sb-end').click()"); await pg.wait_for_timeout(50)
     await pg.evaluate("()=>document.querySelector('#sb-end-ok').click()")
     await pg.wait_for_function("()=>!SS.busy && SS.st.sem===2", timeout=180000)
+    # o backup grava em segundo plano (a virada não espera por ele)
+    for _ in range(300):
+        if await pg.evaluate("()=>listBackups().then(l=>l.length)"): break
+        await pg.wait_for_timeout(200)
     n = await pg.evaluate("()=>listBackups().then(l=>l.length)")
     check(n == 1, f"um backup guardado antes da virada ({n})")
     await pg.evaluate("()=>{location.hash='#/dados'}"); await pg.wait_for_timeout(800)

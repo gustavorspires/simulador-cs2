@@ -86,14 +86,22 @@ function listBackups() { return bkTx("readonly", s => s.getAll()).then(l => (l |
 function getBackup(id) { return bkTx("readonly", s => s.get(id)); }
 async function backupNow(reason) {
   if (!SS.st) return null;
-  // Só regrava se houver mudança pendente: na virada o save da semana 27 já está gravado, e serializar o estado
-  // inteiro de novo era o que travava o clique em "Encerrar semestre".
-  if (PERSIST.dirty || PERSIST.timer || PERSIST.jobs.size) await flushSave();
+  // O retrato é tirado agora, de forma síncrona; a compactação e a gravação seguem em segundo plano. Na virada do
+  // semestre o simulador não espera por elas: compactar um save grande levava segundos e travava a passagem.
   if (typeof saveDb === "function") saveDb();
+  const st = SS.st, id = Date.now(), label = `Temporada ${st.year} · ${st.sem}º sem · semana ${Math.min(st.week, 26)}`;
+  const pending = PERSIST.dirty || PERSIST.timer || PERSIST.jobs.size, pl = pending ? savePayload() : null;
+  let seasonRaw = null;
+  if (pl) {
+    clearTimeout(PERSIST.timer); PERSIST.timer = null; PERSIST.dirty = false;
+    const seq = ++PERSIST.seq, z = await lzPack(pl.text);
+    seasonRaw = pl.prefix + z;
+    if (seq === PERSIST.seq) writeSave(seasonRaw);   // se já houver um save mais novo (depois da virada), ele vale
+  }
   const keys = {};
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (SAVE_KEYS(k)) keys[k] = localStorage.getItem(k); }
-  const st = SS.st, id = Date.now();
-  const obj = { id, app: "cssim", fmt: 1, at: new Date(id).toISOString(), reason, label: `Temporada ${st.year} · ${st.sem}º sem · semana ${Math.min(st.week, 26)}`, keys };
+  if (seasonRaw) keys[SKEY] = seasonRaw;   // o backup é do estado de antes da virada, mesmo que o save já tenha avançado
+  const obj = { id, app: "cssim", fmt: 1, at: new Date(id).toISOString(), reason, label, keys };
   try {
     await bkTx("readwrite", s => s.put(obj));
     const all = await listBackups();

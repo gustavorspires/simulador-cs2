@@ -1200,7 +1200,7 @@ A compressão roda num worker (`js/worker/lz-worker.js`) e o resultado é reapro
 
 ### Backups automáticos
 
-Antes de encerrar cada semestre, o simulador guarda uma cópia completa de todas as chaves `cssim-` no IndexedDB (fora do limite do `localStorage`). Ficam as três mais recentes, que podem ser restauradas na tela de dados.
+Antes de encerrar cada semestre, o simulador guarda uma cópia completa de todas as chaves `cssim-` no IndexedDB (fora do limite do `localStorage`). Ficam as três mais recentes, que podem ser restauradas na tela de dados. O retrato da temporada é tirado no clique, mas a compressão e a gravação do backup correm em segundo plano enquanto o semestre vira: compactar um save de 2 a 3 MB leva de 2 a 3 segundos, e a virada esperava por isso (passou de uns 2,8 s para uns 0,6 s com um save de três semestres).
 
 ### Arquivo de save
 

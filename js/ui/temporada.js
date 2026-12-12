@@ -175,7 +175,7 @@ function runWeeks(mode, backedUp) {
   if (SS.busy || isSimBusy() || !SS.st) return;   // uma simulação por vez
   // Virada do semestre: guarda um backup antes (Dados e save > Backups automáticos)
   // o backup começa depois de a tela mostrar "Simulando…" (rAF + setTimeout), fora do clique
-  if (!backedUp && SS.st.week > 26 && typeof backupNow === "function") { SS.busy = true; rerender(); return new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))).then(() => backupNow("Antes de encerrar o semestre")).catch(() => null).then(() => { SS.busy = false; runWeeks(mode, true); }); }
+  if (!backedUp && SS.st.week > 26 && typeof backupNow === "function") { SS.busy = true; rerender(); return new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))).then(() => { backupNow("Antes de encerrar o semestre").catch(() => null); SS.busy = false; runWeeks(mode, true); }); }   // backup em segundo plano: o retrato já foi tirado
   const st = SS.st; SS.hold = null; SS.busy = true; rerender();
   const doneIds = new Set(st.events.filter(e => e.status === "done").map(e => e.id));
   const semBefore = st.sem, yearBefore = st.year;
