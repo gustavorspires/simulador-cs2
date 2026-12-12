@@ -69,6 +69,14 @@ const CSAwards = (() => {
     }
     st.yrEv = st.yrEv || [];
     st.yrEv.push({ y: st.year, s: st.sem, id: e.id, n: e.name, t: e.tier, mvp: e.mvp && e.mvp.pid, evp: e.evps.map(c => c.pid), pl });
+    // Histórico de torneios de cada jogador, para a página dele (o yrEv zera no fim do ano). Os 16 últimos:
+    // [ano, semestre, id, nome, tier, equipe, mapas, rating, colocação da equipe (0 campeã ... 4 fora do top 8), nome curto].
+    st.pev = st.pev || {};
+    for (const [pid, x] of Object.entries(pl)) {
+      const l = st.pev[pid] = st.pev[pid] || [];
+      l.push([st.year, st.sem, e.id, e.name, e.tier, x[2], x[0], x[1], posOf[x[2]] ?? 4, e.short || e.name]);
+      if (l.length > 16) l.splice(0, l.length - 16);
+    }
     return { mvp: e.mvp, evps: e.evps };
   }
 

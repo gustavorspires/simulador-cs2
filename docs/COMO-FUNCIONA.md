@@ -1144,9 +1144,9 @@ O roteador (`js/app/router.js`) usa o hash do endereço (`#/torneios/<id>?aba=gr
 | `#/gestao`, `#/gestao/<id>` | Modo gestor: elenco, propostas, contratar e histórico, com as ações num painel lateral |
 | `#/mercado` | Feed do mercado com filtros por tipo, região e equipe, e o resumo da última janela |
 | `#/equipes` | Equipes por região, com escudos |
-| `#/equipe/<id>` | Página da equipe: campanha, VRS e seus fatores, elenco e números, últimas séries, títulos, mapas, entrosamento, dinheiro, última busca no mercado e a história da organização semestre a semestre |
+| `#/equipe/<id>` | Página da equipe em quatro abas (`?aba=`): visão geral (números, VRS e seus fatores, campanha e últimas séries), elenco e mapas (elenco e números, entrosamento, mapas), mercado e finanças (dinheiro e última busca no mercado) e história (história da organização e títulos) |
 | `#/jogadores` | Jogadores do maior OVR para o menor |
-| `#/jogador/<id>` | Página do jogador: atributos, números do ano, carreira, evolução, idiomas, prêmios e histórico no mercado |
+| `#/jogador/<id>` | Página do jogador em quatro abas (`?aba=`). Visão geral: forma por torneio (uma coluna por evento, altura pelo rating, linha no 1,00, colocação e equipe), números do ano, últimas séries do semestre (abrem a série) e, ao lado, contrato e conquistas. Estatísticas: do ano ou da carreira no simulador, com o percentil entre quem jogou 20 mapas ou mais no ano, e uma tabela por torneio. Atributos: barras por grupo com um traço na média dos titulares da mesma função, evolução do OVR e idiomas. Carreira: totais, prêmios, movimentações e histórico no mercado. Sem temporada: cabeçalho, atributos, partidas salvas e o botão de editar |
 | `#/ranking` | VRS (que decide convites) ou CSTV, global ou por região |
 | `#/estatisticas` | Melhores jogadores do ano, com mínimo de mapas ajustável |
 | `#/premios` | Top 20, revelação e time do ano, parciais durante o ano |
@@ -1161,7 +1161,7 @@ O roteador (`js/app/router.js`) usa o hash do endereço (`#/torneios/<id>?aba=gr
 | `#/criar` | Criar e editar equipes e jogadores |
 | `#/dados` | Save, backups e banco em JSON |
 
-As páginas de equipe, jogador, ranking, estatísticas, prêmios, histórico e notícias ainda usam o código antigo (`js/ui/temporada.js` e `js/ui/base.js`) dentro do visual novo. As telas novas ficam em `js/ui/screens/`. `js/ui/kit.js` tem os componentes comuns (equipe, abas, painel lateral, estados vazios). `js/ui/formats.js` transforma um torneio em seções para exibir (chave, suíço, grupos, tabela), e `js/ui/bracket.js` desenha as chaves com conectores.
+As páginas de equipe, ranking, estatísticas, prêmios, histórico e notícias ainda usam o código antigo (`js/ui/temporada.js` e `js/ui/base.js`) dentro do visual novo, mas com os componentes do kit: equipe com escudo e nome (`K.team`; nas tabelas estreitas do celular, só o escudo), etiqueta de tier (`K.tier`) e torneios como links. A página da equipe tem caminho e abas como as telas novas. A página do jogador é nova (`js/ui/screens/jogador.js`). O histórico de torneios de cada jogador fica em `st.pev` (os 16 últimos, com rating e colocação), porque o registro do ano (`st.yrEv`) zera no fim de cada ano. As telas novas ficam em `js/ui/screens/`. `js/ui/kit.js` tem os componentes comuns (equipe, abas, painel lateral, estados vazios). `js/ui/formats.js` transforma um torneio em seções para exibir (chave, suíço, grupos, tabela), e `js/ui/bracket.js` desenha as chaves com conectores.
 
 ### Ferramentas fora da temporada
 

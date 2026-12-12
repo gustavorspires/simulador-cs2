@@ -78,7 +78,7 @@ function openSeries(evId, idx, live) {
   else { M.stage = "result"; go("partida"); }
 }
 const fmtDay = d => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" }).replace(".", "");
-const tierChip = t => `<span class="role" style="background:${S.TIERS[t].color}22;color:${S.TIERS[t].color}">${S.TIERS[t].label}</span>`;
+const tierChip = t => K.tier(t);   // mesma etiqueta das telas novas
 const tname = id => ST(id) ? esc(ST(id).name) : esc(id);
 const tbadge = id => ST(id) ? miniBadge(ST(id)) : "";
 const tlink = id => ST(id) ? `<a class="tl" href="#" data-team="${esc(id)}">${esc(ST(id).name)}</a>` : esc(id);
@@ -166,7 +166,6 @@ const FORMAT_TXT = {
 // Páginas da temporada que ainda usam o conteúdo antigo: equipe e jogador. O resto tem tela própria (js/ui/screens).
 function renderTemporada() {
   if (!SS.st) return navigate("/inicio");
-  if (SS.player) return renderJogadorTemp();
   if (SS.team) return renderEquipeTemp();
   if (SS.event) return navigate("/torneios/" + SS.event);
   navigate("/inicio");
@@ -209,7 +208,7 @@ function seasonRankingHltv(st, reg) {
   const bar = r => { const t = Math.max(1, r.ach + r.form + r.lan); return `<div class="bar" style="display:flex;width:120px;height:8px" title="Conquistas ${r.ach} · Forma ${r.form} · LAN ${r.lan}"><i style="width:${r.ach / t * 100}%;background:var(--accent)"></i><i style="width:${r.form / t * 100}%;background:var(--good)"></i><i style="width:${r.lan / t * 100}%;background:#d9902f"></i></div>`; };
   return `<div class="panel scroll"><table class="tb cstv"><thead><tr><th class="n">#</th><th></th><th>Equipe</th><th>Região</th><th class="n">Pontos</th><th>Composição</th><th class="n">Conquistas</th><th class="n">Forma</th><th class="n">LAN</th><th class="n" title="Força em jogo (ELO interno)">Força</th></tr></thead><tbody>${rk.map((r, i) => {
     const t = ST(r.id);
-    return `<tr><td class="pos">${i + 1}</td><td>${mv(r, i)}</td><td>${tbadge(r.id)} ${tlink(r.id)}<div class="small mute roster">${t.players.slice(0, 5).map(x => esc((W.players[x] || {}).nick || "")).join(" · ")}</div></td><td class="small">${esc(S.regionOf(t))}</td><td class="n"><b>${r.p}</b></td><td>${bar(r)}</td><td class="n small">${r.ach}</td><td class="n small">${r.form}</td><td class="n small">${r.lan}</td><td class="n small mute">${eloPos[r.id] ? eloPos[r.id] + "º" : "—"}</td></tr>`;
+    return `<tr><td class="pos">${i + 1}</td><td>${mv(r, i)}</td><td>${K.team(r.id)}<div class="small mute roster">${t.players.slice(0, 5).map(x => esc((W.players[x] || {}).nick || "")).join(" · ")}</div></td><td class="small">${esc(S.regionOf(t))}</td><td class="n"><b>${r.p}</b></td><td>${bar(r)}</td><td class="n small">${r.ach}</td><td class="n small">${r.form}</td><td class="n small">${r.lan}</td><td class="n small mute">${eloPos[r.id] ? eloPos[r.id] + "º" : "—"}</td></tr>`;
   }).join("") || '<tr><td colspan="10" class="mute">O ranking aparece depois da primeira semana jogada.</td></tr>'}</tbody></table>
   <div class="legend"><span style="--c:var(--accent)">Conquistas: colocações do último ano, pelo peso do torneio e do nível dos participantes, com queda forte com o tempo</span><span style="--c:var(--good)">Forma: séries das últimas 8 semanas, pelo nível dos adversários</span><span style="--c:#d9902f">LAN: os 10 últimos eventos presenciais</span><span style="--c:transparent">Resultados só contam para o elenco que manteve pelo menos 3 dos titulares da época. Só exibição: convites e chaves seguem o VRS.</span></div></div>`;
 }
@@ -235,15 +234,15 @@ function seasonRanking(st) {
   <div class="panel scroll"><table class="tb rk"><thead><tr><th class="n">#</th><th>Equipe</th><th>Região</th><th class="n">VRS</th><th class="n x" title="Base pelos fatores + ajuste dos confrontos">Base · confrontos</th><th class="n">Semana</th><th>Evolução</th><th class="n">Desgaste</th><th class="n">Títulos no ano</th><th class="n">Prêmios</th></tr></thead><tbody>${list.map((id, i) => {
     const h = vrsHist(st, id), d = h.length > 1 ? h[h.length - 1] - h[h.length - 2] : 0, dt = (st.vrs && st.vrs.det[id]) || null;
     const titles = (st.titles[id] || []).filter(t => t.y === st.year).length;
-    return `<tr class="${zone(id)}"><td class="pos">${i + 1}</td><td>${tbadge(id)} ${tlink(id)}${inLeague(id) ? ' <span class="mute small">liga</span>' : ""}${ST(id).players.length < 5 ? ` <span class="chip" title="Fica fora dos convites até completar o elenco">elenco ${ST(id).players.length}/5</span>` : ""}</td><td class="small">${esc(S.regionOf(ST(id)))} ${regPos[id] + 1}º</td><td class="n"><b>${vrsPts(st, id)}</b>${dt && !dt.ok ? ' <span class="mute small" title="Menos de 5 séries ou nenhuma vitória nos últimos 6 meses: fora da lista oficial da Valve">*</span>' : ""}</td><td class="n x small mute">${dt ? (dt.pr != null ? `real ${dt.pr} · ` : "") + `${dt.seed} ${dt.h2h >= 0 ? "+" : "−"} ${Math.abs(dt.h2h)}` : ""}</td><td class="n ${d > 0 ? "good" : d < 0 ? "bad" : "mute"}">${d > 0 ? "+" : ""}${d}</td><td>${spark(h)}</td><td class="n">${"●".repeat(Math.round(st.fatigue[id] || 0)) || '<span class="mute">—</span>'}</td><td class="n">${titles || ""}</td><td class="n small">${fmt$(st.earnings[id] || 0)}</td></tr>`;
+    return `<tr class="${zone(id)}"><td class="pos">${i + 1}</td><td>${K.team(id)}${inLeague(id) ? ' <span class="mute small">liga</span>' : ""}${ST(id).players.length < 5 ? ` <span class="chip" title="Fica fora dos convites até completar o elenco">elenco ${ST(id).players.length}/5</span>` : ""}</td><td class="small">${esc(S.regionOf(ST(id)))} ${regPos[id] + 1}º</td><td class="n"><b>${vrsPts(st, id)}</b>${dt && !dt.ok ? ' <span class="mute small" title="Menos de 5 séries ou nenhuma vitória nos últimos 6 meses: fora da lista oficial da Valve">*</span>' : ""}</td><td class="n x small mute">${dt ? (dt.pr != null ? `real ${dt.pr} · ` : "") + `${dt.seed} ${dt.h2h >= 0 ? "+" : "−"} ${Math.abs(dt.h2h)}` : ""}</td><td class="n ${d > 0 ? "good" : d < 0 ? "bad" : "mute"}">${d > 0 ? "+" : ""}${d}</td><td>${spark(h)}</td><td class="n">${"●".repeat(Math.round(st.fatigue[id] || 0)) || '<span class="mute">—</span>'}</td><td class="n">${titles || ""}</td><td class="n small">${fmt$(st.earnings[id] || 0)}</td></tr>`;
   }).join("")}</tbody></table><div class="legend">${D ? `<span style="--c:var(--good)">Vaga direta no Major pelo ranking atual: Stage 3 com Europa ${MS.s3["Europa"]}, Américas ${MS.s3["Américas"]} e Ásia ${MS.s3["Ásia"]}; Stage 2 com ${MS.s2["Europa"]}, ${MS.s2["Américas"]} e ${MS.s2["Ásia"]} (conforme o Major anterior)</span><span style="--c:var(--t)">Convite para o RMR da região (Stage 1: Europa 6, Américas 6, Ásia 4)</span>` : `<span style="--c:var(--good)">Vaga direta no Major (fases 2 e 3) pelo ranking atual: Europa ${Q["Europa"]}, Américas ${Q["Américas"]}, Ásia ${Q["Ásia"]}, conforme o Major anterior</span><span style="--c:var(--t)">Convite para o RMR da região (vagas da fase 1)</span><span style="--c:transparent">"liga": disputa a liga regional</span>`}</div></div>`;
 }
 function seasonStats(st) {
   const list = S.topPlayers(st, SS.minMaps).slice(0, 40);
   const titles = st.events.filter(e => e.status === "done" && e.winner);
   return `<div class="livegrid" style="margin-top:0"><div class="panel scroll"><div class="row sp" style="margin-bottom:8px"><h3>Melhores jogadores de ${st.year}</h3><label class="chk" style="font-size:14px">Mínimo de mapas <input type="number" id="t-minmaps" value="${SS.minMaps}" min="1" style="width:80px;min-height:36px"></label></div>
-    <table class="stt"><thead><tr><th class="n">#</th><th>Jogador</th><th>Equipe</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${list.map((p, i) => `<tr><td class="n">${i + 1}</td><td><b>${plink(p.pid)}</b></td><td>${ST(p.team) ? esc(ST(p.team).tag) : ""}</td><td class="n">${p.maps}</td><td class="n">${p.s.k}–${p.s.d}</td><td class="n">${f1(p.d.adr)}</td><td class="n">${f1(p.d.kast)}%</td><td class="n rt ${ratingCls(p.d.rating)}">${f2(p.d.rating)}</td></tr>`).join("") || '<tr><td colspan="8" class="mute">Ninguém com mapas suficientes ainda.</td></tr>'}</tbody></table></div>
-    <div class="panel scroll"><h3 style="margin-bottom:8px">Campeões do semestre</h3><table><tbody>${titles.map(e => `<tr><td>${tierChip(e.tier)}</td><td><button class="btn sm" data-ev="${e.id}">${esc(e.name)}</button></td><td>${tbadge(e.winner)} ${tname(e.winner)}</td><td class="small mute">${e.mvp ? "MVP " + esc(e.mvp.nick) : ""}</td></tr>`).join("") || '<tr><td class="mute">Nenhum torneio terminou ainda.</td></tr>'}</tbody></table></div></div>`;
+    <table class="stt"><thead><tr><th class="n">#</th><th>Jogador</th><th>Equipe</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${list.map((p, i) => `<tr><td class="n">${i + 1}</td><td><b>${plink(p.pid)}</b></td><td class="tcell">${ST(p.team) ? K.team(p.team) : ""}</td><td class="n">${p.maps}</td><td class="n">${p.s.k}–${p.s.d}</td><td class="n">${f1(p.d.adr)}</td><td class="n">${f1(p.d.kast)}%</td><td class="n rt ${ratingCls(p.d.rating)}">${f2(p.d.rating)}</td></tr>`).join("") || '<tr><td colspan="8" class="mute">Ninguém com mapas suficientes ainda.</td></tr>'}</tbody></table></div>
+    <div class="panel scroll"><h3 style="margin-bottom:8px">Campeões do semestre</h3><table><tbody>${titles.map(e => `<tr><td>${K.tier(e.tier)}</td><td><a href="#/torneios/${esc(e.id)}">${esc(e.name)}</a>${e.mvp ? `<div class="small mute">MVP ${K.player(e.mvp.pid)}</div>` : ""}</td><td class="tcell">${K.team(e.winner)}</td></tr>`).join("") || '<tr><td class="mute">Nenhum torneio terminou ainda.</td></tr>'}</tbody></table></div></div>`;
 }
 // ---------- Modo gestor ----------
 const GM = MK.GM;
@@ -265,7 +264,7 @@ function rookiePanel(st, W, y, live) {
   const saved = (st.roty || {})[y];
   const list = live ? CSAwards.rookies(st, W).slice(0, 10) : saved && saved.list;
   if (!list && !saved) return "";
-  const rows = (list || []).map((x, i) => `<tr${i === 0 ? ' style="font-weight:600"' : ""}><td class="pos">${i + 1}</td><td>${x.country ? ccChip(x.country) + " " : ""}<b>${plink(x.pid)}</b>${i === 0 && !live ? ' <span class="role" style="color:var(--t)">Revelação</span>' : ""}</td><td>${ST(x.team) ? tbadge(x.team) : ""}</td><td class="n x">${x.age ?? ""}</td><td class="n x">${x.maps}</td><td class="n">${f2(+x.rating)}</td><td class="n x">${x.mvp ? x.mvp + " MVP" : ""}${x.evp ? ` ${x.evp} EVP` : ""}</td><td class="n">${x.rank ? x.rank + "º" : "–"}</td><td class="n x">${f1(+x.total)}</td></tr>`).join("");
+  const rows = (list || []).map((x, i) => `<tr${i === 0 ? ' style="font-weight:600"' : ""}><td class="pos">${i + 1}</td><td>${x.country ? ccChip(x.country) + " " : ""}<b>${plink(x.pid)}</b>${i === 0 && !live ? ' <span class="role" style="color:var(--t)">Revelação</span>' : ""}</td><td class="tcell">${ST(x.team) ? K.team(x.team) : ""}</td><td class="n x">${x.age ?? ""}</td><td class="n x">${x.maps}</td><td class="n">${f2(+x.rating)}</td><td class="n x">${x.mvp ? x.mvp + " MVP" : ""}${x.evp ? ` ${x.evp} EVP` : ""}</td><td class="n">${x.rank ? x.rank + "º" : "–"}</td><td class="n x">${f1(+x.total)}</td></tr>`).join("");
   const only = !list && saved ? `<p>${plink(saved.pid)} · rating ${f2(+saved.rating)} em ${saved.maps} mapas</p>` : "";
   return `<div class="panel" style="margin-bottom:12px"><div class="row sp"><h2>Revelação de ${y}${live ? ' <span class="role">parcial</span>' : ""}</h2></div>
     ${only || `<div class="scroll" style="margin-top:8px"><table class="tb aw"><thead><tr><th class="n">#</th><th>Jogador</th><th>Equipe</th><th class="n x">Idade</th><th class="n x">Mapas</th><th class="n">Rating</th><th class="n x">Prêmios</th><th class="n" title="Posição no Top 20 do ano">Top 20</th><th class="n x">Pontos</th></tr></thead>
@@ -278,7 +277,7 @@ function seasonAwards(st) {
   const live = y === st.year;
   const list = live ? CSAwards.yearScores(st, W).slice(0, 20).map((x, i) => ({ ...x, rank: i + 1 })) : st.top20[y];
   const p1 = n => f1(+n);
-  const rows = list.map(x => `<tr${x.rank <= 3 ? ' style="font-weight:600"' : ""}><td class="pos">${x.rank}</td><td>${x.country ? ccChip(x.country) + " " : ""}<b>${plink(x.pid)}</b> ${honorChips(st, x.pid, y)}</td><td>${ST(x.team) ? tbadge(x.team) : '<span class="mute">—</span>'}</td><td class="n x">${x.maps}</td><td class="n rt ${ratingCls(x.rating)}">${f2(x.rating)}</td><td class="n x">${x.big != null ? f2(x.big) : "—"}</td><td class="n x">${p1(x.pts.rating)}</td><td class="n x">${p1(x.pts.big)}</td><td class="n x">${p1(x.pts.res)}</td><td class="n x">${p1(x.pts.awd)}</td><td class="n x">${x.pts.cons > 0 ? "+" : ""}${p1(x.pts.cons)}</td><td class="n"><b>${p1(x.total)}</b></td></tr>`).join("");
+  const rows = list.map(x => `<tr${x.rank <= 3 ? ' style="font-weight:600"' : ""}><td class="pos">${x.rank}</td><td>${x.country ? ccChip(x.country) + " " : ""}<b>${plink(x.pid)}</b> ${honorChips(st, x.pid, y)}</td><td class="tcell">${ST(x.team) ? K.team(x.team) : '<span class="mute">—</span>'}</td><td class="n x">${x.maps}</td><td class="n rt ${ratingCls(x.rating)}">${f2(x.rating)}</td><td class="n x">${x.big != null ? f2(x.big) : "—"}</td><td class="n x">${p1(x.pts.rating)}</td><td class="n x">${p1(x.pts.big)}</td><td class="n x">${p1(x.pts.res)}</td><td class="n x">${p1(x.pts.awd)}</td><td class="n x">${x.pts.cons > 0 ? "+" : ""}${p1(x.pts.cons)}</td><td class="n"><b>${p1(x.total)}</b></td></tr>`).join("");
   // MVPs e EVPs do ano, por torneio (a partir das honrarias)
   const byEv = {};
   for (const [pid, hs] of Object.entries(st.honors || {})) for (const h of hs) if (h.y === y && (h.k === "mvp" || h.k === "evp")) {
@@ -346,7 +345,7 @@ function seasonTicker(st) {
 }
 function seasonHistory(st) {
   if (!st.history.length) return '<div class="panel"><p class="mute" style="margin:0">O resumo de cada semestre aparece aqui quando ele termina.</p></div>';
-  return [...st.history].reverse().map(h => `<div class="panel" style="margin-bottom:14px"><div class="row sp"><h2>${h.y} · ${h.s}º semestre</h2>${h.major ? `<span>Major: ${tbadge(h.major)} <b>${tname(h.major)}</b></span>` : ""}</div>
+  return [...st.history].reverse().map(h => `<div class="panel" style="margin-bottom:14px"><div class="row sp"><h2>${h.y} · ${h.s}º semestre</h2>${h.major ? `<span>Major: ${K.team(h.major)}</span>` : ""}</div>
     <div class="grid2" style="margin-top:10px"><div class="scroll"><h3 style="margin-bottom:6px">Campeões</h3><table><tbody>${h.champions.map(c => `<tr><td>${tierChip(c.tier)}</td><td class="small">${esc(c.name)}</td><td>${tname(c.winner)}</td><td class="small mute">${c.mvp ? "MVP " + esc(c.mvp) : ""}</td></tr>`).join("")}</tbody></table></div>
     <div class="scroll"><h3 style="margin-bottom:6px">Ranking final e destaques</h3><table><tbody>${h.ranking.slice(0, 10).map((r, i) => `<tr><td class="n">${i + 1}</td><td>${tname(r.id)}</td><td class="n">${r.vrs ?? r.elo}</td><td class="small">${h.top[i] ? `${esc(h.top[i].nick)} <span class="mute">${f2(+h.top[i].rating)}</span>` : ""}</td></tr>`).join("")}</tbody></table><p class="note">Última coluna: top 10 jogadores por rating no ano até o fim do semestre (mínimo 20 mapas).</p></div></div>${h.top20 && h.top20.length ? `<p style="margin:10px 0 0"><b>Top 20 do ano:</b> ${h.top20.slice(0, 10).map(x => `${x.rank}. ${plink(x.pid)}`).join(" · ")}…</p>` : ""}</div>`).join("");
 }
@@ -397,36 +396,37 @@ function renderEquipeTemp() {
     else if (e.status === "done") stt = e.winner === id ? `<b style="color:var(--t)">Campeã</b>` : esc(e.place[id] || "");
     else if (e.tier === "league" && e.table && e.table[id]) { const ci = e.conf.findIndex(c => c.includes(id)); const pos = S.leagueStandings(st, e, ci).indexOf(id) + 1; stt = `em disputa · ${pos}º${e.conf.length > 1 ? " na conf. " + "AB"[ci] : ""} · ${e.table[id].mw} pts`; }
     else stt = e.status === "live" ? "em disputa" : `convidada · semana ${w0}`;
-    return `<tr><td class="n small">${w0}</td><td>${tierChip(e.tier)}</td><td><button class="btn sm" data-ev="${e.id}" style="min-height:30px">${esc(e.name)}</button></td><td class="small">${stt}</td></tr>`;
+    return `<tr><td class="n small">${w0}</td><td>${K.tier(e.tier)}</td><td><a href="#/torneios/${esc(e.id)}">${esc(e.name)}</a></td><td class="small">${stt}</td></tr>`;
   };
   const recent = ser.slice(0, 14).map(({ e, c, i }) => {
     const me = c.a === id ? 0 : 1, op = me ? c.a : c.b, a = c.w[me], b = c.w[1 - me];
     const res = a > b ? '<b class="good">V</b>' : a < b ? '<b class="bad">D</b>' : '<b style="color:var(--t)">E</b>';
-    return `<tr class="click" data-mser="${e.id}|${i}" style="cursor:pointer"><td class="n small mute">${c.wk}</td><td>${res}</td><td class="n"><b>${a}–${b}</b></td><td>${tbadge(op)} ${tlink(op)}</td><td class="small mute">${esc(e.short || e.name)} · ${esc(c.stage)}</td><td class="small mute">${c.maps.map(m => `${mapById(m.m).name} ${m.s[me]}–${m.s[1 - me]}`).join(", ")}</td></tr>`;
+    return `<tr class="click" data-mser="${e.id}|${i}" style="cursor:pointer"><td class="n small mute">${c.wk}</td><td>${res}</td><td class="n"><b>${a}–${b}</b></td><td>${K.team(op)}</td><td class="small mute">${esc(e.short || e.name)} · ${esc(c.stage)}</td><td class="small mute">${c.maps.map(m => `${mapById(m.m).name} ${m.s[me]}–${m.s[1 - me]}`).join(", ")}</td></tr>`;
   }).join("");
   const roster = t.players.map(pid => SP(pid)).filter(Boolean).map(p => {
     const ps = st.pstats[p.id], dd = ps && ps.team === id && ps.maps ? E.derive(ps.s) : null;
     return `<tr><td>${ccChip(p.country)} <b>${plink(p.id)}</b> <span class="mute small">${ageOf(p) ?? ""}</span></td><td>${roleChip(p)}</td><td class="n ovr">${E.ovr(p)} ${starsHtml(p)}</td><td class="n">${dd ? ps.maps : "—"}</td><td class="n">${dd ? `${ps.s.k}–${ps.s.d}` : "—"}</td><td class="n">${dd ? f1(dd.adr) : "—"}</td><td class="n">${dd ? f1(dd.kast) + "%" : "—"}</td><td class="n rt ${dd ? ratingCls(dd.rating) : ""}">${dd ? f2(dd.rating) : "—"}</td></tr>`;
   }).join("");
   const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
-  el.innerHTML = `<div class="row sp" style="margin-bottom:12px"><button class="btn" id="tm-back">${SS.teamBack ? "Voltar ao torneio" : "Voltar à temporada"}</button><span class="mute small">Temporada ${st.year} · ${st.sem}º semestre · semana ${Math.min(st.week, 26)}</span></div>
-  <div class="panel"><div class="row" style="gap:16px"><label style="cursor:pointer" title="${crestOf(t) ? "Trocar o escudo" : "Enviar o escudo"}">${badge(t, "lg")}<input type="file" accept="image/*" id="tm-crest" style="display:none"></label><div><h1>${esc(t.name)}</h1><div class="mute small" style="margin-top:4px">${esc(reg)} · ${t.players.length} jogadores${titles.length ? ` · ${titles.length} título${titles.length > 1 ? "s" : ""} na temporada` : ""}</div></div></div>
-    <div class="kpis">${kpi(vrsPts(st, id), `VRS (${d0 >= 0 ? "+" : ""}${d0} no semestre)`)}${kpi(gl + "º", "ranking global")}${kpi(rl + "º", "ranking " + esc(reg))}${(() => { const rk = (st.hl && st.hl.rk) || [], i = rk.findIndex(r => r.id === id); return i < 0 ? kpi("—", "ranking CSTV") : kpi(`${i + 1}º`, `ranking CSTV (${rk[i].p} pts)`); })()}${kpi(`${sw}-${sd ? sd + "-" : ""}${sl}`, `séries (V-${sd ? "E-" : ""}D)`)}${kpi(`${mw}-${ml}`, "mapas")}${kpi(fmt$(st.earnings[id] || 0), "prêmios no ano")}${kpi("●".repeat(Math.round(st.fatigue[id] || 0)) || "0", "desgaste")}${kpi(Math.round(CSChem.chem(SD(), t)), "entrosamento")}</div></div>
-  ${chemPanel(st, id)}
+  const tabs = [["visao", "Visão geral"], ["elenco", "Elenco e mapas"], ["mercado", "Mercado e finanças"], ["historia", "História"]];
+  const aba = tabs.some(x => x[0] === SS.teamTab) ? SS.teamTab : "visao";
+  const head = `<div class="page-h tm-head"><a class="crumb" href="#/equipes">Equipes</a>
+    <div class="tm-top"><label class="tm-crest" title="${crestOf(t) ? "Trocar o escudo" : "Enviar o escudo"}">${badge(t, "lg")}<input type="file" accept="image/*" id="tm-crest" style="display:none"></label><div><h1>${esc(t.name)}</h1><p class="mute">${esc(reg)} · ${t.players.length} jogadores${titles.length ? ` · ${titles.length} título${titles.length > 1 ? "s" : ""} na temporada` : ""}</p></div></div></div>
+    ${K.tabs(tabs, aba, "data-tmtab")}`;
+  const kpis = `<div class="kpis">${kpi(vrsPts(st, id), `VRS (${d0 >= 0 ? "+" : ""}${d0} no semestre)`)}${kpi(gl + "º", "ranking global")}${kpi(rl + "º", "ranking " + esc(reg))}${(() => { const rk = (st.hl && st.hl.rk) || [], i = rk.findIndex(r => r.id === id); return i < 0 ? kpi("—", "ranking CSTV") : kpi(`${i + 1}º`, `ranking CSTV (${rk[i].p} pts)`); })()}${kpi(`${sw}-${sd ? sd + "-" : ""}${sl}`, `séries (V-${sd ? "E-" : ""}D)`)}${kpi(`${mw}-${ml}`, "mapas")}${kpi(fmt$(st.earnings[id] || 0), "prêmios no ano")}${kpi("●".repeat(Math.round(st.fatigue[id] || 0)) || "0", "desgaste")}${kpi(Math.round(CSChem.chem(SD(), t)), "entrosamento")}</div>`;
+  const body = aba === "elenco" ? `<div class="panel scroll"><h3 style="margin-bottom:8px">Elenco e números no ano</h3><table class="sticky1"><thead><tr><th>Jogador</th><th>Função</th><th class="n">OVR</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${roster}</tbody></table></div>
+    ${chemPanel(st, id)}${teamMapsPanel(st, id)}`
+    : aba === "mercado" ? `${teamMoney(st, id)}${searchPanel(st, id)}`
+    : aba === "historia" ? `${teamHistory(st, id)}${titles.length ? `<div class="panel"><h3 style="margin-bottom:6px">Títulos na temporada</h3><ul style="margin:0;padding-left:18px">${titles.map(x => `<li>${esc(x.name)} <span class="mute small">${x.y} · ${x.s}º sem.</span></li>`).join("")}</ul></div>` : ""}`
+    : `${kpis}
   <div class="livegrid">
-    <div class="panel"><h3 style="margin-bottom:8px">VRS no semestre</h3>${eloChart(h)}${vrsFactors(st, id)}
-      ${titles.length ? `<h3 style="margin:14px 0 6px">Títulos</h3><ul style="margin:0;padding-left:18px">${titles.map(x => `<li>${esc(x.name)} <span class="mute small">${x.y} · ${x.s}º sem.</span></li>`).join("")}</ul>` : ""}</div>
-    <div class="panel scroll"><h3 style="margin-bottom:8px">Elenco e números no ano</h3><table class="sticky1"><thead><tr><th>Jogador</th><th>Função</th><th class="n">OVR</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${roster}</tbody></table></div></div>
-  ${teamMapsPanel(st, id)}
-  ${teamMoney(st, id)}
-  ${teamHistory(st, id)}
-  ${searchPanel(st, id)}
-  <div class="panel scroll" style="margin-top:12px"><h3 style="margin-bottom:8px">Campanha no semestre</h3><table><thead><tr><th class="n">Sem.</th><th></th><th>Torneio</th><th>Situação</th></tr></thead><tbody>${camp.map(campRow).join("") || '<tr><td colspan="4" class="mute">Sem torneios ainda.</td></tr>'}</tbody></table></div>
-  <div class="panel scroll" style="margin-top:12px"><h3 style="margin-bottom:8px">Últimas séries</h3><table><thead><tr><th class="n">Sem.</th><th></th><th class="n">Placar</th><th>Adversário</th><th>Torneio</th><th>Mapas</th></tr></thead><tbody>${recent || '<tr><td colspan="6" class="mute">Nenhuma série no semestre.</td></tr>'}</tbody></table></div>`;
+    <div class="panel"><h3 style="margin-bottom:8px">VRS no semestre</h3>${eloChart(h)}${vrsFactors(st, id)}</div>
+    <div class="panel scroll"><h3 style="margin-bottom:8px">Campanha no semestre</h3><table><thead><tr><th class="n">Sem.</th><th></th><th>Torneio</th><th>Situação</th></tr></thead><tbody>${camp.map(campRow).join("") || '<tr><td colspan="4" class="mute">Sem torneios ainda.</td></tr>'}</tbody></table></div></div>
+  <div class="panel scroll"><h3 style="margin-bottom:8px">Últimas séries</h3><table><thead><tr><th class="n">Sem.</th><th></th><th class="n">Placar</th><th>Adversário</th><th>Torneio</th><th>Mapas</th></tr></thead><tbody>${recent || '<tr><td colspan="6" class="mute">Nenhuma série no semestre.</td></tr>'}</tbody></table></div>`;
+  el.innerHTML = head + body;
+  el.querySelectorAll("[data-tmtab]").forEach(b => b.onclick = () => navigate(`/equipe/${encodeURIComponent(id)}${b.dataset.tmtab === "visao" ? "" : "?aba=" + b.dataset.tmtab}`));
   const tf = el.querySelector("#tm-feed"); if (tf) tf.onclick = () => { SS.team = null; SS.teamBack = null; SS.tab = "mercado"; SS.mq = id; SS.mf = "all"; renderTemporada(); };
-  el.querySelector("#tm-back").onclick = () => { if (history.length > 1) history.back(); else navigate("/equipes"); };
   const crIn = el.querySelector("#tm-crest"); if (crIn) crIn.onchange = async () => { const f = crIn.files && crIn.files[0]; if (!f) return; try { setCrest(t, await readCrest(f)); toast(`Escudo da ${t.name} salvo.`); renderTemporada(); } catch (e) { toast(e.message); } };
-  el.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { SS.team = null; SS.teamBack = null; SS.event = b.dataset.ev; renderTemporada(); window.scrollTo({ top: 0 }); });
   el.querySelectorAll("[data-mser]").forEach(b => b.onclick = () => { const [ev, i] = b.dataset.mser.split("|"); openSeries(ev, +i, false); });
 }
 
@@ -498,60 +498,6 @@ function teamMoney(st, id) {
     ${tf.length ? `<h3 style="margin:12px 0 6px" class="small">Mercado da equipe</h3><div class="feed">${feedRows(tf)}</div>` : ""}</div>`;
 }
 const HIST_K = { surge: "Apareceu na nova geração", aposta: "Contratado como aposta (banco)", transfer: "Transferência", multa: "Saiu pela multa", livre: "Assinou como livre", banco: "Foi para o banco", promovido: "Subiu do banco", dispensa: "Dispensado", fim: "Fim de contrato", renova: "Renovou", aposentou: "Aposentou", disband: "Dispensado no disband da line", fechou: "Equipe saiu do CS", igl: "Assumiu a liderança in-game" };
-function renderJogadorTemp() {
-  const el = $("#v-temporada"), st = SS.st, W = SD(), p = W.players[SS.player];
-  if (!p) { SS.player = null; return renderTemporada(); }
-  const pct = mPct(st), t = p.team && W.teams[p.team];
-  const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
-  const ps = st.pstats[p.id], d = ps && ps.maps ? E.derive(ps.s) : null;
-  const sit = p.ret ? `Aposentado em ${p.ret.y} (${p.ret.age} anos)` : !t ? "Agente livre" : p.bench ? `Banco da ${t.name}` : `Titular da ${t.name}`;
-  const hist = [...(p.hist || [])].reverse();
-  const feed = st.mkt ? st.mkt.feed.filter(x => x.pid === p.id || (x.pids || []).includes(p.id)).slice(-25).reverse() : [];
-  el.innerHTML = `<div class="row sp" style="margin-bottom:12px"><button class="btn" id="pl-back">Voltar</button><span class="mute small">Temporada ${st.year} · ${st.sem}º semestre · semana ${Math.min(st.week, 26)}</span></div>
-  <div class="panel"><div class="row sp"><div class="row" style="gap:16px">${t ? badge(t, "lg") : `<span class="badge lg" style="background:#333;color:#fff">${p.ret ? "APO" : "FA"}</span>`}<div><h1>${esc(p.nick)}</h1>
-      <div class="small" style="margin-top:4px">${bioLine(p)} · ${roleChip(p)}</div><div class="mute small" style="margin-top:4px">${t ? tlink(t.id) + " · " : ""}${esc(sit)}${p.gen ? ` · <span style="color:var(--ct)">nova geração de ${p.gen.y} (${p.gen.s}º sem.), jogador fictício</span>` : ""}</div></div></div>
-    <div class="row"><div style="text-align:right"><div class="small">Potencial ${starsHtml(p)}</div>${p.style ? `<div class="small">Estilo ${esc(p.style.toLowerCase())}</div>` : ""}<div class="small"><a href="#/comparar?a=${esc(p.id)}">Comparar com outro jogador</a></div>${p.team ? `<div class="small">Moral ${moraleHtml(p)}</div>` : ""}</div><div class="ovr" style="font-size:40px" title="Habilidade atual">${E.ovr(p)}</div></div></div>
-    <div class="kpis">${kpi(fmt$(MK.value(st, W, p, pct)), "valor de mercado")}${kpi(p.ct ? fmt$(p.ct.sal) : "—", "salário por semestre")}${kpi(p.ct ? semName(p.ct.end) : "—", p.ct && p.ct.talk === "out" ? "contrato até · não será renovado" : p.ct && p.ct.talk === "refused" ? "contrato até · recusou renovar" : p.ct && p.ct.end === MK.si(st) ? "contrato até · último semestre" : "contrato até")}${kpi(p.ct ? fmt$(MK.clause(st, p)) : "—", "multa rescisória")}${kpi(d ? f2(d.rating) : "—", `rating no ano${ps ? ` (${ps.maps} mapas)` : ""}`)}</div>
-    <p class="note" style="margin:10px 0 0">O valor mistura habilidade, potencial (pesa mais nos jovens), idade, a fase da equipe e o rating do ano. A multa é semestres restantes × salário semestral × 10 e pode ser paga sem negociar.</p></div>
-  ${d ? `<div class="panel" style="margin-top:12px"><h3 style="margin-bottom:6px">No ano</h3><p style="margin:0">${ps.maps} mapas · ${ps.s.k}–${ps.s.d} · ADR ${f1(d.adr)} · KAST ${f1(d.kast)}% · rating <b class="${ratingCls(d.rating)}">${f2(d.rating)}</b></p></div>` : ""}
-  ${honorsPanel(st, p)}
-  ${langPanel(p)}
-  ${devPanel(st, p)}
-  <div class="livegrid">
-    <div class="panel scroll"><h3 style="margin-bottom:8px">Carreira na temporada</h3><table class="tw"><tbody>${hist.map(h => `<tr><td class="small mute">${h.y} · ${h.s}º · s${h.w}</td><td class="small">${HIST_K[h.k] || esc(h.k)}</td><td class="small">${h.from && h.to && h.from !== h.to ? `${tname(h.from)} → ${tname(h.to)}` : h.to ? tname(h.to) : h.from ? tname(h.from) : ""}</td><td class="n small">${h.fee ? fmt$(h.fee) : ""}</td></tr>`).join("") || '<tr><td class="mute small">Nenhuma movimentação desde o começo da temporada.</td></tr>'}</tbody></table></div>
-    <div class="panel"><h3 style="margin-bottom:8px">No mercado</h3><div class="feed">${feedRows(feed) || '<p class="mute small" style="margin:0">Ninguém sondou este jogador ainda.</p>'}</div></div></div>
-  <div class="panel" style="margin-top:12px"><h3 style="margin-bottom:10px">Atributos</h3>${attrBars(p)}</div>`;
-  el.querySelector("#pl-back").onclick = () => { if (history.length > 1) history.back(); else navigate("/jogadores"); };
-}
-
-function langPanel(p) {
-  const L = CSChem.langs(p), n = CSChem.native(p.country);
-  const items = Object.entries(L).sort((a, b) => b[1] - a[1]);
-  return `<div class="panel" style="margin-top:12px"><div class="row sp"><h3>Idiomas</h3><span class="small mute">nativo: ${esc(CSChem.langName(n))}</span></div>
-    <div class="row" style="gap:14px;margin-top:8px;flex-wrap:wrap">${items.map(([l, v]) => `<span class="small">${esc(CSChem.langName(l))} <b>${Math.round(v)}</b></span>`).join("")}</div></div>`;
-}
-function honorsPanel(st, p) {
-  const h = (st.honors || {})[p.id] || [];
-  if (!h.length) return "";
-  const top = h.filter(x => x.k === "top").sort((a, b) => b.y - a.y);
-  const toy = h.filter(x => x.k === "toy").sort((a, b) => b.y - a.y);
-  const rev = h.filter(x => x.k === "rev");
-  const ev = h.filter(x => x.k === "mvp" || x.k === "evp").slice().reverse();
-  return `<div class="panel" style="margin-top:12px"><div class="row sp"><h3>Prêmios</h3><span class="small">${[...rev.map(x => `<b>Revelação de ${x.y}</b>`), ...top.map(x => `<b>${x.r}º</b> no Top 20 de ${x.y}`), ...toy.map(x => `<b>Time do ano ${x.y}</b> (${esc(x.slot)})`)].join(" · ")}</span></div>
-    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${ev.map(x => `<span class="role" style="${x.k === "mvp" ? "color:var(--t)" : ""}">${x.k === "mvp" ? "MVP" : "EVP"} · ${esc(x.ev)}${String(x.ev).includes(String(x.y)) ? "" : ` <span class="mute">${x.y}</span>`}</span>`).join("") || '<span class="mute small">Nenhum MVP ou EVP ainda.</span>'}</div></div>`;
-}
-function devPanel(st, p) {
-  const h = (p.dev && p.dev.hist) || [];
-  const age = ageOf(p), now = E.ovr(p);
-  const phase = p.ret ? "Aposentado" : age <= 21 ? "Em formação: cresce rápido" : age <= 26 ? "Em crescimento" : age <= 28 ? "No auge" : age <= 31 ? "Começando a cair: a mira perde primeiro" : "Em declínio";
-  if (!h.length) return `<div class="panel" style="margin-top:12px"><div class="row sp"><h3>Evolução</h3><span class="small">${phase}</span></div><p class="mute small" style="margin:6px 0 0">O OVR muda no fim de cada semestre: jovens crescem rápido em direção ao potencial, o crescimento para por volta dos 27 ou 28 anos e depois a mira começa a cair. Jogar como titular e ir bem ajudam a crescer.</p></div>`;
-  const first = h[0].o, d = now - first;
-  return `<div class="panel" style="margin-top:12px"><div class="row sp"><h3>Evolução</h3><span class="small">${phase}</span></div>
-    <div class="row" style="gap:18px;margin-top:8px;align-items:center">${spark(h.map(x => x.o))}<span>OVR <b>${first}</b> no começo da temporada → <b>${now}</b> agora <span class="${d > 0 ? "good" : d < 0 ? "bad" : "mute"}">(${d > 0 ? "+" : ""}${d})</span></span></div>
-    <div class="row small mute" style="gap:10px;margin-top:8px;flex-wrap:wrap">${h.map(x => `<span>${x.start ? "início" : `${x.y}·${x.s}º`}: <b style="color:var(--fg)">${x.o}</b></span>`).join("")}</div>
-    <p class="note" style="margin:8px 0 0">O potencial em estrelas é uma estimativa: nem todo mundo chega lá, e alguns passam um pouco.</p></div>`;
-}
-
 function youthPanel(st, W) {
   const gen = Object.values(W.players).filter(p => p.gen && !p.ret);
   if (!gen.length) return `<div class="panel"><h3 style="margin-bottom:6px">Nova geração</h3><p class="mute small" style="margin:0">A cada fim de semestre aparecem uns 16 jovens fictícios de 16 e 17 anos (Europa 6, Américas 5, Ásia 5), mais um jovem da mesma região para cada aposentado. O potencial é sorteado em torno da média da região, recalculada pelo nível atual dela.</p></div>`;
@@ -560,6 +506,6 @@ function youthPanel(st, W) {
   const older = gen.filter(p => p.team && !p.bench).length;
   const pm = st.mkt && st.mkt.paMean;
   const pmTxt = pm ? `<p class="note" style="margin-top:0">Potencial médio dos jovens por região: ${Object.entries(pm.mean).map(([r, v]) => `${esc(r)} <b>${Math.round(v)}</b> <span class="mute">(nível atual dos 40 melhores: ${f1(+pm.lv[r])})</span>`).join(" · ")}. É o mesmo nas três; o momento de cada país sobe ou desce até 4 pontos. Levas de ${Object.values(CSYouth.COHORT).join(", ").replace(/, (\d+)$/, " e $1")} jovens (Europa, Américas e Ásia) a cada semestre, mais um jovem por veterano aposentado, da mesma região.</p>` : "";
-  return `<div class="panel scroll"><h3 style="margin-bottom:8px">Nova geração (${cur[0].gen.y} · ${cur[0].gen.s}º sem.)</h3>${pmTxt}<table><thead><tr><th>Jogador</th><th class="n">Idade</th><th class="n">OVR</th><th>Potencial</th><th>Situação</th></tr></thead><tbody>${cur.slice(0, 12).map(p => `<tr><td>${ccChip(p.country)} ${plink(p.id)} <span class="mute small">${esc(p.role)}${p.igl ? " · IGL" : ""}</span></td><td class="n">${ageOf(p)}</td><td class="n ovr">${E.ovr(p)}</td><td>${starsHtml(p)}</td><td class="small">${p.team ? `${tbadge(p.team)}${p.bench ? " banco" : ""}` : '<span class="mute">livre</span>'}</td></tr>`).join("")}</tbody></table>
+  return `<div class="panel scroll"><h3 style="margin-bottom:8px">Nova geração (${cur[0].gen.y} · ${cur[0].gen.s}º sem.)</h3>${pmTxt}<table><thead><tr><th>Jogador</th><th class="n">Idade</th><th class="n">OVR</th><th>Potencial</th><th>Situação</th></tr></thead><tbody>${cur.slice(0, 12).map(p => `<tr><td>${ccChip(p.country)} ${plink(p.id)} <span class="mute small">${esc(p.role)}${p.igl ? " · IGL" : ""}</span></td><td class="n">${ageOf(p)}</td><td class="n ovr">${E.ovr(p)}</td><td>${starsHtml(p)}</td><td class="small">${p.team ? `${K.team(p.team)}${p.bench ? " banco" : ""}` : '<span class="mute">livre</span>'}</td></tr>`).join("")}</tbody></table>
     <p class="note">${gen.length} jovens gerados desde o início; ${older} já são titulares.</p></div>`;
 }
