@@ -406,7 +406,7 @@ const CSPress = (() => {
     const title = k === "visto" ? pick(`${e.id}${tid}vt`, [`Visto negado: ${it.nick} fora do ${e.name}`, `${name(db, tid)} vai a ${e.city} sem ${it.nick}`, `Problema de visto tira ${it.nick} do ${e.name}`])
       : k === "doença" ? pick(`${e.id}${tid}dn`, [`${it.nick} fica doente e desfalca a ${name(db, tid)}`, `Desfalque de última hora na ${name(db, tid)}`])
         : pick(`${e.id}${tid}vo`, [`Voo atrasado: ${name(db, tid)} chega em cima da hora a ${e.city}`, `Correria em ${e.city}: ${name(db, tid)} quase perde a estreia`]);
-    const lead = k === "visto" ? `${who} teve o visto negado pelo país-sede (${it.host}) e está fora do ${e.name}, em ${where}.`
+    const lead = k === "visto" ? (it.early ? `${who} teve o visto negado pelo país-sede (${it.host}) e não vai ao ${e.name}, que começa na semana que vem em ${where}.` : `${who} teve o visto negado pelo país-sede (${it.host}) e está fora do ${e.name}, em ${where}.`)
       : k === "doença" ? `${who} adoeceu às vésperas do ${e.name} e não joga em ${e.city}.`
         : `O voo da ${T(tid)} atrasou e a equipe chegou a ${e.city} poucas horas antes da estreia no ${e.name}, sem tempo de treinar no local.`;
     const body = it.in.length ? [`${sub} ${it.in.length > 1 ? "entram" : "entra"} no lugar${it.bench ? ", vindo do banco" : " como stand-in"}.`, `Sem o titular, a equipe perde entrosamento durante o evento.`]

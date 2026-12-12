@@ -349,51 +349,94 @@ const CSSeason = (() => {
   // ---------- Séries ----------
   // ---------- Imprevistos em eventos presenciais ----------
   // Visto: o risco depende do país sede e da nacionalidade (EUA, Canadá, Reino Unido, Austrália e Schengen são os
-  // mais rígidos, sobretudo para quem é da CEI e de parte da Ásia). Também há doença e voo atrasado. Quem não pode
-  // jogar dá lugar a um reserva do banco ou, sem banco, a um stand-in sem equipe.
+  // mais rígidos, sobretudo para quem é da CEI e de parte da Ásia). A tabela dá o risco relativo e VISA_SCALE o nível:
+  // com 1 saíam uns 10 vistos negados por semestre, quase toda semana virava notícia; com 0,35 são uns 3 ou 4.
+  // O visto é decidido na semana anterior ao evento, quando saem os convites, e a equipe já anuncia quem entra (na vida
+  // real ela sabe com antecedência). Quem entra depois (classificatório, tier 3) é checado na chegada.
+  // Doença e voo atrasado acontecem no evento. Quem não pode jogar dá lugar a um reserva do banco ou, sem banco, a um
+  // stand-in sem equipe.
   const SCHENGEN = new Set("AT BE CZ DE DK EE ES FI FR GR HR HU IT LT LV MT NL NO PL PT SE SI SK CH".split(" "));
   const CIS = new Set("RU BY KZ UZ KG AZ AM MN".split(" ")), VISA_ASIA = new Set("CN ID PH VN PK IQ LB PS IN TH JO TR ZA MY XK AL".split(" "));
   const LATAM = new Set("BR AR UY CL CO PE BO PY GT".split(" "));
+  const VISA_SCALE = 0.35;
   function visaRisk(host, nat) {
     if (!host || !nat || host === nat) return 0;
     const c = CIS.has(nat), a = VISA_ASIA.has(nat), l = LATAM.has(nat);
-    if (host === "US" || host === "CA") return c ? 0.04 : a ? 0.02 : l ? 0.006 : 0;
-    if (host === "GB") return c ? 0.03 : a ? 0.015 : 0;
-    if (host === "AU") return c ? 0.03 : a ? 0.015 : l ? 0.004 : 0;
-    if (SCHENGEN.has(host)) return SCHENGEN.has(nat) ? 0 : c ? 0.015 : a ? 0.01 : 0;
-    if (host === "CN") return ["US", "GB", "AU", "CA"].includes(nat) ? 0.008 : 0.003;
-    return c || a ? 0.002 : 0;
+    let x = 0;
+    if (host === "US" || host === "CA") x = c ? 0.04 : a ? 0.02 : l ? 0.006 : 0;
+    else if (host === "GB") x = c ? 0.03 : a ? 0.015 : 0;
+    else if (host === "AU") x = c ? 0.03 : a ? 0.015 : l ? 0.004 : 0;
+    else if (SCHENGEN.has(host)) x = SCHENGEN.has(nat) ? 0 : c ? 0.015 : a ? 0.01 : 0;
+    else if (host === "CN") x = ["US", "GB", "AU", "CA"].includes(nat) ? 0.008 : 0.003;
+    else x = c || a ? 0.002 : 0;
+    return x * VISA_SCALE;
+  }
+  const inPerson = e => e.cc && e.city !== "Online" && e.tier !== "qual" && e.tier !== "league" && e.tier !== "t4";
+  // Substituto: um reserva do banco (que também precisa do visto) ou um agente livre, de preferência da mesma
+  // nacionalidade do elenco. Nenhum stand-in joga por duas equipes no mesmo evento.
+  function pickStandin(st, db, e, t, out, r) {
+    const used = e.standins = e.standins || [], host = e.cc;
+    const bench = (t.bench || []).filter(id => db.players[id] && !out.includes(id) && !used.includes(id) && !(db.players[id].country && r() < visaRisk(host, db.players[id].country)));
+    if (bench.length) { used.push(bench[0]); return { inn: bench[0], bench: true }; }
+    const nats = new Set(t.players.map(id => db.players[id] && db.players[id].country));
+    const fa = Object.values(db.players).filter(p => !p.team && !p.ret && !used.includes(p.id) && visaRisk(host, p.country) < 0.05)
+      .sort((x, y) => (nats.has(y.country) - nats.has(x.country)) || E.ovr(y) - E.ovr(x)).slice(0, 5);
+    if (!fa.length) return { inn: null, bench: false };
+    const inn = fa[Math.floor(r() * fa.length)].id; used.push(inn);
+    return { inn, bench: false };
+  }
+  // Vistos negados de uma equipe num evento: [{ pid, inn, bench }], decididos uma vez só. early: anúncio na semana
+  // anterior ao evento.
+  function visaFor(st, db, e, tid, early) {
+    e.visa = e.visa || {};
+    if (tid in e.visa) return e.visa[tid];
+    const t = db.teams[tid], out = e.visa[tid] = [];
+    if (!t || !inPerson(e)) return out;
+    const r = E.rngFrom(hash(st.seedBase, e.id, tid, "visto")), hostName = MK.countryName(e.cc);
+    for (const pid of t.players.slice(0, 5)) { const p = db.players[pid]; if (p && r() < visaRisk(e.cc, p.country)) out.push({ pid }); }
+    out.splice(2);
+    for (const m of out) {
+      const s = pickStandin(st, db, e, t, out.map(x => x.pid), r);
+      m.inn = s.inn; m.bench = s.bench;
+      const p = db.players[m.pid], q = s.inn && db.players[s.inn];
+      const sub = q ? ` ${q.nick} ${s.bench ? "sobe do banco" : "joga como stand-in"}.` : "";
+      news(st, st.week, early ? `${t.name} vai ao ${e.name} sem ${p.nick}: o visto foi negado pelo país-sede (${hostName}).${sub}`
+        : `${t.name} joga o ${e.name} sem ${p.nick}, que teve o visto negado pelo país-sede (${hostName}).${sub}`, "imprevisto");
+      PR.incident(st, db, e, tid, { why: "visto", out: [m.pid], in: s.inn ? [s.inn] : [], nick: p.nick, host: hostName, bench: s.bench, early: !!early });
+    }
+    return out;
+  }
+  // Anúncio antecipado: na semana anterior ao evento, todas as equipes já convidadas sabem do visto.
+  function announceVisas(st, db, w) {
+    for (const e of st.events) {
+      if (e.status !== "invited" || !e.teams || !e.teams.length || !inPerson(e) || firstWeek(e) !== w + 1) continue;
+      for (const tid of e.teams) visaFor(st, db, e, tid, true);
+    }
   }
   function absencesFor(st, db, e, tid) {
     e.abs = e.abs || {};
     if (tid in e.abs) return e.abs[tid];
     const t = db.teams[tid], out = { map: {}, mod: 0 };
     e.abs[tid] = out;
-    if (!t || !e.cc || e.city === "Online" || e.tier === "qual" || e.tier === "league" || e.tier === "t4") return out;
+    if (!t || !inPerson(e)) return out;
     const r = E.rngFrom(hash(st.seedBase, e.id, tid, "imprevisto")), host = e.cc;
-    const hostName = MK.countryName(host);
-    const missing = [];
-    for (const pid of t.players.slice(0, 5)) {
-      const p = db.players[pid]; if (!p) continue;
-      if (r() < visaRisk(host, p.country)) missing.push({ pid, why: "visto" });
-      else if (r() < 0.0015) missing.push({ pid, why: "doença" });
-    }
-    const used = e.standins = e.standins || [];
-    const bench = (t.bench || []).filter(id => db.players[id] && !missing.some(m => m.pid === id) && !(db.players[id].country && r() < visaRisk(host, db.players[id].country)));
+    const hostName = MK.countryName(host), starters = t.players.slice(0, 5);
+    // vistos (anunciados antes ou checados agora) de quem ainda é titular; depois, doença no evento
+    const missing = visaFor(st, db, e, tid, false).filter(v => starters.includes(v.pid)).map(v => ({ ...v, why: "visto" }));
+    for (const pid of starters) if (db.players[pid] && !missing.some(m => m.pid === pid) && r() < 0.0015) missing.push({ pid, why: "doença" });
     for (const m of missing.slice(0, 2)) {
-      let inn = bench.shift(), fromBench = !!inn;
-      if (!inn) {
-        const nats = new Set(t.players.map(id => db.players[id] && db.players[id].country));
-        const fa = Object.values(db.players).filter(p => !p.team && !p.ret && !used.includes(p.id) && visaRisk(host, p.country) < 0.05)
-          .sort((x, y) => (nats.has(y.country) - nats.has(x.country)) || E.ovr(y) - E.ovr(x)).slice(0, 5);
-        inn = fa.length ? fa[Math.floor(r() * fa.length)].id : null;
-      }
+      let inn = m.inn, fromBench = !!m.bench;
+      const q0 = inn && db.players[inn];
+      if (q0 && (q0.ret || (q0.team && q0.team !== tid))) inn = null;   // o substituto anunciado foi contratado por outra equipe
+      const told = m.why === "visto" && inn;                             // já noticiado no anúncio
+      if (!inn) { const s = pickStandin(st, db, e, t, missing.map(x => x.pid), r); inn = s.inn; fromBench = s.bench; }
       if (!inn) continue;
-      used.push(inn); out.map[m.pid] = inn; out.mod -= 0.2;
+      out.map[m.pid] = inn; out.mod -= 0.2;
+      if (told) continue;
       const p = db.players[m.pid], q = db.players[inn];
-      news(st, st.week, m.why === "visto" ? `${t.name} joga o ${e.name} sem ${p.nick}, que teve o visto negado pelo país-sede (${hostName}). ${q.nick} entra ${fromBench ? "do banco" : "como stand-in"}.`
+      news(st, st.week, m.why === "visto" ? `${q.nick} assume a vaga de ${p.nick} na ${t.name} no ${e.name}: o substituto anunciado não está mais disponível.`
         : `${p.nick} adoece e desfalca a ${t.name} no ${e.name}. ${q.nick} entra ${fromBench ? "do banco" : "como stand-in"}.`, "imprevisto");
-      PR.incident(st, db, e, tid, { why: m.why, out: [m.pid], in: [inn], nick: p.nick, host: hostName, bench: fromBench });
+      if (m.why !== "visto") PR.incident(st, db, e, tid, { why: m.why, out: [m.pid], in: [inn], nick: p.nick, host: hostName, bench: fromBench });
     }
     if (r() < 0.008) {
       out.flight = true;
@@ -1036,6 +1079,7 @@ const CSSeason = (() => {
     PR.afterWeek(st, db, w);                     // matérias: fim de bloco, RMRs e Major
     ST.afterWeek(st, db, w, news, MK);           // plantão: sequências, destaques, mercado e bastidores
     HL.week(st, db, w);                          // ranking CSTV (só exibição)
+    announceVisas(st, db, w);                    // vistos dos eventos da semana que vem
     const no1 = rankList(st, db)[0];
     if (no1 && no1 !== st.lastNo1) { if (st.lastNo1) news(st, w, `${db.teams[no1].name} assume o 1º lugar do VRS (${rv(st, no1)} pontos).`, "rank"); st.lastNo1 = no1; }
     st.week++;
@@ -1222,6 +1266,6 @@ const CSSeason = (() => {
   }
 
   const CTX = { rankList, rv, news, regionOf, provisional: (st, id, n) => { st.prov = st.prov || {}; st.prov[id] = Math.min(16, Math.max(st.prov[id] || 0, n)); } };
-  return { CTX, mapCandidates, mapVote, setMapVote, myVote, autoVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays };
+  return { CTX, visaRisk, absencesFor, mapCandidates, mapVote, setMapVote, myVote, autoVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, leagueStandings, DEFAULT_QUOTA, RMR, LEAGUE_SKIP, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays };
 })();
 if (typeof module !== "undefined") module.exports = CSSeason;

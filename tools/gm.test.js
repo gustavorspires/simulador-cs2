@@ -1232,5 +1232,27 @@ test("fase vencedora: titular renova mais fácil", () => {
   assert.ok(MK.renewP(st, W, p, t, pct, p.ct.sal) > r0, "renovação não subiu");
 });
 
+test("visto: risco relativo pela tabela, em escala 0,35; mesmo país e Schengen entre si não têm risco", () => {
+  assert.strictEqual(Math.round(S.visaRisk("US", "RU") * 1e4), 140);
+  assert.strictEqual(S.visaRisk("BR", "BR"), 0);
+  assert.strictEqual(S.visaRisk("DE", "FR"), 0);
+});
+
+test("visto anunciado antes: o substituto anunciado entra; se outra equipe o contratou, entra outro", () => {
+  const st = season(), W = st.db;
+  const e = st.events.find(x => x.tier === "t1" && x.cc && x.city !== "Online");
+  const t = W.teams.vit, out = t.players[2];
+  const fa = Object.values(W.players).filter(p => !p.team && !p.ret).sort((a, b) => b.ovr - a.ovr);
+  e.visa = { vit: [{ pid: out, inn: fa[0].id, bench: false }] };
+  const ab = S.absencesFor(st, W, e, "vit");
+  assert.strictEqual(ab.map[out], fa[0].id);
+  assert.ok(ab.mod <= -0.2);
+  const e2 = st.events.filter(x => x.tier === "t1" && x.cc && x.city !== "Online")[1];
+  W.players[fa[1].id].team = "navi";
+  e2.visa = { vit: [{ pid: out, inn: fa[1].id, bench: false }] };
+  const ab2 = S.absencesFor(st, W, e2, "vit");
+  assert.ok(ab2.map[out] && ab2.map[out] !== fa[1].id, "deveria trocar o substituto");
+});
+
 module.exports = { season, test };
 if (require.main === module) console.log(n, "testes ok");
