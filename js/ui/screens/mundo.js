@@ -1,4 +1,6 @@
 // Mundo: equipes, jogadores e as páginas de equipe e jogador; ranking, estatísticas, prêmios, histórico e notícias da temporada.
+// Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
+(() => {
 const REG_ORDER = ["Europa", "Américas", "Ásia"];
 const PL = { q: "", region: "", role: "", team: "", page: 1 };
 const PL_PAGE = 50;
@@ -30,9 +32,9 @@ function renderJogadoresNew(el) {
     ${K.pager(PL.page, pages, "data-pl-page")}`;
 }
 let PL_T = null;
-document.addEventListener("input", ev => { if (ev.target.id !== "pl-q") return; clearTimeout(PL_T); PL_T = setTimeout(() => { PL.q = ev.target.value; PL.page = 1; rerender(); const i = $("#pl-q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); });
-document.addEventListener("change", ev => { const m = { "pl-region": "region", "pl-role": "role", "pl-team": "team" }[ev.target.id]; if (!m) return; PL[m] = ev.target.value; PL.page = 1; rerender(); });
-document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-pl-page]"); if (!b || b.disabled) return; PL.page = +b.dataset.plPage; rerender(); window.scrollTo(0, 0); });
+const MUN_INPUT1 = (ev => { if (ev.target.id !== "pl-q") return; clearTimeout(PL_T); PL_T = setTimeout(() => { PL.q = ev.target.value; PL.page = 1; rerender(); const i = $("#pl-q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); });
+const MUN_CHANGE2 = (ev => { const m = { "pl-region": "region", "pl-role": "role", "pl-team": "team" }[ev.target.id]; if (!m) return; PL[m] = ev.target.value; PL.page = 1; rerender(); });
+const MUN_CLICK3 = (ev => { const b = ev.target.closest && ev.target.closest("[data-pl-page]"); if (!b || b.disabled) return; PL.page = +b.dataset.plPage; rerender(); window.scrollTo(0, 0); });
 // Página de equipe fora de temporada: elenco e mapas do banco.
 function renderEquipeBase(el, id) {
   showSection("v-page"); const t = Tm(id);
@@ -42,12 +44,12 @@ function renderEquipeBase(el, id) {
     <section class="sec"><h2>Mapas</h2>${mapPool(t)}</section>
     <div class="row sec"><a class="btn" href="#/criar" data-edit-team="${esc(t.id)}">Editar</a><button type="button" class="btn" data-use-a="${esc(t.id)}">Usar como A na partida</button><button type="button" class="btn" data-use-b="${esc(t.id)}">Usar como B na partida</button></div>`;
 }
-document.addEventListener("click", ev => {
+const MUN_CLICK4 = (ev => {
   const t = ev.target; if (!t.closest || !t.closest("#v-page")) return;
   const e1 = t.closest("[data-edit-team]"); if (e1) { C.team = e1.dataset.editTeam; return; }
   const u = t.closest("[data-use-a],[data-use-b]"); if (u) { const id = u.dataset.useA || u.dataset.useB; if (!playable(Tm(id))) return toast("Elenco incompleto."); M[u.dataset.useA ? "a" : "b"] = id; M.stage = "setup"; navigate("/partida"); }
 });
-document.addEventListener("change", async ev => {
+const MUN_CHANGE5 = (async ev => {
   if (ev.target.id !== "tm-crest" || !ev.target.closest("#v-page")) return; const f = ev.target.files && ev.target.files[0]; if (!f) return;
   const t = Tm(currentRoute().params.id); if (!t) return;
   try { setCrest(t, await readCrest(f)); toast(`Escudo da ${t.name} salvo.`); rerender(); } catch (e) { toast(e.message); }
@@ -57,7 +59,7 @@ function seasonPage(title, fn, note) {
   return el => { showSection("v-page"); if (!SS.st) { el.innerHTML = `<h1>${esc(title)}</h1>${K.empty("Comece uma temporada para ver esta tela.", '<a class="btn primary" href="#/inicio">Ir para o início</a>')}`; return; }
     el.innerHTML = `<div class="page-h"><h1>${esc(title)}</h1>${note ? `<p class="mute">${note}</p>` : ""}</div><div class="legacy">${fn(SS.st)}</div>`; };
 }
-document.addEventListener("click", ev => {
+const MUN_CLICK6 = (ev => {
   const t = ev.target; if (!t.closest || !t.closest("#v-page .legacy")) return;
   const b = t.closest("button"); if (!b) return;
   const grp = b.closest("#t-region, #t-rkmode, #aw-y, #t-mf");
@@ -66,12 +68,17 @@ document.addEventListener("click", ev => {
   if (grp && grp.id === "aw-y") { AWS.y = +b.dataset.y; return rerender(); }
   if (b.dataset.ev) return navigate("/torneios/" + b.dataset.ev);
 });
-document.addEventListener("change", ev => { if (ev.target.id === "t-minmaps" && ev.target.closest("#v-page")) { SS.minMaps = Math.max(1, +ev.target.value || 1); rerender(); } });
+const MUN_CHANGE7 = (ev => { if (ev.target.id === "t-minmaps" && ev.target.closest("#v-page")) { SS.minMaps = Math.max(1, +ev.target.value || 1); rerender(); } });
+// Eventos por tela: lista de jogadores (busca, filtros, páginas), equipe (editar, usar na partida, escudo) e as telas
+// da temporada com conteúdo antigo (região, ranking, ano dos prêmios, mínimo de mapas).
+const MUN_LEGACY = { click: MUN_CLICK6, change: MUN_CHANGE7 };
 defineView("/equipes", renderEquipesNew, { title: "Equipes", section: "mundo" });
-defineView("/jogadores", renderJogadoresNew, { title: "Jogadores", section: "mundo" });
-defineView("/equipe/:id", (el, p) => { if (SS.st) seasonView({ team: p.id, teamTab: p.aba || "visao" })(el, p); else renderEquipeBase(el, p.id); }, { title: "Equipe", section: "mundo" });
-defineView("/ranking", seasonPage("Ranking", st => seasonRanking(st)), { title: "Ranking", section: "mundo" });
-defineView("/estatisticas", seasonPage("Estatísticas", st => seasonStats(st)), { title: "Estatísticas", section: "mundo" });
-defineView("/premios", seasonPage("Prêmios", st => seasonAwards(st)), { title: "Prêmios", section: "mundo" });
-defineView("/historico", seasonPage("Histórico", st => seasonHistory(st)), { title: "Histórico", section: "mundo" });
-defineView("/noticias", seasonPage("Notícias", st => seasonNews(st)), { title: "Notícias", section: "mundo" });
+defineView("/jogadores", renderJogadoresNew, { title: "Jogadores", section: "mundo", on: { input: MUN_INPUT1, change: MUN_CHANGE2, click: MUN_CLICK3 } });
+defineView("/equipe/:id", (el, p) => { if (SS.st) seasonView({ team: p.id, teamTab: p.aba || "visao" })(el, p); else renderEquipeBase(el, p.id); }, { title: "Equipe", section: "mundo",
+  on: { click: [MUN_CLICK4, MUN_CLICK6], change: [MUN_CHANGE5, MUN_CHANGE7] } });
+defineView("/ranking", seasonPage("Ranking", st => seasonRanking(st)), { title: "Ranking", section: "mundo", on: MUN_LEGACY });
+defineView("/estatisticas", seasonPage("Estatísticas", st => seasonStats(st)), { title: "Estatísticas", section: "mundo", on: MUN_LEGACY });
+defineView("/premios", seasonPage("Prêmios", st => seasonAwards(st)), { title: "Prêmios", section: "mundo", on: MUN_LEGACY });
+defineView("/historico", seasonPage("Histórico", st => seasonHistory(st)), { title: "Histórico", section: "mundo", on: MUN_LEGACY });
+defineView("/noticias", seasonPage("Notícias", st => seasonNews(st)), { title: "Notícias", section: "mundo", on: MUN_LEGACY });
+})();

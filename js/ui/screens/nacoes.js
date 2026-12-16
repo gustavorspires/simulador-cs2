@@ -1,4 +1,6 @@
 // Copa das Nações: resultado de cada ano (grupos, mata-mata, convocados e destaques).
+// Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
+(() => {
 const NCV = { y: null };
 function renderNacoes(el) {
   showSection("v-page");
@@ -24,8 +26,9 @@ function renderNacoes(el) {
     <section class="sec"><h2>Melhores da Copa</h2><table class="table"><thead><tr><th class="n">#</th><th>Jogador</th><th class="n">Mapas</th><th class="n">Rating</th></tr></thead><tbody>${top}</tbody></table></section>
     <section class="sec"><h2>Convocados</h2><div class="grid2" style="gap:10px">${squads}</div></section>`;
 }
-document.addEventListener("click", ev => {
+const NAC_CLICK1 = (ev => {
   const b = ev.target.closest && ev.target.closest("#nc-y button"); if (!b) return;
   NCV.y = +b.dataset.v; rerender();
 });
-defineView("/copa", renderNacoes, { title: "Copa das Nações", section: "mundo" });
+defineView("/copa", renderNacoes, { title: "Copa das Nações", section: "mundo", on: { click: NAC_CLICK1 } });
+})();

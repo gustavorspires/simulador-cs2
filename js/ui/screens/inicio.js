@@ -1,5 +1,7 @@
 // Início: jogos da semana agrupados por torneio e fase, o que vem na semana seguinte, ranking e últimas matérias.
 // Sem temporada: boas-vindas.
+// Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
+(() => {
 function welcome(el) {
   el.innerHTML = `<div class="welcome"><h1>Comece uma temporada</h1>
     <p>Você acompanha um circuito de 88 equipes por semestres de 26 semanas, com torneios de três tiers, RMRs e um Major no fim.</p>
@@ -72,8 +74,8 @@ function eventBlock({ e, phases }) {
 }
 // Próxima semana: torneios principais que jogam na semana seguinte, com participantes e desfalques anunciados.
 function nextWeek(st, w) {
-  if (w >= 26) return "";
-  const evs = st.events.filter(e => e.tier !== "qual" && (e.phases || []).some(p => p.week === w + 1));
+  if (w >= SEMW) return "";
+  const evs = st.events.filter(e => CSRules.T(e).listed && (e.phases || []).some(p => p.week === w + 1));
   if (!evs.length) return "";
   const rank = { major: 0, rmr: 1, t1: 2, t2: 3, t3: 4, t4: 4.5, league: 5 };
   evs.sort((a, b) => (rank[a.tier] ?? 6) - (rank[b.tier] ?? 6));
@@ -101,11 +103,11 @@ function renderInicio(el) {
   showSection("v-page");
   const st = SS.st; if (!st) return welcome(el);
   if (!SS.busy && !isSimBusy()) autoStartWeek(st);   // abre a semana para mostrar os jogos a jogar
-  const held = SS.hold != null && !LIVE.gen, w = held ? SS.hold : Math.min(st.week, 26), ended = st.week > 26 && !LIVE.gen;
+  const held = SS.hold != null && !LIVE.gen, w = held ? SS.hold : Math.min(st.week, SEMW), ended = st.week > SEMW && !LIVE.gen;
   const pre = st.week === 0 && !LIVE.gen && !held;   // semana 0: pré-temporada
-  const first = pre ? st.events.filter(e => e.tier !== "qual" && e.phases.some(p => p.week === 1)).map(e => e.name) : [];
+  const first = pre ? st.events.filter(e => CSRules.T(e).listed && e.phases.some(p => p.week === 1)).map(e => e.name) : [];
   const [d0, d1] = S.weekDates(st.year, st.sem, w);
-  const groups = weekGames(st, w), main = groups.filter(x => x.e.tier !== "qual"), quals = groups.filter(x => x.e.tier === "qual");
+  const groups = weekGames(st, w), main = groups.filter(x => CSRules.T(x.e).listed), quals = groups.filter(x => !CSRules.T(x.e).listed);
   const nq = quals.reduce((a, x) => a + x.phases.reduce((b, p) => b + p.games.length, 0), 0);
   const nxt = pre || ended ? "" : nextWeek(st, w);
   const pend = st.gm && st.gm.inbox ? st.gm.inbox.filter(o => o.status === "pendente").length : 0;
@@ -120,18 +122,21 @@ function renderInicio(el) {
     </div>
     <div class="row home-foot"><button type="button" class="btn sm" id="t-save">Baixar save</button><button type="button" class="btn sm" id="t-reset">Apagar temporada e começar outra</button></div>`;
 }
-document.addEventListener("click", ev => {
+const INI_CLICK1 = (ev => {
   const t = ev.target; if (!t.closest || !t.closest("#v-page")) return;
   if (t.closest("#t-start")) return startSeason();
   if (t.closest("[data-watch]")) { if (SS.busy || isSimBusy()) return; stepGame(); scheduleSave(); if (LIVE.last) openSeries(LIVE.last.ev, LIVE.last.idx, true); return; }
   if (t.closest("#t-save")) return exportSave().catch(e => toast("Não foi possível exportar: " + e.message));
   const rs = t.closest("#t-reset");
-  if (rs) { if (!rs.dataset.sure) { rs.dataset.sure = 1; rs.textContent = "Clique de novo para apagar a temporada"; return; } SS.st = null; cancelSaves(); PERSIST.off = false; try { localStorage.removeItem(SKEY); } catch (e) { } LIVE.gen = null; LIVE.snap = null; LIVE.peek = null; rerender(); return; }
-  const g = t.closest("[data-ser]"); if (g && !t.closest("a")) openSeries(g.dataset.ev, +g.dataset.ser);
+  if (rs) { if (!rs.dataset.sure) { rs.dataset.sure = 1; rs.textContent = "Clique de novo para apagar a temporada"; return; } SS.st = null; cancelSaves(); PERSIST.off = false; store.remove(SKEY); LIVE.gen = null; LIVE.snap = null; LIVE.peek = null; rerender(); return; }
 });
-document.addEventListener("keydown", ev => { if (ev.key !== "Enter" || !ev.target.matches || !ev.target.matches("#v-page [data-ser]")) return; openSeries(ev.target.dataset.ev, +ev.target.dataset.ser); });
-document.addEventListener("change", async ev => {
+const INI_KEYDOWN2 = (ev => { if (ev.key !== "Enter" || !ev.target.matches || !ev.target.matches("#v-page [data-ser]")) return; openSeries(ev.target.dataset.ev, +ev.target.dataset.ser); });
+// Linha de série (gameRow): clicar abre o box score. Usada aqui e na aba de jogos do torneio.
+const seriesRowClick = ev => { const t = ev.target, g = t.closest && t.closest("#v-page [data-ser]"); if (g && !t.closest("a")) openSeries(g.dataset.ev, +g.dataset.ser); };
+const INI_CHANGE3 = (async ev => {
   if (ev.target.id !== "home-load") return; const f = ev.target.files && ev.target.files[0]; if (!f) return;
   try { const x = await readSaveFile(f); importSave(x); } catch (e) { const m = $("#home-msg"); if (m) m.textContent = e.message; }
 });
-defineView("/inicio", renderInicio, { title: "Início", section: "inicio" });
+defineView("/inicio", renderInicio, { title: "Início", section: "inicio", on: { click: [INI_CLICK1, seriesRowClick], change: INI_CHANGE3, keydown: INI_KEYDOWN2 } });
+  Object.assign(window, { gameRow, SERIES_ROW_ON: { click: seriesRowClick, keydown: INI_KEYDOWN2 } });   // usados por outras telas
+})();

@@ -1,4 +1,6 @@
 // Sede: estúdio ou pavilhão da primeira fase e arena dos playoffs, na mesma cidade (eventos antigos não têm).
+// Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
+(() => {
 function venueLine(e) {
   const v = e.venue; if (!v) return "";
   const where = x => `${esc(x.name)}${x.name.includes(x.city) ? "" : `, ${esc(x.city)}`} ${flagOf(x.cc)}`;
@@ -13,21 +15,24 @@ function weeksTxt(e) { const ws = (e.phases || []).map(p => p.week).filter(Boole
 function noSeason(el) { el.innerHTML = `<h1>Torneios</h1>${K.empty("Comece uma temporada para ver os torneios.", '<a class="btn primary" href="#/inicio">Ir para o início</a>')}`; }
 function renderTorneios(el, q) {
   showSection("v-page"); const st = SS.st; if (!st) return noSeason(el);
-  const f = q.tier || "", keep = e => e.tier !== "qual" && (!f || (f === "mj" ? e.tier === "rmr" || e.tier === "major" : e.tier === f));
+  const f = q.tier || "", TT = CSRules.T, keep = e => TT(e).listed && (!f || (f === "mj" ? TT(e).group === "RMR e Major" : e.tier === f));
   const evs = st.events.filter(keep), blocks = new Map();
-  for (const e of evs) { const k = e.block ? `Bloco ${e.block}` : e.tier === "rmr" || e.tier === "major" ? "RMR e Major" : "Outros"; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(e); }
-  const order = { t1: 0, t2: 1, t3: 2, t4: 2.5, rmr: 3, major: 4 };
+  for (const e of evs) { const k = e.block ? `Bloco ${e.block}` : TT(e).group === "bloco" ? "Outros" : TT(e).group; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(e); }
   el.innerHTML = `<div class="page-h"><h1>Torneios</h1><p class="mute">Temporada ${st.year} · ${st.sem}º semestre</p></div>
     ${K.seg(TIER_F, f, "data-tierf")}
-    ${[...blocks].map(([k, l]) => `<section class="blk"><h2>${esc(k)}</h2><div class="ev-list">${l.sort((a, b) => (order[a.tier] ?? 9) - (order[b.tier] ?? 9)).map(e => `<a class="ev-row" href="#/torneios/${esc(e.id)}">
+    ${[...blocks].map(([k, l]) => `<section class="blk"><h2>${esc(k)}</h2><div class="ev-list">${l.sort((a, b) => TT(b).rank - TT(a).rank).map(e => `<a class="ev-row" href="#/torneios/${esc(e.id)}">
       <span class="ev-tier">${K.tier(e.tier)}</span><span class="ev-name"><b>${esc(e.name)}</b><span class="mute">${esc(e.city)} · ${weeksTxt(e)}</span></span>
       <span class="ev-st ${e.status}">${evStatus(e)}</span><span class="ev-win">${e.winner ? K.team(e.winner, { link: false }) : ""}</span></a>`).join("")}</div></section>`).join("") || K.empty("Nenhum torneio com esse filtro.")}`;
 }
-const GROUP_T = /^(Grupo|Suíço|Fase|Tabela|Jogos)/;
+// Nome da aba das fases pela receita: várias fases, suíço, tabela (grupo único) ou grupos.
+function evStageTab(e) {
+  const S0 = (e.fmt && e.fmt.stages) || [], s = S0[0];
+  return S0.length > 1 ? "Fases" : !s ? "Jogos" : s.type === "suico" ? "Suíço" : s.type === "pontos" && s.g === s.n ? "Tabela" : "Grupos";
+}
 function evTabs(e, L) {
   const t = [["visao", "Visão geral"]];
-  if (L.sections.some(s => GROUP_T.test(s.title))) t.push(["grupos", e.a4 ? "Grupos" : e.kind === "major" || (e.fmt && e.fmt.stages.length > 1) ? "Fases" : e.tier === "league" || e.table ? "Tabela" : e.groups ? "Grupos" : "Suíço"]);
-  if (L.sections.some(s => !GROUP_T.test(s.title))) t.push(["playoffs", e.tier === "qual" ? "Chave" : "Playoffs"]);
+  if (L.sections.some(s => s.tab === "grupos")) t.push(["grupos", evStageTab(e)]);
+  if (L.sections.some(s => s.tab === "playoffs")) t.push(["playoffs", CSRules.T(e).koLabel]);
   if (e.series.length) t.push(["jogos", "Jogos"]);
   if (Object.keys(e.pstats || {}).length) t.push(["stats", "Estatísticas"]);
   return t;
@@ -37,7 +42,7 @@ function evOverview(st, e) {
   const champ = e.winner ? `<div class="ev-champ"><div class="ev-champ-crest">${K.team(e.winner, { short: true })}</div><div><div class="mute small">Campeã</div><div class="ev-champ-name">${K.team(e.winner)}</div>
       ${e.mvp ? `<div>MVP ${e.mvp.pid ? K.player(e.mvp.pid) : esc(e.mvp.nick)} <span class="mute">rating ${f2(e.mvp.rating)}</span></div>` : ""}
       ${e.evps && e.evps.length ? `<div class="mute">EVPs: ${e.evps.map(x => K.player(x.pid)).join(", ")}</div>` : ""}</div></div>` : "";
-  const qual = e.qualified && e.qualified.length ? `<p>${e.tier === "qual" || e.tier === "rmr" ? "Classificadas" : "Vieram dos classificatórios"}: ${e.qualified.map(id => K.team(id)).join(" ")}</p>` : "";
+  const qual = e.qualified && e.qualified.length ? `<p>${CSRules.T(e).feeder ? "Classificadas" : "Vieram dos classificatórios"}: ${e.qualified.map(id => K.team(id)).join(" ")}</p>` : "";
   const parts = (e.order || e.teams || []);
   return `${champ}
     <section class="sec"><h2>Formato</h2><p class="lead-p">${esc(evFormatTxt(e))}</p>${parent ? `<p>Dá vaga para <a href="#/torneios/${esc(parent.id)}">${esc(parent.name)}</a>.</p>` : ""}${qual}</section>
@@ -47,7 +52,7 @@ function evOverview(st, e) {
 }
 // Texto do formato: o de sempre para a grade padrão; o da receita para formatos escolhidos nas regras.
 function evFormatTxt(e) {
-  const custom = e.fmt && (e.kind === "custom" || (e.tier === "major" && JSON.stringify(e.fmt) !== JSON.stringify(CSRules.MAJOR_DEFAULT)));
+  const custom = e.fmt && (e.kind === "custom" || (CSRules.isMajor(e) && JSON.stringify(e.fmt) !== JSON.stringify(CSRules.MAJOR_DEFAULT)));
   const mr = SS.st && SS.st.rules && SS.st.rules.match && SS.st.rules.match.half !== 12 ? ` Mapas em ${CSRules.mrLabel(SS.st.rules)}.` : "";
   return (custom ? CSRules.describe(e.fmt) : FORMAT_TXT[e.kind] || "") + mr;
 }
@@ -64,17 +69,19 @@ function renderTorneio(el, q) {
   showSection("v-page"); const st = SS.st; if (!st) return noSeason(el);
   const e = st.events.find(x => x.id === q.id); if (!e) { el.innerHTML = `<h1>Torneio não encontrado</h1>${K.empty("Esse torneio não existe nesta temporada.", '<a class="btn" href="#/torneios">Ver torneios</a>')}`; return; }
   const L = CSFormats.layoutEvent(e, st), tabs = evTabs(e, L), aba = tabs.some(t => t[0] === q.aba) ? q.aba : "visao";
-  const secs = aba === "grupos" ? L.sections.filter(s => GROUP_T.test(s.title)) : aba === "playoffs" ? L.sections.filter(s => !GROUP_T.test(s.title)) : [];
+  const secs = aba === "grupos" || aba === "playoffs" ? L.sections.filter(s => s.tab === aba) : [];
   el.innerHTML = `<div class="page-h"><a class="crumb" href="#/torneios">Torneios</a><h1>${esc(e.name)}</h1>
       <p class="mute">${K.tier(e.tier)} ${[e.org, e.city, weeksTxt(e), e.prize ? fmt$(e.prize) : "", evStatus(e)].filter(Boolean).map(esc).join(" · ")}</p>${venueLine(e)}</div>
     ${K.tabs(tabs, aba, "data-evtab")}
     <div class="ev-body">${aba === "visao" ? evOverview(st, e) : aba === "jogos" ? evGames(st, e) : aba === "stats" ? evStats(e) : renderLayout({ sections: secs }, e.id)}</div>`;
   wireBracket(el);
 }
-document.addEventListener("click", ev => {
+const TOR_CLICK1 = (ev => {
   const t = ev.target; if (!t.closest || !t.closest("#v-page")) return;
   const tf = t.closest("[data-tierf]"); if (tf) return navigate("/torneios" + (tf.dataset.tierf ? "?tier=" + tf.dataset.tierf : ""));
   const tb = t.closest("[data-evtab]"); if (tb) { const r = currentRoute(); return navigate(`/torneios/${encodeURIComponent(r.params.id)}${tb.dataset.evtab === "visao" ? "" : "?aba=" + tb.dataset.evtab}`); }
 });
-defineView("/torneios", renderTorneios, { title: "Torneios", section: "torneios" });
-defineView("/torneios/:id", renderTorneio, { title: "Torneio", section: "torneios" });
+defineView("/torneios", renderTorneios, { title: "Torneios", section: "torneios", on: { click: TOR_CLICK1 } });
+defineView("/torneios/:id", renderTorneio, { title: "Torneio", section: "torneios", on: { click: [TOR_CLICK1, SERIES_ROW_ON.click], keydown: SERIES_ROW_ON.keydown } });
+  Object.assign(window, { evStatus, evTabs });   // usados por outras telas
+})();

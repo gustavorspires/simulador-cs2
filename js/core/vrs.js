@@ -12,6 +12,7 @@
 // O seed é a média dos quatro, levada de [menor, maior] do circuito para [400, 2000]. A janela é de 6 meses; o peso de
 // idade cai linearmente de 1 (último mês) a 0 (6 meses atrás). O elenco é o mesmo enquanto mantém 3 jogadores.
 const CSVrs = (() => {
+  const RU0 = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js"), SEM = RU0.SEM_WEEKS;   // semanas do semestre
   const P = {
     window: 26, grace: 4,            // semanas: janela de 6 meses e o último mês com peso cheio
     bucket: 10, outlier: 5,          // 10 melhores resultados por fator; referência = 5º maior do circuito
@@ -25,7 +26,7 @@ const CSVrs = (() => {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   // Janela do ranking: regra da temporada (13, 26 ou 52 semanas) ou a padrão.
   const win = st => st && st.rules && st.rules.world && st.rules.world.rankWindow ? st.rules.world.rankWindow : P.window;
-  const now = st => (st.year * 2 + st.sem - 1) * 26 + Math.min(26, st.week);
+  const now = st => (st.year * 2 + st.sem - 1) * SEM + Math.min(SEM, st.week);
   const curve = x => x > 0 ? 1 / (1 + Math.abs(Math.log10(x))) : 0;
   const nth = (arr, n) => { const s = arr.filter(x => x > 0).sort((a, b) => b - a); return s.length ? s[Math.min(n, s.length) - 1] : 0; };
   const top = (arr, n) => arr.sort((a, b) => b - a).slice(0, n).reduce((s, x) => s + x, 0);
@@ -65,8 +66,7 @@ const CSVrs = (() => {
   // liga o prêmio de eventos conectados).
   function poolOf(st, e) {
     if (e.prize) return e.prize;
-    if (e.tier === "qual" && e.parent) { const p = st.events.find(x => x.id === e.parent); if (p) return p.prize || 0; }
-    if (e.tier === "rmr") { const mj = st.events.find(x => x.tier === "major"); if (mj) return mj.prize || 0; }
+    if (RU0.T(e).feeder) { const p = RU0.parentOf(st, e); if (p) return p.prize || 0; }
     return 0;
   }
 

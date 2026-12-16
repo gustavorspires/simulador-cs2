@@ -1,14 +1,17 @@
 // Prêmios: MVP e EVPs de cada campeonato e o Top 20 do ano (nos moldes da HLTV).
 const CSAwards = (() => {
+  const SEM = ((typeof CSRules !== "undefined") ? CSRules : require("./rules.js")).SEM_WEEKS;   // semanas do semestre
   const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
   // Peso de cada tier no ano: o Major vale mais que tudo; T3 e liga valem pouco.
-  const TW = { major: 1, t1: 0.8, t2: 0.5, rmr: 0.35, league: 0.3, t3: 0.15, t4: 0.05, qual: 0.08 };
+  const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
+  const byTier = k => Object.fromEntries(Object.entries(RU.TIERS).map(([t, x]) => [t, x[k]]));
+  const TW = byTier("aw");   // pesos, EVPs e pontos de MVP por tier ficam na tabela de tiers (rules.js)
   // Quantos EVPs cada tier entrega (além do MVP).
-  const EVP_N = { major: 5, t1: 4, t2: 3, league: 2, t3: 2, t4: 1 };
+  const EVP_N = byTier("evps");
   // Pontos de prêmio individual no Top 20.
-  const MVP_PTS = { major: 12, t1: 7, t2: 3, league: 1.5, t3: 0.8, t4: 0.3 };
+  const MVP_PTS = byTier("mvp");
   const EVP_SHARE = 0.4;
   // Pontos de colocação: campeã, vice, semis, quartas.
   const PLACE_PTS = [10, 6, 3.5, 1.5, 0];
@@ -57,7 +60,6 @@ const CSAwards = (() => {
     e.mvp = mvp ? { pid: mvp.pid, nick: mvp.nick, team: mvp.team, rating: mvp.rating, sc: mvp.sc } : null;
     e.evps = evps.map(c => ({ pid: c.pid, nick: c.nick, team: c.team, rating: c.rating }));
     // Honrarias do jogador (ficam na temporada inteira).
-    st.honors = st.honors || {};
     const hon = (pid, k) => (st.honors[pid] = st.honors[pid] || []).push({ y: st.year, s: st.sem, k, ev: e.name, eid: e.id, tier: e.tier, team: e.pstats[pid] && e.pstats[pid].team });
     if (e.mvp) hon(e.mvp.pid, "mvp");
     for (const c of e.evps) hon(c.pid, "evp");
@@ -67,11 +69,9 @@ const CSAwards = (() => {
       const share = p.maps / Math.max(1, teamMaps[p.team] || 1);
       pl[pid] = [p.maps, +E.derive(p.s).rating.toFixed(3), p.team, share >= 0.5 ? (posOf[p.team] ?? 4) : 4];
     }
-    st.yrEv = st.yrEv || [];
     st.yrEv.push({ y: st.year, s: st.sem, id: e.id, n: e.name, t: e.tier, mvp: e.mvp && e.mvp.pid, evp: e.evps.map(c => c.pid), pl });
     // Histórico de torneios de cada jogador, para a página dele (o yrEv zera no fim do ano). Os 16 últimos:
     // [ano, semestre, id, nome, tier, equipe, mapas, rating, colocação da equipe (0 campeã ... 4 fora do top 8), nome curto].
-    st.pev = st.pev || {};
     for (const [pid, x] of Object.entries(pl)) {
       const l = st.pev[pid] = st.pev[pid] || [];
       l.push([st.year, st.sem, e.id, e.name, e.tier, x[2], x[0], x[1], posOf[x[2]] ?? 4, e.short || e.name]);
@@ -89,7 +89,7 @@ const CSAwards = (() => {
   //  Tudo vezes um fator de volume: quem jogou pouco no ano perde pontos.
   // Fração do ano já jogada (1 no fim do ano). O corte de mapas e o volume esperado crescem com ela, para que a tabela ao
   // vivo do começo do ano não fique só com quem jogou classificatório e torneio pequeno.
-  const yearFrac = st => clamp((((st.sem || 1) - 1) * 26 + Math.min(26, st.week || 1)) / 52, 0.04, 1);
+  const yearFrac = st => clamp((((st.sem || 1) - 1) * 26 + Math.min(SEM, st.week || 1)) / (2 * SEM), 0.04, 1);
   function yearScores(st, db, minMaps = 30, frac = yearFrac(st)) {
     const evs = (st.yrEv || []).filter(x => x.y === st.year);
     const acc = {};
@@ -181,7 +181,6 @@ const CSAwards = (() => {
     const list = yearScores(st, db).slice(0, 20).map((x, i) => ({ ...x, rank: i + 1, total: +x.total.toFixed(1), rating: +x.rating.toFixed(2) }));
     st.top20 = st.top20 || {};
     st.top20[st.year] = list;
-    st.honors = st.honors || {};
     for (const x of list) (st.honors[x.pid] = st.honors[x.pid] || []).push({ y: st.year, s: 2, k: "top", r: x.rank, team: x.team });
     if (news && list.length) {
       news(st, 26, `Top 20 de ${st.year}: ${list[0].nick} é o melhor jogador do ano, à frente de ${list[1] ? list[1].nick : "—"} e ${list[2] ? list[2].nick : "—"}.`, "rank");
@@ -191,13 +190,12 @@ const CSAwards = (() => {
     const rk = rookies(st, db);
     if (rk.length) {
       const rev = rk[0];
-      st.roty = st.roty || {};
       st.roty[st.year] = { pid: rev.pid, nick: rev.nick, team: rev.team, rating: rev.rating, maps: rev.maps, age: rev.age, rank: rev.rank, list: rk.slice(0, 10) };
       (st.honors[rev.pid] = st.honors[rev.pid] || []).push({ y: st.year, s: 2, k: "rev", team: rev.team });
       if (news) news(st, 26, `Revelação de ${st.year}: ${rev.nick}, de ${rev.age} anos, com rating ${rev.rating.toFixed(2).replace(".", ",")} em ${rev.maps} mapas${rev.rank ? ` (${rev.rank}º do top 20)` : ""}.`, "rank");
     }
     const toy = teamOfYear(st, db);
-    st.toy = st.toy || {}; st.toy[st.year] = toy;
+    st.toy[st.year] = toy;
     for (const [k, lb] of TOY) if (toy[k]) (st.honors[toy[k].pid] = st.honors[toy[k].pid] || []).push({ y: st.year, s: 2, k: "toy", slot: lb, team: toy[k].team });
     if (news && Object.keys(toy).length) news(st, 26, `Time do ano de ${st.year}: ${TOY.filter(([k]) => toy[k]).map(([k, lb]) => `${toy[k].nick} (${lb})`).join(", ")}.`, "rank");
     st.yrEv = (st.yrEv || []).filter(x => x.y > st.year);

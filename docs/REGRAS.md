@@ -6,7 +6,8 @@ as regras padrão, que reproduzem o simulador de antes, série por série (os te
 ## Onde mora cada coisa
 
 - `js/core/rules.js` (`CSRules`): regras padrão, modelos prontos, `normalize` (completa e corrige), `validate`
-  (diz o que não fecha numa receita) e `describe` (texto do formato para a página do torneio).
+  (diz o que não fecha numa receita), `describe` (texto do formato para a página do torneio), a tabela de
+  propriedades dos tiers (`TIERS`, `T`) e o calendário do semestre calculado dos eventos (`calendar`).
 - `js/core/engine.js`: lê o tamanho da metade, a prorrogação, o dinheiro e os timeouts (`opts.rules`), o peso do nível
   (`opts.skill`) e o veto (`autoVeto(..., { decider })`), que se adapta ao tamanho do pool.
 - `js/core/season.js`: monta o calendário com as receitas, roda as fases com um executor genérico e aplica as regras

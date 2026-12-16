@@ -9,7 +9,7 @@ function pendingOffers() { const st = SS.st; return st && st.gm && st.gm.inbox ?
 function simControls() {
   const st = SS.st; if (!st) return "";
   if (SS.busy) return `<span class="sim-prog" id="sb-prog">Simulando…</span><button type="button" class="btn sm" id="sb-stop">Parar</button>`;
-  if (st.week > 26 && !LIVE.gen) return SHELL.endSure
+  if (st.week > SEMW && !LIVE.gen) return SHELL.endSure
     ? `<span class="sim-prog" id="sb-ask">Encerrar fecha a janela de transferências e vira o semestre. Não dá para desfazer.</span><button type="button" class="btn sm" id="sb-save">Baixar save antes</button><button type="button" class="btn sm" id="sb-cancel">Cancelar</button><button type="button" class="btn primary" id="sb-end-ok">Encerrar semestre</button>`
     : `<button type="button" class="btn primary" id="sb-end">Encerrar semestre</button>`;
   const nx = nextEventName();
@@ -59,3 +59,19 @@ defineView("/partidas", legacy("v-historico", renderHistorico), { title: "Histó
 defineView("/previsao", legacy("v-previsao", renderPrevisao), { title: "Previsão", section: "ferramentas" });
 defineView("/criar", legacy("v-criar", renderCriar), { title: "Criar e editar", section: "ferramentas" });
 defineView("/dados", legacy("v-dados", renderDados), { title: "Dados e save", section: "ferramentas" });
+
+// Links que valem em qualquer tela (os eventos de cada tela ficam no opts.on dela): lance da semana abre a série,
+// nome de equipe ou jogador abre a página dele, "ver todos os jogos" expande a lista.
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".hl-week [data-mser]"); if (!b) return; ev.preventDefault(); const [e, i] = b.dataset.mser.split("|"); openSeries(e, +i, false); });
+document.addEventListener("click", ev => {
+  const a = ev.target.closest && ev.target.closest("[data-team]"); if (!a || !(a.matches("a.tl") || a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;   // a.tl: link de texto (notícias), vale em qualquer tela
+  ev.preventDefault(); ev.stopPropagation(); navigate("/equipe/" + a.dataset.team);
+}, true);
+document.addEventListener("click", ev => {
+  const a = ev.target.closest && ev.target.closest("[data-player]"); if (!a || !(a.matches("a.tl") || a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;   // a.tl: link de texto (notícias), vale em qualquer tela
+  ev.preventDefault(); ev.stopPropagation(); navigate("/jogador/" + a.dataset.player);
+}, true);
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("[data-wmore]"); if (!b) return;
+  const w = b.previousElementSibling; if (w) { w.classList.toggle("open"); b.textContent = w.classList.contains("open") ? "Mostrar menos" : `Ver todos os ${w.children.length} jogos`; }
+});

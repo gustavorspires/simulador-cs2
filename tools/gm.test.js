@@ -598,7 +598,7 @@ test("ranking CSTV: save antigo reconstrói o ranking ao carregar", () => {
   const st = season(), W = st.db;
   for (let i = 0; i < 12; i++) S.advanceWeek(st, W);
   const before = st.hl.rk.slice(0, 5).map(r => r.id);
-  delete st.hl;
+  delete st.hl; delete st.sv;   // save de antes das migrações versionadas
   S.ensureWorld(st, W);
   assert.ok(st.hl && st.hl.rk.length >= 30);
   assert.ok(st.hl.rk.slice(0, 5).filter(r => before.includes(r.id)).length >= 3, "reconstrução muito diferente");

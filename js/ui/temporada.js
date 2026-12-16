@@ -24,7 +24,7 @@ function peekNext() { // avança sem efeito até o próximo jogo (ou até a sema
 // Joga, de uma vez, todos os jogos do próximo torneio que ainda acontecem nesta semana (o suíço inteiro, por exemplo).
 function stepEvent() {
   SS.hold = null;
-  if (!LIVE.gen) { if (SS.st.week > 26) return 0; ensureWeek(); }
+  if (!LIVE.gen) { if (SS.st.week > SEMW) return 0; ensureWeek(); }
   if (!LIVE.peek) peekNext();
   if (!LIVE.peek) return stepGame() ? 1 : 0;
   const ev = LIVE.peek.ev, w = SS.st.week; let n = 0;
@@ -32,14 +32,14 @@ function stepEvent() {
   return n;
 }
 function nextEventName() {
-  if (!SS.st || SS.st.week > 26) return "";
+  if (!SS.st || SS.st.week > SEMW) return "";
   if (LIVE.gen && LIVE.peek) return LIVE.peek.name || "";
   return "";
 }
 function stepGame() { // joga exatamente um jogo; atravessa semanas sem jogos, mas para no fim do semestre
   SS.hold = null;
   for (let guard = 0; guard < 30; guard++) {
-    if (!LIVE.gen) { if (SS.st.week > 26) return false; ensureWeek(); }
+    if (!LIVE.gen) { if (SS.st.week > SEMW) return false; ensureWeek(); }
     if (!LIVE.peek) peekNext();
     if (LIVE.peek) {
       const r = pull();
@@ -50,23 +50,22 @@ function stepGame() { // joga exatamente um jogo; atravessa semanas sem jogos, m
   }
   return false;
 }
-function finishWeek() { if (!LIVE.gen) { if (SS.st.week > 26) { ensureWeek(); while (LIVE.gen) pull(); return; } ensureWeek(); } while (LIVE.gen) { if (LIVE.peek) { const r = pull(); if (!r.done && r.value.type === "played") LIVE.cursor++; LIVE.peek = null; } peekNext(); } }
+function finishWeek() { if (!LIVE.gen) { if (SS.st.week > SEMW) { ensureWeek(); while (LIVE.gen) pull(); return; } ensureWeek(); } while (LIVE.gen) { if (LIVE.peek) { const r = pull(); if (!r.done && r.value.type === "played") LIVE.cursor++; LIVE.peek = null; } peekNext(); } }
 { // carregar
   let stored = null; try { stored = loadSeason(); } catch (e) { console.error(e); stored = null; }
-  if (stored && stored.v !== 3) { try { localStorage.removeItem(SKEY); } catch (e) { } setTimeout(() => toast("A temporada salva era de uma versão antiga do formato e foi apagada."), 800); }
+  if (stored && stored.v !== 3) { store.remove(SKEY); setTimeout(() => toast("A temporada salva era de uma versão antiga do formato e foi apagada."), 800); }
   else if (stored && stored.pending) {
     try {
-      SS.st = JSON.parse(stored.pending.snap); S.ensureWorld(SS.st, db); applyOvrFix(SS.st); repairDoubleFix(SS.st); applyHome(SS.st); LIVE.snap = JSON.stringify(SS.st); LIVE.gen = S.weekGen(SS.st, SD());
+      SS.st = JSON.parse(stored.pending.snap); S.ensureWorld(SS.st, db); applyOvrFix(SS.st); repairDoubleFix(SS.st); LIVE.snap = JSON.stringify(SS.st); LIVE.gen = S.weekGen(SS.st, SD());
       let n = 0; while (LIVE.gen && n < stored.pending.cursor) { const r = pull(); if (!r.done && r.value.type === "played") n++; }
       LIVE.cursor = n; peekNext();
       if (stored.pending.sig && seenSig(SS.st) !== stored.pending.sig)
         setTimeout(() => toast("O simulador foi atualizado no meio da semana e os jogos já vistos dela foram refeitos com a versão nova. Alguns placares desta semana mudaram.", 15000), 900);
     } catch (e) { SS.st = null; LIVE.gen = null; }
   } else if (stored && stored.v === 3) SS.st = stored;
-  if (SS.st) { try { S.ensureWorld(SS.st, db); applyOvrFix(SS.st); repairDoubleFix(SS.st); applyHome(SS.st); } catch (e) { console.error(e); } }
+  if (SS.st) { try { S.ensureWorld(SS.st, db); applyOvrFix(SS.st); repairDoubleFix(SS.st); } catch (e) { console.error(e); } }
   if (SS.st && SS.st._repaired) { delete SS.st._repaired; if (LIVE.gen && LIVE.snap) { const o = JSON.parse(LIVE.snap); delete o._repaired; LIVE.snap = JSON.stringify(o); } scheduleSave(); }
 }
-document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".hl-week [data-mser]"); if (!b) return; ev.preventDefault(); const [e, i] = b.dataset.mser.split("|"); openSeries(e, +i, false); });
 function openSeries(evId, idx, live) {
   const st = SS.st, e = st.events.find(x => x.id === evId), c = e && e.series[idx]; if (!c) return;
   const res = S.rebuildSeries(st, SD(), c);
@@ -82,24 +81,8 @@ const tierChip = t => K.tier(t);   // mesma etiqueta das telas novas
 const tname = id => ST(id) ? esc(ST(id).name) : esc(id);
 const tbadge = id => ST(id) ? miniBadge(ST(id)) : "";
 const tlink = id => ST(id) ? `<a class="tl" href="#" data-team="${esc(id)}">${esc(ST(id).name)}</a>` : esc(id);
-document.addEventListener("click", ev => {
-  const a = ev.target.closest && ev.target.closest("[data-team]"); if (!a || !(a.matches("a.tl") || a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;   // a.tl: link de texto (notícias), vale em qualquer tela
-  ev.preventDefault(); ev.stopPropagation(); navigate("/equipe/" + a.dataset.team);
-}, true);
-document.addEventListener("click", ev => {
-  const a = ev.target.closest && ev.target.closest("[data-player]"); if (!a || !(a.matches("a.tl") || a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;   // a.tl: link de texto (notícias), vale em qualquer tela
-  ev.preventDefault(); ev.stopPropagation(); navigate("/jogador/" + a.dataset.player);
-}, true);
 const plink = id => { const p = SP(id); return p ? `<a class="tl" href="#" data-player="${esc(id)}">${esc(p.nick)}</a>` : esc(id); };
 // Correção de OVR também numa temporada em andamento: soma a diferença (o que o jogador já evoluiu continua valendo).
-// Região de casa: temporadas antigas não tinham. Usa a região original da organização (base global); quem tinha
-// mudado de região volta para a de origem e passa a se regularizar pelo mercado.
-function applyHome(st) {
-  if (!st.db || st.homeFix) return;
-  const G = db;
-  for (const [id, t] of Object.entries(st.db.teams)) { if (t.home) continue; t.home = (G.teams[id] && G.teams[id].region) || t.region; t.region = t.home; }
-  st.homeFix = true;
-}
 // Reparo: temporadas criadas depois da correção de OVR receberam o ajuste duas vezes ao recarregar (Senzu foi a 99).
 // Quem está bem acima do nível corrigido perde a segunda dose; a evolução de depois fica.
 function repairDoubleFix(st) {
@@ -154,7 +137,6 @@ const REGN = r => r === "Ásia" ? "Ásia-Pacífico" : r;
 const FORMAT_TXT = {
   ascend: "Tier 4 para quem ficou fora dos tiers 1 a 3 no bloco. Na 1ª semana, grupos online por região (todos contra todos, MD1), com o tamanho ajustado ao número de equipes; quando há mais grupos que vagas, os primeiros colocados fazem uma chave regional ainda na mesma semana. Na 2ª semana, playoff de 8 em estúdio em Belgrado: 4 vagas da Europa, 2 das Américas e 2 da Ásia-Pacífico.",
   qual: "Classificatório regional online.",
-  league: "Liga online da Arena (Nexus) para quem está fora da elite da região (ficam de fora as 8 melhores das Américas, as 3 melhores da Ásia e as 13 melhores da Europa). São duas por semestre, nas semanas 2 a 8 e 11 a 17, em paralelo com os outros torneios. Todos contra todos em MD2: cada equipe escolhe um mapa, e cada mapa vencido vale 1 ponto. Várias rodadas por semana. Américas e Ásia têm conferência única de 12 (11 rodadas); a Europa divide 32 equipes em duas conferências de 16 (15 rodadas). Os 4 melhores de cada conferência vão aos playoffs (MD3, final MD5). Campeão e vice ganham vaga no Arena Challenger seguinte (II ou IV).",
   gsl16: "4 grupos de 4 no formato GSL (MD3, dupla eliminação dentro do grupo). Os 2 primeiros de cada grupo vão para playoffs de 8 em eliminação simples (MD3, final MD5).",
   de16: "2 grupos de 8 em eliminação dupla, como no IEM (tudo em MD3), com as equipes sorteadas por potes do ranking. O vencedor da final da chave superior vai direto à semifinal; o vice da superior e o vencedor da inferior vão às quartas. Playoffs de 6: quartas 2º A x 3º B e 2º B x 3º A, semifinais contra os primeiros de grupo (MD3) e final MD5.",
   gsl8: "2 grupos de 4 no formato GSL (MD3), sorteados por potes do ranking. Os 2 primeiros de cada grupo vão para semifinais (MD3) e final (MD5).",
@@ -174,7 +156,7 @@ function runWeeks(mode, backedUp) {
   if (SS.busy || isSimBusy() || !SS.st) return;   // uma simulação por vez
   // Virada do semestre: guarda um backup antes (Dados e save > Backups automáticos)
   // o backup começa depois de a tela mostrar "Simulando…" (rAF + setTimeout), fora do clique
-  if (!backedUp && SS.st.week > 26 && typeof backupNow === "function") { SS.busy = true; rerender(); return new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))).then(() => { backupNow("Antes de encerrar o semestre").catch(() => null); SS.busy = false; runWeeks(mode, true); }); }   // backup em segundo plano: o retrato já foi tirado
+  if (!backedUp && SS.st.week > SEMW && typeof backupNow === "function") { SS.busy = true; rerender(); return new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))).then(() => { backupNow("Antes de encerrar o semestre").catch(() => null); SS.busy = false; runWeeks(mode, true); }); }   // backup em segundo plano: o retrato já foi tirado
   const st = SS.st; SS.hold = null; SS.busy = true; rerender();
   const doneIds = new Set(st.events.filter(e => e.status === "done").map(e => e.id));
   const semBefore = st.sem, yearBefore = st.year;
@@ -183,18 +165,14 @@ function runWeeks(mode, backedUp) {
     if (ran === false) return;   // outra simulação já estava rodando
     SS.busy = false;
     const semChanged = SS.st.sem !== semBefore || SS.st.year !== yearBefore;
-    const fresh = SS.st.events.filter(e => e.status === "done" && e.tier !== "qual" && !doneIds.has(e.id));
+    const fresh = SS.st.events.filter(e => e.status === "done" && CSRules.T(e).listed && !doneIds.has(e.id));
     if (mode === "event" && fresh.length && !semChanged) { const f = fresh.sort((a, b) => b.prize - a.prize)[0]; SS.rEv = f.id; delete SS.rIdx[f.id]; SS.tab = "rodada"; }
     scheduleSave(); rerender();
   }, e => { SS.busy = false; if (e && e.stopped) toast("Simulação parada."); else { console.error(e); toast("A simulação falhou: " + e.message); } rerender(); });
 }
-document.addEventListener("click", ev => {
-  const b = ev.target.closest && ev.target.closest("[data-wmore]"); if (!b) return;
-  const w = b.previousElementSibling; if (w) { w.classList.toggle("open"); b.textContent = w.classList.contains("open") ? "Mostrar menos" : `Ver todos os ${w.children.length} jogos`; }
-});
 // ---------- Painel da rodada ----------
 function weekHasGames(st, w) { return st.events.some(e => e.phases.some(p => p.week === w)); }
-function autoStartWeek(st) { if (SS.hold == null && !LIVE.gen && st.week <= 26 && weekHasGames(st, st.week)) { ensureWeek(); peekNext(); scheduleSave(); } }
+function autoStartWeek(st) { if (SS.hold == null && !LIVE.gen && st.week <= SEMW && weekHasGames(st, st.week)) { ensureWeek(); peekNext(); scheduleSave(); } }
 function spark(arr) {
   if (!arr || arr.length < 2) return "";
   const lo = Math.min(...arr), hi = Math.max(...arr), W = 90, H = 24, r = hi - lo || 1;
@@ -221,21 +199,21 @@ function seasonRanking(st) {
   if (SS.rkMode === "hltv") return `<div class="panel row" style="margin-bottom:12px">${modeSeg}<label>Região${seg("t-region", SS.region, [["Todas", "Global"], ["Américas", "Américas"], ["Ásia", "Ásia e Oceania"], ["Europa", "Europa"]])}</label>
     <p class="note" style="margin:0;flex:1;min-width:220px">Ranking da CSTV, como o da HLTV: conquistas valem até 500 pontos, forma até 200 e LAN até 300. O líder de cada parte fica com o máximo dela e os outros recebem a fração proporcional, então o 1º só chega a 1.000 se liderar as três.</p></div>${seasonRankingHltv(st, reg)}`;
   const list = S.rankBoard(st, SD(), reg);
-  const Q = st.majorQuota || S.DEFAULT_QUOTA, LC = { "Europa": S.RMR["Europa"].size, "Américas": S.RMR["Américas"].size, "Ásia": S.RMR["Ásia"].size };
+  const LC = { "Europa": S.RMR["Europa"].size, "Américas": S.RMR["Américas"].size, "Ásia": S.RMR["Ásia"].size };
   const regPos = {}; for (const r of S.REGIONS) S.rankBoard(st, SD(), r).forEach((id, i) => regPos[id] = i);
-  const leagueTeams = new Set(st.events.filter(e => e.tier === "league").flatMap(e => e.teams));
-  const inLeague = id => leagueTeams.size ? leagueTeams.has(id) : false;
-  const blocks = st.events.some(e => e.block), D = blocks ? S.majorDirect(st, SD()) : null;
-  const rmrPos = {}; if (D) for (const r of S.REGIONS) S.rankList(st, SD(), r).filter(id => !D.all.has(id)).forEach((id, i) => rmrPos[id] = i);
-  const zone = id => { const r = S.regionOf(ST(id)), i = regPos[id]; if (D) return D.all.has(id) ? "z-up" : rmrPos[id] < LC[r] ? "z-po" : ""; return i < Q[r] ? "z-up" : i < Q[r] + LC[r] ? "z-po" : ""; };
+  // Zonas pelo Major do semestre: convidados diretos e quem iria ao RMR da região (sem Major, sem zonas).
+  const D = S.majorInvited(st, SD()), mj = st.events.find(CSRules.isMajor), valve = !!(mj && mj.src && mj.src.type === "valve");
+  const rmrPos = {}; for (const r of S.REGIONS) S.rankList(st, SD(), r).filter(id => !D.has(id)).forEach((id, i) => rmrPos[id] = i);
+  const hasRmr = st.events.some(CSRules.isRmr);
+  const zone = id => { const r = S.regionOf(ST(id)); return D.has(id) ? "z-up" : hasRmr && rmrPos[id] < LC[r] ? "z-po" : ""; };
   const MS = st.majorSlots || { s3: { "Europa": 5, "Américas": 2, "Ásia": 1 }, s2: { "Europa": 5, "Américas": 2, "Ásia": 1 } };
   return `<div class="panel row" style="margin-bottom:12px">${modeSeg}<label>Região${seg("t-region", SS.region, [["Todas", "Global"], ["Américas", "Américas"], ["Ásia", "Ásia e Oceania"], ["Europa", "Europa"]])}</label>
     <p class="note" style="margin:0;flex:1;min-width:220px">VRS, o ranking da Valve, recalculado toda semana com os jogos dos últimos 6 meses: uma base de 400 a 2.000 pelos prêmios, pelos adversários vencidos e pelas vitórias em LAN, mais o ajuste dos confrontos. Decide convites, vagas e seeds. No começo da temporada, os pontos reais do VRS pesam até o simulador ter 6 meses de jogos.</p></div>
   <div class="panel scroll"><table class="tb rk"><thead><tr><th class="n">#</th><th>Equipe</th><th>Região</th><th class="n">VRS</th><th class="n x" title="Base pelos fatores + ajuste dos confrontos">Base · confrontos</th><th class="n">Semana</th><th>Evolução</th><th class="n">Desgaste</th><th class="n">Títulos no ano</th><th class="n">Prêmios</th></tr></thead><tbody>${list.map((id, i) => {
     const h = vrsHist(st, id), d = h.length > 1 ? h[h.length - 1] - h[h.length - 2] : 0, dt = (st.vrs && st.vrs.det[id]) || null;
     const titles = (st.titles[id] || []).filter(t => t.y === st.year).length;
-    return `<tr class="${zone(id)}"><td class="pos">${i + 1}</td><td>${K.team(id)}${inLeague(id) ? ' <span class="mute small">liga</span>' : ""}${ST(id).players.length < 5 ? ` <span class="chip" title="Fica fora dos convites até completar o elenco">elenco ${ST(id).players.length}/5</span>` : ""}</td><td class="small">${esc(S.regionOf(ST(id)))} ${regPos[id] + 1}º</td><td class="n"><b>${vrsPts(st, id)}</b>${dt && !dt.ok ? ' <span class="mute small" title="Menos de 5 séries ou nenhuma vitória nos últimos 6 meses: fora da lista oficial da Valve">*</span>' : ""}</td><td class="n x small mute">${dt ? (dt.pr != null ? `real ${dt.pr} · ` : "") + `${dt.seed} ${dt.h2h >= 0 ? "+" : "−"} ${Math.abs(dt.h2h)}` : ""}</td><td class="n ${d > 0 ? "good" : d < 0 ? "bad" : "mute"}">${d > 0 ? "+" : ""}${d}</td><td>${spark(h)}</td><td class="n">${"●".repeat(Math.round(st.fatigue[id] || 0)) || '<span class="mute">—</span>'}</td><td class="n">${titles || ""}</td><td class="n small">${fmt$(st.earnings[id] || 0)}</td></tr>`;
-  }).join("")}</tbody></table><div class="legend">${D ? `<span style="--c:var(--good)">Vaga direta no Major pelo ranking atual: Stage 3 com Europa ${MS.s3["Europa"]}, Américas ${MS.s3["Américas"]} e Ásia ${MS.s3["Ásia"]}; Stage 2 com ${MS.s2["Europa"]}, ${MS.s2["Américas"]} e ${MS.s2["Ásia"]} (conforme o Major anterior)</span><span style="--c:var(--t)">Convite para o RMR da região (Stage 1: Europa 6, Américas 6, Ásia 4)</span>` : `<span style="--c:var(--good)">Vaga direta no Major (fases 2 e 3) pelo ranking atual: Europa ${Q["Europa"]}, Américas ${Q["Américas"]}, Ásia ${Q["Ásia"]}, conforme o Major anterior</span><span style="--c:var(--t)">Convite para o RMR da região (vagas da fase 1)</span><span style="--c:transparent">"liga": disputa a liga regional</span>`}</div></div>`;
+    return `<tr class="${zone(id)}"><td class="pos">${i + 1}</td><td>${K.team(id)}${ST(id).players.length < 5 ? ` <span class="chip" title="Fica fora dos convites até completar o elenco">elenco ${ST(id).players.length}/5</span>` : ""}</td><td class="small">${esc(S.regionOf(ST(id)))} ${regPos[id] + 1}º</td><td class="n"><b>${vrsPts(st, id)}</b>${dt && !dt.ok ? ' <span class="mute small" title="Menos de 5 séries ou nenhuma vitória nos últimos 6 meses: fora da lista oficial da Valve">*</span>' : ""}</td><td class="n x small mute">${dt ? (dt.pr != null ? `real ${dt.pr} · ` : "") + `${dt.seed} ${dt.h2h >= 0 ? "+" : "−"} ${Math.abs(dt.h2h)}` : ""}</td><td class="n ${d > 0 ? "good" : d < 0 ? "bad" : "mute"}">${d > 0 ? "+" : ""}${d}</td><td>${spark(h)}</td><td class="n">${"●".repeat(Math.round(st.fatigue[id] || 0)) || '<span class="mute">—</span>'}</td><td class="n">${titles || ""}</td><td class="n small">${fmt$(st.earnings[id] || 0)}</td></tr>`;
+  }).join("")}</tbody></table><div class="legend">${!mj ? `<span class="mute">Sem Major neste semestre.</span>` : valve ? `<span style="--c:var(--good)">Vaga direta no Major pelo ranking atual: Stage 3 com Europa ${MS.s3["Europa"]}, Américas ${MS.s3["Américas"]} e Ásia ${MS.s3["Ásia"]}; Stage 2 com ${MS.s2["Europa"]}, ${MS.s2["Américas"]} e ${MS.s2["Ásia"]} (conforme o Major anterior)</span>` : `<span style="--c:var(--good)">Vaga direta no Major pelo ranking atual (${D.size} convidadas)</span>`}${hasRmr ? `<span style="--c:var(--t)">Convite para o RMR da região</span>` : ""}</div></div>`;
 }
 function seasonStats(st) {
   const list = S.topPlayers(st, SS.minMaps).slice(0, 40);
@@ -284,8 +262,7 @@ function seasonAwards(st) {
     const k = h.eid || `${h.s}|${h.ev}`; const g = byEv[k] = byEv[k] || { ev: h.ev, tier: h.tier, s: h.s, eid: h.eid || "", mvp: null, evp: [] };
     if (h.k === "mvp") g.mvp = { pid, team: h.team }; else g.evp.push({ pid, team: h.team });
   }
-  const TO = { major: 0, t1: 1, t2: 2, league: 3, t3: 4, t4: 5 };
-  const evs = Object.values(byEv).sort((a, b) => b.s - a.s || (TO[a.tier] - TO[b.tier]) || (b.eid > a.eid ? 1 : -1));
+  const evs = Object.values(byEv).sort((a, b) => b.s - a.s || (CSRules.T(b.tier).rank - CSRules.T(a.tier).rank) || (b.eid > a.eid ? 1 : -1));
   const evRow = g => `<tr><td>${tierChip(g.tier)}</td><td class="small">${esc(g.ev)} <span class="mute">${g.s}º sem.</span></td><td>${g.mvp ? `<span class="small mute">MVP</span> <b>${nm(g.mvp)}</b>` : ""}</td><td class="small">${g.evp.length ? `<span class="mute">EVPs</span> ${g.evp.map(nm).join(", ")}` : ""}</td></tr>`;
   const nm = p => plink(p.pid) + (ST(p.team) ? ` <span class="mute small">${esc(ST(p.team).tag)}</span>` : "");
   return `<div class="panel" style="margin-bottom:12px"><div class="row sp"><h2>Top 20 de ${y}${live ? ' <span class="role">parcial</span>' : ""}</h2>
@@ -298,8 +275,8 @@ function seasonAwards(st) {
     return `<div class="panel" style="margin-bottom:12px"><div class="row sp"><h2>Time do ano de ${y}${live ? ' <span class="role">parcial</span>' : ""}</h2></div>
       <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px">${CSAwards.TOY.map(([k, lb]) => { const x = toy[k]; return `<div class="kpi" style="min-width:150px;flex:1"><div class="l" style="margin-bottom:4px">Melhor ${lb}</div>${x ? `<div class="v" style="font-size:20px">${plink(x.pid)}</div><div class="l">${ST(x.team) ? esc(ST(x.team).tag) + " · " : ""}${esc(x.role || "")} · rating ${f2(x.rating)} em ${x.maps} mapas</div>` : '<div class="l">—</div>'}</div>`; }).join("")}</div>
       <p class="note">O IGL é escolhido entre os IGLs, com os resultados da equipe pesando mais que o rating (títulos 1,6×, rating e grandes jogos 0,4×, prêmios 0,5×). AWPer, Entry e Lurker usam a pontuação do Top 20 dentro da função. O Rifler é o melhor que sobrou: rifler ou suporte de ofício, ou um entry ou lurker que foi muito bem mas não venceu a própria categoria. Ninguém ganha duas vagas.</p></div>`; })()}
-  <div class="panel scroll"><h3 style="margin-bottom:8px">MVPs e EVPs de ${y}</h3><table class="tw"><tbody>${evs.filter(g => TO[g.tier] <= 2).map(evRow).join("") || '<tr><td class="mute">Nenhum Major, tier 1 ou tier 2 terminou ainda neste ano.</td></tr>'}</tbody></table>
-    ${evs.some(g => TO[g.tier] > 2) ? `<details style="margin-top:10px"><summary class="small" style="cursor:pointer">Ligas regionais e copas tier 3 (${evs.filter(g => TO[g.tier] > 2).length})</summary><table class="tw"><tbody>${evs.filter(g => TO[g.tier] > 2).map(evRow).join("")}</tbody></table></details>` : ""}
+  <div class="panel scroll"><h3 style="margin-bottom:8px">MVPs e EVPs de ${y}</h3><table class="tw"><tbody>${evs.filter(g => CSRules.T(g.tier).rank >= 3 && !CSRules.T(g.tier).feeder).map(evRow).join("") || '<tr><td class="mute">Nenhum Major, tier 1 ou tier 2 terminou ainda neste ano.</td></tr>'}</tbody></table>
+    ${evs.some(g => CSRules.T(g.tier).rank < 3) ? `<details style="margin-top:10px"><summary class="small" style="cursor:pointer">Tier 3 e tier 4 (${evs.filter(g => CSRules.T(g.tier).rank < 3).length})</summary><table class="tw"><tbody>${evs.filter(g => CSRules.T(g.tier).rank < 3).map(evRow).join("")}</tbody></table></details>` : ""}
     <p class="note">MVP: quase sempre o melhor da campeã, às vezes do vice, raramente de quem caiu antes. EVPs são os outros destaques de quem chegou aos playoffs: 5 no Major, 4 no tier 1, 3 no tier 2 e 2 nas ligas e copas tier 3. O rating dos playoffs pesa 40% na escolha.</p></div>`;
 }
 // ---------- Imprensa ----------
@@ -329,7 +306,7 @@ function weekHighlights(st) {
   const line = h => h.k === "clutch" ? `<b>1v${h.x}</b> de ${plink(h.pid)} (${tlink(h.team)}) contra a ${tlink(h.opp)}`
     : h.k === "ace" ? `<b>Ace</b> de ${plink(h.pid)} (${tlink(h.team)}) contra a ${tlink(h.opp)}`
       : `<b>Virada</b> da ${tlink(h.team)} sobre a ${tlink(h.opp)}, depois de estar ${h.x} rounds atrás`;
-  const where = h => `${esc(mn(h.map))}${h.sc && h.k !== "virada" ? `, no ${h.sc[0] + h.sc[1]}º round` : ""}, ${esc(h.en)}${h.stage && /^Playoffs/.test(h.stage) ? ` (${esc(h.stage.replace(/^Playoffs\s*·\s*/, "").toLowerCase() || "playoffs")})` : ""}`;
+  const where = h => `${esc(mn(h.map))}${h.sc && h.k !== "virada" ? `, no ${h.sc[0] + h.sc[1]}º round` : ""}, ${esc(h.en)}${h.po ? ` (${esc(h.stage.replace(/^Playoffs\s*·\s*/, "").toLowerCase() || "playoffs")})` : ""}`;
   return `<div class="panel hl-week" style="margin-bottom:14px"><h3 style="margin:0 0 8px">Melhores momentos da semana ${w + 1}</h3>
     <ol class="hl-list">${H.map(h => `<li><div>${line(h)}</div><div class="mute small">${where(h)} · <a href="#" data-mser="${esc(h.ev)}|${h.idx}">ver a série</a></div></li>`).join("")}</ol></div>`;
 }
@@ -387,14 +364,12 @@ function renderEquipeTemp() {
   let sw = 0, sd = 0, sl = 0, mw = 0, ml = 0;
   ser.forEach(({ c }) => { const me = c.a === id ? 0 : 1, a = c.w[me], b = c.w[1 - me]; mw += a; ml += b; a > b ? sw++ : a < b ? sl++ : sd++; });
   // campanha
-  const camp = st.events.filter(e => e.teams.includes(id) || (e.excluded || []).includes(id) || e.declined.some(x => x.id === id));
+  const camp = st.events.filter(e => e.teams.includes(id) || e.declined.some(x => x.id === id));
   const campRow = e => {
     const [w0] = eventWeeks(e);
     let stt;
     if (e.declined.some(x => x.id === id)) stt = `<span class="mute">recusou (${esc(e.declined.find(x => x.id === id).why)})</span>`;
-    else if ((e.excluded || []).includes(id)) stt = `<span class="mute">fora (elite da região)</span>`;
     else if (e.status === "done") stt = e.winner === id ? `<b style="color:var(--t)">Campeã</b>` : esc(e.place[id] || "");
-    else if (e.tier === "league" && e.table && e.table[id]) { const ci = e.conf.findIndex(c => c.includes(id)); const pos = S.leagueStandings(st, e, ci).indexOf(id) + 1; stt = `em disputa · ${pos}º${e.conf.length > 1 ? " na conf. " + "AB"[ci] : ""} · ${e.table[id].mw} pts`; }
     else stt = e.status === "live" ? "em disputa" : `convidada · semana ${w0}`;
     return `<tr><td class="n small">${w0}</td><td>${K.tier(e.tier)}</td><td><a href="#/torneios/${esc(e.id)}">${esc(e.name)}</a></td><td class="small">${stt}</td></tr>`;
   };
@@ -476,7 +451,7 @@ function teamHistory(st, id) {
     const ro = h.ro && h.ro[id], tit = (h.champions || []).filter(c => c.winner === id);
     if (!ro && !tit.length) continue;
     const nick = pid => W.players[pid] ? plink(pid) : esc(pid);
-    rows.push(`<tr><td class="small" style="white-space:nowrap">${h.y} · ${h.s}º</td><td class="n">${ro ? `${ro[0]}º` : "—"}</td><td class="small">${ro ? ro.slice(1).map(nick).join(", ") : '<span class="mute">fora do top 40</span>'}</td><td class="small">${tit.map(c => `${h.major === id && c.tier === "major" ? "<b>" : ""}${esc(c.name)}${h.major === id && c.tier === "major" ? "</b>" : ""}`).join(", ") || '<span class="mute">—</span>'}</td></tr>`);
+    rows.push(`<tr><td class="small" style="white-space:nowrap">${h.y} · ${h.s}º</td><td class="n">${ro ? `${ro[0]}º` : "—"}</td><td class="small">${ro ? ro.slice(1).map(nick).join(", ") : '<span class="mute">fora do top 40</span>'}</td><td class="small">${tit.map(c => `${h.major === id && CSRules.isMajor(c.tier) ? "<b>" : ""}${esc(c.name)}${h.major === id && CSRules.isMajor(c.tier) ? "</b>" : ""}`).join(", ") || '<span class="mute">—</span>'}</td></tr>`);
   }
   if (!rows.length) return "";
   return `<div class="panel" style="margin-top:12px"><h3>História da organização</h3>

@@ -2,6 +2,8 @@
 // estatísticas (do ano ou da carreira, com o percentil entre quem jogou 20 mapas ou mais no ano), atributos (com a
 // média dos titulares da mesma função, evolução do OVR e idiomas) e carreira (títulos, prêmios, movimentações e
 // mercado). Sem temporada: cabeçalho, atributos e o que ele jogou nas partidas salvas, com o botão de editar.
+// Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
+(() => {
 const JOG = { stat: "ano" };
 const PL_POS = ["Campeão", "Vice", "Semifinal", "Quartas de final", "Fora do top 8"];
 const PL_POSS = ["1º", "2º", "3º-4º", "5º-8º", "–"];
@@ -195,11 +197,12 @@ function renderJogador(el, params) {
   el.innerHTML = `${plHero(p, W, st)}${K.tabs(tabs, aba, "data-pltab")}${body}`;
   const f = el.querySelector(".pl-form"); if (f) f.scrollLeft = f.scrollWidth;   // os torneios mais recentes à vista
 }
-document.addEventListener("click", ev => {
+const JOGO_CLICK1 = (ev => {
   const t = ev.target; if (!t.closest || !t.closest("#v-page")) return;
   const tb = t.closest("[data-pltab]"); if (tb) { const id = currentRoute().params.id; return navigate(`/jogador/${encodeURIComponent(id)}${tb.dataset.pltab === "visao" ? "" : "?aba=" + tb.dataset.pltab}`); }
   const sg = t.closest("[data-plstat]"); if (sg) { JOG.stat = sg.dataset.plstat; return rerender(); }
   const se = t.closest("[data-pl-series]"); if (se) { const [id, i] = se.dataset.plSeries.split(":"); return openSeries(id, +i); }
   const ed = t.closest("[data-pl-edit]"); if (ed) { C.player = ed.dataset.plEdit; go("criar"); }
 });
-defineView("/jogador/:id", renderJogador, { title: "Jogador", section: "mundo" });
+defineView("/jogador/:id", renderJogador, { title: "Jogador", section: "mundo", on: { click: JOGO_CLICK1 } });
+})();

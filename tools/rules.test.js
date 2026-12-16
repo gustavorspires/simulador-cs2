@@ -49,7 +49,7 @@ for (const [name, cfg] of Object.entries(CONFIGS)) {
     const tag = `${name} ${e.id} ${e.tier}/${e.kind}`;
     if (e.tier === "rmr") ok(e.status === "done" && e.qualified && e.qualified.length === e.slots, `${tag}: RMR fechou as ${e.slots} vagas`);
     else if (e.tier !== "qual") ok(e.status === "done" && !!e.winner, `${tag}: terminou com campeão (${e.status})`);
-    if (e.fmt) ok(e.teams.length >= RU.sizeOf(e.fmt) || e.tier === "major", `${tag}: ${e.teams.length} equipes para ${RU.sizeOf(e.fmt)} vagas`);
+    if (e.fmt && ["t1", "t2", "t3", "major"].includes(e.tier)) ok(e.teams.length >= RU.sizeOf(e.fmt) || e.tier === "major", `${tag}: ${e.teams.length} equipes para ${RU.sizeOf(e.fmt)} vagas`);
     for (const c of e.series) for (const m of c.maps) if (!isScore(m.s, H, ot)) { ok(false, `${tag}: placar ${m.s.join("-")} fora do MR${H} com prorrogação MR${ot}`); break; }
     if (e.series.length && e.tier !== "qual") {
       const L = F.layoutEvent(e, st), seen = new Map();

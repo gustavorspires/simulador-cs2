@@ -46,7 +46,6 @@ const CSNations = (() => {
   }
 
   function run(st, db, news) {
-    st.nations = st.nations || {};
     if (st.nations[st.year]) return st.nations[st.year];
     const sqs = squads(st, db);
     if (sqs.length < 16) return null;
