@@ -167,6 +167,30 @@ Tela em Mundo → Estado do cenário, só no cenário do zero. Tudo sai do que j
 - Linha do tempo: marcos (organizadoras que surgem, sobem ou fecham, troca da região mais rica, decisões da Valve) e
   os primeiros títulos de cada região e o primeiro Major.
 
+## Calendário livre (cenário do zero)
+
+O calendário dos tiers 1 a 3 continua saindo das organizadoras, mas sem o molde de um evento por tier e bloco:
+
+- **Eventos simultâneos**: até 14 eventos por tier no semestre. Os 7 primeiros se espalham pelos blocos e os seguintes
+  caem em blocos que já têm um evento do mesmo tier. Os convites da semana se resolvem juntos (cada equipe escolhe o
+  que vale mais), então eventos simultâneos dividem as equipes.
+- **Eventos regionais** (`e.regional`, convites `src.only`): só equipes da região, com todas as vagas de
+  classificatório para ela, prêmio de 60% do internacional e 80% do valor na escolha das equipes. O primeiro evento de
+  uma organizadora de tier 1 é sempre internacional; os outros são regionais com chance de 25% (tier 1), 50% (tier 2)
+  e 65% (tier 3), e de 10% enquanto o circuito tem menos de 56 equipes. No máximo um regional por região em cada bloco, e
+  só se a região tem equipes para encher a chave duas vezes; regional curto vira grupos GSL de 16, 8 ou 4, e sem 4
+  equipes é cancelado sem prêmio.
+- **Organizadoras**: até 3 eventos por semestre no tier 1 e 4 nos outros; sobem de tier com 2 eventos e reputação 0,5.
+  O tier 1 comporta 4 + 6 × eco eventos; faltando, a organizadora de tier 2 de maior reputação (preferindo a região com
+  menos tier 1) recebe investimento e sobe.
+- **Copa Aberta** (tier 4, o Ascend do cenário atual: grupos regionais para quem está fora dos tiers 1 a 3 no bloco):
+  a Valve abre uma a cada 8 equipes acima de 40 no circuito, até 7 por semestre.
+
+Numa semente (3) de 15 anos: o tier 1 sai de 2 eventos por semestre para 9 a partir de 2017 (ESA, MLG e Pulse com 3
+cada), com 2 a 5 blocos de eventos simultâneos; tier 2 e 3 chegam a 14 cada; 4 a 8 regionais por semestre; 7 Copas
+Abertas; e de 93% a 100% das equipes jogam algum torneio no semestre (antes, 56% a 67% nos primeiros anos e sem tier 4).
+Noutra semente (5), a CTC também chega ao tier 1 (12 eventos por semestre de 4 organizadoras).
+
 ## Burnout, nível do treino e cenas em alta (regras `world.burnout`, `world.scrims`, `world.booms`)
 
 Ligadas nas regras do começo do cenário do zero e desligadas no cenário atual (tela de regras, em Mundo). Vieram da

@@ -136,6 +136,32 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   const m2 = L.events.find(e => e.tier === "major"), alive = leg.filter(id => L.teams.includes(id));
   ok(m2.teams.length === 16 && alive.every(id => m2.teams.includes(id)), `Lendas no Major seguinte (${alive.length} de 8 seguem no circuito)`);
 }
+// Calendário livre: eventos simultâneos, regionais e circuito aberto
+{ const c = S.newSeason(buildWorld(), 2012, 11, undefined, { cenario: "zero" }), cdb = c.db;
+  const regs0 = ["Europa", "Américas", "Ásia"]; let g = 0;
+  while (c.teams.length < 90 && g < 200) S.MK.createOrgFor(c, cdb, regs0[g++ % 3], {}, S.CTX);
+  const mk = (id, region, tier, n) => ({ id, name: id, region, tier, n, cash: 0, rep: 0.6, style: "suico" });
+  c.scene.orgs = [mk("A", "Europa", "t1", 3), mk("B", "Américas", "t1", 3), mk("C", "Europa", "t1", 3), mk("D", "Europa", "t2", 4), mk("E", "Américas", "t2", 4), mk("F", "Ásia", "t3", 4)];
+  const P = SC.plan(c);
+  ok(P.t1.length === 9 && P.t1.every(x => x.o.tier === "t1"), "plano: 9 eventos de tier 1");
+  ok(P.t1.filter(x => x.o.id === "A")[0].reg === null, "primeiro evento de organizadora de tier 1 é internacional");
+  c.events = []; S.setupSemester(c, cdb);
+  const t1 = c.events.filter(e => e.tier === "t1"), blocks = {};
+  t1.forEach(e => blocks[e.block] = (blocks[e.block] || 0) + 1);
+  ok(t1.length === 9 && Object.values(blocks).some(n => n >= 2), `tier 1 com eventos simultâneos (por bloco: ${JSON.stringify(blocks)})`);
+  const regs = c.events.filter(e => e.regional);
+  ok(regs.length > 0 && regs.every(e => e.src.only === e.regional && Object.entries(e.qslots).every(([g, n]) => g === e.regional || !n)), `eventos regionais com vagas só da região (${regs.length})`);
+  const rb = {}; regs.forEach(e => { const k = e.regional + "|" + e.block; rb[k] = (rb[k] || 0) + 1; });
+  ok(Object.values(rb).every(n => n === 1), "no máximo um regional por região em cada bloco");
+  const pf = S.poolFor(c, cdb, regs[0]);
+  ok(pf.list.every(id => S.regionOf(cdb.teams[id]) === regs[0].regional), "convites do regional só da região");
+  c.year = 2016; c.scene.eco = 0.3; SC.valve(c, cdb, null);
+  ok(S.R(c).calendar.t4 === Math.min(7, Math.floor((c.teams.length - 40) / 8)), `circuito aberto cresce com o circuito (${S.R(c).calendar.t4} por semestre)`);
+  c.events = []; S.setupSemester(c, cdb);
+  ok(c.events.filter(e => e.tier === "t4").every(e => /Copa Aberta/.test(e.name)) && c.events.some(e => e.tier === "t4"), `Copa Aberta no cenário do zero (${c.events.filter(e => e.tier === "t4").map(e => e.name).join(", ")}; calendário ${JSON.stringify(S.R(c).calendar)})`);
+  let k = 0; while (c.sem === 1 && k++ < 40) S.advanceWeek(c, cdb);
+  ok(c.sem === 2 && c.history.at(-1).champions.some(x => x.tier === "t1"), "semestre com calendário livre termina");
+}
 // Cenário atual não muda
 const cur = S.newSeason(buildWorld(), 2027, 21);
 ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadoras do cenário do zero");
