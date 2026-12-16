@@ -14,7 +14,7 @@ próprios resultados.
    com prejuízo; o nível médio subindo com a profissionalização.
 3. **Organizadoras e calendário** (feito): organizadoras como agentes (surgem, crescem, fecham), com formatos e premiações
    próprios. O calendário deixa de ser uma grade fixa.
-4. **A "Valve"**: o Major surge quando o cenário passa de um tamanho; o caminho até ele (convites, Minors, RMR,
+4. **A "Valve"** (feito): o Major surge quando o cenário passa de um tamanho; o caminho até ele (convites, Minors, RMR,
    ranking aberto) muda por pressão das métricas de justiça; versões novas do jogo trocam MR, pool e economia.
 5. **Estado do cenário**: tela com métricas ano a ano (por região e global), competitividade (campeões diferentes,
    concentração de títulos, dinastias, zebras), marcos em linha do tempo e gráficos de longo prazo.
@@ -115,6 +115,32 @@ e Pulse nas Américas.
   região da casa, o resto pelo tamanho das outras. Convites: metade para as melhores da região da casa
   (`src.home`), o resto pelo ranking global.
 
+## Fase 4: a "Valve" (`CSScene.valve`)
+
+Roda depois das organizadoras, na semana 26, e grava a decisão nas regras da temporada (`st.rules`, sempre um objeto
+novo) para o semestre seguinte. Estado em `st.scene.valve`: `{ ver, majors, path, press, log, hosts, fixed }`. Se o
+usuário escolheu regras ao começar (`fixed`), a Valve não mexe em nada.
+
+- **Versão do jogo**: CS 1.6 (MR15, pool fixa) → CS:GO quando o eco passa de 0,25 e já se foram 3 anos (a pool passa a
+  mudar pela rotação de sempre) → CS2 com eco acima de 0,8 e 11 anos (MR12).
+- **Majors**: nenhum até eco 0,22 e 44 equipes; depois um por ano, no 2º semestre; com eco 0,5 e 64 equipes, dois. A
+  organizadora de tier 1 de maior reputação organiza, numa arena da região dela, evitando a região do Major anterior.
+  A Valve paga o prêmio (2 milhões × eco); a organizadora ganha reputação.
+- **Caminho até o Major**: `convite` (16 pelo ranking, grupos GSL e playoffs de 8), `minors` (Minors regionais dão as
+  16 vagas da fase de desafiantes, em suíço; 8 lendas convidadas entram nos grupos GSL; 24 equipes) e `rmr` (o
+  formato de hoje: três fases suíças, vagas diretas por região e RMRs). Vagas regionais divididas pelo número de
+  equipes de cada região, no mínimo 2.
+- **Pressão**: depois de cada Major, cada região soma 5 × (fatia de equipes - fatia de vagas no Major), quando
+  positivo; a pressão antiga vale 70%. Passando de 1, a Valve troca para o caminho seguinte, se o circuito já tem
+  equipes para ele (48 para os Minors, 72 para os RMRs), e zera a pressão. Ao entrar nos RMRs, as primeiras vagas
+  diretas saem do tamanho das regiões.
+- Cada decisão vira notícia e fica em `valve.log`; o histórico do semestre guarda versão, Majors e caminho.
+
+Numa semente (21) de 15 anos: primeiro Major em 2016 (ESA, Belgrado, por convite: 9 europeus, 6 das Américas e 1
+asiático), CS:GO em 2016, dois Majors por ano a partir de 2020, Minors em 2020 depois da pressão da Ásia, CS2 em
+2023. Os Majors se alternam entre ESA e MLG; as Américas ganham 5 dos 8 Majors de 2021 a 2024. A pressão da Europa
+subiu depois (10 vagas de 24 com 45% das equipes), mas ainda não levou aos RMRs no fim da simulação.
+
 ## O que as simulações mostram
 
 Numa semente (21) de 10 anos: o eco vai de 0,1 a 0,7, o circuito de 40 para 99 equipes (45, 40 e 14), as
@@ -125,4 +151,5 @@ A Europa ganha mais do que deveria. Em 6 sementes de 3 anos, 78 títulos de tier
 Ásia. Nos 2 primeiros semestres a conta é parecida com a da fase 1 (25 a 13 contra 23 a 16 em 10 sementes); a
 diferença cresce depois, porque a região que ganha recebe mais equipes, mais jovens e mais vagas de tier 1, e quem
 joga tier 1 evolui mais. Medido e descartado como causa: força inicial dos elencos (iguais), visto, alvo de equipes,
-gerações de jovens e importação de estrelas (desligar cada um não muda a conta). Fica para calibrar junto com a fase 4.
+gerações de jovens e importação de estrelas (desligar cada um não muda a conta). A fase 4 não mexe nos tiers 1 a 3,
+então a calibragem continua pendente.

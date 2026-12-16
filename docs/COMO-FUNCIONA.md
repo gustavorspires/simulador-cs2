@@ -401,7 +401,10 @@ de igual para igual, e as outras organizações da base na fila de cada região 
 [CENARIO.md](CENARIO.md). A cada semestre a economia de cada região anda com os resultados dela (`CSScene.economy`)
 e decide o tamanho da região no circuito, as gerações de jovens e quem importa estrelas; as organizadoras de
 campeonatos (`CSScene.organizers`) ganham ou perdem dinheiro, crescem, fecham ou surgem, e o calendário dos tiers 1 a 3
-sai delas, com sedes, vagas e metade dos convites na região de cada uma. O Major ainda não existe nesse modo (fase 4).
+sai delas, com sedes, vagas e metade dos convites na região de cada uma. A "Valve" (`CSScene.valve`) muda as regras
+da temporada com o tempo: versão do jogo (MR15 e pool fixa, depois pool que muda, depois MR12), quando surgem um e
+dois Majors por ano e o caminho até eles (convites, Minors ou RMRs), que muda quando uma região fica com menos vagas do
+que o tamanho dela justifica. Com regras escolhidas pelo usuário ao começar, a Valve não mexe nelas.
 
 ### Convites e vagas
 

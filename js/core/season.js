@@ -131,6 +131,7 @@ const CSSeason = (() => {
   function newSeason(gdb, year = 2027, seedBase, rules, opts = {}) {
     const zero = opts.cenario === "zero";
     seedBase = seedBase ?? Math.floor(Math.random() * 1e9);
+    const auto = zero && !rules;   // sem regras escolhidas, a "Valve" do cenário do zero muda as regras com o tempo
     if (zero) { gdb = SC.buildZero(gdb, D.countries || {}, seedBase, year); if (!rules) rules = SC.startRules(); }
     const db = cloneWorld(gdb);
     const teams = Object.values(db.teams).filter(t => t.active !== false).map(t => t.id);   // inativas ficam de fora (reservas)
@@ -146,7 +147,7 @@ const CSSeason = (() => {
     MK.init(st, db, CTX);
     MK.fillStart(st, db, CTX);   // equipe com elenco incompleto completa com livres
     if (zero) {
-      st.scene = SC.initScene(year);
+      st.scene = SC.initScene(year); if (!auto) st.scene.valve.fixed = true;
       // Sem histórico, o ranking inicial sai da força dos elencos (senão todos empatam e a ordem do catálogo decide os convites).
       for (const id of teams) { const t = db.teams[id], o = t.players.slice(0, 5).map(p => E.ovr(db.players[p])); st.elo[id] = st.eloHist[id][0] = Math.round(1400 + 15 * (o.reduce((a, b) => a + b, 0) / (o.length || 1) - 67)); }
     } else MK.addFranchise(st, db, CTX);
@@ -380,7 +381,10 @@ const CSSeason = (() => {
     const hasMajor = RL.calendar.majors === 2 || (RL.calendar.majors === 1 && sem === 2);
     let mname = null, rot = null;
     if (hasMajor) {
-      rot = MAJOR_ROT[nSem % 4];
+      // Cenário do zero: quem organiza é a organizadora de tier 1 mais respeitada, numa arena da região dela.
+      const zh = st.scene ? SC.majorHost(st) : null;
+      rot = zh ? { reg: zh.region, org: zh.name, arenas: ALL_VENUES.filter(v => MK.bigOf(v[1]) === zh.region && v[3] >= 12000) } : MAJOR_ROT[nSem % 4];
+      if (zh && !rot.arenas.length) rot.arenas = ALL_VENUES.filter(v => MK.bigOf(v[1]) === zh.region).sort((a, b) => b[3] - a[3]).slice(0, 1);
       const ma = rot.arenas[Math.floor(r() * rot.arenas.length)], mc = ma[0];
       mname = `${rot.org} Major ${mc} ${year}`;
       const fmt = RU.clone(RL.formats.major), S = fmt.stages.length, rmrW = SEM - 1 - S;
@@ -389,11 +393,12 @@ const CSSeason = (() => {
       for (const reg of REGIONS) {
         if (!slots[reg]) continue;
         const X = RMR[reg], H = RMR_HOST[reg], rc = H[0], rv = { name: H[2], city: H[0], cc: H[1], studio: true };
-        add({ name: `RMR ${REG_LABEL[reg]} · ${mname}`, short: `RMR ${REG_LABEL[reg]}`, rmr: reg, slots: slots[reg], city: rc, cc: H[1], venue: { g: rv, p: rv }, tier: "rmr", kind: X.kind, size: X.size, prize: 0, inviteWeek: rmrW - 1,
+        const kw = st.scene && st.scene.valve && st.scene.valve.path === "minors" ? "Minor" : "RMR";   // cenário do zero: na era dos Minors
+        add({ name: `${kw} ${REG_LABEL[reg]} · ${mname}`, short: `${kw} ${REG_LABEL[reg]}`, rmr: reg, slots: slots[reg], city: rc, cc: H[1], venue: { g: rv, p: rv }, tier: "rmr", kind: X.kind, size: X.size, prize: 0, inviteWeek: rmrW - 1,
           phases: [{ week: rmrW, run: "stage", k: 0 }, { week: rmrW, run: "po" }], src: { type: "regiao", region: reg },
           fmt: { stages: [X.kind === "gsl8" ? { type: "gsl", n: X.size, bo: 3, inv: 0 } : { type: "suico", n: X.size, bo: "misto", inv: 0 }], po: { type: "vagas", n: slots[reg] } } });
       }
-      const mj = add({ name: mname, short: `Major ${mc}`, org: rot.org, city: mc, cc: ma[1], host: rot.reg,
+      const mj = add({ name: mname, short: `Major ${mc}`, org: rot.org, city: mc, cc: ma[1], host: rot.reg, ...(zh && zh.id ? { zorg: zh.id, hostReg: zh.region } : {}),
         venue: { g: { name: "Centro de eventos (fases iniciais)", city: mc, cc: ma[1], cap: 2000 }, p: { name: ma[2], city: mc, cc: ma[1], cap: ma[3] } }, tier: "major", kind: "major", size: RU.sizeOf(fmt), invSize: direct, prize: Math.round(2000000 * RL.world.prize * eco), inviteWeek: rmrW - 1, keepOrder: true, feed: [], src: { type: isDefaultMajor(fmt) ? "valve" : "rank" },
         phases: [...fmt.stages.map((_, k) => ({ week: SEM - S + k, run: "stage", k })), { week: SEM, run: "po" }], fmt });
       for (const x of ev) if (RU.isRmr(x) && !x.parent) x.parent = mj.id;   // RMR dá vaga a este Major

@@ -51,6 +51,28 @@ const fake = { year: 2015, sem: 1, week: 26, seedBase: 1, teams: ["a"], earnings
   scene: { ...SC.initScene(2015), orgs: [{ id: "X", name: "X", region: "Ásia", tier: "t3", n: 1, cash: -1e9, rep: 0.5 }, { id: "Y", name: "Y", region: "Europa", tier: "t2", n: 3, cash: 1e9, rep: 0.9 }] } };
 SC.organizers(fake, { teams: { a: { id: "a", region: "Europa", players: [] } }, players: {} }, null, () => 0.99);
 ok(fake.scene.orgs[0].closed && fake.scene.orgs[1].tier === "t1", "organizadora no vermelho fecha; com caixa e reputação sobe de nível");
+// Fase 4: a "Valve"
+const V0 = Sc.valve;
+ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo: CS 1.6, sem Major, caminho por convite");
+{ // Cenário grande de mentira: a Valve cria o Major, troca a versão e, com pressão, o caminho.
+  const big = S.newSeason(buildWorld(), 2012, 8, undefined, { cenario: "zero" }), bdb = big.db;
+  big.year = 2016; big.scene.eco = 0.3; big.week = 26;
+  SC.valve(big, bdb, null);
+  ok(big.scene.valve.majors === 0, "Major só com equipes suficientes");
+  for (const t of Object.values(bdb.teams)) if (t.active === false && big.teams.length < 70) { t.active = true; big.teams.push(t.id); }
+  SC.valve(big, bdb, null);
+  ok(big.scene.valve.majors === 1 && S.R(big).calendar.majors === 1 && !S.R(big).major.rmr, "Major por ano, por convite, nas regras da temporada");
+  ok(big.scene.valve.ver === "csgo" && S.R(big).maps.rotate && S.R(big).match.half === 15, "CS:GO: pool passa a mudar, ainda MR15");
+  const asia = big.teams.filter(id => bdb.teams[id].region !== "Ásia").slice(0, 16);
+  big.events = [{ tier: "major", status: "done", teams: asia, host: "Europa" }];
+  SC.valve(big, bdb, null); SC.valve(big, bdb, null);
+  ok(big.scene.valve.path === "minors" && S.R(big).major.rmr && S.R(big).major.slots["Ásia"] >= 2 && S.R(big).formats.major.stages.length === 2, "Ásia sem vaga: pressão leva aos Minors regionais");
+  big.scene.eco = 0.9; big.year = 2024; big.events = []; SC.valve(big, bdb, null);
+  ok(big.scene.valve.ver === "cs2" && S.R(big).match.half === 12, "CS2: MR12");
+  const fixed = S.newSeason(buildWorld(), 2012, 8, SC.startRules(), { cenario: "zero" });
+  fixed.scene.eco = 0.9; fixed.year = 2030; SC.valve(fixed, fixed.db, null);
+  ok(fixed.scene.valve.ver === "cs16" && S.R(fixed).match.half === 15, "regras escolhidas ao começar: a Valve não mexe");
+}
 // Cenário atual não muda
 const cur = S.newSeason(buildWorld(), 2027, 21);
 ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadoras do cenário do zero");
