@@ -419,6 +419,12 @@ Há um classificatório por região para cada torneio, todos online. As chaves c
 
 ## 6. Formatos de torneio
 
+Os formatos abaixo são os padrão. As regras da temporada (`st.rules`, tela `#/regras`, design em
+[REGRAS.md](REGRAS.md)) deixam trocar o MR, o veto, a receita de fases de cada tier e do Major, o calendário, a pool
+de mapas e regras do mundo. Os eventos de tier 1 a 3 e o Major guardam a receita em `e.fmt` e rodam com as fases
+genéricas `stage` (uma por fase da receita) e `po` (playoffs). Com as regras padrão, os resultados são idênticos aos
+de antes das receitas.
+
 Cada torneio é uma lista de fases (`phases`), cada uma com a semana em que roda e o nome da rotina (`run`). Cada rodada de jogos é aberta com `openRound` antes do primeiro jogo, para a tela já mostrar os confrontos. Cada série passa por `match()`, que avisa "pending" antes de jogar e "played" depois (seção 15).
 
 ### Suíço de 16 (`swiss16`)
@@ -1249,6 +1255,7 @@ Saves de antes do teto de 95 têm potencial e talento cortados em 95, uma vez, a
 | `tools/simrun.test.js` | A lógica do worker dá o mesmo estado que avançar semana a semana, inclusive retomando no meio |
 | `tools/formats.test.js` | O modelo de exibição cobre cada série de cada torneio uma vez, com fases nomeadas |
 | `tools/gm.test.js` | Regras do mercado, do modo gestor, dos prêmios, do dinheiro e dos formatos |
+| `tools/rules.test.js` | Receitas e validação; quatro semestres com regras fora do padrão (MR9 e MR15, pools de 5 e 9 mapas, todas as receitas, calendário reduzido, mundo alterado): campeões, placares no MR certo, reconstrução do box score e tela de chaves |
 
 `node tools/golden.js --record` regrava as referências. Só deve ser usado quando uma mudança de regra é intencional.
 

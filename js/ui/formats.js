@@ -22,12 +22,13 @@ const CSFormats = (() => {
     ["inferior, rodada 1", 1, 0, "Inferior · rodada 1"], ["inferior, rodada 2", 1, 1, "Inferior · rodada 2"], ["final da inferior", 1, 2, "Final inferior"]];
   // GSL de 4: abertura → vencedores; eliminação → decisiva.
   const GSL_COLS = [["", 0, 0, "Abertura"], ["vencedores", 0, 1, "Vencedores"], ["eliminação", 1, 0, "Eliminação"], ["decisiva", 1, 1, "Decisiva"]];
-  function groupSections(e, used) {
-    const de = e.groups.some(g => g.de), spec = de ? DE_COLS : GSL_COLS;
+  // groups/filter/pre/dest: grupos de uma fase da receita (padrão: os do evento, rodadas "Grupos · ...").
+  function groupSections(e, used, groups = e.groups, filter = r => /^Grupos/.test(r.label), pre = "", dest0 = null) {
+    const de = groups.some(g => g.de), spec = de ? DE_COLS : GSL_COLS;
     const lanesT = de ? ["Chave superior", "Chave inferior"] : ["Vencedores", "Eliminação"];
-    const dest = de ? ["semifinal", "quartas", "quartas"] : e.tier === "rmr" ? ["vaga no Major", "vaga no Major"] : ["classificada", "classificada"];
-    const gs = slots(e, r => /^Grupos/.test(r.label));
-    return e.groups.map((g, gi) => {
+    const dest = dest0 || (de ? ["semifinal", "quartas", "quartas"] : e.tier === "rmr" ? ["vaga no Major", "vaga no Major"] : ["classificada", "classificada"]);
+    const gs = slots(e, filter);
+    return groups.map((g, gi) => {
       const lanes = lanesT.map(t => ({ title: t, cols: [] }));
       for (const [t, li, ci, title] of spec) lanes[li].cols[ci] = { title, matches: [] };
       gs.filter(s => s.g === gi).forEach(s => {
@@ -37,12 +38,12 @@ const CSFormats = (() => {
       lanes.forEach(l => { l.cols = l.cols.filter(c => c.matches.length); link(l.cols); });
       const total = de ? 12 : 5, played = lanes.reduce((a, l) => a + l.cols.reduce((b, c) => b + c.matches.filter(m => m.played).length, 0), 0);
       const standing = played >= total && g.order ? g.order.slice(0, dest.length).map((team, i) => ({ pos: i + 1, team, dest: dest[i] })) : null;
-      return { title: `Grupo ${g.name}`, kind: "bracket", lanes: lanes.filter(l => l.cols.length), standing };
+      return { title: `${pre}Grupo ${g.name}`, kind: "bracket", lanes: lanes.filter(l => l.cols.length), standing };
     });
   }
 
   // ---------- suíço ----------
-  function swissSection(e, title, rounds, used) {
+  function swissSection(e, title, rounds, used, need = 3) {
     const rec = {}, out = [];
     rounds.forEach((r, ri) => {
       const pools = new Map();
@@ -58,7 +59,7 @@ const CSFormats = (() => {
       const ordered = [...pools.entries()].sort((x, y) => { const [a1, a2] = x[0].split("–").map(Number), [b1, b2] = y[0].split("–").map(Number); return (b1 - b2) - (a1 - a2) || b1 - a1; });
       out.push({ title: `Rodada ${ri + 1}`, pools: ordered.map(([record, matches]) => ({ record, matches })) });
     });
-    const advanced = Object.keys(rec).filter(t => rec[t][0] >= 3), eliminated = Object.keys(rec).filter(t => rec[t][1] >= 3);
+    const advanced = Object.keys(rec).filter(t => rec[t][0] >= need), eliminated = Object.keys(rec).filter(t => rec[t][1] >= need);
     return { title, kind: "swiss", swiss: { rounds: out, advanced, eliminated, rec } };
   }
 
@@ -68,7 +69,33 @@ const CSFormats = (() => {
     return { title, kind: "bracket", lanes: [{ title: "", cols: link(cols) }], standing: null };
   }
 
+  // Evento montado por receita com várias fases, pontos corridos ou o Major: uma seção (ou um grupo de seções) por fase.
+  function stageLayout(e) {
+    const sections = [], used = new Set(), R = e.rounds || [], F = e.fmt, multi = F.stages.length > 1 || e.kind === "major";
+    F.stages.forEach((s, k) => {
+      const st = (e.stages || [])[k], pre = multi ? `Fase ${k + 1} · ` : "";
+      const mine = r => multi ? r.stg === k : r.stg == null && !/^Playoffs/.test(r.label);
+      const rs = R.filter(mine);
+      if (!rs.length) return;
+      const title = multi ? `Fase ${k + 1}` : "Suíço";
+      if (s.type === "suico") sections.push(swissSection(e, title, rs, used, Math.log2(s.n) - 1));
+      else if ((s.type === "gsl" || s.type === "dupla") && st && st.groups) {
+        const last = k === F.stages.length - 1, per = s.type === "gsl" ? 2 : s.adv;
+        const dest = s.type === "dupla" && last && F.po.n === 6 ? ["semifinal", "quartas", "quartas"] : Array(per).fill(last ? "playoffs" : `fase ${k + 2}`);
+        sections.push(...groupSections(e, used, st.groups, mine, pre, dest));
+      } else if (s.type === "pontos") {
+        const G = st && st.groups, T = (st && st.table) || e.table || {};
+        if (G) G.forEach((g, gi) => sections.push({ title: `${pre}${G.length > 1 ? `Grupo ${g.name}` : "Tabela"}`, kind: "table", table: { rows: g.teams.map(team => ({ team, ...(T[team] || {}) })).sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.rd || 0) - (a.rd || 0)) } }));
+        sections.push({ title: multi ? `${pre}Jogos dos grupos` : "Jogos dos grupos", kind: "list", list: rs.flatMap(r => r.list.filter(x => x.idx != null).map(x => { used.add(x.idx); return mk(e, x.a, x.b, x.idx, x.idx); })) });
+      }
+    });
+    const po = R.filter(r => /^Playoffs · /.test(r.label)); if (po.length) sections.push(koSection(e, "Playoffs", po, used, /^Playoffs · /));
+    const rest = e.series.map((c, i) => i).filter(i => !used.has(i));
+    if (rest.length) sections.push({ title: sections.length ? "Outros jogos" : "Jogos", kind: "list", list: rest.map(i => mk(e, e.series[i].a, e.series[i].b, i, i)) });
+    return { sections };
+  }
   function layoutEvent(e, st) {
+    if (e.fmt && (e.fmt.stages.length > 1 || e.kind === "major" || e.fmt.stages.some(s => s.type === "pontos"))) return stageLayout(e);
     const sections = [], used = new Set(), R = e.rounds || [];
     if (e.a4) {
       // Tier 4: uma tabela por grupo (região entre parênteses), jogos dos grupos, chaves regionais e playoff final.
@@ -93,7 +120,8 @@ const CSFormats = (() => {
     if (e.kind === "major" && e.stages) {
       for (let n = 1; n <= 3; n++) { const rs = R.filter(r => r.label.startsWith(`Fase ${n} · rodada`)); if (rs.length) sections.push(swissSection(e, `Fase ${n}`, rs, used)); }
     } else {
-      const sw = R.filter(r => /^Swiss · rodada/.test(r.label)); if (sw.length) sections.push(swissSection(e, "Suíço", sw, used));
+      const s0 = e.fmt && e.fmt.stages[0], need = s0 && s0.type === "suico" ? Math.log2(s0.n) - 1 : 3;
+      const sw = R.filter(r => /^Swiss · rodada/.test(r.label)); if (sw.length) sections.push(swissSection(e, "Suíço", sw, used, need));
     }
     const des = R.filter(r => /^Desempate/.test(r.label)); if (des.length) sections.push(koSection(e, "Desempate", des, used, /^Desempate · /));
     const ch = R.filter(r => /^Chave · /.test(r.label)); if (ch.length) sections.push(koSection(e, "Chave", ch, used, /^Chave · /));
@@ -103,7 +131,12 @@ const CSFormats = (() => {
     return { sections };
   }
   // Nome da fase de um jogo, para cabeçalhos: "Grupo A · Superior · rodada 1", "Suíço · rodada 3", "Playoffs · Final".
-  function phaseLabel(e, slot, roundLabel) {
+  function phaseLabel(e, slot, roundLabel, rd) {
+    const sg = rd && rd.stg != null && e.stages && e.stages[rd.stg] && e.stages[rd.stg].groups;
+    if (slot.g != null && sg && sg[slot.g]) {
+      const sp = sg.some(g => g.de) ? DE_COLS.find(x => x[0] === (slot.t || "")) : sg[0].seeds ? GSL_COLS.find(x => x[0] === (slot.t || "")) : null;
+      return `Fase ${rd.stg + 1} · Grupo ${sg[slot.g].name}${sp ? " · " + sp[3] : ""}`;
+    }
     if (slot.g != null && e.groups && e.groups[slot.g]) {
       const spec = e.groups.some(g => g.de) ? DE_COLS : GSL_COLS, sp = spec.find(x => x[0] === (slot.t || ""));
       return `Grupo ${e.groups[slot.g].name}${sp ? " · " + sp[3] : ""}`;

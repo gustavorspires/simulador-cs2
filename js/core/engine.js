@@ -272,6 +272,8 @@ const CSEngine = (() => {
   }
 
   // ---------- Duelo ----------
+  // SKILL_NOW: peso do nível da equipe no mapa em andamento (regra "equilíbrio" da temporada; sem ela, TUNE.skill).
+  let SKILL_NOW = 0.2;
   const TUNE = { skill: 0.2, ind: 0.35, temp: 13, teamForm: 1.0, roundForm: 3.5, ctx: 0.35, util: 0.4, tactics: 0.3, map: 0.04, numbers: 0.9, formRho: 0.9 };
   function utilScore(t) { let s = 0; const ps = t.players; for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (p.alive) s = s + p.gear.nades.length * p.a.utility / 99; } return s; }
   function aliveCount(t) { let n = 0; const ps = t.players; for (let i = 0; i < ps.length; i++) if (ps[i].alive) n++; return n; }
@@ -281,7 +283,7 @@ const CSEngine = (() => {
     let s = sniper ? 0.46 * a.awp + 0.2 * a.reflexes + 0.14 * a.aim + 0.2 * a.positioning
                    : 0.32 * a.aim + 0.2 * a.reflexes + 0.16 * a.spray + 0.14 * a.hs + 0.18 * a.positioning;
     if (sniper && p.gear.primary === "awp" && a.awp < 70) s -= (70 - a.awp) / 4;
-    s = 80 + (t.avgBase - 80) * TUNE.skill + (s - t.avgBase) * TUNE.ind;
+    s = 80 + (t.avgBase - 80) * SKILL_NOW + (s - t.avgBase) * TUNE.ind;
     s += (a.gamesense - 70) * 0.05 * TUNE.ctx + p.form + w.pow;
     if (!p.gear.armor) s -= oppWeapon.cls === "pistol" ? 1.6 : 2.4;
     else if (!p.gear.helmet && oppWeapon.cls !== "awp") s -= 1;
@@ -502,6 +504,7 @@ const CSEngine = (() => {
   // ---------- Mapa ----------
   function simulateMap(teamA, teamB, players, mapId, opts = {}) {
     const rules = { ...defaultRules, ...(opts.rules || {}) };
+    SKILL_NOW = opts.skill ?? TUNE.skill;
     const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
     const rng = rngFrom(seed);
     const map = CS_MAPS.find(m => m.id === mapId);
@@ -608,7 +611,18 @@ const CSEngine = (() => {
     3: ["ban", "ban", "pick", "pick", "ban", "ban"],
     5: ["ban", "ban", "pick", "pick", "pick", "pick"]
   };
-  function vetoSteps(bo) { return VETO_FORMATS[bo].map((action, i) => ({ action, team: i % 2 })); }
+  // Pool de 7: a tabela acima. Outro tamanho: dois bans, os picks e bans até sobrar o decisivo (MD2: dois bans e dois
+  // picks, sem decisivo). decider "sorteio": depois dos picks, o decisivo sai por sorteio entre os que sobraram.
+  function vetoSteps(bo, n = 7, decider = "veto") {
+    let acts;
+    if (n === 7 && decider !== "sorteio") acts = VETO_FORMATS[bo];
+    else if (bo === 2) acts = ["ban", "ban", "pick", "pick"].slice(0, Math.max(0, n));
+    else {
+      const picks = bo - 1, bans = Math.max(0, n - bo), first = Math.min(2, bans);
+      acts = [...Array(first).fill("ban"), ...Array(picks).fill("pick"), ...(decider === "sorteio" ? [] : Array(bans - first).fill("ban"))];
+    }
+    return acts.map((action, i) => ({ action, team: i % 2 }));
+  }
   function aiVetoChoice(action, me, opp, remaining, rng) {
     // me.focus: mapa em que a equipe está investindo no treino (puxa o pick e evita o ban).
     // me.worn: mapa que a equipe jogou demais nas últimas semanas; os rivais já estudaram, então ela foge dele.
@@ -626,15 +640,15 @@ const CSEngine = (() => {
     return rng() < pCT ? "CT" : "T";
   }
   const defaultPool = () => CS_MAPS.filter(m => m.pool !== false).map(m => m.id);
-  function autoVeto(teams, bo, rng, pool) {
+  function autoVeto(teams, bo, rng, pool, opt = {}) {
     const remaining = (pool && pool.length ? pool : defaultPool()).slice();
     const log = [];
-    for (const s of vetoSteps(bo)) {
+    for (const s of vetoSteps(bo, remaining.length, opt.decider)) {
       const map = aiVetoChoice(s.action, teams[s.team], teams[1 - s.team], remaining, rng);
       remaining.splice(remaining.indexOf(map), 1);
       log.push({ ...s, map });
     }
-    if (bo !== 2) log.push({ action: "decider", team: -1, map: remaining[0] });
+    if (bo !== 2) log.push({ action: "decider", team: -1, map: remaining.length > 1 && opt.decider === "sorteio" ? remaining[Math.floor(rng() * remaining.length)] : remaining[0] });
     return log;
   }
   function seriesMaps(log, teams, rng, sideChoices = {}) {

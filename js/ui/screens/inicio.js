@@ -6,15 +6,19 @@ function welcome(el) {
     <p>Simule jogo a jogo ou semanas inteiras, veja as chaves de cada torneio e, se quiser, gerencie equipes no mercado.</p>
     <p>Tudo fica salvo neste navegador, e você leva o save para outro lugar com um arquivo.</p>
     <div class="row welcome-acts"><button type="button" class="btn primary" id="t-start">Começar temporada</button>
+      <a class="btn" href="#/regras">Regras da temporada</a>
       <label class="btn" style="cursor:pointer">Carregar save<input type="file" id="home-load" accept=".cssim,.json" hidden></label></div>
     <details class="welcome-opts"><summary>Opções</summary><div class="row" style="align-items:flex-end;margin-top:10px">
       <label>Ano inicial<input type="number" id="t-year" value="2027" min="2000" max="2100" style="width:110px"></label>
       <label>Semente (opcional)<input type="text" id="t-seed" inputmode="numeric" placeholder="aleatória" style="width:150px"></label></div></details>
+    <p class="mute small">${rgStartRules() ? `Regras personalizadas: ${esc(rgSummary(rgLoadDraft()))}.` : "Regras padrão: MR12, calendário completo e Major com três fases suíças."}</p>
     <p class="mute small" id="home-msg"></p></div>`;
 }
 function startSeason() {
   const y = +$("#t-year").value || 2027, sd = $("#t-seed").value.replace(/\D/g, "");
-  SS.st = S.newSeason(db, y, sd ? +sd : undefined);
+  const raw = rgRawDraft(), bad = raw ? rgErrors(rgKeep(raw)) : [];
+  if (bad.length) { toast(`O formato do ${bad.join(", ")} não fecha. Corrija nas regras antes de começar.`); go("regras"); return; }
+  SS.st = S.newSeason(db, y, sd ? +sd : undefined, rgStartRules());
   // A base já vem com as correções de OVR: a temporada nova nasce marcada para não receber o ajuste de novo.
   SS.st.ovrFix1 = true; SS.st.ovrFixB = Math.max(1, ...Object.values(CS_DATA.ovrFix || {}).map(f => f[2] || 1)); SS.st.ovrRepair1 = true;
   scheduleSave(); rerender();
@@ -27,7 +31,7 @@ function weekGames(st, w) {
     for (const r of e.rounds || []) {
       if (r.wk !== w) continue;
       for (const slot of r.list) {
-        const label = CSFormats.phaseLabel(e, slot, r.label);
+        const label = CSFormats.phaseLabel(e, slot, r.label, r);
         let ph = phases.find(p => p.label === label); if (!ph) phases.push(ph = { label, games: [] });
         ph.games.push({ slot, c: slot.idx != null ? e.series[slot.idx] : null });
       }

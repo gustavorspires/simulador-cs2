@@ -11,7 +11,7 @@ async def main(p, base):
     ids = await pg.evaluate("()=>{const f=(k,t)=>SS.st.events.find(e=>e.kind===k&&e.status==='done'&&(!t||e.tier===t)).id; return [f('de16','t1'), f('swiss16')]}")
     pages = [("inicio", "/inicio"), ("torneio-grupos", f"/torneios/{ids[0]}?aba=grupos"), ("torneio-suico", f"/torneios/{ids[1]}?aba=grupos"), ("torneio-playoffs", f"/torneios/{ids[0]}?aba=playoffs"),
              ("calendario", "/calendario"), ("gestao", "/gestao/fur?aba=contratar"), ("mercado", "/mercado"), ("jogadores", "/jogadores"),
-             ("jogador", "/jogador/zywoo"), ("equipe", "/equipe/vit"), ("noticias", "/noticias")]
+             ("jogador", "/jogador/zywoo"), ("equipe", "/equipe/vit"), ("noticias", "/noticias"), ("regras", "/regras")]
     for w in (1360, 400):
         await pg.set_viewport_size({"width": w, "height": 900})
         for theme in ("dark", "light"):

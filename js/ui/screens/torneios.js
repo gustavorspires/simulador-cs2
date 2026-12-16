@@ -26,7 +26,7 @@ function renderTorneios(el, q) {
 const GROUP_T = /^(Grupo|Suíço|Fase|Tabela|Jogos)/;
 function evTabs(e, L) {
   const t = [["visao", "Visão geral"]];
-  if (L.sections.some(s => GROUP_T.test(s.title))) t.push(["grupos", e.a4 ? "Grupos" : e.tier === "league" || e.table ? "Tabela" : e.groups ? "Grupos" : e.kind === "major" ? "Fases" : "Suíço"]);
+  if (L.sections.some(s => GROUP_T.test(s.title))) t.push(["grupos", e.a4 ? "Grupos" : e.kind === "major" || (e.fmt && e.fmt.stages.length > 1) ? "Fases" : e.tier === "league" || e.table ? "Tabela" : e.groups ? "Grupos" : "Suíço"]);
   if (L.sections.some(s => !GROUP_T.test(s.title))) t.push(["playoffs", e.tier === "qual" ? "Chave" : "Playoffs"]);
   if (e.series.length) t.push(["jogos", "Jogos"]);
   if (Object.keys(e.pstats || {}).length) t.push(["stats", "Estatísticas"]);
@@ -40,10 +40,16 @@ function evOverview(st, e) {
   const qual = e.qualified && e.qualified.length ? `<p>${e.tier === "qual" || e.tier === "rmr" ? "Classificadas" : "Vieram dos classificatórios"}: ${e.qualified.map(id => K.team(id)).join(" ")}</p>` : "";
   const parts = (e.order || e.teams || []);
   return `${champ}
-    <section class="sec"><h2>Formato</h2><p class="lead-p">${esc(FORMAT_TXT[e.kind] || "")}</p>${parent ? `<p>Dá vaga para <a href="#/torneios/${esc(parent.id)}">${esc(parent.name)}</a>.</p>` : ""}${qual}</section>
+    <section class="sec"><h2>Formato</h2><p class="lead-p">${esc(evFormatTxt(e))}</p>${parent ? `<p>Dá vaga para <a href="#/torneios/${esc(parent.id)}">${esc(parent.name)}</a>.</p>` : ""}${qual}</section>
     ${kids.length ? `<section class="sec"><h2>Classificatórios</h2><div class="ev-list">${kids.map(x => `<a class="ev-row" href="#/torneios/${esc(x.id)}"><span class="ev-tier">${K.tier("qual")}</span><span class="ev-name"><b>${esc(REGN(x.region || ""))}</b><span class="mute">${x.slots} ${x.slots > 1 ? "vagas" : "vaga"} · ${x.teams.length} equipes</span></span><span class="ev-st ${x.status}">${evStatus(x)}</span><span class="ev-win">${(x.qualified || []).map(id => K.team(id, { link: false, short: true })).join(" ")}</span></a>`).join("")}</div></section>` : ""}
     <section class="sec"><h2>Participantes</h2>${parts.length ? `<div class="scroll"><table class="table"><thead><tr><th>Equipe</th><th class="n">VRS atual</th><th>Colocação</th></tr></thead><tbody>${parts.map(id => `<tr><td>${K.team(id)}</td><td class="n">${vrsPts(st, id) ?? ""}</td><td>${esc((e.place || {})[id] || "")}</td></tr>`).join("")}</tbody></table></div>` : K.empty("Os participantes saem quando os convites forem enviados.")}
       ${e.declined && e.declined.length ? `<p class="mute small">Recusaram o convite: ${e.declined.map(d => `${esc(ST(d.id) ? ST(d.id).name : d.id)} (${esc(d.why)})`).join(", ")}.</p>` : ""}</section>`;
+}
+// Texto do formato: o de sempre para a grade padrão; o da receita para formatos escolhidos nas regras.
+function evFormatTxt(e) {
+  const custom = e.fmt && (e.kind === "custom" || (e.tier === "major" && JSON.stringify(e.fmt) !== JSON.stringify(CSRules.MAJOR_DEFAULT)));
+  const mr = SS.st && SS.st.rules && SS.st.rules.match && SS.st.rules.match.half !== 12 ? ` Mapas em ${CSRules.mrLabel(SS.st.rules)}.` : "";
+  return (custom ? CSRules.describe(e.fmt) : FORMAT_TXT[e.kind] || "") + mr;
 }
 function evGames(st, e) {
   const by = new Map(); e.series.forEach((c, i) => { if (!by.has(c.stage)) by.set(c.stage, []); by.get(c.stage).push(i); });
