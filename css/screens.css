@@ -218,3 +218,25 @@ a.pl-ev:hover{background:var(--raise)}
 .tm-top{display:flex;align-items:center;gap:16px;margin-top:6px}.tm-top h1{margin:0}.tm-top p{margin:4px 0 0}.tm-crest{cursor:pointer}
 td.tcell{max-width:200px}td.tcell .team{max-width:100%}
 @media (max-width:640px){td.tcell .team .nm{display:none}}
+/* Regras da temporada */
+.rg-body{display:grid;gap:4px;max-width:920px}
+.rg-row{display:grid;grid-template-columns:minmax(200px,280px) 1fr;gap:8px 24px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
+.rg-lab{display:grid;gap:4px}.rg-lab .small{line-height:1.4}
+.rg-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rg-num{width:96px}
+.rg-note{padding:10px 12px;border-left:3px solid var(--accent);background:var(--accent-soft);margin:0 0 8px}
+.rg-card{border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.rg-card header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.rg-card header h3{margin:0}.rg-card header select{max-width:100%}
+.rg-card .rg-row:last-child{border-bottom:0}
+.rg-stages{display:grid;gap:8px;justify-items:start}.rg-stage{width:100%}
+.rg-stage{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;padding:10px 0;border-top:1px dashed var(--line)}
+.rg-stage label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.rg-stage .rg-k{font-weight:650;min-width:72px;align-self:center}
+.rg-err{color:var(--bad);margin:8px 0 0;padding-left:18px}
+.rg-desc{margin:8px 0 0;line-height:1.5}
+.rg-inl{display:inline-flex;gap:6px;align-items:center}
+.rg-maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px 12px;width:100%}
+.rg-map{display:flex;gap:8px;align-items:center}
+.rg-acts{margin-top:18px;gap:10px}
+@media (max-width:640px){.rg-row{grid-template-columns:1fr}.rg-stage .rg-k{width:100%}}

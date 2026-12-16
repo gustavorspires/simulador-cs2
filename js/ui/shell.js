@@ -2,7 +2,7 @@
 const NAV = [["inicio", "Início", "/inicio"], ["torneios", "Torneios", "/torneios"], ["calendario", "Calendário", "/calendario"], ["gestao", "Gestão", "/gestao"], ["mercado", "Mercado", "/mercado"]];
 const MENUS = [
   ["mundo", "Mundo", [["Equipes", "/equipes"], ["Jogadores", "/jogadores"], ["Ranking", "/ranking"], ["Estatísticas", "/estatisticas"], ["Prêmios", "/premios"], ["Histórico", "/historico"], ["Recordes e hall da fama", "/recordes"], ["Copa das Nações", "/copa"], ["Comparar jogadores", "/comparar"], ["Notícias", "/noticias"]]],
-  ["ferramentas", "Ferramentas", [["Partida avulsa", "/partida"], ["Histórico de partidas", "/partidas"], ["Previsão", "/previsao"], ["Criar e editar", "/criar"], ["Dados e save", "/dados"]]]
+  ["ferramentas", "Ferramentas", [["Regras da temporada", "/regras"], ["Partida avulsa", "/partida"], ["Histórico de partidas", "/partidas"], ["Previsão", "/previsao"], ["Criar e editar", "/criar"], ["Dados e save", "/dados"]]]
 ];
 const SHELL = { menuOpen: false, endSure: false };
 function pendingOffers() { const st = SS.st; return st && st.gm && st.gm.inbox ? st.gm.inbox.filter(o => o.status === "pendente").length : 0; }

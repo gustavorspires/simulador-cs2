@@ -23,6 +23,8 @@ const CSVrs = (() => {
   };
   const Q = Math.log(10) / 400;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  // Janela do ranking: regra da temporada (13, 26 ou 52 semanas) ou a padrão.
+  const win = st => st && st.rules && st.rules.world && st.rules.world.rankWindow ? st.rules.world.rankWindow : P.window;
   const now = st => (st.year * 2 + st.sem - 1) * 26 + Math.min(26, st.week);
   const curve = x => x > 0 ? 1 / (1 + Math.abs(Math.log10(x))) : 0;
   const nth = (arr, n) => { const s = arr.filter(x => x > 0).sort((a, b) => b - a); return s.length ? s[Math.min(n, s.length) - 1] : 0; };
@@ -84,7 +86,7 @@ const CSVrs = (() => {
 
   function compute(st, db) {
     const V = ensure(st), T = now(st);
-    const start = T - P.window, full = T - P.grace;
+    const start = T - win(st), full = T - P.grace;
     V.m = V.m.filter(x => x[0] > start); V.pz = V.pz.filter(x => x[0] > start);
     const age = w => clamp((w - start) / Math.max(1, full - start), 0, 1);
     // O elenco atual de cada equipe (se trocou 3 titulares desde o último jogo, já é outro elenco).
@@ -142,7 +144,7 @@ const CSVrs = (() => {
     }
     // Começo da temporada: os pontos reais do VRS do banco (prior) pesam enquanto o simulador ainda não tem 6 meses de
     // jogos; o peso deles cai linearmente até zero em 26 semanas. Só vale para o elenco original.
-    const f = clamp((T - V.t0) / P.window, 0, 1);
+    const f = clamp((T - V.t0) / win(st), 0, 1);
     const prevPts = V.pts; V.pts = {}; V.det = {};
     for (const [id, k] of Object.entries(cur)) {
       const x = E[k], pr = V.prior[id];
