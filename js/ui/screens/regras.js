@@ -97,7 +97,8 @@ function rgTorneios() {
 }
 function rgCalendario() {
   const n = [0, 1, 2, 3, 4, 5, 6, 7].map(x => [x, String(x)]);
-  return `${["t1", "t2", "t3", "t4"].map(t => rgRow(`${S.TIERS[t].label} por semestre`, t === "t1" ? "São 7 blocos de 3 semanas; os torneios ficam espalhados por eles." : "", rgSeg(`calendar.${t}`, n))).join("")}
+  const zero = (SS.st && SS.st.scene) || (!SS.st && window.WEL && window.WEL.cen === "zero");
+  return `${zero ? `<p class="mute small">No cenário do zero, os torneios de tier 1 a 3 saem das organizadoras de campeonatos (quantas existem e quantos eventos cada uma faz); os números abaixo só valem para o Ascend e os Majors.</p>` : ""}${["t1", "t2", "t3", "t4"].map(t => rgRow(`${S.TIERS[t].label} por semestre`, t === "t1" ? "São 7 blocos de 3 semanas; os torneios ficam espalhados por eles." : "", rgSeg(`calendar.${t}`, n))).join("")}
     ${rgRow("Majors por ano", "Com um só, ele fecha o 2º semestre.", rgSeg("calendar.majors", [[2, "Dois"], [1, "Um"], [0, "Nenhum"]]))}`;
 }
 function rgMapas() {

@@ -398,7 +398,10 @@ A temporada pode começar no cenário atual ou "do zero" (`newSeason(..., { cena
 jogadores fictícios, as organizações de geração 1 (NiP, fnatic, SK, MIBR...) mais equipes fictícias, Europa e Américas
 de igual para igual, e as outras organizações da base na fila de cada região por geração. O estado do cenário fica em
 `st.scene` (economia, público, dinheiro, base de jogadores e profissionalização por região). Design e fases em
-[CENARIO.md](CENARIO.md); por enquanto (fase 1) o cenário não cresce sozinho.
+[CENARIO.md](CENARIO.md). A cada semestre a economia de cada região anda com os resultados dela (`CSScene.economy`)
+e decide o tamanho da região no circuito, as gerações de jovens e quem importa estrelas; as organizadoras de
+campeonatos (`CSScene.organizers`) ganham ou perdem dinheiro, crescem, fecham ou surgem, e o calendário dos tiers 1 a 3
+sai delas, com sedes, vagas e metade dos convites na região de cada uma. O Major ainda não existe nesse modo (fase 4).
 
 ### Convites e vagas
 

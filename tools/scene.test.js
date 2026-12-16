@@ -1,5 +1,5 @@
-// Cenário do zero (fase 1): mundo inicial fictício e equilibrado, organizações do começo, fila das outras por geração,
-// regras do começo e vários semestres jogados sem erro.
+// Cenário do zero: mundo inicial fictício e equilibrado, organizações do começo, fila das outras por geração, regras do
+// começo (fase 1), economia das regiões (fase 2), organizadoras e calendário (fase 3) e vários semestres sem erro.
 const { buildWorld, S, D, E } = require("./world.js");
 const SC = require("../js/core/scene.js");
 let fail = 0; const ok = (c, m) => { if (!c) { console.log("  FALHOU: " + m); fail++; } };
@@ -29,6 +29,30 @@ try {
   for (let n = 0; n < 6; n++) { const s0 = st.sem; while (st.sem === s0) S.advanceWeek(st, db); }
 } catch (err) { ok(false, "semestres quebraram: " + err.stack.split("\n").slice(0, 3).join(" | ")); }
 ok(st.history.length === 6 && st.history.every(h => h.champions.length >= 4), `6 semestres com campeões (${st.history.map(h => h.champions.length).join(",")})`);
-ok(st.teams.length >= 38, `circuito segue com cerca de 40 equipes (${st.teams.length})`);
+ok(st.teams.length >= 40, `circuito cresce com a economia (${st.teams.length} equipes)`);
+// Fase 2: economia
+const S0 = SC.initScene(2012), Sc = st.scene, H = Sc.hist;
+ok(H.length === 6 && H.every((h, i) => !i || h.eco >= H[i - 1].eco), `economia cresce semestre a semestre (${H.map(h => h.eco).join(" ")})`);
+ok(["Europa", "Américas", "Ásia"].every(g => Sc.regions[g].pub > S0.regions[g].pub && Sc.regions[g].din > S0.regions[g].din), "público e dinheiro crescem nas três regiões");
+ok(Object.values(Sc.regions).every(x => x.pub < 12 && x.din <= x.pub + 0.01), "público abaixo do teto e dinheiro atrás do público");
+ok(Sc.target && Object.values(Sc.target).every(n => n >= 6) && Sc.cohort && Sc.cohort.sizes && Sc.intl, "alvos para o mercado (equipes, gerações, importação)");
+ok(H.every(h => ["Europa", "Américas", "Ásia"].every(g => h.regions[g].teams > 0)), "histórico guarda equipes por região");
+// Fase 3: organizadoras
+const live = Sc.orgs.filter(o => !o.closed);
+ok(Sc.orgs.length > 4, `organizadoras novas surgem (${Sc.orgs.map(o => o.name).join(", ")})`);
+ok(live.some(o => o.tier === "t1") && live.every(o => o.n >= 1 && o.n <= 3), "organizadoras vivas com 1 a 3 eventos");
+const plan = SC.plan(st), evs = st.events.filter(e => e.zorg);
+ok(["t1", "t2", "t3"].every(t => evs.filter(e => e.tier === t).length === plan[t].length), "calendário do semestre sai das organizadoras");
+ok(evs.every(e => S.MK.bigOf(e.cc) === e.hostReg), "eventos na região da organizadora");
+const badq = evs.filter(e => e.qslots[e.hostReg] < Math.max(...Object.values(e.qslots))); if (badq.length) console.log(badq.map(e => e.name + " " + e.hostReg + " " + JSON.stringify(e.qslots)));
+ok(!badq.length, "região da casa com mais vagas de classificatório");
+// Contas das organizadoras sem simular: evento lucrativo sobe, prejuízo fecha.
+const fake = { year: 2015, sem: 1, week: 26, seedBase: 1, teams: ["a"], earnings: {}, events: [], news: [],
+  scene: { ...SC.initScene(2015), orgs: [{ id: "X", name: "X", region: "Ásia", tier: "t3", n: 1, cash: -1e9, rep: 0.5 }, { id: "Y", name: "Y", region: "Europa", tier: "t2", n: 3, cash: 1e9, rep: 0.9 }] } };
+SC.organizers(fake, { teams: { a: { id: "a", region: "Europa", players: [] } }, players: {} }, null, () => 0.99);
+ok(fake.scene.orgs[0].closed && fake.scene.orgs[1].tier === "t1", "organizadora no vermelho fecha; com caixa e reputação sobe de nível");
+// Cenário atual não muda
+const cur = S.newSeason(buildWorld(), 2027, 21);
+ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadoras do cenário do zero");
 console.log(fail ? `cenário: ${fail} falha(s)` : "cenário: ok");
 process.exit(fail ? 1 : 0);

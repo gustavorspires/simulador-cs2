@@ -77,6 +77,8 @@ const CSSeason = (() => {
     Pulse: [["São Paulo", "BR", "Estúdio Pulse", 800], ["Buenos Aires", "AR", "Salão de eventos", 2000], ["Cidade do México", "MX", "Salão de eventos", 2000],
       ["Xangai", "CN", "Salão de eventos", 2000], ["Sydney", "AU", "Salão de eventos", 2000], ["Ulan Bator", "MN", "Steppe Arena", 2600]]
   };
+  // Todas as sedes, para as organizadoras do cenário do zero escolherem as da própria região.
+  const ALL_VENUES = [...new Map(Object.values(VENUES).flat().map(v => [v[0] + "|" + v[2], v])).values()];
   // Primeira fase: sempre na mesma cidade da arena, num estúdio montado pela organizadora (tier 1) ou num pavilhão
   // (tier 2). Assim o elenco viaja uma vez só e um problema de visto vale para o campeonato inteiro.
   const firstPhaseVenue = (org, tier, p) => TP(tier).firstPhase === "pavilhao"
@@ -143,8 +145,11 @@ const CSSeason = (() => {
     st.db = db;
     MK.init(st, db, CTX);
     MK.fillStart(st, db, CTX);   // equipe com elenco incompleto completa com livres
-    if (zero) st.scene = SC.initScene(year);
-    else MK.addFranchise(st, db, CTX);
+    if (zero) {
+      st.scene = SC.initScene(year);
+      // Sem histórico, o ranking inicial sai da força dos elencos (senão todos empatam e a ordem do catálogo decide os convites).
+      for (const id of teams) { const t = db.teams[id], o = t.players.slice(0, 5).map(p => E.ovr(db.players[p])); st.elo[id] = st.eloHist[id][0] = Math.round(1400 + 15 * (o.reduce((a, b) => a + b, 0) / (o.length || 1) - 67)); }
+    } else MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
     st.pool = startPool(st);
     MK.ensureStyles(db);
@@ -323,7 +328,18 @@ const CSSeason = (() => {
       return { city: v[0], cc: v[1], venue: { p, g: studio ? { ...p } : firstPhaseVenue(org, tier, p) } };
     };
     const RL = R(st), blocks = {}, eco = st.scene ? st.scene.eco : 1;   // cenário do zero: a economia escala os prêmios
-    for (const t of ["t1", "t2", "t3", "t4"]) blocks[t] = new Set(blocksOf(RL.calendar[t]));
+    // Sede na região da organizadora: arena grande no tier 1, média no tier 2, pequena no tier 3.
+    const localVenue = (reg, tier) => {
+      const L = ALL_VENUES.filter(v => MK.bigOf(v[1]) === reg), want = { t1: v => v[3] >= 9000, t2: v => v[3] >= 3000 && v[3] < 13000, t3: v => v[3] < 5000 }[tier];
+      const pool0 = L.filter(want).length ? L.filter(want) : L, pool = pool0.filter(v => !usedCity.has(v[0])), v = (pool.length ? pool : pool0)[Math.floor(r() * (pool.length || pool0.length))];
+      usedCity.add(v[0]);
+      const p = { name: v[2], city: v[0], cc: v[1], cap: v[3] };
+      return { city: v[0], cc: v[1], venue: { p, g: v[3] <= 1000 || tier === "t3" ? { ...p } : { name: `Estúdio ${p.city}`, city: p.city, cc: p.cc, studio: true, cap: 500 } } };
+    };
+    // Cenário do zero: tiers 1 a 3 saem das organizadoras (fase 3), cada uma com a sua sede e o seu formato.
+    const zplan = st.scene ? SC.plan(st) : null, zslot = {};
+    for (const t of ["t1", "t2", "t3", "t4"]) blocks[t] = new Set(blocksOf(zplan && zplan[t] ? zplan[t].length : RL.calendar[t]));
+    if (zplan) for (const t of ["t1", "t2", "t3"]) blocksOf(zplan[t].length).forEach((b, i) => zslot[t + "|" + b] = zplan[t][i]);
     // Fases de grupo na semana do meio do bloco (uma depois da outra); playoffs na última. Sem fases: mata-mata no meio.
     const phasesOf = (fmt, w) => fmt.stages.length ? [...fmt.stages.map((_, k) => ({ week: w, run: "stage", k })), { week: w + 1, run: "po" }] : [{ week: w, run: "po" }];
     const csl = { t1: nSem * 2, t2: nSem * 2 };
@@ -332,14 +348,16 @@ const CSSeason = (() => {
       const qw = 3 * b + 1;
       for (const tier of ["t1", "t2", "t3"]) {
         if (!blocks[tier].has(b)) continue;
-        const [org, tpl, kind0, prize] = GRID[tier][b];
-        const fmt = RL.formats[tier] ? RU.clone(RL.formats[tier]) : gridFmt(kind0, tier), kind = RL.formats[tier] ? "custom" : kind0;
-        const V = venueOf(org, tier, b + 1), c = V.city;
-        const n = org === "CSL" ? ++csl[tier] : 0;
-        const name = tpl.replace("{c}", c).replace("{n}", n).replace("{v}", sem === 1 ? "Showdown" : "Gauntlet") + (org === "CSL" ? "" : ` ${year}`);
-        const size = RU.sizeOf(fmt), Q = scaleQ(BQ[tier], size);
+        const zo = zslot[tier + "|" + b];
+        const [org, tpl, kind0, prize0] = zo ? [zo.name, `${zo.name} ${{ t1: "Masters", t2: "Challenger", t3: "Cup" }[tier]} {c}`, "custom", SC.PRIZE[tier] * (0.7 + 0.6 * zo.rep)] : GRID[tier][b];
+        const prize = prize0;
+        const fmt = RL.formats[tier] ? RU.clone(RL.formats[tier]) : zo ? SC.orgFmt(zo, tier, st.teams.length) : gridFmt(kind0, tier), kind = RL.formats[tier] || zo ? "custom" : kind0;
+        const V = zo ? localVenue(zo.region, tier) : venueOf(org, tier, b + 1), c = V.city;
+        const n = !zo && org === "CSL" ? ++csl[tier] : 0;
+        const name = tpl.replace("{c}", c).replace("{n}", n).replace("{v}", sem === 1 ? "Showdown" : "Gauntlet") + (!zo && org === "CSL" ? "" : ` ${year}`);
+        const size = RU.sizeOf(fmt), Q = zo ? zoneQ(BQ[tier], size, zo.region, st.teams, db) : scaleQ(BQ[tier], size);
         const e = add({ name, short: tpl.replace(" · {c}", "").replace(" {c}", "").replace("{n}", n).replace("{v}", sem === 1 ? "Showdown" : "Gauntlet"), tier, kind, size, prize: Math.round(prize * RL.world.prize * eco), org, city: c, cc: V.cc, venue: V.venue, block: b + 1,
-          phases: phasesOf(fmt, qw + 1), invSize: Q.inv, qslots: Q.slots, fmt, src: { type: "rank" } });
+          phases: phasesOf(fmt, qw + 1), invSize: Q.inv, qslots: Q.slots, fmt, src: zo ? { type: "rank", home: zo.region, share: 0.5 } : { type: "rank" }, ...(zo ? { zorg: zo.id, hostReg: zo.region } : {}) });
         mains.push(e);
         for (const reg of REGIONS) if (Q.slots[reg] > 0) quals[tier].push({ name: `Classificatório ${REG_LABEL[reg]} · ${name}`, short: `Classificatório ${reg === "Ásia" ? "Ásia" : reg}`, parent: e.id, region: reg, slots: Q.slots[reg], size: Q.size[reg],
           tier: "qual", qtier: tier, kind: "qual", city: "Online", prize: 0, block: b + 1, phases: [{ week: qw, run: "po" }], fmt: { stages: [], po: { type: "chave" } }, src: { type: "aberta" } });
@@ -411,6 +429,17 @@ const CSSeason = (() => {
     for (const r of REGIONS) { let p = Q.size[r]; while (p < 2 * slots[r]) p *= 2; sz[r] = p; }
     return { inv, slots, size: sz };
   }
+  // Cenário do zero: vagas de classificatório pela região da organizadora (metade para a casa, o resto pelo tamanho das
+  // outras regiões), em vez das cotas fixas do cenário atual (que dão o dobro para a Europa).
+  function zoneQ(Q, size, home, teams, db) {
+    const base = scaleQ(Q, size), open = REGIONS.reduce((a, r) => a + base.slots[r], 0);
+    if (!open) return base;
+    const cnt = Object.fromEntries(REGIONS.map(r => [r, teams.filter(id => db.teams[id] && regionOf(db.teams[id]) === r).length]));
+    const w = Object.fromEntries(REGIONS.map(r => [r, r === home ? REGIONS.reduce((a, x) => a + (x === home ? 0 : cnt[x]), 0) || 1 : cnt[r]]));
+    const slots = share(open, w), sz = {};
+    for (const r of REGIONS) { let p = Q.size[r]; while (p < 2 * slots[r]) p *= 2; sz[r] = p; }
+    return { inv: base.inv, slots, size: sz };
+  }
   // Vagas dos RMRs para a primeira fase do Major: até metade da chave de cada um; o resto sai do ranking.
   function rmrSlots(total, w) { const s = share(total, w), out = {}; for (const r of REGIONS) out[r] = Math.min(s[r], Math.floor(RMR[r].size / 2)); return out; }
   const isDefaultMajor = fmt => !fmt || JSON.stringify(fmt) === JSON.stringify(RU.MAJOR_DEFAULT);
@@ -443,6 +472,13 @@ const CSSeason = (() => {
     // Em bloco: os melhores do ranking ficam com os eventos mais altos do bloco; este convida os seguintes.
     const above = e.block ? st.events.filter(x => x !== e && x.block === e.block && x.src && x.src.type === "rank" && TP(x).rank > TP(e).rank).reduce((n, x) => n + (x.invSize || 0), 0) : 0;
     const l = g.slice(above), n = e.invSize ?? e.size;
+    // Evento regional (organizadora do cenário do zero): parte dos convites vai para as melhores da região da casa.
+    if (e.src.home) {
+      const pos = new Map(g.map((id, i) => [id, i])), k = Math.min(n, Math.ceil(n * (e.src.share ?? 0.5)));
+      const home = new Set(l.filter(id => regionOf(db.teams[id]) === e.src.home).slice(0, k));
+      const rest = l.filter(id => !home.has(id)), list = [...home, ...rest.slice(0, n - home.size)].sort((a, b) => pos.get(a) - pos.get(b));
+      return { list, reserve: rest.slice(n - home.size) };
+    }
     return { list: l.slice(0, n), reserve: l.slice(n) };
   }
   // Convidados diretos do Major do semestre (para a tela de ranking marcar as zonas).
@@ -1269,7 +1305,7 @@ const CSSeason = (() => {
     CH.mapWeek(st, db, st.pool || E.defaultPool(), id => E.rngFrom(hash(st.seedBase, st.year, st.sem, w, "maps", id)));
     MK.developWeek(st, db, CTX);
     MK.moraleWeek(st, db, CTX);
-    if (w === SEM) { MK.windowOpen(st, db, CTX); ST.hallOfFame(st, db, news); MK.GM.incoming(st, db, CTX); }   // janela abre: aposentadorias, nova geração e propostas da IA pelos jogadores das equipes geridas
+    if (w === SEM) { SC.update(st, db, CTX); MK.windowOpen(st, db, CTX); ST.hallOfFame(st, db, news); MK.GM.incoming(st, db, CTX); }   // janela abre: aposentadorias, nova geração e propostas da IA pelos jogadores das equipes geridas
     PR.afterWeek(st, db, w);                     // matérias: fim de bloco, RMRs e Major
     ST.afterWeek(st, db, w, news, MK);           // plantão: sequências, destaques, mercado e bastidores
     HL.week(st, db, w);                          // ranking CSTV (só exibição)

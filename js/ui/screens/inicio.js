@@ -8,7 +8,7 @@ function welcome(el) {
   const zero = WEL.cen === "zero";
   el.innerHTML = `<div class="welcome"><h1>Comece uma temporada</h1>
     <div class="seg" id="t-cen" style="margin-bottom:12px">${[["atual", "Cenário atual"], ["zero", "Do zero"]].map(([k, l]) => `<button type="button" data-cen="${k}" aria-pressed="${WEL.cen === k}">${l}</button>`).join("")}</div>
-    ${zero ? `<p>O cenário começa pequeno: 40 equipes com jogadores fictícios e as organizações que existiam no começo (NiP, fnatic, SK, MIBR, Natus Vincere...), com Europa e Américas de igual para igual. Outras organizações entram quando alguma fecha.</p>`
+    ${zero ? `<p>O cenário começa pequeno: 40 equipes com jogadores fictícios e as organizações que existiam no começo (NiP, fnatic, SK, MIBR, Natus Vincere...), com Europa e Américas de igual para igual. O público e o dinheiro de cada região crescem com os resultados dela, as organizadoras de campeonatos nascem, crescem ou fecham conforme a conta fecha, e o tamanho do circuito acompanha.</p>`
     : `<p>Você acompanha um circuito de 88 equipes por semestres de 26 semanas, com torneios de três tiers, RMRs e um Major no fim.</p>`}
     <p>Simule jogo a jogo ou semanas inteiras, veja as chaves de cada torneio e, se quiser, gerencie equipes no mercado.</p>
     <p>Tudo fica salvo neste navegador, e você leva o save para outro lugar com um arquivo.</p>
@@ -18,7 +18,7 @@ function welcome(el) {
     <details class="welcome-opts"><summary>Opções</summary><div class="row" style="align-items:flex-end;margin-top:10px">
       <label>Ano inicial<input type="number" id="t-year" value="${zero ? 2012 : 2027}" min="2000" max="2100" style="width:110px"></label>
       <label>Semente (opcional)<input type="text" id="t-seed" inputmode="numeric" placeholder="aleatória" style="width:150px"></label></div></details>
-    <p class="mute small">${rgStartRules() ? `Regras personalizadas: ${esc(rgSummary(rgLoadDraft()))}.` : zero ? "Regras do começo: MR15, dois torneios de tier 1 e dois de tier 2 por semestre, sem Major, e a pool clássica." : "Regras padrão: MR12, calendário completo e Major com três fases suíças."}</p>
+    <p class="mute small">${rgStartRules() ? `Regras personalizadas: ${esc(rgSummary(rgLoadDraft()))}.` : zero ? "Regras do começo: MR15, sem Major e a pool clássica. O calendário sai das organizadoras: no começo, ESA e MLG fazem um tier 1 cada, CTC e Pulse um tier 2." : "Regras padrão: MR12, calendário completo e Major com três fases suíças."}</p>
     <p class="mute small" id="home-msg"></p></div>`;
 }
 function startSeason() {
@@ -144,5 +144,5 @@ const INI_CHANGE3 = (async ev => {
   try { const x = await readSaveFile(f); importSave(x); } catch (e) { const m = $("#home-msg"); if (m) m.textContent = e.message; }
 });
 defineView("/inicio", renderInicio, { title: "Início", section: "inicio", on: { click: [INI_CLICK1, seriesRowClick], change: INI_CHANGE3, keydown: INI_KEYDOWN2 } });
-  Object.assign(window, { gameRow, SERIES_ROW_ON: { click: seriesRowClick, keydown: INI_KEYDOWN2 } });   // usados por outras telas
+  Object.assign(window, { gameRow, WEL, SERIES_ROW_ON: { click: seriesRowClick, keydown: INI_KEYDOWN2 } });   // usados por outras telas
 })();

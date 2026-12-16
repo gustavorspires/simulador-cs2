@@ -11,6 +11,10 @@ async def main(p, base):
     await pg.evaluate("()=>{document.querySelector('#t-seed').value='5';document.querySelector('#t-start').click()}"); await pg.wait_for_timeout(400)
     st = await pg.evaluate("()=>[SS.st.teams.length, SS.st.scene && SS.st.scene.mode, SS.st.year, SS.st.teams.some(id=>SD().teams[id].tag==='NIP')]")
     check(st == [40, "zero", 2012, True], f"temporada do zero criada {st}")
+    zo = await pg.evaluate("()=>[SS.st.events.filter(e=>e.zorg).map(e=>e.org).sort().join(','), SS.st.scene.orgs.length]")
+    check(zo == ["CTC,ESA,MLG,Pulse", 4], f"calendário do começo sai das organizadoras {zo}")
+    await timed(pg, "/regras"); await pg.click("[data-rg-tab='calendario']"); await pg.wait_for_timeout(150)
+    check("saem das organizadoras" in await pg.evaluate("()=>document.querySelector('#v-page').innerText"), "regras explicam que o calendário vem das organizadoras")
     for i in range(4):
         await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
     ev = await pg.evaluate("()=>(SS.st.events.find(e=>e.tier==='t1'&&e.status==='done')||{}).id")

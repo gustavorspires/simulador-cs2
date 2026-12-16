@@ -214,7 +214,7 @@ const CSMarket = (() => {
   function recruitFit(db, t, c) {
     // Grande de fora da Europa (marcada na abertura da janela): estrela de outra região entra, jogando em inglês. O
     // limite de 2 estrangeiros (regionOk) continua valendo.
-    if (t.intl && bigOf(c.country) !== (t.home || t.region) && E.ovr(c) >= 84) return 0.02;
+    if (t.intl && bigOf(c.country) !== (t.home || t.region) && E.ovr(c) >= (typeof t.intl === "number" ? t.intl : 84)) return 0.02;
     const r = recruitOf(db, t), l = langOf(c.country);
     if (r.scope === "country") return c.country === r.pref[0] ? 0.04 : l === r.lang ? -0.1 : -0.35;
     if (r.scope === "lang") return r.pref.includes(c.country) ? (r.soft ? 0.03 : 0.04) : l === r.lang ? (r.soft ? 0.015 : 0.02) : (r.soft ? -0.12 : -0.3);
@@ -1851,7 +1851,8 @@ const CSMarket = (() => {
     }
     for (const k of touched) { const [id, role] = k.split("|"); const t = db.teams[id]; if (t && !t.disbanded) fillGap(st, db, t, pct, ctx, role); }
     // 3. Disband de line (a organização dispensa os titulares e monta outra) e, muito raramente, saída do circuito
-    const reg0 = st.mkt.regionCount || {};
+    // Cenário do zero: o tamanho de cada região segue a economia dela (CSScene.economy); sem economia, o de sempre.
+    const reg0 = (st.scene && st.scene.target) || st.mkt.regionCount || {};
     for (const id of [...st.teams]) {
       const t = db.teams[id]; if (!t || t.disbanded || isManaged(st, id)) continue;
       const h = st.eloHist[id] || [], start = h[0] || st.elo[id], drop = start - st.elo[id];
@@ -1868,6 +1869,11 @@ const CSMarket = (() => {
     st.teams.forEach(id => { const t = db.teams[id]; if (t && !t.disbanded) count[t.region] = (count[t.region] || 0) + 1; });
     const total0 = Object.values(reg0).reduce((a, b) => a + b, 0);
     for (const reg of Object.keys(reg0)) while ((count[reg] || 0) < reg0[reg] && st.teams.length < total0) { if (!createOrg(st, db, reg, pct, ctx)) break; count[reg] = (count[reg] || 0) + 1; }
+    // Região encolhendo (cenário do zero): a organização mais fraca sai do CS, no máximo uma por semestre e região.
+    if (st.scene && st.scene.target) for (const reg of Object.keys(reg0)) if ((count[reg] || 0) > reg0[reg] + 2) {
+      const weak = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded && t.region === reg && !isManaged(st, t.id)).sort((a, b) => (st.elo[a.id] || 0) - (st.elo[b.id] || 0))[0];
+      if (weak) leave(st, db, weak, ctx, "o patrocínio da região secou");
+    }
     // 5. Apostas em jovens (a nova geração surgiu quando a janela abriu; as equipes geridas tiveram a primeira chance)
     betOnYouth(st, db, pct, ctx, r);
     // 6. Janela entre semestres: todo mundo pode se mexer, com mais vontade
@@ -2053,7 +2059,8 @@ const CSMarket = (() => {
     ctx.news(st, 26, `${t.name} aposta tudo na geração de ouro de ${cn}: dispensa a line e contrata ${names}.`, "transfer");
   }
   function newGeneration(st, db, ctx) {
-    const kids = scouted(st, Y.cohort(st, db, COUNTRIES, `${st.seedBase}|${st.year}|${st.sem}|gen`, { means: regionMeans(st, db), mom: momentum(st) }));
+    const zc = st.scene && st.scene.cohort;   // cenário do zero: tamanho e potencial das gerações seguem a base e a profissionalização
+    const kids = scouted(st, Y.cohort(st, db, COUNTRIES, `${st.seedBase}|${st.year}|${st.sem}|gen`, { means: zc ? zc.means : regionMeans(st, db), mom: momentum(st), ...(zc ? { sizes: zc.sizes } : {}) }));
     for (const p of kids) { p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: 26, k: "surge", from: null, to: null, fee: 0 }]; p.prospect = true; }
     const by = {}; kids.forEach(p => (by[p.gen.reg] = by[p.gen.reg] || []).push(p));
     const best = [...kids].sort((a, b) => b.pa - a.pa).slice(0, 3);
@@ -2086,9 +2093,11 @@ const CSMarket = (() => {
   const INTL = { "Américas": 3, "Ásia": 2 };
   function markIntl(st, db, ctx) {
     const rank = ctx.rankList(st, db), pick = new Set();
-    for (const [reg, n] of Object.entries(INTL))
+    for (const [reg, n] of Object.entries((st.scene && st.scene.intl) || INTL))   // cenário do zero: quem tem mais dinheiro importa mais
       rank.filter(id => db.teams[id] && (db.teams[id].home || db.teams[id].region) === reg && !isManaged(st, id)).slice(0, n).forEach(id => pick.add(id));
-    for (const t of Object.values(db.teams)) { if (pick.has(t.id)) t.intl = true; else delete t.intl; }
+    // No cenário do zero a régua de "estrela" acompanha o nível do cenário (t.intl guarda o OVR mínimo).
+    const mark = st.scene && st.scene.star ? Math.min(84, st.scene.star) : true;
+    for (const t of Object.values(db.teams)) { if (pick.has(t.id)) t.intl = mark; else delete t.intl; }
   }
   function clearIntl(db) { for (const t of Object.values(db.teams)) delete t.intl; }
   // ---------- Dívida ----------
