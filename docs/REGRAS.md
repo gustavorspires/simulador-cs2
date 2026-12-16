@@ -23,9 +23,9 @@ st.rules = {
   match: { half: 12, otHalf: 3, startMoney: 800, otMoney: 0, maxMoney: 16000, timeouts: 4, decider: "veto" },
   formats: { t1: null, t2: null, t3: null, major: RECEITA, t4: { bo: 1, po: 8, poBo: 3, final: 3 }, qual: { bo: 1, last: 3 } },
   calendar: { t1: 7, t2: 7, t3: 7, t4: 7, majors: 2 },
-  major: { rmr: true, slots: { Europa: 6, "Américas": 6, "Ásia": 4 } },
+  major: { rmr: true, legends: false, slots: { Europa: 6, "Américas": 6, "Ásia": 4 } },
   maps: { pool: ["mirage", ...], rotate: true },
-  world: { incidents: 1, fatigue: true, growth: 1, balance: "realista", prize: 1, share: "padrao", draw: "potes", rankWindow: 26, bench: 3, dynasty: false }
+  world: { incidents: 1, fatigue: true, growth: 1, balance: "realista", prize: 1, share: "padrao", draw: "potes", rankWindow: 26, bench: 3, burnout: false, scrims: false, booms: false }
 }
 ```
 
@@ -68,6 +68,8 @@ st.rules = {
 - Com outra receita: convidados diretos pelo ranking, em ordem; o resto da primeira fase sai dos RMRs, divididos por
   região na proporção de `major.slots` (até metade da chave de cada RMR; o que sobrar vem do ranking).
 - `major.rmr = false`: sem RMRs, as vagas da primeira fase também saem do ranking.
+- `major.legends = true`: as 8 equipes dos playoffs do Major anterior entram direto (Lendas), fora do formato de 32 da
+  Valve. Num Major de fase única, a fase 1 pode ter convidadas diretas (`inv`); o resto vem dos classificatórios.
 
 ### Mundo
 
@@ -82,7 +84,9 @@ st.rules = {
 | `draw` | potes ou aleatorio | sorteio de grupos e ordem inicial do suíço |
 | `rankWindow` | 13, 26 ou 52 semanas | janela do VRS |
 | `bench` | 0 a 3 | reservas por equipe |
-| `dynasty` | sim/não | fim de dinastia: quem ganha título em muitos semestres seguidos perde a fome e estrelas pedem um novo desafio (ver CENARIO.md) |
+| `burnout` | sim/não | burnout: calendário cheio e sequência de títulos desgastam os jogadores; desgastados rendem menos e podem se afastar um semestre (ver CENARIO.md) |
+| `scrims` | sim/não | nível do treino: jogador evolui mais numa região com equipes fortes |
+| `booms` | sim/não | cenas em alta: geração de ouro ou título histórico dá ao país mais jovens, e melhores, por 8 semestres |
 
 ## Séries antigas
 

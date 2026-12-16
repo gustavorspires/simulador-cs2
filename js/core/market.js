@@ -6,6 +6,8 @@ const CSMarket = (() => {
   const CH = (typeof CSChem !== "undefined") ? CSChem : require("./chem.js");
   const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
   const SEM = RU.SEM_WEEKS;   // semanas do semestre; a janela é a semana SEM + 1
+  // Regra de mundo da temporada (normalizada; cache por objeto de regras).
+  const WRC = new WeakMap(), WR = (st, k) => { if (!st.rules) return RU.normalize(null).world[k]; let x = WRC.get(st.rules); if (!x) { x = RU.normalize(st.rules); WRC.set(st.rules, x); } return x.world[k]; };
   let COUNTRIES = {};
   const setCountries = c => { COUNTRIES = c || {}; };
   // Subregiões que contam como Américas ou Ásia no ranking; o resto (CEI, Europa, Turquia e Oriente Médio, África) é Europa, como no VRS.
@@ -318,7 +320,7 @@ const CSMarket = (() => {
     let guard = 0;
     while (t.players.length < 5 && guard++ < 5) {
       const ok = c => regionOk(db, t, [...t.players, c.id]) && (c.role !== "AWPer" || !hasRole(db, t.players, "AWPer") || guard > 2);
-      const b = (t.bench || []).map(id => db.players[id]).filter(c => c && ok(c)).sort((x, y) => E.ovr(y) - E.ovr(x))[0];
+      const b = (t.bench || []).map(id => db.players[id]).filter(c => c && !c.pause && ok(c)).sort((x, y) => E.ovr(y) - E.ovr(x))[0];
       if (b) { t.bench = t.bench.filter(x => x !== b.id); t.players.push(b.id); b.bench = false; hist(st, b, "promovido", t.id, t.id, 0); gmLog(st, t, `Elenco incompleto: ${b.nick} sobe do banco automaticamente.`, { pid: b.id }); continue; }
       const fa = Object.values(db.players).filter(c => !c.team && !c.ret && ok(c) && ageOf(st, c) >= 17 && !tooGood(st, db, c, t, pct)).sort((x, y) => E.ovr(y) - E.ovr(x) - (salaryFor(st, db, y, t, pct) - salaryFor(st, db, x, t, pct)) / 20000)[0];
       if (!fa) break;
@@ -899,10 +901,9 @@ const CSMarket = (() => {
     if (t.bench.length > benchMax(st)) {
       // Banco cheio: dispensa quem vale menos.
       const pct = st._pct || {};
-      const worst = [...t.bench].sort((a, b) => value(st, db, db.players[a], pct) - value(st, db, db.players[b], pct))[0];
-      const w = db.players[worst];
-      feed(st, "dispensa", `${t.name} dispensa ${w.nick} para abrir espaço no banco.`, { teams: [t.id], pid: w.id });
-      release(st, db, w, "dispensa");
+      const worst = [...t.bench].filter(x => !(db.players[x] && db.players[x].pause != null)).sort((a, b) => value(st, db, db.players[a], pct) - value(st, db, db.players[b], pct))[0];
+      const w = worst && db.players[worst];
+      if (w) { feed(st, "dispensa", `${t.name} dispensa ${w.nick} para abrir espaço no banco.`, { teams: [t.id], pid: w.id }); release(st, db, w, "dispensa"); }
     }
   }
   function sign(st, db, t, p, fee, kind, pct, from, fixedLen) {
@@ -954,7 +955,6 @@ const CSMarket = (() => {
     if (!p.team) a += 0.2;                                    // livre quer jogar
     if (p.bench) a += 0.25;
     if (p.wantsOut && p.team !== t.id) a += 0.2;              // pediu para sair: topa mais fácil
-    if (p.challenge && st.reign && (st.reign[t.id] || 0) >= 2) a -= 1;   // quer um novo desafio: não vai para outra dinastia
     if (p.team && !p.bench && p.team !== t.id && tenure(st, p) < MIN_STAY) a -= 0.2;   // acabou de chegar: quer ficar
     const lo = levelOver(st, db, p, t, pct);
     if (lo > 0) return 0.02;                                  // equipe fraca demais para ele: não aceita, nem por dinheiro
@@ -1006,7 +1006,7 @@ const CSMarket = (() => {
   }
   function gapFallback(st, db, t, pct, ctx, okRole0, log, allowLocal) {
     const okRole = c => okRole0(c) && regionOk(db, t, [...t.players, c.id]);
-    const benchC = (t.bench || []).map(id => db.players[id]).filter(c => c && okRole(c)).sort((a, b) => evalFor(st, t, b) - evalFor(st, t, a))[0];
+    const benchC = (t.bench || []).map(id => db.players[id]).filter(c => c && !c.pause && okRole(c)).sort((a, b) => evalFor(st, t, b) - evalFor(st, t, a))[0];
     if (benchC) {
       t.bench = t.bench.filter(x => x !== benchC.id); t.players.push(benchC.id); benchC.bench = false; delete benchC.benchSince;
       hist(st, benchC, "promovido", t.id, t.id, 0);
@@ -1212,6 +1212,7 @@ const CSMarket = (() => {
     const before = log ? log.list.slice(0, o.idx).filter(x => x.st && x.st !== "ok") : [];
     const listTxt = log && log.list.length > 1 ? ` Era o ${o.idx + 1}º da lista de ${log.list.length}${before.length ? `; antes, ${before.map(x => `${db.players[x.pid] ? db.players[x.pid].nick : "?"} (${x.st})`).join(", ")}` : ""}.` : "";
     const outTxt = out ? ` ${out.nick} vai para o banco.` : "";
+    if (c.team === t.id && c.bench && c.pause) { note("está afastado por burnout"); return "refused"; }
     if (c.team === t.id && c.bench) {
       t.bench = t.bench.filter(x => x !== c.id); t.players.push(c.id); c.bench = false; delete c.benchSince;
       hist(st, c, "promovido", t.id, t.id, 0);
@@ -1387,7 +1388,7 @@ const CSMarket = (() => {
       if (r() < p && !isManaged(st, t.id)) tryUpgrade(st, db, t, pct, locked, ctx, r, false);
       // banco: tenta se livrar de quem está parado há tempo
       if ((t.bench || []).length && r() < 0.06 && !isManaged(st, t.id)) {   // equipe gerida: só o gestor dispensa
-        const old = t.bench.map(x => db.players[x]).filter(p => p && p.benchSince != null && si(st) - p.benchSince >= 1 && !(p.prospect && ageOf(st, p) <= 20))[0];
+        const old = t.bench.map(x => db.players[x]).filter(p => p && !p.pause && p.benchSince != null && si(st) - p.benchSince >= 1 && !(p.prospect && ageOf(st, p) <= 20))[0];
         if (old) { feed(st, "dispensa", `${t.name} dispensa ${old.nick}, que estava no banco.`, { teams: [t.id], pid: old.id }); release(st, db, old, "dispensa"); }
       }
       if (freeCash(st, db, t) < 0 && !isManaged(st, t.id) && r() < 0.35) sellForCash(st, db, t, pct, ctx, r);
@@ -1550,35 +1551,72 @@ const CSMarket = (() => {
     }
   }
 
-  // ---------- Fim de dinastia (regra world.dynasty) ----------
-  // st.reign[equipe] = semestres seguidos com título de tier 1 ou Major. Com 4 ou mais, cada titular de até 30 anos tem
-  // chance (12% por semestre a mais, até 40%) de querer um novo desafio: pede para sair (não renova, sai mais barato
-  // e fica mais fácil de contratar) até trocar de equipe. A moral cai junto (moraleTarget). Sem a regra, nada disso.
-  function dynastyEnd(st, db, ctx, r, S) {
-    if (!(st.rules && st.rules.world && st.rules.world.dynasty)) { delete st.reign; return; }
+  // ---------- Burnout (regra world.burnout) ----------
+  // No fim de cada semestre, o desgaste de cada jogador (p.wear) cai pela metade e soma a carga do semestre: mapas
+  // jogados acima de 1,8 semestre cheio (FULL_MAPS) e a pressão de estar ganhando sempre (st.reign: semestres seguidos
+  // com título de tier 1 ou Major, 0,6 por semestre a partir do 2º, até 2). Com desgaste acima de 3, joga com até 2
+  // pontos a menos em todos os atributos (p.burn, no ajuste da série). Titular com desgaste 5 ou mais pode se afastar
+  // um semestre (vai para o banco, não pode ser promovido nem dispensado; volta descansado).
+  function burnoutEnd(st, db, ctx, r, S) {
+    for (const p of Object.values(db.players)) if (p.sat != null || p.challenge) {   // regra antiga (fim de dinastia)
+      delete p.sat; delete p.satT; if (p.challenge) { delete p.challenge; if ((p.mor ?? 60) >= 50) delete p.wantsOut; }
+    }
+    if (!WR(st, "burnout")) {
+      delete st.reign;
+      for (const p of Object.values(db.players)) if (p.wear != null || p.burn != null || p.pause != null) { delete p.wear; delete p.burn; delete p.pause; }
+      return;
+    }
     const reign = st.reign = st.reign || {};
     for (const id of st.teams) {
       const won = (st.titles[id] || []).some(x => x.y === st.year && x.s === st.sem && (x.tier === "t1" || x.tier === "major"));
       reign[id] = won ? (reign[id] || 0) + 1 : 0;
       if (!reign[id]) delete reign[id];
     }
-    // Saciedade: titulares de equipe com 4 ou mais semestres seguidos de título jogam com até 2 pontos a menos em todos
-    // os atributos (0,4 por semestre a mais). Some quando a sequência acaba ou o jogador troca de equipe.
-    for (const p of Object.values(db.players)) if (p.sat != null) { delete p.sat; delete p.satT; }
-    for (const [id, n] of Object.entries(reign)) {
-      const t = db.teams[id]; if (!t || n < 4) continue;
-      for (const pid of t.players.slice(0, 5)) if (db.players[pid]) Object.assign(db.players[pid], { sat: Math.min(2, Math.round(0.4 * (n - 3) * 100) / 100), satT: id });
-    }
-    for (const [id, n] of Object.entries(reign)) {
-      const t = db.teams[id]; if (!t || n < 4 || isManaged(st, id)) continue;
-      const pr = Math.min(0.4, 0.12 * (n - 3));
-      for (const pid of t.players.slice(0, 5)) {
-        const p = db.players[pid]; if (!p || p.wantsOut || ageOf(st, p) > 30 || r() >= pr) continue;
-        p.wantsOut = S; p.challenge = id;
-        feed(st, "pedido", `${p.nick} quer um novo desafio depois de ${n} semestres seguidos com título na ${t.name}.`, { teams: [id], pid });
-        if (ctx && E.ovr(p) >= 80) ctx.news(st, st.week, `${p.nick} (OVR ${E.ovr(p)}) quer um novo desafio depois de ${n} semestres seguidos ganhando com a ${t.name}.`, "mercado");
+    const wm = weightedMaps(st);
+    for (const id of st.teams) {
+      const t = db.teams[id]; if (!t) continue;
+      const press = Math.min(2, 0.6 * Math.max(0, (reign[id] || 0) - 1));
+      for (const pid of [...t.players, ...(t.bench || [])]) {
+        const p = db.players[pid]; if (!p) continue;
+        if (p.pause != null) {
+          if (S < p.pause) continue;
+          delete p.pause; p.wear = 0; delete p.burn;
+          feed(st, "banco", `${p.nick} volta do afastamento e está à disposição da ${t.name}.`, { teams: [id], pid });
+          continue;
+        }
+        const load = ((wm[pid] || {}).m || 0) / FULL_MAPS, starter = t.players.includes(pid);
+        const w = Math.round(((p.wear || 0) * 0.5 + Math.max(0, load - 1.8) * 1.5 + (starter ? press : 0)) * 100) / 100;
+        if (w > 0.05) p.wear = w; else delete p.wear;
+        const burn = Math.round(Math.min(2, Math.max(0, (w - 3) * 0.5)) * 100) / 100;
+        if (burn > 0) p.burn = burn; else delete p.burn;
+        if (starter && w >= 5 && !isManaged(st, id) && r() < Math.min(0.45, 0.2 * (w - 4))) {
+          p.pause = S + 1; delete p.burn; toBench(st, db, t, p);
+          const why = reign[id] >= 2 ? `depois de ${reign[id]} semestres seguidos com título` : "depois de um calendário pesado";
+          feed(st, "banco", `${p.nick} se afasta por um semestre por burnout ${why}.`, { teams: [id], pid });
+          if (ctx && E.ovr(p) >= 78) ctx.news(st, st.week, `${p.nick} (${t.name}) se afasta por burnout ${why}; volta no próximo semestre.`, "mercado");
+        }
       }
     }
+  }
+  // ---------- Nível do treino (regra world.scrims) ----------
+  // Força de cada equipe (média dos 5 titulares) e, por equipe, o termo do treino: média das 6 melhores outras equipes
+  // da mesma região (os parceiros de treino) contra a média disso no circuito todo, 0,02 de ambiente por ponto (de -0,08
+  // a +0,08). Região forte treina melhor; a melhor equipe de uma região fraca não tem com quem treinar.
+  function scrimMap(st, db) {
+    const str = {}, byReg = {};
+    for (const id of st.teams) {
+      const t = db.teams[id]; if (!t || t.players.length < 5) continue;
+      str[id] = t.players.slice(0, 5).reduce((a, x) => a + (db.players[x] ? E.ovr(db.players[x]) : 60), 0) / 5;
+      (byReg[t.region] = byReg[t.region] || []).push(id);
+    }
+    const lvl = {}, all = Object.values(str), floor = all.length ? Math.min(...all) : 60;
+    for (const ids of Object.values(byReg)) {
+      const sorted = [...ids].sort((a, b) => str[b] - str[a]);
+      for (const id of ids) { const m = sorted.filter(x => x !== id).slice(0, 6); lvl[id] = m.length ? m.reduce((a, x) => a + str[x], 0) / m.length : floor; }
+    }
+    const ref = Object.values(lvl).reduce((a, b) => a + b, 0) / Math.max(1, Object.keys(lvl).length), out = {};
+    for (const id of Object.keys(lvl)) out[id] = Math.round(clamp(0.02 * (lvl[id] - ref), -0.08, 0.08) * 1000) / 1000;
+    return out;
   }
   // ---------- Moral ----------
   // 0 a 100. Puxa para um alvo toda semana: titular, salário justo e equipe ganhando sobem; banco, salário baixo e
@@ -1596,9 +1634,6 @@ const CSMarket = (() => {
     } else m += 8;
     if (p.ct && p.ct.sal) { const fair = salaryFor(st, db, p, t, pct); const r = p.ct.sal / fair; m += r < 0.75 ? -12 : r < 0.9 ? -5 : r > 1.25 ? 6 : 0; }
     const sk = st.story && st.story.streak ? st.story.streak[t.id] || 0 : 0;
-    // Fim de dinastia: a partir do 3º semestre seguido com título, os titulares perdem a fome.
-    const rg = st.reign ? st.reign[t.id] || 0 : 0;
-    if (rg >= 3 && !p.bench) m -= Math.min(16, 5 * (rg - 2));
     m += clamp(sk * 2, -12, 10);
     const titles = (st.titles && st.titles[t.id] || []).filter(x => x.y === st.year && x.s === st.sem).length;
     m += Math.min(10, titles * 5);
@@ -1614,9 +1649,7 @@ const CSMarket = (() => {
       p.mor = p.mor == null ? Math.round(tg) : Math.round(clamp(p.mor + (tg - p.mor) * 0.3, 0, 100));
       p.lowW = p.mor < 30 ? (p.lowW || 0) + 1 : 0;
       if (!p.lowW) delete p.lowW;
-      if (p.challenge && p.challenge !== p.team) { delete p.challenge; delete p.wantsOut; }   // trocou de equipe: desafio cumprido
-      if (p.sat != null && p.satT !== p.team) { delete p.sat; delete p.satT; }   // saiu da dinastia: a fome volta
-      if (p.wantsOut && p.mor >= 50 && !p.challenge) delete p.wantsOut;
+      if (p.wantsOut && p.mor >= 50) delete p.wantsOut;
       if (!p.wantsOut && p.lowW >= 4) {
         p.wantsOut = S;
         const t = db.teams[p.team];
@@ -1629,7 +1662,7 @@ const CSMarket = (() => {
   // para que ela possa ser refeita igual depois, mesmo com a moral já diferente.
   function moraleDelta(players, ids) {
     const out = {};
-    for (const id of ids) { const p = players[id], d = p && moraleShift(p.mor) - (p.sat || 0); if (d) out[id] = Math.round(d * 100) / 100; }
+    for (const id of ids) { const p = players[id], d = p && moraleShift(p.mor) - (p.burn || 0); if (d) out[id] = Math.round(d * 100) / 100; }
     return out;
   }
   function deltaView(players, delta) {
@@ -1697,6 +1730,7 @@ const CSMarket = (() => {
       d.formW = st.week;
     }
     env += d.form;
+    if (ctxR && ctxR[t] != null) env += ctxR[t];                 // nível do treino da região (regra world.scrims)
     return clamp(env, 0.1, 1.2);
   }
   // Mapas ponderados de cada jogador no semestre, pelo nível de cada torneio.
@@ -1798,7 +1832,7 @@ const CSMarket = (() => {
     const gr = growth(st);
     if (!gr) { st.devW.n++; return; }                      // evolução congelada (regra da temporada)
     const ann = st.devW.ann = st.devW.ann || {}, notes = [];
-    const wm = weightedMaps(st), weeks = st.devW.n + 1;
+    const wm = weightedMaps(st), weeks = st.devW.n + 1, scr = WR(st, "scrims") ? scrimMap(st, db) : null;
     for (const p of Object.values(db.players)) {
       if (p.ret) continue;
       const d = devProfile(p);
@@ -1809,7 +1843,7 @@ const CSMarket = (() => {
         d.recS = Math.round(Math.min(d.rec || 0, 1.2) * 10) / 10; d.rec = Math.round(((d.rec || 0) - d.recS) * 10) / 10;
       }
       // ambiente da semana: o que ele jogou até aqui no semestre (nas 4 primeiras semanas, misturado com o anterior)
-      const now = envOf(st, p, wm, weeks);
+      const now = envOf(st, p, wm, weeks, scr);
       d.env = Math.round((weeks < 4 ? ((d.env0 ?? 0.55) * (4 - weeks) + now * weeks) / 4 : now) * 100) / 100;
       const noise = semNoise(E.rngFrom(hash(st.seedBase, st.year, st.sem, p.id, "dev")));
       const b0 = E.ovr(p);
@@ -1867,7 +1901,8 @@ const CSMarket = (() => {
     const pct = st._pct = rankPct(st, db, ctx);
     const S = si(st), w = 26;
     const touched = new Set();
-    dynastyEnd(st, db, ctx, r, S);
+    burnoutEnd(st, db, ctx, r, S);
+    nationalTitles(st, db, ctx);
     // 1. Aposentadorias e jovens: acontecem quando a janela abre (windowOpen). Save antigo que chegou aqui sem isso: faz agora.
     if (!st.mkt.opened || st.mkt.opened !== S) windowOpen(st, db, ctx);
     for (const g of st.mkt.retGaps || []) touched.add(g);
@@ -2034,6 +2069,7 @@ const CSMarket = (() => {
     if (!growth(st)) return;                              // nem nova geração
     newGeneration(st, db, ctx);
     goldenGeneration(st, db, pct, ctx);
+    randomBoom(st, ctx);
   }
   // Média de potencial dos jovens de cada região, recalculada pelo estado atual: 78 + metade da diferença entre o nível
   // da região (média do OVR dos 40 melhores ativos) e a média das três regiões.
@@ -2064,13 +2100,63 @@ const CSMarket = (() => {
     m.S = S;
     return m.v;
   }
+  // ---------- Cenas em alta (regra world.booms) ----------
+  // st.booms[país] = { from, until, why }: por 8 semestres o país forma mais jovens (peso do país ×(1 + 2s), mais um
+  // tanto para países pequenos) e melhores (+4s de potencial), com s caindo de 1 a 0 ao longo da fase. Começa com uma
+  // geração de ouro do país, com um título histórico (primeiro Major do país, ou primeiro tier 1 de um país pequeno,
+  // com 3 titulares dele) e, no cenário do zero, por acaso (uma cena de LAN que explode, 6% por semestre).
+  const BOOM_LEN = 8;
+  function booms(st) {
+    const out = {}; if (!WR(st, "booms")) return out;
+    const S = si(st);
+    for (const [cc, b] of Object.entries(st.booms || {})) if (S >= b.from && S < b.until) out[cc] = Math.round((1 - (S - b.from) / BOOM_LEN) * 100) / 100;
+    return out;
+  }
+  function startBoom(st, cc, why, ctx) {
+    if (!WR(st, "booms")) return false;
+    st.booms = st.booms || {};
+    const S = si(st), b = st.booms[cc];
+    if (b && S < b.until) return false;   // já em alta
+    st.booms[cc] = { from: S, until: S + BOOM_LEN, why };
+    const t = `Fase de ouro do CS em ${(COUNTRIES[cc] || [cc])[0]}: ${why}.`;
+    if (ctx) ctx.news(st, Math.min(st.week, SEM), `${t} O país vai formar mais jovens, e melhores, nos próximos anos.`, "jovens");
+    feed(st, "geracao", t, {});
+    if (st.scene) (st.scene.marcos = st.scene.marcos || []).push({ y: st.year, s: st.sem, t, k: "boom" });
+    return true;
+  }
+  // País de uma equipe: o de 3 ou mais titulares, se houver.
+  function nationOf(db, t) {
+    const n = {}; for (const id of t.players.slice(0, 5)) { const p = db.players[id]; if (p) n[p.country] = (n[p.country] || 0) + 1; }
+    const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+    return top && top[1] >= 3 ? top[0] : null;
+  }
+  // Títulos históricos do semestre: primeiro Major de um país, ou primeiro tier 1 de um país pequeno (menos de 4% dos
+  // jogadores do circuito).
+  function nationalTitles(st, db, ctx) {
+    if (!WR(st, "booms")) return;
+    const nt = st.natTitles = st.natTitles || {};
+    const pros = Object.values(db.players).filter(p => p.team && !p.ret), share = cc => pros.filter(p => p.country === cc).length / Math.max(1, pros.length);
+    for (const id of st.teams) for (const x of (st.titles[id] || []).filter(x => x.y === st.year && x.s === st.sem && (x.tier === "t1" || x.tier === "major"))) {
+      const t = db.teams[id], cc = t && nationOf(db, t); if (!cc) continue;
+      const k = nt[cc] = nt[cc] || { t1: 0, major: 0 }, first = !k[x.tier];
+      k[x.tier]++;
+      if (first && (x.tier === "major" || share(cc) < 0.04)) startBoom(st, cc, `a ${t.name} ${x.tier === "major" ? "dá ao país o primeiro Major" : "ganha o primeiro título de tier 1 do país"}`, ctx);
+    }
+  }
+  function randomBoom(st, ctx) {
+    if (!st.scene || !WR(st, "booms")) return;
+    const r = E.rngFrom(hash(st.seedBase, si(st), "boom"));
+    if (r() > 0.06) return;
+    const small = Object.values(Y.ORIGINS).flatMap(o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(3).map(([cc]) => cc)).filter(cc => COUNTRIES[cc]);   // fora dos 3 maiores de cada região
+    if (small.length) startBoom(st, small[Math.floor(r() * small.length)], "uma cena de LAN que ninguém olhava explode e lota os cybercafés", ctx);
+  }
   // Geração de ouro: rara (cerca de uma a cada quatro janelas). Cinco jovens fortes do mesmo país surgem jogando juntos
   // fora do circuito; uma org fraca da mesma região pode dispensar a line inteira para contratar os cinco.
   function goldenGeneration(st, db, pct, ctx) {
     const S = si(st), r = E.rngFrom(hash(st.seedBase, S, "ouro"));
     if (r() > 0.25) return;
-    const mom = momentum(st), regs = Object.keys(Y.ORIGINS);
-    const pool = {}; for (const reg of regs) for (const [cc, w] of Object.entries(Y.ORIGINS[reg])) if (w >= 1) pool[cc] = w * Math.max(0.3, 1 + (mom[cc] || 0) / 4);
+    const mom = momentum(st), regs = Object.keys(Y.ORIGINS), bm = booms(st);
+    const pool = {}; for (const reg of regs) for (const [cc, w] of Object.entries(Y.ORIGINS[reg])) if (w >= 1 || bm[cc]) pool[cc] = Math.max(w, 1) * Math.max(0.3, 1 + (mom[cc] || 0) / 4) * (1 + 3 * (bm[cc] || 0));
     let x = r() * Object.values(pool).reduce((a, b) => a + b, 0), cc = Object.keys(pool)[0];
     for (const [k, w] of Object.entries(pool)) { x -= w; if (x <= 0) { cc = k; break; } }
     const reg = regs.find(g => Y.ORIGINS[g][cc]), cn = (COUNTRIES[cc] || [cc])[0];
@@ -2080,6 +2166,7 @@ const CSMarket = (() => {
     const names = five.map(p => p.nick).join(", ");
     ctx.news(st, 26, `Geração de ouro em ${cn}: ${names} jogam juntos fora do circuito e chamam a atenção (potencial ${Math.min(...five.map(p => p.pa))} a ${Math.max(...five.map(p => p.pa))}).`, "jovens");
     feed(st, "geracao", `Geração de ouro em ${cn}: ${names}.`, { pids: five.map(p => p.id) });
+    startBoom(st, cc, `a geração de ouro de ${names} enche os cybercafés de garotos querendo jogar CS`, ctx);
     // Uma org fraca da região troca a line pelos cinco (se tiver dinheiro para a folha).
     const cand = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded && !isManaged(st, t.id) && (t.home || t.region) === reg && (pct[t.id] ?? 0) < 0.45)
       .sort((a, b) => (pct[a.id] ?? 0) - (pct[b.id] ?? 0));
@@ -2097,7 +2184,8 @@ const CSMarket = (() => {
   }
   function newGeneration(st, db, ctx) {
     const zc = st.scene && st.scene.cohort;   // cenário do zero: tamanho e potencial das gerações seguem a base e a profissionalização
-    const kids = scouted(st, Y.cohort(st, db, COUNTRIES, `${st.seedBase}|${st.year}|${st.sem}|gen`, { means: zc ? zc.means : regionMeans(st, db), mom: momentum(st), ...(zc ? { sizes: zc.sizes } : {}) }));
+    const bm = booms(st);   // cenas em alta: mais jovens, e melhores, do país
+    const kids = scouted(st, Y.cohort(st, db, COUNTRIES, `${st.seedBase}|${st.year}|${st.sem}|gen`, { means: zc ? zc.means : regionMeans(st, db), mom: momentum(st), ...(zc ? { sizes: zc.sizes } : {}), ...(Object.keys(bm).length ? { boom: bm } : {}) }));
     for (const p of kids) { p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: 26, k: "surge", from: null, to: null, fee: 0 }]; p.prospect = true; }
     const by = {}; kids.forEach(p => (by[p.gen.reg] = by[p.gen.reg] || []).push(p));
     const best = [...kids].sort((a, b) => b.pa - a.pa).slice(0, 3);
@@ -2310,6 +2398,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { dynastyEnd, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

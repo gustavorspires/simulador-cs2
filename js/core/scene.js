@@ -91,7 +91,7 @@ const CSScene = (() => {
       // Imprevistos raros: com as sedes ainda concentradas na Europa, o risco normal de visto dava à Europa quase o dobro
       // de títulos de tier 1 com regiões do mesmo nível (34 a 14 em 6 sementes; com raros, 26 a 22). Sedes locais vêm
       // com as organizadoras da fase 3.
-      world: { incidents: 0.4, dynasty: true }
+      world: { incidents: 0.4, burnout: true, scrims: true, booms: true }
     };
   }
   // ---------- Fase 2: economia de cada região ----------
@@ -116,9 +116,12 @@ const CSScene = (() => {
     // Variedade de campeões no semestre (tier 1): o público cresce mais quando não é sempre o mesmo que ganha.
     const t1 = st.events.filter(e => e.tier === "t1" && e.status === "done" && e.winner);
     const variety = t1.length ? new Set(t1.map(e => e.winner)).size / t1.length : 1;
+    // Cenas em alta (st.booms, do mercado): o país em fase de ouro puxa o público da região.
+    const Si = st.year * 2 + st.sem - 1, boomPull = Object.fromEntries(REGIONS.map(g => [g, 0]));
+    for (const [cc, b] of Object.entries(st.booms || {})) if (Si >= b.from && Si < b.until) { const g = REGIONS.find(x => Y.ORIGINS[x] && Y.ORIGINS[x][cc] != null); if (g) boomPull[g] += 0.1 * (1 - (Si - b.from) / 8); }
     for (const g of REGIONS) {
       const x = R[g], rel = (won[g] / totWon) / Math.max(0.05, nTeams(g) / totT);       // 1 = ganha o proporcional ao tamanho
-      const pull = 0.75 + 0.15 * clamp(rel, 0, 2) + 0.15 * variety + 0.03 * hosted[g] + (rng() - 0.5) * 0.2;
+      const pull = 0.75 + 0.15 * clamp(rel, 0, 2) + 0.15 * variety + boomPull[g] + 0.03 * hosted[g] + (rng() - 0.5) * 0.2;
       x.pub = +(x.pub * (1 + GROW * (1 - x.pub / CAP) * pull)).toFixed(4);
       x.din = +(x.din + 0.35 * (x.pub - x.din)).toFixed(4);
       x.base = +(x.base + 0.18 * (x.pub - x.base)).toFixed(4);
@@ -172,14 +175,22 @@ const CSScene = (() => {
       }
       const ref = PRIZE[o.tier] * S.eco;
       if (o.cash > 1.2 * ref) {
-        if (o.n < 3) { o.n++; o.cash -= 0.5 * ref; if (ctx) ctx.news(st, st.week, `${o.name} vai fazer ${o.n} torneios de ${o.tier.replace("t", "tier ")} por semestre.`, "info"); }
-        else if (o.tier !== "t1" && o.rep > 0.55) { o.tier = LV[LV.indexOf(o.tier) + 1]; o.n = 1; o.cash = 0; mark(st, ctx, `${o.name} sobe de nível: passa a organizar torneios de ${o.tier.replace("t", "tier ")}.`, "org"); }
+        if (o.n >= 2 && o.tier !== "t1" && o.rep > 0.5) { o.tier = LV[LV.indexOf(o.tier) + 1]; o.n = 1; o.cash = 0; mark(st, ctx, `${o.name} sobe de nível: passa a organizar torneios de ${o.tier.replace("t", "tier ")}.`, "org"); }
+        else if (o.n < (o.tier === "t1" ? 3 : 4)) { o.n++; o.cash -= 0.5 * ref; if (ctx) ctx.news(st, st.week, `${o.name} vai fazer ${o.n} torneios de ${o.tier.replace("t", "tier ")} por semestre.`, "info"); }
       } else if (o.cash < -1.0 * ref) {
         o.n--; o.cash = -0.3 * ref;
         // A última organizadora de uma região não fecha: segura um evento por semestre.
         if (o.n <= 0 && !orgs.some(x => x !== o && !x.closed && x.region === o.region)) o.n = 1;
         else if (o.n <= 0) { o.closed = { y: st.year, s: st.sem }; mark(st, ctx, `${o.name} encerra os torneios de CS: o público não pagou a premiação.`, "fecha"); }
       }
+    }
+    // Espaço no topo: o tier 1 comporta 4 + 6 × eco eventos por semestre. Faltando, a organizadora de tier 2 de maior
+    // reputação (que não seja da região que já tem mais eventos de tier 1) recebe investimento e sobe.
+    const t1n = orgs.filter(o => !o.closed && o.tier === "t1").reduce((a, o) => a + o.n, 0), cap = Math.round(4 + 6 * S.eco);
+    if (t1n + 1 < cap) {
+      const byReg = {}; for (const o of orgs) if (!o.closed && o.tier === "t1") byReg[o.region] = (byReg[o.region] || 0) + o.n;
+      const up = orgs.filter(o => !o.closed && o.tier === "t2" && o.rep >= 0.45).sort((a, b) => (byReg[a.region] || 0) - (byReg[b.region] || 0) || b.rep - a.rep || a.id.localeCompare(b.id))[0];
+      if (up) { up.tier = "t1"; up.n = 1; up.cash = 0; mark(st, ctx, `${up.name} recebe investimento e passa a organizar torneios de tier 1.`, "org"); }
     }
     // Organizadoras novas onde há dinheiro.
     for (const g of REGIONS) {
@@ -209,8 +220,8 @@ const CSScene = (() => {
   // Formato do Major: cresce com o cenário, como na vida real, e nunca volta atrás. O caminho (acima) decide de onde vêm
   // as equipes; o formato, quantas são e como jogam.
   const MAJOR_FMTS = [
-    { id: "m16g", name: "16 equipes em quatro grupos GSL e playoffs de 8", min: 0, eco: 0, fmt: { stages: [{ type: "gsl", n: 16, bo: 3, inv: 0 }], po: { n: 8, bo: 3, final: 3 } } },
-    { id: "m16s", name: "16 equipes em suíço e playoffs de 8", min: 64, eco: 0.35, fmt: { stages: [{ type: "suico", n: 16, bo: "misto", inv: 0 }], po: { n: 8, bo: 3, final: 3 } } },
+    { id: "m16g", name: "16 equipes (8 Lendas e 8 classificadas) em quatro grupos GSL e playoffs de 8", min: 0, eco: 0, fmt: { stages: [{ type: "gsl", n: 16, bo: 3, inv: 8 }], po: { n: 8, bo: 3, final: 3 } } },
+    { id: "m16s", name: "16 equipes (8 Lendas e 8 classificadas) em suíço e playoffs de 8", min: 64, eco: 0.35, fmt: { stages: [{ type: "suico", n: 16, bo: "misto", inv: 8 }], po: { n: 8, bo: 3, final: 3 } } },
     { id: "m24", name: "24 equipes, com fase de desafiantes, fase de lendas (8 convidados) e playoffs de 8", min: 84, eco: 0.55,
       fmt: { stages: [{ type: "suico", n: 16, bo: "misto", inv: 0 }, { type: "suico", n: 16, bo: 3, inv: 8 }], po: { n: 8, bo: 3, final: 5 } } },
     { id: "m32", name: "32 equipes em três fases suíças e playoffs de 8", min: 104, eco: 0.75, fmt: null }   // o formato de hoje (rules.js: MAJOR_DEFAULT)
@@ -272,11 +283,15 @@ const CSScene = (() => {
     const V = st.scene.valve, ver = VERSIONS.find(x => x.id === V.ver), r = JSON.parse(JSON.stringify(st.rules || startRules()));
     r.match = { ...(r.match || {}), ...ver.match };
     r.maps = { ...(r.maps || {}), rotate: ver.rotate };
-    r.calendar = { ...(r.calendar || {}), majors: V.majors };
+    // Circuito aberto (Copa Aberta, tier 4: quem está fora dos tiers 1 a 3 no bloco) cresce com o circuito: um a cada 8
+    // equipes acima de 40, até 7.
+    const nT = REGIONS.reduce((a, g) => a + (cnt[g] || 0), 0);
+    r.calendar = { ...(r.calendar || {}), majors: V.majors, t4: Math.max(0, Math.min(7, Math.floor((nT - 40) / 8))) };
     r.formats = { ...(r.formats || {}) };
     const mf = MAJOR_FMTS[V.fmt || 0].fmt;
     if (mf) r.formats.major = mf; else delete r.formats.major;
-    r.major = { rmr: V.path !== "convite", slots: splitBy(16, cnt, 2) };
+    // Lendas (as 8 dos playoffs do Major anterior entram direto) em todos os formatos menos o de 32, que tem vagas por região.
+    r.major = { rmr: V.path !== "convite", legends: !!mf, slots: splitBy(16, cnt, 2) };
     st.rules = r;
   }
   // Quem organiza o Major: a organizadora de tier 1 de maior reputação, evitando a região do Major anterior.
@@ -303,10 +318,17 @@ const CSScene = (() => {
         teams: st.teams.filter(id => db.teams[id] && (db.teams[id].home || db.teams[id].region) === g).length }])) });
   }
   // Calendário do semestre a partir das organizadoras: [{ org, tier }] por tier, no máximo 7 de cada (um por bloco).
+  // Calendário do semestre: [{ o, reg }] por tier, até 14 (dois por bloco: eventos simultâneos). reg = região de um
+  // evento regional (só equipes da região). O primeiro evento de uma organizadora de tier 1 é sempre internacional; os
+  // outros são regionais com chance de 25% (tier 1), 50% (tier 2) e 65% (tier 3), e de 90% enquanto o circuito tem
+  // menos de 56 equipes (com poucas equipes não há o que dividir).
   function plan(st) {
     const orgs = (st.scene.orgs = st.scene.orgs || initOrgs(st)).filter(o => !o.closed);
-    const out = { t1: [], t2: [], t3: [] };
-    for (const o of [...orgs].sort((a, b) => b.rep - a.rep || a.id.localeCompare(b.id))) for (let i = 0; i < o.n; i++) if (out[o.tier].length < 7) out[o.tier].push(o);
+    const out = { t1: [], t2: [], t3: [] }, r = E.rngFrom(E.hashStr(`${st.seedBase}|${st.year}|${st.sem}|plano`)), big = st.teams.length >= 56;
+    for (const o of [...orgs].sort((a, b) => b.rep - a.rep || a.id.localeCompare(b.id))) for (let i = 0; i < o.n; i++) {
+      const p = { t1: 0.25, t2: 0.5, t3: 0.65 }[o.tier], reg = (o.tier !== "t1" || i > 0) && r() < (big ? p : 0.1) ? o.region : null;
+      if (out[o.tier].length < 14) out[o.tier].push({ o, reg });
+    }
     return out;
   }
   // Formato do evento da organizadora pelo tamanho do cenário: chaves de 8 enquanto há poucas equipes, de 16 depois.

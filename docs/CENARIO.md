@@ -167,34 +167,80 @@ Tela em Mundo → Estado do cenário, só no cenário do zero. Tudo sai do que j
 - Linha do tempo: marcos (organizadoras que surgem, sobem ou fecham, troca da região mais rica, decisões da Valve) e
   os primeiros títulos de cada região e o primeiro Major.
 
-## Fim de dinastia (regra `world.dynasty`)
+## Calendário livre (cenário do zero)
 
-Ligada nas regras do começo do cenário do zero, desligada no cenário atual (e na tela de regras, em Mundo).
-`MK.dynastyEnd`, no fim de cada semestre:
+O calendário dos tiers 1 a 3 continua saindo das organizadoras, mas sem o molde de um evento por tier e bloco:
 
-- `st.reign[equipe]`: semestres seguidos com título de tier 1 ou Major.
-- A partir de 3, a moral dos titulares cai 5 por semestre a mais (até 16).
-- A partir de 4, os titulares jogam com 0,4 ponto a menos em todos os atributos por semestre a mais, até 2
-  (`p.sat`, entra no ajuste da série junto com a moral; some quando a sequência acaba ou o jogador sai).
-- A partir de 4, cada titular de até 30 anos tem 12% de chance por semestre a mais (até 40%) de querer um novo
-  desafio (`p.challenge`): pede para sair (não renova, sai mais barato, aceita mais fácil outra equipe) e não aceita ir
-  para outra equipe com 2 ou mais semestres seguidos de título.
-- Na ficha: "quer novo desafio" e "saciado".
+- **Eventos simultâneos**: até 14 eventos por tier no semestre. Os 7 primeiros se espalham pelos blocos e os seguintes
+  caem em blocos que já têm um evento do mesmo tier. Os convites da semana se resolvem juntos (cada equipe escolhe o
+  que vale mais), então eventos simultâneos dividem as equipes.
+- **Eventos regionais** (`e.regional`, convites `src.only`): só equipes da região, com todas as vagas de
+  classificatório para ela, prêmio de 60% do internacional e 80% do valor na escolha das equipes. O primeiro evento de
+  uma organizadora de tier 1 é sempre internacional; os outros são regionais com chance de 25% (tier 1), 50% (tier 2)
+  e 65% (tier 3), e de 10% enquanto o circuito tem menos de 56 equipes. No máximo um regional por região em cada bloco, e
+  só se a região tem equipes para encher a chave duas vezes; regional curto vira grupos GSL de 16, 8 ou 4, e sem 4
+  equipes é cancelado sem prêmio.
+- **Organizadoras**: até 3 eventos por semestre no tier 1 e 4 nos outros; sobem de tier com 2 eventos e reputação 0,5.
+  O tier 1 comporta 4 + 6 × eco eventos; faltando, a organizadora de tier 2 de maior reputação (preferindo a região com
+  menos tier 1) recebe investimento e sobe.
+- **Copa Aberta** (tier 4, o Ascend do cenário atual: grupos regionais para quem está fora dos tiers 1 a 3 no bloco):
+  a Valve abre uma a cada 8 equipes acima de 40 no circuito, até 7 por semestre.
+
+Numa semente (3) de 15 anos: o tier 1 sai de 2 eventos por semestre para 9 a partir de 2017 (ESA, MLG e Pulse com 3
+cada), com 2 a 5 blocos de eventos simultâneos; tier 2 e 3 chegam a 14 cada; 4 a 8 regionais por semestre; 7 Copas
+Abertas; e de 93% a 100% das equipes jogam algum torneio no semestre (antes, 56% a 67% nos primeiros anos e sem tier 4).
+Noutra semente (5), a CTC também chega ao tier 1 (12 eventos por semestre de 4 organizadoras).
+
+## Burnout, nível do treino e cenas em alta (regras `world.burnout`, `world.scrims`, `world.booms`)
+
+Ligadas nas regras do começo do cenário do zero e desligadas no cenário atual (tela de regras, em Mundo). Vieram da
+pesquisa sobre cenários reais: a Astralis caiu em 2020 com dois titulares afastados por burnout depois de anos de
+calendário cheio; regiões com muitas equipes fortes treinam melhor; e países pequenos explodem quando aparece uma
+geração ou um título (Brasil em 2016, Mongólia nos anos 2020). A regra "Fim de dinastia" (`world.dynasty`) foi
+trocada pelo burnout; saves com ela ligada passam a ter o burnout ligado.
+
+**Burnout** (`MK.burnoutEnd`, no fim de cada semestre). O desgaste de cada jogador (`p.wear`) cai pela metade e soma:
+mapas jogados no semestre acima de 1,8 vez um semestre cheio (`FULL_MAPS`), vezes 1,5; e, para titular de equipe
+com 2 ou mais semestres seguidos de título (`st.reign`), 0,6 por semestre a mais, até 2. Acima de 3, joga com até 2
+pontos a menos em todos os atributos (`p.burn`, no ajuste da série). Titular com desgaste 5 ou mais tem chance (20%
+por ponto acima de 4, até 45%) de se afastar um semestre: vai para o banco, não pode ser promovido nem dispensado e
+volta descansado. Na ficha: "desgastado" e "afastado".
+
+**Nível do treino** (`MK.scrimMap`, a cada semana da evolução). Termo somado ao ambiente de evolução de cada jogador:
+0,02 por ponto de diferença entre a média das 6 melhores outras equipes da região (os parceiros de treino) e essa
+média no circuito todo, de -0,08 a +0,08.
+
+**Cenas em alta** (`st.booms[país]`). Por 8 semestres o país forma mais jovens (peso ×(1 + 2s), mais s × metade do
+maior peso da região, para país pequeno aparecer) e melhores (+4s de potencial), com `s` caindo de 1 a 0; a
+geração de ouro também passa a sair mais desse país. Começa com uma geração de ouro do país, com um título
+histórico (primeiro Major do país, ou primeiro tier 1 de país com menos de 4% dos jogadores, contando equipes com 3
+titulares do país) e, no cenário do zero, por acaso (6% por semestre, país fora dos 3 maiores da região). No cenário do
+zero, o país em alta também puxa o público da região. Cada fase vira notícia e marco da linha do tempo.
+
+## Lendas (regra `major.legends`)
+
+As 8 equipes dos playoffs de um Major entram direto no seguinte (`st.legends`, fonte de convites `lendas`); faltando
+alguma, entra a melhor do ranking. A Valve do cenário do zero liga a regra nos formatos de 16 e 24 equipes e desliga
+no de 32, que tem vagas diretas por região. Nos Majors de fase única, 8 entram direto já na fase 1 (a validação aceita
+convidadas na fase 1 só no Major) e os classificatórios dão as outras 8. RMR de região pequena com menos equipes do que
+a chave vira grupos GSL de 8 ou 4, com no máximo metade das vagas.
 
 ## Quinze temporadas, antes e depois das correções
 
-6 sementes de 15 anos (2012 a 2026), mesmo código fora as correções (receita das organizadoras, última organizadora
-da região, nomes, variedade no público, fim de dinastia):
+6 sementes de 15 anos (2012 a 2026). "Correções": receita das organizadoras, última organizadora da região, nomes,
+variedade no público e fim de dinastia. Última coluna: burnout no lugar do fim de dinastia, nível do treino, cenas
+em alta e Lendas. Numa semente de 12 anos houve 12 fases de ouro (6 por geração de ouro, 4 por título histórico, 2 por
+acaso) e 9 afastamentos por burnout.
 
-| | Antes | Depois |
-|---|---|---|
-| Títulos de tier 1 (Europa / Américas / Ásia) | 69% / 28% / 3% | 61% / 34% / 4% |
-| Majors (Europa / Américas / Ásia) | 71 / 34 / 3 | 64 / 35 / 5 |
-| Maior sequência com título (média das sementes) | 13,8 semestres | 8,8 |
-| Maior sequência (pior semente) | 22 | 12 |
-| Títulos com as 5 equipes que mais ganharam | 71% | 62% |
-| Campeões diferentes de tier 1 | 17,7 | 19,0 |
-| Organizadoras asiáticas vivas no fim | 4 de 30 | 36 de 36 |
+| | Antes | Correções | Burnout, treino, cenas em alta e Lendas |
+|---|---|---|---|
+| Títulos de tier 1 (Europa / Américas / Ásia) | 69% / 28% / 3% | 61% / 34% / 4% | 58% / 33% / 9% |
+| Majors (Europa / Américas / Ásia) | 71 / 34 / 3 | 64 / 35 / 5 | 54 / 37 / 17 |
+| Maior sequência com título (média das sementes) | 13,8 semestres | 8,8 | 7,7 |
+| Maior sequência (pior semente) | 22 | 12 | 10 |
+| Títulos com as 5 equipes que mais ganharam | 71% | 62% | 61% |
+| Campeões diferentes de tier 1 | 17,7 | 19,0 | 18,0 |
+| Organizadoras asiáticas vivas no fim | 4 de 30 | 36 de 36 | 37 de 37 |
 
 Sem erros nem travas em nenhuma; save comprimido de uns 0,65 milhão de caracteres no fim (menor que 15 anos do
 cenário atual). A Europa ainda ganha mais, com variação grande entre sementes (de 40% a 75% dos títulos), e a Ásia
