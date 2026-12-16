@@ -13,9 +13,9 @@ const CSRules = (() => {
     match: { half: 12, otHalf: 3, startMoney: 800, otMoney: 0, maxMoney: 16000, timeouts: 4, decider: "veto" },
     formats: { t1: null, t2: null, t3: null, major: MAJOR_DEFAULT, t4: { bo: 1, po: 8, poBo: 3, final: 3 }, qual: { bo: 1, last: 3 } },
     calendar: { t1: 7, t2: 7, t3: 7, t4: 7, majors: 2 },
-    major: { rmr: true, slots: { "Europa": 6, "Américas": 6, "Ásia": 4 } },
+    major: { rmr: true, legends: false, slots: { "Europa": 6, "Américas": 6, "Ásia": 4 } },
     maps: { pool: null, rotate: true },
-    world: { incidents: 1, fatigue: true, growth: 1, balance: "realista", prize: 1, share: "padrao", draw: "potes", rankWindow: 26, bench: 3, dynasty: false }
+    world: { incidents: 1, fatigue: true, growth: 1, balance: "realista", prize: 1, share: "padrao", draw: "potes", rankWindow: 26, bench: 3, burnout: false, scrims: false, booms: false }
   };
   const SKILL = { realista: 0.2, zebras: 0.13, previsivel: 0.28 };
   const SHARES = {
@@ -110,7 +110,8 @@ const CSRules = (() => {
   const isPow2 = n => n > 0 && (n & (n - 1)) === 0;
 
   // O que não fecha numa receita. maxStages: fases antes dos playoffs que cabem no calendário.
-  function validate(r, maxStages = 3) {
+  // opts.inv0: aceita convidadas diretas já na fase 1 (Major com Lendas: parte entra direto, o resto vem dos classificatórios).
+  function validate(r, maxStages = 3, opts = {}) {
     const err = [];
     if (!r || !Array.isArray(r.stages) || !r.po) return ["Receita incompleta."];
     if (r.stages.length > maxStages) err.push(`No máximo ${maxStages} fases antes dos playoffs.`);
@@ -119,7 +120,7 @@ const CSRules = (() => {
       const L = `Fase ${i + 1}`, n = s.n;
       if (!TYPE_NAME[s.type]) { err.push(`${L}: tipo desconhecido.`); return; }
       if (i > 0 && n !== prevAdv + (s.inv || 0)) err.push(`${L}: ${n} equipes, mas chegam ${prevAdv} da fase anterior e ${s.inv || 0} convidadas.`);
-      if (i === 0 && s.inv) err.push(`${L}: convidadas diretas só a partir da fase 2.`);
+      if (i === 0 && s.inv && (!opts.inv0 || s.inv >= n)) err.push(`${L}: convidadas diretas só a partir da fase 2.`);
       if (s.type === "suico" && ![8, 16, 32].includes(n)) err.push(`${L}: o suíço precisa de 8, 16 ou 32 equipes.`);
       if (s.type === "gsl" && (n % 4 || n < 4 || n > 32)) err.push(`${L}: GSL precisa de múltiplo de 4 equipes, até 32.`);
       if (s.type === "dupla" && n !== 16) err.push(`${L}: dupla eliminação usa dois grupos de 8 (16 equipes).`);
@@ -152,11 +153,12 @@ const CSRules = (() => {
     pick(r.match, x.match, Object.keys(r.match));
     pick(r.calendar, x.calendar, Object.keys(r.calendar));
     pick(r.world, x.world, Object.keys(r.world));
-    if (x.major) { if (x.major.rmr !== undefined) r.major.rmr = !!x.major.rmr; pick(r.major.slots, x.major.slots, REGIONS); }
+    if (x.world && x.world.dynasty != null && x.world.burnout == null) r.world.burnout = !!x.world.dynasty;   // "Fim de dinastia" virou "Burnout"
+    if (x.major) { if (x.major.rmr !== undefined) r.major.rmr = !!x.major.rmr; if (x.major.legends !== undefined) r.major.legends = !!x.major.legends; pick(r.major.slots, x.major.slots, REGIONS); }
     if (x.maps) { if (Array.isArray(x.maps.pool)) r.maps.pool = x.maps.pool.slice(); if (x.maps.rotate !== undefined) r.maps.rotate = !!x.maps.rotate; }
     if (x.formats) {
       for (const t of ["t1", "t2", "t3"]) if (x.formats[t] !== undefined) r.formats[t] = x.formats[t] && !validate(x.formats[t], 3).length ? clone(x.formats[t]) : null;
-      if (x.formats.major && !validate(x.formats.major, 3).length) r.formats.major = clone(x.formats.major);
+      if (x.formats.major && !validate(x.formats.major, 3, { inv0: true }).length) r.formats.major = clone(x.formats.major);
       pick(r.formats.t4, x.formats.t4, Object.keys(r.formats.t4));
       pick(r.formats.qual, x.formats.qual, Object.keys(r.formats.qual));
     }
@@ -171,7 +173,8 @@ const CSRules = (() => {
     W.incidents = [0, 0.4, 1].includes(+W.incidents) ? +W.incidents : 1; W.growth = [0, 0.5, 1].includes(+W.growth) ? +W.growth : 1;
     W.fatigue = !!W.fatigue; if (!SKILL[W.balance]) W.balance = "realista"; W.prize = [0.5, 1, 2].includes(+W.prize) ? +W.prize : 1;
     if (!SHARES[W.share]) W.share = "padrao"; if (W.draw !== "aleatorio") W.draw = "potes";
-    W.rankWindow = [13, 26, 52].includes(+W.rankWindow) ? +W.rankWindow : 26; W.bench = cl(W.bench, 0, 3, 3); W.dynasty = !!W.dynasty;
+    W.rankWindow = [13, 26, 52].includes(+W.rankWindow) ? +W.rankWindow : 26; W.bench = cl(W.bench, 0, 3, 3);
+    W.burnout = !!W.burnout; W.scrims = !!W.scrims; W.booms = !!W.booms;
     const T4 = r.formats.t4; T4.bo = [1, 3].includes(+T4.bo) ? +T4.bo : 1; T4.po = [4, 8].includes(+T4.po) ? +T4.po : 8;
     T4.poBo = [1, 3, 5].includes(+T4.poBo) ? +T4.poBo : 3; T4.final = [1, 3, 5].includes(+T4.final) ? +T4.final : 3;
     const Q = r.formats.qual; Q.bo = [1, 3].includes(+Q.bo) ? +Q.bo : 1; Q.last = [1, 3, 5].includes(+Q.last) ? +Q.last : 3;

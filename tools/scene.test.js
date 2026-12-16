@@ -89,17 +89,53 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   fixed.scene.eco = 0.9; fixed.year = 2030; SC.valve(fixed, fixed.db, null);
   ok(fixed.scene.valve.ver === "cs16" && S.R(fixed).match.half === 15, "regras escolhidas ao começar: a Valve não mexe");
 }
-// Fim de dinastia (regra world.dynasty, ligada no cenário do zero)
+// Burnout, nível do treino e cenas em alta (regras ligadas no cenário do zero, desligadas no atual)
 { const d = S.newSeason(buildWorld(), 2012, 9, undefined, { cenario: "zero" }), ddb = d.db, tid = d.teams[0], T = ddb.teams[tid];
-  ok(S.R(d).world.dynasty === true && S.R(S.newSeason(buildWorld(), 2027, 9)).world.dynasty === false, "fim de dinastia: ligado no cenário do zero, desligado no atual");
-  d.reign = { [tid]: 7 }; d.titles[tid] = [{ y: d.year, s: d.sem, tier: "t1", name: "X" }];
-  let k = 0; S.MK.dynastyEnd(d, ddb, null, () => (k++ % 2 ? 0.99 : 0), 1);
+  const W0 = S.R(d).world, W1 = S.R(S.newSeason(buildWorld(), 2027, 9)).world;
+  ok(W0.burnout && W0.scrims && W0.booms && !W1.burnout && !W1.scrims && !W1.booms, "burnout, treino e cenas em alta: ligados no cenário do zero, desligados no atual");
+  ok(require("../js/core/rules.js").normalize({ world: { dynasty: true } }).world.burnout === true, "regra antiga (fim de dinastia) vira burnout");
+  // Burnout: 6 semestres seguidos com título e calendário pesado.
+  d.reign = { [tid]: 5 }; d.titles[tid] = [{ y: d.year, s: d.sem, tier: "t1", name: "X" }];
   const st5 = T.players.slice(0, 5).map(id => ddb.players[id]);
-  ok(d.reign[tid] === 8 && st5.every(p => p.sat === 2 && p.satT === tid), "8 semestres seguidos: titulares jogam com 2 pontos a menos");
-  ok(st5.some(p => p.challenge === tid && p.wantsOut), "estrelas querem um novo desafio");
-  ok(S.MK.moraleDelta(ddb.players, [st5[0].id])[st5[0].id] <= -2 + 1, "saciedade entra no ajuste da série");
-  d.titles[tid] = []; S.MK.dynastyEnd(d, ddb, null, () => 0.99, 1);
-  ok(!d.reign[tid] && st5.every(p => p.sat == null), "sequência acaba: a fome volta"); }
+  st5.forEach(p => p.wear = 6);
+  S.MK.burnoutEnd(d, ddb, null, () => 0.99, 100);
+  ok(d.reign[tid] === 6 && st5.every(p => p.wear >= 4.9 && p.burn > 0.9), `sequência com título: desgaste sobe e pesa (${st5.map(p => p.wear).join(" ")})`);
+  ok(S.MK.moraleDelta(ddb.players, [st5[0].id])[st5[0].id] <= 1 - st5[0].burn, "desgaste entra no ajuste da série");
+  st5.forEach(p => p.wear = 9); S.MK.burnoutEnd(d, ddb, null, () => 0, 100);
+  const off = st5.filter(p => p.pause === 101);
+  ok(off.length && off.every(p => !T.players.includes(p.id) && T.bench.includes(p.id) && p.bench), `desgaste 5 ou mais: titular se afasta um semestre (${off.length})`);
+  d.titles[tid] = []; S.MK.burnoutEnd(d, ddb, null, () => 0.99, 101);
+  ok(off.every(p => p.pause == null && !p.wear) && !d.reign[tid], "volta descansado; sequência acaba");
+  // Nível do treino
+  const scr = S.MK.scrimMap(d, ddb), regs = {};
+  for (const id of d.teams) if (scr[id] != null) (regs[ddb.teams[id].region] = regs[ddb.teams[id].region] || []).push(scr[id]);
+  ok(Object.values(scr).every(v => v >= -0.08 && v <= 0.08) && Object.keys(scr).length >= 38, "treino: termo por equipe, de -0,08 a +0,08");
+  const asia = regs["Ásia"].reduce((a, b) => a + b, 0) / regs["Ásia"].length, eu = regs["Europa"].reduce((a, b) => a + b, 0) / regs["Europa"].length;
+  ok(asia < eu, `região mais fraca treina pior (Ásia ${asia.toFixed(3)}, Europa ${eu.toFixed(3)})`);
+  // Cenas em alta
+  ok(!Object.keys(S.MK.booms(d)).length, "sem fase de ouro no começo");
+  d.booms = { MN: { from: d.year * 2 + d.sem - 1, until: d.year * 2 + d.sem + 7, why: "teste" } };
+  ok(S.MK.booms(d).MN === 1, "fase de ouro começa com força 1");
+  const Y = require("../js/core/youth.js"), fake = { year: 2012, sem: 1, seedBase: 1 };
+  const kids = b => Y.cohort(fake, { players: {} }, require("../js/data-node.js").countries, "boom|1", { sizes: { "Ásia": 400 }, ...(b ? { boom: { MN: 1 } } : {}) });
+  const n0 = kids(false), n1 = kids(true), mn = l => l.filter(p => p.country === "MN"), pa = l => mn(l).reduce((a, p) => a + p.pa, 0) / Math.max(1, mn(l).length);
+  ok(mn(n1).length > mn(n0).length * 1.5 && pa(n1) > pa(n0) + 2, `país em fase de ouro: mais jovens (${mn(n0).length} → ${mn(n1).length}) e melhores (${pa(n0).toFixed(1)} → ${pa(n1).toFixed(1)})`);
+}
+// Lendas: Major de 16 com 8 diretas
+{ const RU = require("../js/core/rules.js");
+  ok(!RU.validate({ stages: [{ type: "gsl", n: 16, bo: 3, inv: 8 }], po: { n: 8, bo: 3, final: 3 } }, 3, { inv0: true }).length, "Major de fase única aceita 8 Lendas na fase 1");
+  ok(RU.validate({ stages: [{ type: "gsl", n: 16, bo: 3, inv: 8 }], po: { n: 8, bo: 3, final: 3 } }).length > 0, "fora do Major, fase 1 continua sem convidadas diretas");
+  const r = SC.startRules(); r.calendar = { t4: 0, majors: 2 }; r.formats = { major: SC.MAJOR_FMTS[0].fmt }; r.major = { rmr: true, legends: true, slots: { "Europa": 4, "Américas": 3, "Ásia": 1 } };
+  const L = S.newSeason(buildWorld(), 2012, 4, r, { cenario: "zero" }), ldb = L.db;
+  const m1 = L.events.find(e => e.tier === "major");
+  ok(m1 && m1.invSize === 8 && m1.src.type === "lendas" && L.events.filter(e => e.tier === "rmr").reduce((a, e) => a + e.slots, 0) === 8, "Major de 16: 8 Lendas e 8 vagas de classificatórios");
+  let s0 = L.sem; while (L.sem === s0) S.advanceWeek(L, ldb);
+  const leg = L.legends || [];
+  ok(leg.length === 8 && m1.order.slice(0, 8).every((id, i) => leg[i] === id), "playoffs do Major viram as Lendas");
+  while (L.week < 26) S.advanceWeek(L, ldb);
+  const m2 = L.events.find(e => e.tier === "major"), alive = leg.filter(id => L.teams.includes(id));
+  ok(m2.teams.length === 16 && alive.every(id => m2.teams.includes(id)), `Lendas no Major seguinte (${alive.length} de 8 seguem no circuito)`);
+}
 // Cenário atual não muda
 const cur = S.newSeason(buildWorld(), 2027, 21);
 ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadoras do cenário do zero");

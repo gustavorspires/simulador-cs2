@@ -82,6 +82,7 @@ function rgRecipe(key) {
   } else body = `<p class="rg-desc mute">Cada organizadora usa o formato dela: dois grupos de 8 em dupla eliminação com playoffs de 6, ou suíço de 16 com playoffs de 8.</p>`;
   return `<section class="rg-card"><header><h3>${esc(title)}</h3>${sel}</header>${body}
     ${major ? `${rgRow("RMRs", "Desligados: as vagas da primeira fase saem do ranking.", rgSeg("major.rmr", [[true, "Com RMRs"], [false, "Sem RMRs"]]))}
+      ${rgRow("Lendas", "Ligado: as 8 equipes dos playoffs do Major anterior entram direto no seguinte (fora do formato de 32 da Valve, que tem vagas por região).", rgSeg("major.legends", [[true, "Ligado"], [false, "Desligado"]]))}
       ${RG.draft.major.rmr ? rgRow("Peso das regiões nos RMRs", "As vagas da primeira fase são divididas nessa proporção (no máximo metade da chave de cada RMR).", RGU.REGIONS.map(g => `<label class="rg-inl">${esc(g)} ${rgNum(`major.slots.${g}`, 0, 16)}</label>`).join(" ")) : ""}` : ""}</section>`;
 }
 function rgTorneios() {
@@ -116,7 +117,9 @@ function rgMundo() {
     ${rgRow("Sorteio de grupos", "Potes: as melhores do ranking ficam em grupos diferentes.", rgSeg("world.draw", [["potes", "Por potes"], ["aleatorio", "Aleatório"]]))}
     ${rgRow("Janela do ranking", "Quanto tempo um resultado conta no VRS.", rgSeg("world.rankWindow", [[13, "3 meses"], [26, "6 meses"], [52, "12 meses"]]))}
     ${rgRow("Reservas por equipe", "", rgSeg("world.bench", [[0, "0"], [1, "1"], [2, "2"], [3, "3"]]))}
-    ${rgRow("Fim de dinastia", "Ligado: quem ganha título em muitos semestres seguidos perde a fome, e estrelas passam a querer um novo desafio.", rgSeg("world.dynasty", [[true, "Ligado"], [false, "Desligado"]]))}`;
+    ${rgRow("Burnout", "Ligado: calendário cheio e pressão de quem ganha tudo desgastam os jogadores semestre a semestre; desgastados rendem menos e podem se afastar por um semestre.", rgSeg("world.burnout", [[true, "Ligado"], [false, "Desligado"]]))}
+    ${rgRow("Nível do treino", "Ligado: jogador evolui mais treinando numa região com equipes fortes, e menos numa região fraca.", rgSeg("world.scrims", [[true, "Ligado"], [false, "Desligado"]]))}
+    ${rgRow("Cenas em alta", "Ligado: uma geração de ouro ou um título histórico faz o país viver uma fase de ouro, com mais jovens e jovens melhores por alguns anos.", rgSeg("world.booms", [[true, "Ligado"], [false, "Desligado"]]))}`;
 }
 
 function renderRegras(el) {

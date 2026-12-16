@@ -82,9 +82,10 @@ const CSYouth = (() => {
   // Gera a leva do semestre. countries: mapa de países conhecidos (os que faltarem são ignorados).
   // Um jovem da região (16 ou 17 anos). Potencial: normal em torno da média (desvio 5), até 94.
   function makeOne(st, db, countries, reg, r, seedKey, used, opts = {}) {
-    let cc = opts.country || weighted(opts.mom ? momWeights(reg, opts.mom) : ORIGINS[reg], r); if (!countries[cc]) cc = Object.keys(ORIGINS[reg])[0];
-    // Momento do país: fase boa ou ruim da cena local, que puxa o potencial dos jovens para cima ou para baixo.
-    const mean = ((opts.means && opts.means[reg]) ?? PA_MEAN[reg]) + ((opts.mom && opts.mom[cc]) || 0) + (opts.paAdd || 0);
+    let cc = opts.country || weighted(opts.mom || opts.boom ? momWeights(reg, opts.mom || {}, opts.boom) : ORIGINS[reg], r); if (!countries[cc]) cc = Object.keys(ORIGINS[reg])[0];
+    // Momento do país: fase boa ou ruim da cena local, que puxa o potencial dos jovens para cima ou para baixo; fase de
+    // ouro (opts.boom[país], de 1 a 0): mais 4 pontos no começo.
+    const mean = ((opts.means && opts.means[reg]) ?? PA_MEAN[reg]) + ((opts.mom && opts.mom[cc]) || 0) + 4 * ((opts.boom && opts.boom[cc]) || 0) + (opts.paAdd || 0);
     let nick, guard = 0;
     do { nick = makeNick(cc, r); } while ((used.has(nick.toLowerCase()) || nick.length < 3) && guard++ < 30);
     if (used.has(nick.toLowerCase())) nick += Math.floor(r() * 9 + 1);
@@ -102,7 +103,12 @@ const CSYouth = (() => {
     return p;
   }
   // Pesos dos países de uma região ajustados pelo momento (cena em alta forma mais jovens).
-  function momWeights(reg, mom) { const o = {}; for (const [cc, w] of Object.entries(ORIGINS[reg])) o[cc] = w * Math.max(0.4, 1 + (mom[cc] || 0) / 8); return o; }
+  // Fase de ouro: peso ×(1 + 2s) mais s × metade do maior peso da região (país pequeno também aparece).
+  function momWeights(reg, mom, boom) {
+    const o = {}, mx = Math.max(...Object.values(ORIGINS[reg]));
+    for (const [cc, w] of Object.entries(ORIGINS[reg])) { const b = (boom && boom[cc]) || 0; o[cc] = w * Math.max(0.4, 1 + (mom[cc] || 0) / 8) * (1 + 2 * b) + b * mx * 0.5; }
+    return o;
+  }
   // Geração de ouro: cinco jovens fortes do mesmo país, que já jogam juntos fora do circuito.
   function golden(st, db, countries, cc, reg, seedKey, opts = {}) {
     const r = E.rngFrom(E.hashStr(seedKey)), used = new Set(Object.values(db.players).map(p => p.nick.toLowerCase())), out = [];

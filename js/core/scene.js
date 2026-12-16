@@ -91,7 +91,7 @@ const CSScene = (() => {
       // Imprevistos raros: com as sedes ainda concentradas na Europa, o risco normal de visto dava à Europa quase o dobro
       // de títulos de tier 1 com regiões do mesmo nível (34 a 14 em 6 sementes; com raros, 26 a 22). Sedes locais vêm
       // com as organizadoras da fase 3.
-      world: { incidents: 0.4, dynasty: true }
+      world: { incidents: 0.4, burnout: true, scrims: true, booms: true }
     };
   }
   // ---------- Fase 2: economia de cada região ----------
@@ -116,9 +116,12 @@ const CSScene = (() => {
     // Variedade de campeões no semestre (tier 1): o público cresce mais quando não é sempre o mesmo que ganha.
     const t1 = st.events.filter(e => e.tier === "t1" && e.status === "done" && e.winner);
     const variety = t1.length ? new Set(t1.map(e => e.winner)).size / t1.length : 1;
+    // Cenas em alta (st.booms, do mercado): o país em fase de ouro puxa o público da região.
+    const Si = st.year * 2 + st.sem - 1, boomPull = Object.fromEntries(REGIONS.map(g => [g, 0]));
+    for (const [cc, b] of Object.entries(st.booms || {})) if (Si >= b.from && Si < b.until) { const g = REGIONS.find(x => Y.ORIGINS[x] && Y.ORIGINS[x][cc] != null); if (g) boomPull[g] += 0.1 * (1 - (Si - b.from) / 8); }
     for (const g of REGIONS) {
       const x = R[g], rel = (won[g] / totWon) / Math.max(0.05, nTeams(g) / totT);       // 1 = ganha o proporcional ao tamanho
-      const pull = 0.75 + 0.15 * clamp(rel, 0, 2) + 0.15 * variety + 0.03 * hosted[g] + (rng() - 0.5) * 0.2;
+      const pull = 0.75 + 0.15 * clamp(rel, 0, 2) + 0.15 * variety + boomPull[g] + 0.03 * hosted[g] + (rng() - 0.5) * 0.2;
       x.pub = +(x.pub * (1 + GROW * (1 - x.pub / CAP) * pull)).toFixed(4);
       x.din = +(x.din + 0.35 * (x.pub - x.din)).toFixed(4);
       x.base = +(x.base + 0.18 * (x.pub - x.base)).toFixed(4);
@@ -209,8 +212,8 @@ const CSScene = (() => {
   // Formato do Major: cresce com o cenário, como na vida real, e nunca volta atrás. O caminho (acima) decide de onde vêm
   // as equipes; o formato, quantas são e como jogam.
   const MAJOR_FMTS = [
-    { id: "m16g", name: "16 equipes em quatro grupos GSL e playoffs de 8", min: 0, eco: 0, fmt: { stages: [{ type: "gsl", n: 16, bo: 3, inv: 0 }], po: { n: 8, bo: 3, final: 3 } } },
-    { id: "m16s", name: "16 equipes em suíço e playoffs de 8", min: 64, eco: 0.35, fmt: { stages: [{ type: "suico", n: 16, bo: "misto", inv: 0 }], po: { n: 8, bo: 3, final: 3 } } },
+    { id: "m16g", name: "16 equipes (8 Lendas e 8 classificadas) em quatro grupos GSL e playoffs de 8", min: 0, eco: 0, fmt: { stages: [{ type: "gsl", n: 16, bo: 3, inv: 8 }], po: { n: 8, bo: 3, final: 3 } } },
+    { id: "m16s", name: "16 equipes (8 Lendas e 8 classificadas) em suíço e playoffs de 8", min: 64, eco: 0.35, fmt: { stages: [{ type: "suico", n: 16, bo: "misto", inv: 8 }], po: { n: 8, bo: 3, final: 3 } } },
     { id: "m24", name: "24 equipes, com fase de desafiantes, fase de lendas (8 convidados) e playoffs de 8", min: 84, eco: 0.55,
       fmt: { stages: [{ type: "suico", n: 16, bo: "misto", inv: 0 }, { type: "suico", n: 16, bo: 3, inv: 8 }], po: { n: 8, bo: 3, final: 5 } } },
     { id: "m32", name: "32 equipes em três fases suíças e playoffs de 8", min: 104, eco: 0.75, fmt: null }   // o formato de hoje (rules.js: MAJOR_DEFAULT)
@@ -276,7 +279,8 @@ const CSScene = (() => {
     r.formats = { ...(r.formats || {}) };
     const mf = MAJOR_FMTS[V.fmt || 0].fmt;
     if (mf) r.formats.major = mf; else delete r.formats.major;
-    r.major = { rmr: V.path !== "convite", slots: splitBy(16, cnt, 2) };
+    // Lendas (as 8 dos playoffs do Major anterior entram direto) em todos os formatos menos o de 32, que tem vagas por região.
+    r.major = { rmr: V.path !== "convite", legends: !!mf, slots: splitBy(16, cnt, 2) };
     st.rules = r;
   }
   // Quem organiza o Major: a organizadora de tier 1 de maior reputação, evitando a região do Major anterior.

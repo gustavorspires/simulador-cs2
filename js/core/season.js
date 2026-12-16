@@ -388,8 +388,9 @@ const CSSeason = (() => {
       const ma = rot.arenas[Math.floor(r() * rot.arenas.length)], mc = ma[0];
       mname = `${rot.org} Major ${mc} ${year}`;
       const fmt = RU.clone(RL.formats.major), S = fmt.stages.length, rmrW = SEM - 1 - S;
-      const direct = fmt.stages.slice(1).reduce((a, x) => a + (x.inv || 0), 0) + (S ? 0 : fmt.po.n);
-      const slots = S && RL.major.rmr ? rmrSlots(fmt.stages[0].n, RL.major.slots) : {};
+      // Convidadas diretas: as das fases 2 em diante e, com Lendas num Major de fase única, parte da fase 1.
+      const direct = fmt.stages.reduce((a, x) => a + (x.inv || 0), 0) + (S ? 0 : fmt.po.n);
+      const slots = S && RL.major.rmr ? rmrSlots(fmt.stages[0].n - (fmt.stages[0].inv || 0), RL.major.slots) : {};
       for (const reg of REGIONS) {
         if (!slots[reg]) continue;
         const X = RMR[reg], H = RMR_HOST[reg], rc = H[0], rv = { name: H[2], city: H[0], cc: H[1], studio: true };
@@ -399,7 +400,7 @@ const CSSeason = (() => {
           fmt: { stages: [X.kind === "gsl8" ? { type: "gsl", n: X.size, bo: 3, inv: 0 } : { type: "suico", n: X.size, bo: "misto", inv: 0 }], po: { type: "vagas", n: slots[reg] } } });
       }
       const mj = add({ name: mname, short: `Major ${mc}`, org: rot.org, city: mc, cc: ma[1], host: rot.reg, ...(zh && zh.id ? { zorg: zh.id, hostReg: zh.region } : {}),
-        venue: { g: { name: "Centro de eventos (fases iniciais)", city: mc, cc: ma[1], cap: 2000 }, p: { name: ma[2], city: mc, cc: ma[1], cap: ma[3] } }, tier: "major", kind: "major", size: RU.sizeOf(fmt), invSize: direct, prize: Math.round(2000000 * RL.world.prize * eco), inviteWeek: rmrW - 1, keepOrder: true, feed: [], src: { type: isDefaultMajor(fmt) ? "valve" : "rank" },
+        venue: { g: { name: "Centro de eventos (fases iniciais)", city: mc, cc: ma[1], cap: 2000 }, p: { name: ma[2], city: mc, cc: ma[1], cap: ma[3] } }, tier: "major", kind: "major", size: RU.sizeOf(fmt), invSize: direct, prize: Math.round(2000000 * RL.world.prize * eco), inviteWeek: rmrW - 1, keepOrder: true, feed: [], src: { type: isDefaultMajor(fmt) ? "valve" : RL.major.legends ? "lendas" : "rank" },
         phases: [...fmt.stages.map((_, k) => ({ week: SEM - S + k, run: "stage", k })), { week: SEM, run: "po" }], fmt });
       for (const x of ev) if (RU.isRmr(x) && !x.parent) x.parent = mj.id;   // RMR dá vaga a este Major
     }
@@ -471,6 +472,12 @@ const CSSeason = (() => {
       const parent = RU.parentOf(st, e), direct = new Set(parent ? poolFor(st, db, parent).list : []);
       const rest = rankList(st, db, e.src.region).filter(id => !direct.has(id));
       return { list: rest.slice(0, e.size), reserve: rest.slice(e.size) };
+    }
+    // Lendas: as 8 dos playoffs do Major anterior (st.legends) que seguem no circuito; faltando, as melhores do ranking.
+    if (src === "lendas") {
+      const leg = (st.legends || []).filter(id => st.teams.includes(id) && db.teams[id] && !db.teams[id].disbanded);
+      const rest = g.filter(id => !leg.includes(id)), n = e.invSize || 0;
+      return { list: [...leg.slice(0, n), ...rest.slice(0, Math.max(0, n - leg.length))], reserve: [] };
     }
     if (src !== "rank") return { list: [], reserve: [] };
     if (e.keepOrder) return { list: g.slice(0, e.invSize), reserve: [] };
@@ -1101,12 +1108,20 @@ const CSSeason = (() => {
   // Uma fase da receita. Evento de fase única roda no próprio evento (e.swiss, e.groups, e.table, como antes); com
   // várias fases (e o Major), cada uma roda num evento temporário e fica guardada em e.stages.
   function* runStage(st, db, e, k) {
+    // RMR com menos equipes do que a chave (região pequena, cenário do zero): vira grupos GSL do maior tamanho que cabe,
+    // com as melhores do ranking, e no máximo metade dele vai ao Major.
+    if (k === 0 && RU.isRmr(e) && e.teams.length < e.fmt.stages[0].n && e.teams.length >= 4) {
+      const n = e.teams.length >= 8 ? 8 : 4;
+      e.teams = [...e.teams].sort((a, b) => rv(st, b) - rv(st, a)).slice(0, n);
+      e.fmt.stages[0] = { type: "gsl", n, bo: 3, inv: 0 }; e.size = n;
+      if (e.fmt.po && e.fmt.po.type === "vagas") e.fmt.po.n = e.slots = Math.min(e.slots, n / 2);
+    }
     const F = e.fmt, s = F.stages[k];
     if (k === 0 && e.feed && e.teams.length <= (e.invSize || 0)) {
       // Primeira fase com fila (Major): classificados dos RMRs; vagas não preenchidas vão para o próximo do ranking.
-      const D = e.invSize || 0, q = [...e.feed];
-      for (const id of rankList(st, db)) { if (q.length >= s.n) break; if (!e.teams.includes(id) && !q.includes(id)) q.push(id); }
-      e.teams = [...e.teams.slice(0, D), ...q.slice(0, s.n).sort((a, b) => rv(st, b) - rv(st, a))];
+      const D = e.invSize || 0, need = s.n - (s.inv || 0), q = [...e.feed].filter(id => !e.teams.slice(0, D).includes(id));
+      for (const id of rankList(st, db)) { if (q.length >= need) break; if (!e.teams.includes(id) && !q.includes(id)) q.push(id); }
+      e.teams = [...e.teams.slice(0, D), ...q.slice(0, need).sort((a, b) => rv(st, b) - rv(st, a))];
     }
     e.stages = e.stages || [];
     const prev = k ? e.stages[k - 1] : null;
@@ -1427,6 +1442,8 @@ const CSSeason = (() => {
             `Líderes de grupo: ${cup.groups.map(g => `${g.name}, ${n(g.rows[0].cc)}`).join("; ")}.`], crest: null, teams: [] });
       }
     }
+    // Lendas do próximo Major: as 8 dos playoffs deste.
+    if (major && major.order && major.src && major.src.type === "lendas") { st.legends = major.order.slice(0, 8); summary.legends = st.legends; }
     // Vagas diretas do próximo Major (regras da Valve): Stage 3 = equipes da região nos playoffs; Stage 2 = equipes da região
     // que passaram do Stage 2.
     if (major && major.keepOrder && major.order && major.stages && major.stages[1] && major.src && major.src.type === "valve") {
