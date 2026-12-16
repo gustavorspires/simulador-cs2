@@ -22,6 +22,7 @@ const REASON = { elim: "Eliminação", bomb: "Bomba explodiu", defuse: "Bomba de
 // ---------- Base de dados ----------
 // Nacionalidade, idade e potencial (PA). O PA fica escondido: a interface mostra só estrelas.
 const BIO_YEAR = 2026;
+const SEMW = CSRules.SEM_WEEKS;   // semanas do semestre; a janela de transferências é a SEMW + 1
 const COUNTRIES = CS_DATA.countries || {};
 const REGION_CC = { "Américas": "BR", "Ásia": "CN", "Europa": "SE" };
 function estBorn(nick, igl) {
@@ -957,8 +958,8 @@ async function exportSave() {
   // a temporada fica compactada no navegador num formato que o gzip não reduz; no arquivo vai em texto puro
   for (const [k, v] of Object.entries(keys)) { const m = /^Z1(P\d+)?:/.exec(v); if (m) keys[k] = `U1${m[1] || ""}:` + CSLZ.unpack(v.slice(m[0].length)); }
   let st = null; try { st = SS.st; } catch (e) { }
-  const payload = JSON.stringify({ app: "cssim", fmt: 1, at: new Date().toISOString(), label: st ? `Temporada ${st.year} · ${st.sem}º sem · semana ${Math.min(st.week, 26)}` : "Sem temporada", keys });
-  const base = `cs2sim-${st ? `${st.year}-${st.sem}s-sem${Math.min(st.week, 26)}` : "dados"}`;
+  const payload = JSON.stringify({ app: "cssim", fmt: 1, at: new Date().toISOString(), label: st ? `Temporada ${st.year} · ${st.sem}º sem · semana ${Math.min(st.week, SEMW)}` : "Sem temporada", keys });
+  const base = `cs2sim-${st ? `${st.year}-${st.sem}s-sem${Math.min(st.week, SEMW)}` : "dados"}`;
   if (DLNS) {
     try { await DLNS.save({ filename: base + ".json", data: payload }); toast(`Save exportado: ${base}.json`); }
     catch (e) { if (e && e.code === "declined") return; if (e && e.code === "host_unavailable") { toast("Este app não salva arquivos. Abra o simulador num navegador ou computador."); return; } toast("Não foi possível baixar o save aqui" + (e && e.message ? `: ${e.message}` : ".")); }
@@ -997,7 +998,7 @@ function importSave(x) {
 function savePanel() {
   let st = null; try { st = SS.st; } catch (e) { }
   return `<div class="panel" style="margin-bottom:14px;display:grid;gap:10px"><h3>Arquivo de save</h3>
-    <p class="mute small" style="margin:0">Um arquivo com tudo: temporada em andamento (até no meio da semana), equipes, jogadores, equipes geridas e escudos. Abra em outro navegador ou aparelho com "Carregar save".${st ? ` Agora: Temporada ${st.year}, ${st.sem}º semestre, semana ${Math.min(st.week, 26)}.` : ""}</p>
+    <p class="mute small" style="margin:0">Um arquivo com tudo: temporada em andamento (até no meio da semana), equipes, jogadores, equipes geridas e escudos. Abra em outro navegador ou aparelho com "Carregar save".${st ? ` Agora: Temporada ${st.year}, ${st.sem}º semestre, semana ${Math.min(st.week, SEMW)}.` : ""}</p>
     <div class="row"><button class="btn go" id="sv-exp">Baixar save</button><label class="btn" style="cursor:pointer">Carregar save<input type="file" id="sv-imp" accept=".cssim,.json,application/json,application/octet-stream" style="display:none"></label><span class="mute small" id="sv-msg"></span></div></div>`;
 }
 function backupPanel() {

@@ -1,6 +1,7 @@
 // Modelo de exibição de um torneio no formato real: chaves (dupla eliminação, mata-mata), suíço por campanha e tabela.
 // Puro: não toca no DOM nem no estado. Funciona no navegador (CSFormats) e no Node (module.exports).
 const CSFormats = (() => {
+  const RUL = (typeof CSRules !== "undefined") ? CSRules : require("../core/rules.js");
   // Partida a partir de um slot de rodada ({a, b, idx}) ou só do índice da série.
   function mk(e, a, b, idx, key) {
     const c = idx != null ? e.series[idx] : null;
@@ -26,7 +27,7 @@ const CSFormats = (() => {
   function groupSections(e, used, groups = e.groups, filter = r => /^Grupos/.test(r.label), pre = "", dest0 = null) {
     const de = groups.some(g => g.de), spec = de ? DE_COLS : GSL_COLS;
     const lanesT = de ? ["Chave superior", "Chave inferior"] : ["Vencedores", "Eliminação"];
-    const dest = dest0 || (de ? ["semifinal", "quartas", "quartas"] : e.tier === "rmr" ? ["vaga no Major", "vaga no Major"] : ["classificada", "classificada"]);
+    const dest = dest0 || (de ? ["semifinal", "quartas", "quartas"] : RUL.isRmr(e) ? ["vaga no Major", "vaga no Major"] : ["classificada", "classificada"]);
     const gs = slots(e, filter);
     return groups.map((g, gi) => {
       const lanes = lanesT.map(t => ({ title: t, cols: [] }));

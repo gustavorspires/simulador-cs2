@@ -1,5 +1,6 @@
 // Entrosamento: idioma de cada jogador, idioma da equipe, tempo jogando junto e crise de resultados.
 const CSChem = (() => {
+  const SEM = ((typeof CSRules !== "undefined") ? CSRules : require("./rules.js")).SEM_WEEKS;   // semanas do semestre
   const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   // Idioma nativo pelo país (mesmos grupos do mercado; quem não está aqui fala a própria língua).
@@ -161,7 +162,7 @@ const CSChem = (() => {
   // Mapa novo é questão de tempo, igual para todos: as 8 primeiras semanas depois de entrar (uns dois campeonatos).
   // st.mapIn[m] guarda a semana absoluta em que entrou; mapa sem registro já está assentado.
   const FRESH_WEEKS = 8;
-  const absNow = st => (st.year * 2 + st.sem - 1) * 26 + Math.min(26, st.week || 1);
+  const absNow = st => (st.year * 2 + st.sem - 1) * SEM + Math.min(SEM, st.week || 1);
   const weeksIn = (st, m) => st && st.mapIn && st.mapIn[m] != null ? absNow(st) - st.mapIn[m] : 999;
   const isFresh = (st, m) => weeksIn(st, m) < FRESH_WEEKS;
   // Volatilidade: até 3x nas primeiras semanas do mapa na rotação, caindo pela metade a cada ~3 semanas.
@@ -288,7 +289,7 @@ const CSChem = (() => {
       if (st.mapIn[m] != null) continue;
       const ns = active.map(t => (t.mapN || {})[m]).filter(n => n != null).sort((a, b) => a - b);
       const med = ns.length ? ns[Math.floor(ns.length / 2)] : 99;
-      st.mapIn[m] = med < 8 ? now - Math.min(26, st.week || 1) + 1 : now - 30;   // entrou neste semestre ou já assentou
+      st.mapIn[m] = med < 8 ? now - Math.min(SEM, st.week || 1) + 1 : now - 30;   // entrou neste semestre ou já assentou
     }
     for (const t of teams) {
       if (!t.maps) continue;

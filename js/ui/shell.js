@@ -9,7 +9,7 @@ function pendingOffers() { const st = SS.st; return st && st.gm && st.gm.inbox ?
 function simControls() {
   const st = SS.st; if (!st) return "";
   if (SS.busy) return `<span class="sim-prog" id="sb-prog">Simulando…</span><button type="button" class="btn sm" id="sb-stop">Parar</button>`;
-  if (st.week > 26 && !LIVE.gen) return SHELL.endSure
+  if (st.week > SEMW && !LIVE.gen) return SHELL.endSure
     ? `<span class="sim-prog" id="sb-ask">Encerrar fecha a janela de transferências e vira o semestre. Não dá para desfazer.</span><button type="button" class="btn sm" id="sb-save">Baixar save antes</button><button type="button" class="btn sm" id="sb-cancel">Cancelar</button><button type="button" class="btn primary" id="sb-end-ok">Encerrar semestre</button>`
     : `<button type="button" class="btn primary" id="sb-end">Encerrar semestre</button>`;
   const nx = nextEventName();

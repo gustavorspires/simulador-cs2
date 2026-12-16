@@ -24,7 +24,7 @@ function peekNext() { // avança sem efeito até o próximo jogo (ou até a sema
 // Joga, de uma vez, todos os jogos do próximo torneio que ainda acontecem nesta semana (o suíço inteiro, por exemplo).
 function stepEvent() {
   SS.hold = null;
-  if (!LIVE.gen) { if (SS.st.week > 26) return 0; ensureWeek(); }
+  if (!LIVE.gen) { if (SS.st.week > SEMW) return 0; ensureWeek(); }
   if (!LIVE.peek) peekNext();
   if (!LIVE.peek) return stepGame() ? 1 : 0;
   const ev = LIVE.peek.ev, w = SS.st.week; let n = 0;
@@ -32,14 +32,14 @@ function stepEvent() {
   return n;
 }
 function nextEventName() {
-  if (!SS.st || SS.st.week > 26) return "";
+  if (!SS.st || SS.st.week > SEMW) return "";
   if (LIVE.gen && LIVE.peek) return LIVE.peek.name || "";
   return "";
 }
 function stepGame() { // joga exatamente um jogo; atravessa semanas sem jogos, mas para no fim do semestre
   SS.hold = null;
   for (let guard = 0; guard < 30; guard++) {
-    if (!LIVE.gen) { if (SS.st.week > 26) return false; ensureWeek(); }
+    if (!LIVE.gen) { if (SS.st.week > SEMW) return false; ensureWeek(); }
     if (!LIVE.peek) peekNext();
     if (LIVE.peek) {
       const r = pull();
@@ -50,7 +50,7 @@ function stepGame() { // joga exatamente um jogo; atravessa semanas sem jogos, m
   }
   return false;
 }
-function finishWeek() { if (!LIVE.gen) { if (SS.st.week > 26) { ensureWeek(); while (LIVE.gen) pull(); return; } ensureWeek(); } while (LIVE.gen) { if (LIVE.peek) { const r = pull(); if (!r.done && r.value.type === "played") LIVE.cursor++; LIVE.peek = null; } peekNext(); } }
+function finishWeek() { if (!LIVE.gen) { if (SS.st.week > SEMW) { ensureWeek(); while (LIVE.gen) pull(); return; } ensureWeek(); } while (LIVE.gen) { if (LIVE.peek) { const r = pull(); if (!r.done && r.value.type === "played") LIVE.cursor++; LIVE.peek = null; } peekNext(); } }
 { // carregar
   let stored = null; try { stored = loadSeason(); } catch (e) { console.error(e); stored = null; }
   if (stored && stored.v !== 3) { try { localStorage.removeItem(SKEY); } catch (e) { } setTimeout(() => toast("A temporada salva era de uma versão antiga do formato e foi apagada."), 800); }
@@ -174,7 +174,7 @@ function runWeeks(mode, backedUp) {
   if (SS.busy || isSimBusy() || !SS.st) return;   // uma simulação por vez
   // Virada do semestre: guarda um backup antes (Dados e save > Backups automáticos)
   // o backup começa depois de a tela mostrar "Simulando…" (rAF + setTimeout), fora do clique
-  if (!backedUp && SS.st.week > 26 && typeof backupNow === "function") { SS.busy = true; rerender(); return new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))).then(() => { backupNow("Antes de encerrar o semestre").catch(() => null); SS.busy = false; runWeeks(mode, true); }); }   // backup em segundo plano: o retrato já foi tirado
+  if (!backedUp && SS.st.week > SEMW && typeof backupNow === "function") { SS.busy = true; rerender(); return new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))).then(() => { backupNow("Antes de encerrar o semestre").catch(() => null); SS.busy = false; runWeeks(mode, true); }); }   // backup em segundo plano: o retrato já foi tirado
   const st = SS.st; SS.hold = null; SS.busy = true; rerender();
   const doneIds = new Set(st.events.filter(e => e.status === "done").map(e => e.id));
   const semBefore = st.sem, yearBefore = st.year;
@@ -183,7 +183,7 @@ function runWeeks(mode, backedUp) {
     if (ran === false) return;   // outra simulação já estava rodando
     SS.busy = false;
     const semChanged = SS.st.sem !== semBefore || SS.st.year !== yearBefore;
-    const fresh = SS.st.events.filter(e => e.status === "done" && e.tier !== "qual" && !doneIds.has(e.id));
+    const fresh = SS.st.events.filter(e => e.status === "done" && CSRules.T(e).listed && !doneIds.has(e.id));
     if (mode === "event" && fresh.length && !semChanged) { const f = fresh.sort((a, b) => b.prize - a.prize)[0]; SS.rEv = f.id; delete SS.rIdx[f.id]; SS.tab = "rodada"; }
     scheduleSave(); rerender();
   }, e => { SS.busy = false; if (e && e.stopped) toast("Simulação parada."); else { console.error(e); toast("A simulação falhou: " + e.message); } rerender(); });
@@ -194,7 +194,7 @@ document.addEventListener("click", ev => {
 });
 // ---------- Painel da rodada ----------
 function weekHasGames(st, w) { return st.events.some(e => e.phases.some(p => p.week === w)); }
-function autoStartWeek(st) { if (SS.hold == null && !LIVE.gen && st.week <= 26 && weekHasGames(st, st.week)) { ensureWeek(); peekNext(); scheduleSave(); } }
+function autoStartWeek(st) { if (SS.hold == null && !LIVE.gen && st.week <= SEMW && weekHasGames(st, st.week)) { ensureWeek(); peekNext(); scheduleSave(); } }
 function spark(arr) {
   if (!arr || arr.length < 2) return "";
   const lo = Math.min(...arr), hi = Math.max(...arr), W = 90, H = 24, r = hi - lo || 1;

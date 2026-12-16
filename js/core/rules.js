@@ -43,6 +43,58 @@ const CSRules = (() => {
       { id: "classico", name: "Desafiantes em suíço + lendas em GSL + playoffs de 8", r: { stages: [{ type: "suico", n: 16, bo: "misto", inv: 0 }, { type: "gsl", n: 16, bo: 3, inv: 8 }], po: { n: 8, bo: 3, final: 5 } } }
     ]
   };
+  // ---------- Calendário ----------
+  const SEM_WEEKS = 26, BLOCKS = 7;
+  // Semanas que importam no semestre, tiradas dos próprios eventos (valem para qualquer regra de calendário).
+  // blockEnds: última semana de cada bloco com torneio; rmr e majorStart/majorEnd: null sem RMR ou sem Major.
+  const CALC = new WeakMap();
+  function calendar(st) {
+    const evs = (st && st.events) || [];
+    let c = CALC.get(evs);
+    if (c && c.n === evs.length) return c;
+    const wk = e => (e.phases || []).map(p => p.week).filter(w => w != null);
+    const major = evs.find(e => e.tier === "major"), rmrs = evs.filter(e => e.tier === "rmr" && wk(e).length);
+    const ends = {};
+    for (const e of evs) if (e.block && !TIERS[e.tier].feeder && wk(e).length) ends[e.block] = Math.max(ends[e.block] || 0, ...wk(e));
+    const blockEnds = Object.values(ends).sort((a, b) => a - b);
+    c = { n: evs.length, weeks: SEM_WEEKS, window: SEM_WEEKS + 1, blockEnds, lastBlockEnd: blockEnds.length ? blockEnds[blockEnds.length - 1] : null,
+      rmr: rmrs.length ? Math.min(...rmrs.flatMap(wk)) : null,
+      majorStart: major && wk(major).length ? Math.min(...wk(major)) : null, majorEnd: major && wk(major).length ? Math.max(...wk(major)) : null,
+      majorInvite: major ? major.inviteWeek ?? null : null };
+    CALC.set(evs, c);
+    return c;
+  }
+
+  // ---------- Tiers ----------
+  // O que cada tipo de evento é, em vez de comparar o nome do tier pelo código:
+  //   rank: ordem de importância (equipe num evento de rank igual ou maior está ocupada para o menor)
+  //   elite: título grande (tier 1 e Major); spotlight: rende matéria e destaque de jogador
+  //   inPerson: presencial (true, false ou "playoffs": só a fase final); busy: ocupa a semana da equipe
+  //   feeder: só classifica para outro evento (prêmio e VRS pelo evento pai); minor: só lances raros viram destaque
+  //   fill: vaga não preenchida vai para a próxima do ranking; invites: tem convites; lock: elenco travado desde o convite
+  //   skippable: equipe do topo cansada pode recusar; listed: aparece nas listas de torneio; group: grupo nessa lista
+  //   upset: zebra a partir de quantos pontos de VRS vira notícia; finalBo: final da grade padrão
+  //   firstPhase: onde é a primeira fase ("estudio", "pavilhao" ou "mesmo" local dos playoffs)
+  //   travel: custo de viagem pago pela equipe (0: o organizador paga)
+  //   aw, evps, mvp: peso no prêmio do ano, EVPs entregues e pontos do MVP; koLabel: nome da chave na tela
+  const base = { elite: false, spotlight: false, inPerson: true, busy: true, feeder: false, minor: false, fill: false, invites: true, lock: false, skippable: false,
+    listed: true, group: "Outros", upset: 150, finalBo: 5, firstPhase: "estudio", evps: 0, mvp: 0, koLabel: "Playoffs", travel: 0 };
+  const tier = x => ({ ...base, ...x });
+  const TIERS = {
+    major: tier({ label: "Major", k: 40, w: 10, color: "#eab448", rank: 5, elite: true, spotlight: true, lock: true, group: "RMR e Major", aw: 1, evps: 5, mvp: 12 }),
+    t1: tier({ label: "Tier 1", k: 32, w: 7, color: "#5ab0f0", rank: 4, elite: true, spotlight: true, fill: true, lock: true, group: "bloco", aw: 0.8, evps: 4, mvp: 7 }),
+    rmr: tier({ label: "RMR", k: 20, w: 3, color: "#c77dff", rank: 3.5, spotlight: true, feeder: true, lock: true, group: "RMR e Major", aw: 0.35 }),
+    t2: tier({ label: "Tier 2", k: 24, w: 4, color: "#4cc38a", rank: 3, fill: true, skippable: true, group: "bloco", firstPhase: "pavilhao", travel: 25000, aw: 0.5, evps: 3, mvp: 3 }),
+    t3: tier({ label: "Tier 3", k: 18, w: 0.6, color: "#b5a96a", rank: 2, fill: true, group: "bloco", finalBo: 3, firstPhase: "mesmo", travel: 12000, aw: 0.15, evps: 2, mvp: 0.8 }),
+    t4: tier({ label: "Tier 4", k: 12, w: 0.25, color: "#8f8a7a", rank: 1, inPerson: "playoffs", travel: 8000, aw: 0.05, evps: 1, mvp: 0.3 }),
+    qual: tier({ label: "Classificatório", k: 16, w: 1, color: "#d08a5c", rank: 0, inPerson: false, busy: false, feeder: true, minor: true, invites: false, listed: false, upset: 230, aw: 0.08, koLabel: "Chave" })
+  };
+  // Evento a que um classificatório ou RMR dá vaga.
+  const parentOf = (st, e) => e && e.parent ? ((st && st.events) || []).find(x => x.id === e.parent) || null : null;
+  const isMajor = e => !!e && (e.tier || e) === "major";
+  const isRmr = e => !!e && (e.tier || e) === "rmr";
+  const T = e => TIERS[e && e.tier ? e.tier : e] || TIERS.qual;
+
   const TYPE_NAME = { suico: "suíço", gsl: "grupos GSL de 4", dupla: "grupos de 8 em dupla eliminação", pontos: "pontos corridos" };
 
   // Quantas equipes saem de uma fase.
@@ -154,6 +206,6 @@ const CSRules = (() => {
     return parts.join(" ");
   }
 
-  return { DEFAULT, MAJOR_DEFAULT, PRESETS, SHARES, SKILL, TYPE_NAME, REGIONS, advOf, sizeOf, validate, normalize, matchRules, isDefaultMatch, skillOf, mrLabel, describe, clone };
+  return { SEM_WEEKS, BLOCKS, calendar, TIERS, T, parentOf, isMajor, isRmr, DEFAULT, MAJOR_DEFAULT, PRESETS, SHARES, SKILL, TYPE_NAME, REGIONS, advOf, sizeOf, validate, normalize, matchRules, isDefaultMatch, skillOf, mrLabel, describe, clone };
 })();
 if (typeof module !== "undefined") module.exports = CSRules;

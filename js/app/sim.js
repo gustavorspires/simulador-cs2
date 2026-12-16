@@ -31,11 +31,11 @@ function simulateSync(mode, onProgress) {
     const doneBefore = SS.st.events.filter(e => e.status === "done" && e.tier !== "qual").length;
     const step = () => {
       finishWeek();
-      onProgress && onProgress(Math.min(SS.st.week, 26));
+      onProgress && onProgress(Math.min(SS.st.week, SEMW));
       const doneNow = SS.st.events.filter(e => e.status === "done" && e.tier !== "qual").length;
       const semChanged = SS.st.sem !== semBefore || SS.st.year !== yearBefore;
       if (SIM.stop) { SIM.stop = false; return resolve(); }
-      if (mode === "week" || semChanged || SS.st.week > 26 || (mode === "event" && doneNow > doneBefore)) resolve(); else setTimeout(step, 0);
+      if (mode === "week" || semChanged || SS.st.week > SEMW || (mode === "event" && doneNow > doneBefore)) resolve(); else setTimeout(step, 0);
     };
     setTimeout(step, 30);
   });

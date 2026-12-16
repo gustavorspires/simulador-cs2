@@ -1,13 +1,14 @@
 // Simula semanas a partir de um estado (e, opcionalmente, de uma semana em andamento).
 // Mesma lógica de stepGame/finishWeek da interface; usada pelo worker e pelos testes no Node.
 const CSSimRun = (() => {
+  const SEM = ((typeof CSRules !== "undefined") ? CSRules : require("./rules.js")).SEM_WEEKS;   // semanas do semestre
   // opts: { mode: "week"|"event"|"semester", live: bool, cursor: número de jogos já jogados na semana }
   function run(S, st, opts, onProgress) {
     let gen = null, peek = null, ended = null;
     const pull = () => { const r = gen.next(); if (r.done) { gen = null; peek = null; if (r.value && r.value.semesterEnded) ended = r.value.semesterEnded; } return r; };
     const peekNext = () => { while (gen) { const r = pull(); if (r.done) return; if (r.value.type === "pending") { peek = r.value; return; } } };
     const finishWeek = () => {
-      if (!gen) { gen = S.weekGen(st, st.db); peek = null; if (st.week > 26) { while (gen) pull(); return; } }
+      if (!gen) { gen = S.weekGen(st, st.db); peek = null; if (st.week > SEM) { while (gen) pull(); return; } }
       while (gen) { if (peek) { pull(); peek = null; } peekNext(); }
     };
     if (opts.live) {
@@ -19,10 +20,10 @@ const CSSimRun = (() => {
     const semBefore = st.sem, yearBefore = st.year;
     for (;;) {
       finishWeek();
-      if (onProgress) onProgress(Math.min(st.week, 26));
+      if (onProgress) onProgress(Math.min(st.week, SEM));
       const doneNow = st.events.filter(e => e.status === "done" && e.tier !== "qual").length;
       const semChanged = st.sem !== semBefore || st.year !== yearBefore;
-      if (opts.mode === "week" || semChanged || st.week > 26 || (opts.mode === "event" && doneNow > doneBefore)) break;
+      if (opts.mode === "week" || semChanged || st.week > SEM || (opts.mode === "event" && doneNow > doneBefore)) break;
     }
     return { ended };
   }

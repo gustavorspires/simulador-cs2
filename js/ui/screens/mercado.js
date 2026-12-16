@@ -3,7 +3,7 @@ const MK_TIPOS = [["all", "Todos"], ["deals", "Contratações"], ["gm", "Gestão
 const MK_PAGE = 50;
 function mkSummary(st, W) {
   const py = st.sem === 1 ? st.year - 1 : st.year, ps = st.sem === 1 ? 2 : 1;
-  const f = ((st.mkt && st.mkt.feed) || []).filter(x => (x.y === py && x.s === ps && x.w >= 26) || (x.y === st.year && x.s === st.sem && x.w <= 1));
+  const f = ((st.mkt && st.mkt.feed) || []).filter(x => (x.y === py && x.s === ps && x.w >= SEMW) || (x.y === st.year && x.s === st.sem && x.w <= 1));
   const buys = f.filter(x => x.k === "contrata" && x.fee > 0 && x.teams).sort((a, b) => b.fee - a.fee), fas = f.filter(x => x.k === "livre");
   if (!buys.length && !fas.length) return "";
   return `<section class="mk-sum"><h2>Última janela</h2><div class="kpis"><div class="kpi"><div class="v">${buys.length}</div><div class="l">compras</div></div><div class="kpi"><div class="v">${fas.length}</div><div class="l">agentes livres</div></div>${buys[0] ? `<div class="kpi"><div class="v">${fmt$(buys[0].fee)}</div><div class="l">maior compra</div></div>` : ""}</div>

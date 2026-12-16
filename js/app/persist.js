@@ -89,7 +89,7 @@ async function backupNow(reason) {
   // O retrato é tirado agora, de forma síncrona; a compactação e a gravação seguem em segundo plano. Na virada do
   // semestre o simulador não espera por elas: compactar um save grande levava segundos e travava a passagem.
   if (typeof saveDb === "function") saveDb();
-  const st = SS.st, id = Date.now(), label = `Temporada ${st.year} · ${st.sem}º sem · semana ${Math.min(st.week, 26)}`;
+  const st = SS.st, id = Date.now(), label = `Temporada ${st.year} · ${st.sem}º sem · semana ${Math.min(st.week, SEMW)}`;
   const pending = PERSIST.dirty || PERSIST.timer || PERSIST.jobs.size, pl = pending ? savePayload() : null;
   let seasonRaw = null;
   if (pl) {

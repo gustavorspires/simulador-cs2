@@ -23,7 +23,7 @@ function gmHelp(text) { return `<details class="gm-help"><summary>Como funciona<
 function gmMapVote(st, W, t) {
   const cands = S.mapCandidates(st, st.year, st.sem); if (cands.length < 2) return "";
   const nm = id => (MAPS_ALL.find(m => m.id === id) || { name: id }).name, mine = S.myVote(st, t.id), auto = S.autoVote(st, W, t.id);
-  const major = (st.events || []).find(e => e.tier === "major" && e.winner === t.id);
+  const major = (st.events || []).find(e => CSRules.isMajor(e) && e.winner === t.id);
   return `<div class="gm-vote row"><label>Voto na rotação de mapas<select data-gm-vote="${esc(t.id)}" ${gmIdle() ? "" : "disabled"}><option value="">Automático (${esc(nm(auto))})</option>${cands.map(m => `<option value="${esc(m)}" ${m === mine ? "selected" : ""}>${esc(nm(m))}</option>`).join("")}</select></label>
     <span class="mute small">Na virada do semestre entra ${esc(nm(cands[0]))} ou ${esc(nm(cands[1]))}. Cada equipe do circuito tem um voto; a campeã do Major tem dois${major ? " (é a sua)" : ""}. No automático, a equipe vota no mapa em que vai jogar melhor.</span></div>`;
 }

@@ -1,14 +1,17 @@
 // Prêmios: MVP e EVPs de cada campeonato e o Top 20 do ano (nos moldes da HLTV).
 const CSAwards = (() => {
+  const SEM = ((typeof CSRules !== "undefined") ? CSRules : require("./rules.js")).SEM_WEEKS;   // semanas do semestre
   const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
   // Peso de cada tier no ano: o Major vale mais que tudo; T3 e liga valem pouco.
-  const TW = { major: 1, t1: 0.8, t2: 0.5, rmr: 0.35, league: 0.3, t3: 0.15, t4: 0.05, qual: 0.08 };
+  const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
+  const byTier = k => Object.fromEntries(Object.entries(RU.TIERS).map(([t, x]) => [t, x[k]]));
+  const TW = byTier("aw");   // pesos, EVPs e pontos de MVP por tier ficam na tabela de tiers (rules.js)
   // Quantos EVPs cada tier entrega (além do MVP).
-  const EVP_N = { major: 5, t1: 4, t2: 3, league: 2, t3: 2, t4: 1 };
+  const EVP_N = byTier("evps");
   // Pontos de prêmio individual no Top 20.
-  const MVP_PTS = { major: 12, t1: 7, t2: 3, league: 1.5, t3: 0.8, t4: 0.3 };
+  const MVP_PTS = byTier("mvp");
   const EVP_SHARE = 0.4;
   // Pontos de colocação: campeã, vice, semis, quartas.
   const PLACE_PTS = [10, 6, 3.5, 1.5, 0];
@@ -89,7 +92,7 @@ const CSAwards = (() => {
   //  Tudo vezes um fator de volume: quem jogou pouco no ano perde pontos.
   // Fração do ano já jogada (1 no fim do ano). O corte de mapas e o volume esperado crescem com ela, para que a tabela ao
   // vivo do começo do ano não fique só com quem jogou classificatório e torneio pequeno.
-  const yearFrac = st => clamp((((st.sem || 1) - 1) * 26 + Math.min(26, st.week || 1)) / 52, 0.04, 1);
+  const yearFrac = st => clamp((((st.sem || 1) - 1) * 26 + Math.min(SEM, st.week || 1)) / (2 * SEM), 0.04, 1);
   function yearScores(st, db, minMaps = 30, frac = yearFrac(st)) {
     const evs = (st.yrEv || []).filter(x => x.y === st.year);
     const acc = {};

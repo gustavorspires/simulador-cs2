@@ -4,6 +4,8 @@ const CSMarket = (() => {
   const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
   const Y = (typeof CSYouth !== "undefined") ? CSYouth : require("./youth.js");
   const CH = (typeof CSChem !== "undefined") ? CSChem : require("./chem.js");
+  const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
+  const SEM = RU.SEM_WEEKS;   // semanas do semestre; a janela é a semana SEM + 1
   let COUNTRIES = {};
   const setCountries = c => { COUNTRIES = c || {}; };
   // Subregiões que contam como Américas ou Ásia no ranking; o resto (CEI, Europa, Turquia e Oriente Médio, África) é Europa, como no VRS.
@@ -129,23 +131,22 @@ const CSMarket = (() => {
   // Caixa (t.budget) acumula de um semestre para o outro. Dele saem o orçamento de transferências da janela (t.tb) e a
   // reserva para pagar salários e estrutura até o fim do semestre (mais 4 semanas de folga), que ninguém pode gastar.
   // Na janela entre semestres a reserva cobre o semestre seguinte inteiro.
-  const weeksLeft = st => st._win || (st.week || 1) > 26 ? 26 : Math.max(0, 27 - (st.week || 1));
+  const weeksLeft = st => st._win || (st.week || 1) > SEM ? SEM : Math.max(0, SEM + 1 - (st.week || 1));
   const pcOf = (st, t) => ((st && st._pct) || {})[t.id] ?? 0.3;
-  function reserveOf(st, db, t) { return Math.round((payroll(db, t) + opsOf(pcOf(st, t))) * (weeksLeft(st) + 4) / 26); }
+  function reserveOf(st, db, t) { return Math.round((payroll(db, t) + opsOf(pcOf(st, t))) * (weeksLeft(st) + 4) / SEM); }
   function freeCash(st, db, t) { return Math.round((t.budget || 0) - reserveOf(st, db, t)); }
   function spendable(st, db, t) { return Math.max(0, Math.min(t.tb ?? Infinity, freeCash(st, db, t))); }
   // Viagem para um evento presencial: custo pelo nível do evento e por ser fora da região de casa. Major, RMR e tier 1
   // pagam a viagem dos participantes (como os organizadores fazem); a equipe só paga tier 2 a 4.
-  const TRAVEL = { t2: 25000, t3: 12000, t4: 8000 };
   const BOOTCAMP = 70000, CAMP_TRIPS = 3;   // gaming house na Europa por semestre; monta com 3+ viagens longas à Europa
   function travel(st, db, tid, e, stage) {
-    const t = db.teams[tid]; if (!t || !st.mkt || !e.cc || e.city === "Online" || !TRAVEL[e.tier]) return;
-    if (e.tier === "t4" && !String(stage || "").startsWith("Playoffs")) return;   // tier 4: só a fase final é presencial
+    const t = db.teams[tid]; if (!t || !st.mkt || !e.cc || e.city === "Online" || !RU.T(e).travel) return;
+    if (RU.T(e).inPerson === false || (RU.T(e).inPerson === "playoffs" && !String(stage || "").startsWith("Playoffs"))) return;   // só a parte presencial conta (tier 4: a fase final)
     e.trav = e.trav || {}; if (e.trav[tid]) return; e.trav[tid] = 1;
     const home = t.home || t.region, to = bigOf(e.cc), S = si(st);
     const far = to !== home && !(to === "Europa" && t.camp === S);
     if (to === "Europa" && to !== home) { if (!t.eu || t.eu.si !== S) t.eu = { si: S, n: 0 }; t.eu.n++; }
-    ledger(st, t, -Math.round(TRAVEL[e.tier] * (far ? 2.2 : 1)), `Viagem: ${e.name}`);
+    ledger(st, t, -Math.round(RU.T(e).travel * (far ? 2.2 : 1)), `Viagem: ${e.name}`);
   }
   // Na abertura da janela: equipe de fora da Europa que viajou muito para lá (ou que já está lá e segue no circuito
   // europeu) monta bootcamp no semestre seguinte. Lá, viajar para eventos na Europa custa como em casa.
@@ -161,15 +162,15 @@ const CSMarket = (() => {
 
   function feed(st, k, txt, extra = {}) {
     const M = st.mkt;
-    M.feed.push({ y: st.year, s: st.sem, w: Math.min(st.week, 26), k, txt, ...extra });
+    M.feed.push({ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k, txt, ...extra });
     if (M.feed.length > 1500) M.feed.splice(0, M.feed.length - 1500);
   }
   function ledger(st, t, amt, txt) {
     t.budget = Math.round((t.budget || 0) + amt);
-    (t.ledger = t.ledger || []).push({ y: st.year, s: st.sem, w: Math.min(st.week, 26), amt: Math.round(amt), txt });
+    (t.ledger = t.ledger || []).push({ y: st.year, s: st.sem, w: Math.min(st.week, SEM), amt: Math.round(amt), txt });
     if (t.ledger.length > 60) t.ledger.splice(0, t.ledger.length - 60);
   }
-  function hist(st, p, k, from, to, fee) { (p.hist = p.hist || []).push({ y: st.year, s: st.sem, w: Math.min(st.week, 26), k, from: from || null, to: to || null, fee: fee || 0 }); }
+  function hist(st, p, k, from, to, fee) { (p.hist = p.hist || []).push({ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k, from: from || null, to: to || null, fee: fee || 0 }); }
   function majorityRegion(db, t) {
     // Num time asiático, jogadores da Ásia Central contam como Ásia (a Rússia não).
     const asian = t.region === "Ásia";
@@ -277,7 +278,7 @@ const CSMarket = (() => {
       const age = 19 + Math.floor(r() * 11), ovr = Math.round((lv[reg] || 80) - 10 - r() * 8);
       const cc = pool.length ? pool[Math.min(pool.length - 1, Math.floor(r() * r() * pool.length))] : null;
       const p = Y.adult(st, db, COUNTRIES, reg, cc, `${st.seedBase}|fr|${t.tag}|${k++}`, { ovr, age, role, igl: needIgl && !needAwp, pa: ovr + Math.max(0, Math.round((26 - age) * 0.8 + r() * 3)) });
-      p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, 26), k: "surge", from: null, to: null, fee: 0 }];
+      p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k: "surge", from: null, to: null, fee: 0 }];
       pick.push(p);
     }
     for (const c of pick) sign(st, db, t, c, 0, "livre", pct);
@@ -301,7 +302,7 @@ const CSMarket = (() => {
       st.mkt.franchise.push(o.tag); st.mkt.created.push({ id, y: st.year, s: st.sem });
       const loc = pick.filter(c => c.gen && c.gen.local).length;
       feed(st, "nova", `${o.name} entra na franquia (${o.region === "Ásia" ? "Ásia-Pacífico" : o.region}) com ${pick.map(c => c.nick).join(", ")}${loc ? ` (${loc} ${loc > 1 ? "vindos" : "vindo"} do cenário local)` : ""}. Contrata: ${recruitLabel(db, t)}.`, { teams: [id] });
-      ctx.news(st, Math.min(st.week, 26), `${o.name} entra na franquia com ${pick.map(c => c.nick).join(", ")}.`, "info");
+      ctx.news(st, Math.min(st.week, SEM), `${o.name} entra na franquia com ${pick.map(c => c.nick).join(", ")}.`, "info");
     }
     st.mkt.regionCount = { "Europa": 48, "Américas": 24, "Ásia": 16 };   // a franquia mantém esse tamanho (quem sai é reposto)
     if (ownR) delete st._r;
@@ -326,8 +327,8 @@ const CSMarket = (() => {
     }
     checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
   }
-  const inWindow = st => st.week > 26 || st.week === 0;   // janelas: semana 27 (antes da virada) e semana 0 (pré-temporada, depois da virada)
-  const forNext = st => st.week > 26 || (!!st._win && st.week !== 0);   // contrato assinado agora começa no semestre seguinte?
+  const inWindow = st => st.week > SEM || st.week === 0;   // janelas: semana 27 (antes da virada) e semana 0 (pré-temporada, depois da virada)
+  const forNext = st => st.week > SEM || (!!st._win && st.week !== 0);   // contrato assinado agora começa no semestre seguinte?
   // Chance do jogador aceitar uma proposta do gestor: a mesma lógica da IA, com o salário oferecido pesando.
   function gmAccept(st, db, t, p, sal, pct) {
     const base = salaryFor(st, db, p, t, pct);
@@ -485,7 +486,7 @@ const CSMarket = (() => {
     const sal = Math.max(1000, Math.round(o.sal || salaryFor(st, db, p, t, pct)));
     const len = clamp(Math.round(o.len || prefLen(st, p)[0]), 1, 10);
     if (!gmPlace(st, db, t, p)) return { ok: false, msg: `Sem lugar: ${t.name} já tem 5 titulares e ${benchMax(st)} no banco. Dispense alguém antes.` };
-    const salNow = Math.round(sal * weeksLeft(st) / 26), room = freeCash(st, db, t);
+    const salNow = Math.round(sal * weeksLeft(st) / SEM), room = freeCash(st, db, t);
     if (salNow > room) return { ok: false, msg: `Sem dinheiro para o salário: até o fim do semestre ${p.nick} custaria ${money(salNow)} e sobram ${money(Math.max(0, room))} depois de reservar a folha atual e a estrutura.` };
     st.gm.block = st.gm.block || {};
     const bk = `${tid}|${pid}`;
@@ -519,7 +520,7 @@ const CSMarket = (() => {
       : kind === "multa" ? `${t.name} paga a multa rescisória de ${p.nick} (${money(fee)}) e o tira da ${from}. Contrato de ${len} semestres; vai para ${place === "banco" ? "o banco" : "os titulares"}.`
         : `${t.name} compra ${p.nick} da ${from} por ${money(fee)}. Contrato de ${len} semestres; vai para ${place === "banco" ? "o banco" : "os titulares"}.`;
     gmLog(st, t, txt, { pid, fee });
-    if (ctx && (fee >= 250000 || kind === "livre" && E.ovr(p) >= 85)) ctx.news(st, Math.min(st.week, 26), txt, "transfer");
+    if (ctx && (fee >= 250000 || kind === "livre" && E.ovr(p) >= 85)) ctx.news(st, Math.min(st.week, SEM), txt, "transfer");
     return { ok: true, msg: txt };
   }
   // ---------- Empréstimos (um semestre) ----------
@@ -853,7 +854,7 @@ const CSMarket = (() => {
   function lockedTeams(st) {
     const s = new Set();
     // Elenco travado: torneio presencial em andamento, ou tier 1/RMR/Major desde o convite (inscrição fechada).
-    for (const e of st.events) if ((e.status === "live" || (e.status === "invited" && (e.tier === "major" || e.tier === "rmr" || e.tier === "t1"))) && e.tier !== "league" && e.tier !== "qual") e.teams.forEach(id => s.add(id));
+    for (const e of st.events) if ((e.status === "live" || (e.status === "invited" && RU.T(e).lock)) && RU.T(e).busy) e.teams.forEach(id => s.add(id));
     return s;
   }
   function checkCore(st, db, t, ctx) {
@@ -863,7 +864,7 @@ const CSMarket = (() => {
       if (old === RESET_ELO) { t.core = [...t.players]; return; }
       st.elo[t.id] = RESET_ELO; t.core = [...t.players]; t.resetSem = si(st); if (st.mkt.press) st.mkt.press[t.id] = 0; ctx.provisional(st, t.id, 16);
       feed(st, "reset", `${t.name} trocou 3 ou mais titulares: a força em jogo volta de ${old} para ${RESET_ELO} e o VRS recomeça para o elenco novo.`, { teams: [t.id] });
-      ctx.news(st, Math.min(st.week, 26), `${t.name} reformula o elenco e recomeça do zero no VRS.`, "rank");
+      ctx.news(st, Math.min(st.week, SEM), `${t.name} reformula o elenco e recomeça do zero no VRS.`, "rank");
     }
   }
   // Região de casa: fixa para cada organização (a do começo da temporada ou a da criação). A equipe sempre compete nela.
@@ -919,7 +920,7 @@ const CSMarket = (() => {
     if (fee > 0) { ledger(st, t, -fee, `Compra de ${p.nick}`); if (t.tb != null) t.tb = Math.max(0, t.tb - fee); if (old) { ledger(st, old, fee, `Venda de ${p.nick}`); if (old.tb != null) old.tb += Math.round(fee * 0.5); } }
     t.signed = t.signed || {}; t.signed[si(st)] = (t.signed[si(st)] || 0) + 1;
     const rum = old && st.mkt && (st.mkt.rum || []).find(x => x.t === t.id && x.pid === p.id && !x.done);
-    if (rum) { rum.done = 1; if (CTXX && CTXX.news) CTXX.news(st, Math.min(st.week, 26), `Rumor confirmado: ${p.nick} é da ${t.name}.`, "transfer"); }
+    if (rum) { rum.done = 1; if (CTXX && CTXX.news) CTXX.news(st, Math.min(st.week, SEM), `Rumor confirmado: ${p.nick} é da ${t.name}.`, "transfer"); }
     hist(st, p, kind, from || (old ? old.id : null), t.id, fee);
     return len;
   }
@@ -1019,7 +1020,7 @@ const CSMarket = (() => {
     if (!pick) {
       // Ninguém da região disponível (nem afrouxando função e IGL): surge um jogador do cenário local para ocupar a vaga.
       const p = scouted(st, Y.replacement(st, db, COUNTRIES, t.home || t.region, null, `${st.seedBase}|${st.year}|${st.sem}|${st.week}|local|${t.id}|${t.players.length}`, { means: regionMeans(st, db) }));
-      p.born -= 3; p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, 26), k: "surge", from: null, to: null, fee: 0 }];
+      p.born -= 3; p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k: "surge", from: null, to: null, fee: 0 }];
       sign(st, db, t, p, 0, "livre", pct);
       feed(st, "livre", `${t.name} não acha ninguém da região no mercado e traz ${p.nick} (${p.country}, ${ageOf(st, p)} anos), do cenário local, para fechar o elenco.`, { teams: [t.id], pid: p.id });
       if (log) log.res = { pid: p.id, how: "fora" };
@@ -1176,7 +1177,7 @@ const CSMarket = (() => {
     cands.sort((a, b) => b.u - a.u);
     const list = cands.filter(x => gap || x.u > 0.02).slice(0, 12);
     const n = Math.min(6, 3 + Math.round(scoutOf(t) * 2) + (cap > targetBudget(pct[t.id] ?? 0.3) * 0.6 ? 1 : 0));
-    const log = { y: st.year, s: st.sem, w: Math.min(st.week, 26), gap, out: out ? out.id : null, role: gap ? (o.role || null) : out.role, n, tries: 0,
+    const log = { y: st.year, s: st.sem, w: Math.min(st.week, SEM), gap, out: out ? out.id : null, role: gap ? (o.role || null) : out.role, n, tries: 0,
       filter: { scope: recruitLabel(db, t), maxFee: round(cap), igl: needIgl, awp: needAwp },
       list: list.map((x, i) => ({ pid: x.c.id, fee: x.fee, u: Math.round(x.u * 1000) / 1000, ev: Math.round(evalFor(st, t, x.c) * 1000) / 1000, sel: i < n, irr: x.irr || null, pot: x.pot, st: "" })), res: null };
     t.search = log;
@@ -1215,7 +1216,7 @@ const CSMarket = (() => {
       hist(st, c, "promovido", t.id, t.id, 0);
       if (out) toBench(st, db, t, out);
       feed(st, pot ? "aposta" : "banco", pot ? `${t.name} sobe o jovem ${c.nick} (${ageOf(st, c)} anos) do banco para os titulares${out ? ` no lugar de ${out.nick}` : ""}, de olho no potencial.` : `${t.name} promove ${c.nick} do banco${out ? ` no lugar de ${out.nick}` : " para fechar o elenco"}.${potTxt}`, { teams: [t.id], pid: c.id });
-      if (pot && (pct[t.id] ?? 0) > 0.6) ctx.news(st, Math.min(st.week, 26), `${t.name} promove o jovem ${c.nick}, de ${ageOf(st, c)} anos, ao time principal.`, "transfer");
+      if (pot && (pct[t.id] ?? 0) > 0.6) ctx.news(st, Math.min(st.week, SEM), `${t.name} promove o jovem ${c.nick}, de ${ageOf(st, c)} anos, ao time principal.`, "transfer");
       checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
       return true;
     }
@@ -1257,7 +1258,7 @@ const CSMarket = (() => {
       : kind === "multa" ? `${t.name} paga a multa rescisória de ${c.nick} (${money(fee)}) e tira o jogador da ${seller.name}. Contrato de ${len} semestres.${outTxt}`
         : `${t.name} compra ${c.nick} da ${seller.name} por ${money(fee)}${wasBench ? " (estava no banco)" : ""}. Contrato de ${len} semestres.${outTxt}`;
     feed(st, kind === "livre" ? "livre" : "contrata", txt + irrTxt + potTxt + listTxt, { teams: [t.id, sellerId].filter(Boolean), pid: c.id, fee, pot: !!pot });
-    if (fee >= 250000 || (pct[t.id] ?? 0) > 0.85) ctx.news(st, Math.min(st.week, 26), txt, "transfer");
+    if (fee >= 250000 || (pct[t.id] ?? 0) > 0.85) ctx.news(st, Math.min(st.week, SEM), txt, "transfer");
     checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
     if (seller && !wasBench) fillGap(st, db, seller, pct, ctx, c.role, (o.depth || 0) + 1);
     return true;
@@ -1294,7 +1295,7 @@ const CSMarket = (() => {
   function markHot(st) {
     const pts = {};
     for (const e of st.events || []) {
-      if ((e.tier !== "t1" && e.tier !== "major") || !e.place) continue;
+      if (!RU.T(e).elite || !e.place) continue;
       for (const [id, p] of Object.entries(e.place)) pts[id] = (pts[id] || 0) + (p === "1º" ? 1.15 : p === "2º" ? 0.65 : p === "3º-4º" ? 0.4 : 0);
     }
     st.mkt.hot = {};
@@ -1360,7 +1361,7 @@ const CSMarket = (() => {
       if (t.spon == null) t.spon = sponsorOf(pc);
       // Org com caixa muito acima do porte investe o excesso em estrutura (10% do excesso por semestre).
       const extra = Math.max(0, (t.budget || 0) - 2 * targetBudget(pc)) * 0.1;
-      t.budget = Math.round((t.budget || 0) + (t.spon - opsOf(pc) - extra - payroll(db, t)) / 26);
+      t.budget = Math.round((t.budget || 0) + (t.spon - opsOf(pc) - extra - payroll(db, t)) / SEM);
     }
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded) { CH.initTeam(st, db, t, si(st)); CH.weekly(st, db, t, p => ageOf(st, p)); } }
     const locked = lockedTeams(st);
@@ -1391,7 +1392,7 @@ const CSMarket = (() => {
       if (freeCash(st, db, t) < 0 && !isManaged(st, t.id) && r() < 0.35) sellForCash(st, db, t, pct, ctx, r);
     }
     roleChecks(st, db, ctx);
-    if (st.week === 21 || st.week === 23 || st.week === 25) rumors(st, db, pct, ctx);
+    if (st.week === SEM - 5 || st.week === SEM - 3 || st.week === SEM - 1) rumors(st, db, pct, ctx);
     delete st._r; delete st._pct;
   }
   // ---------- Rumores de mercado ----------
@@ -1439,7 +1440,7 @@ const CSMarket = (() => {
     if (!p) return;
     t.forSale = { si: si(st), pid: p.id };
     feed(st, "venda", `Sem caixa para a folha, ${t.name} coloca ${p.nick} à venda.`, { teams: [t.id], pid: p.id });
-    if ((pct[t.id] ?? 0) > 0.5) ctx.news(st, Math.min(st.week, 26), `${t.name} está sem dinheiro para a folha e coloca ${p.nick} à venda.`, "mercado");
+    if ((pct[t.id] ?? 0) > 0.5) ctx.news(st, Math.min(st.week, SEM), `${t.name} está sem dinheiro para a folha e coloca ${p.nick} à venda.`, "mercado");
   }
 
   // ---------- Dinheiro de torneio ----------
@@ -1649,7 +1650,7 @@ const CSMarket = (() => {
     if (!p.team) return age <= 20 ? 0.22 : 0.12;                 // sem equipe: academia, pugs e treino por conta
     const t = p.team;
     // minutos (quanto joga) vezes qualidade (em que nível: Major 1,2, tier 1 1, tier 2 0,8, tier 3 0,6, tier 4 0,45)
-    const x = wm[p.id], played = x ? x.m / Math.max(1, FULL_MAPS * Math.max(4, weeks) / 26) : 0, quality = x && x.m ? x.w / x.m : 0.5;
+    const x = wm[p.id], played = x ? x.m / Math.max(1, FULL_MAPS * Math.max(4, weeks) / SEM) : 0, quality = x && x.m ? x.w / x.m : 0.5;
     let env = (p.bench ? 0.25 : 0.2) + 0.8 * Math.min(1.1, played) * quality;
     const h = st.eloHist && st.eloHist[t];                          // momento: como a equipe andou no semestre
     if (h && h.length > 1) env += clamp((h[h.length - 1] - h[0]) / 400, -0.1, 0.1);
@@ -1776,7 +1777,7 @@ const CSMarket = (() => {
       d.env = Math.round((weeks < 4 ? ((d.env0 ?? 0.55) * (4 - weeks) + now * weeks) / 4 : now) * 100) / 100;
       const noise = semNoise(E.rngFrom(hash(st.seedBase, st.year, st.sem, p.id, "dev")));
       const b0 = E.ovr(p);
-      devStep(st, p, gr / 26, E.rngFrom(hash(st.seedBase, st.year, st.sem, st.week, p.id, "devw")), noise);
+      devStep(st, p, gr / SEM, E.rngFrom(hash(st.seedBase, st.year, st.sem, st.week, p.id, "devw")), noise);
       // Plantão: salto ou queda forte da evolução no semestre (uma vez por jogador no semestre)
       const o1 = E.ovr(p), acc = st.devW.acc = st.devW.acc || {};
       if (o1 !== b0) { acc[p.id] = (acc[p.id] || 0) + o1 - b0; if (!acc[p.id]) delete acc[p.id]; }
@@ -1794,7 +1795,7 @@ const CSMarket = (() => {
   // Fim do semestre: aplica o que faltar (tudo, num save de antes da evolução semanal) e fecha o balanço do semestre.
   function develop(st, db, ctx) {
     const moves = [], S0 = si(st);
-    const done = st.devW && st.devW.si === S0 ? st.devW.n : 0, scale = Math.max(0, 26 - done) / 26;
+    const done = st.devW && st.devW.si === S0 ? st.devW.n : 0, scale = Math.max(0, 26 - done) / SEM;
     for (const p of Object.values(db.players)) {
       if (p.ret) continue;
       const d = devProfile(p), age = ageOf(st, p);
