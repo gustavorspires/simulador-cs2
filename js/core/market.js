@@ -1285,13 +1285,14 @@ const CSMarket = (() => {
   }
   const pressOf = (st, id) => (st.mkt && st.mkt.press && st.mkt.press[id]) || 0;
   // Fase vencedora (0 a 1): quem ganha protege o elenco. Pontos do semestre em tier 1 e Major: título 1, final 0,5,
-  // semifinal 0,25. Até 0,5 ponto não conta; com 2 pontos ou mais a proteção é cheia. Vale da janela até a próxima.
+  // semifinal 0,25, e cada top-4 soma mais 0,15 de regularidade (quem vive nas semifinais também protege o elenco).
+  // Até 0,5 ponto não conta; com 2 pontos ou mais a proteção é cheia. Vale da janela até a próxima.
   const hotOf = (st, id) => (st.mkt && st.mkt.hot && st.mkt.hot[id]) || 0;
   function markHot(st) {
     const pts = {};
     for (const e of st.events || []) {
       if ((e.tier !== "t1" && e.tier !== "major") || !e.place) continue;
-      for (const [id, p] of Object.entries(e.place)) pts[id] = (pts[id] || 0) + (p === "1º" ? 1 : p === "2º" ? 0.5 : p === "3º-4º" ? 0.25 : 0);
+      for (const [id, p] of Object.entries(e.place)) pts[id] = (pts[id] || 0) + (p === "1º" ? 1.15 : p === "2º" ? 0.65 : p === "3º-4º" ? 0.4 : 0);
     }
     st.mkt.hot = {};
     for (const [id, x] of Object.entries(pts)) { const h = clamp((x - 0.5) / 1.5, 0, 1); if (h > 0) st.mkt.hot[id] = Math.round(h * 100) / 100; }

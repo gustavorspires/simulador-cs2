@@ -16,6 +16,21 @@ const CSStories = (() => {
   const ovr = p => E.ovr(p);
   const MAPN = { dust2: "Dust2", mirage: "Mirage", inferno: "Inferno", nuke: "Nuke", ancient: "Ancient", anubis: "Anubis", train: "Train", overpass: "Overpass", vertigo: "Vertigo", cache: "Cache", cobblestone: "Cobblestone", tuscan: "Tuscan", thera: "Thera" };
   const mapName = m => MAPN[m] || m;
+  // Texto escolhido entre variações, sempre o mesmo para a mesma chave (o save reproduz igual).
+  const pick = (st, key, arr) => arr[hs(st.seedBase, key) % arr.length];
+  // Equipe que interessa ao plantão: top 30 do VRS ou gerida por alguém.
+  function relevant(st, id) {
+    if (st.gm && st.gm.teams && st.gm.teams[id]) return true;
+    const P = (st.vrs && st.vrs.pts) || st.elo || {}, v = P[id];
+    return v != null && Object.values(P).filter(x => x > v).length < 30;
+  }
+  // Rating de um jogador somando os mapas da série.
+  function seriesRating(res, pid) {
+    const t = E.blankStats(); let n = 0;
+    for (const m of res.maps) { const s = m.stats[pid]; if (!s) continue; n++; E.addStats(t, s.CT); E.addStats(t, s.T); }
+    return n && t.rp >= 20 ? { r: E.derive(t).rating, k: t.k, d: t.d, maps: n } : null;
+  }
+  const leftFrom = (p, id) => (p.hist || []).some(h => h.from === id && h.to !== id);
 
   // ---------- depois de cada série ----------
   function series(st, db, e, x, news) {
@@ -27,9 +42,20 @@ const CSStories = (() => {
         z.streak[id] = n;
         const R = st.records = st.records || {};
         if (won && (!R.streak || n > R.streak.n)) R.streak = { n, team: id, name: tname(db, id), y: st.year, s: st.sem, w: st.week };
-        if (won && [8, 12, 16, 20].includes(n)) news(st, st.week, `${tname(db, id)} chega a ${n} séries seguidas sem perder.`, "marca");
-        if (!won && [6, 9, 12].includes(-n)) news(st, st.week, `Fase ruim: ${tname(db, id)} perde a ${-n}ª série seguida.`, "bastidores");
-        if (!won && v >= 8) news(st, st.week, `${tname(db, x.win)} encerra a sequência de ${v} séries invicta da ${tname(db, id)}.`, "marca");
+        const me = tname(db, id), other = tname(db, won ? x.lose : x.win), k = `${id}|${n}|${si(st)}|${st.week}`;
+        if (won && [8, 12, 16, 20].includes(n)) news(st, st.week, pick(st, "sq|" + k, [
+          `${me} chega a ${n} séries seguidas sem perder.`,
+          `${me} vence a ${other} e estende a sequência para ${n} séries sem derrota.`,
+          `Mais uma: ${me} bate a ${other} e chega a ${n} séries seguidas sem perder.`]), "marca");
+        // Fase ruim: só para quem está no top 30 ou é gerido, e menos vezes (5, 8 e 11 derrotas seguidas).
+        if (!won && [5, 8, 11].includes(-n) && relevant(st, id)) news(st, st.week, pick(st, "ruim|" + k, [
+          `Fase ruim: ${me} perde a ${-n}ª série seguida, agora para a ${other}.`,
+          `${me} não vence há ${-n} séries, e a derrota para a ${other} aumenta a pressão.`,
+          `A ${other} aprofunda a crise da ${me}: são ${-n} séries sem vitória.`]), "bastidores");
+        if (!won && v >= 8) news(st, st.week, pick(st, "fim|" + k, [
+          `${other} encerra a sequência de ${v} séries invicta da ${me}.`,
+          `Acabou a invencibilidade: a ${other} derruba a ${me}, que vinha de ${v} séries sem perder.`,
+          `A ${me} perde depois de ${v} séries seguidas sem derrota; quem quebrou a série foi a ${other}.`]), "marca");
       }
     }
     // Atuações por mapa: rating alto e recorde da temporada (fora dos classificatórios; no máximo 2 por semana)
@@ -44,7 +70,15 @@ const CSStories = (() => {
         const where = { pid, nick: s.nick, team: s.team, opp, map: m.map, ev: e.name, y: st.year, s: st.sem, w: st.week };
         if (!R.mapRating || d.rating > R.mapRating.r) R.mapRating = { r: Math.round(d.rating * 100) / 100, ...where };
         if (!R.mapKills || t.k > R.mapKills.k) R.mapKills = { k: t.k, d: t.d, ...where };
-        const line = `${s.nick} (${tname(db, s.team)}) faz ${rf(d.rating)} de rating na ${mapName(m.map)} contra a ${tname(db, opp)}, com ${t.k} abates e ${t.d} mortes`;
+        const T = tname(db, s.team), O = tname(db, opp), M = mapName(m.map), rr = rf(d.rating), kd = `${t.k}-${t.d}`;
+        const ex = db.players[pid] && leftFrom(db.players[pid], opp), fin = /Final/.test(x.stage || "") ? " na final" : "";
+        const line = ex ? pick(st, `rl|${pid}|${st.week}|${m.map}`, [
+          `${s.nick} brilha contra o ex-time: ${rr} de rating pela ${T} diante da ${O} na ${M}${fin} (${kd})`,
+          `Reencontro com a ${O} e noite de ${s.nick}: ${rr} de rating na ${M}${fin} pela ${T} (${kd})`])
+          : pick(st, `rl|${pid}|${st.week}|${m.map}`, [
+          `${s.nick} (${T}) faz ${rr} de rating na ${M} contra a ${O}${fin}, com ${t.k} abates e ${t.d} mortes`,
+          `${s.nick} domina a ${M}${fin}: ${rr} de rating pela ${T} contra a ${O} (${kd})`,
+          `Noite de ${s.nick}: ${t.k} abates e ${rr} de rating na ${M}${fin}, pela ${T} contra a ${O}`]);
         const wk = "rt|" + st.week; z.done[wk] = z.done[wk] || 0;
         if ((d.rating >= 2.25 || (big && d.rating >= 2.0)) && z.done[wk] < 2 && ++z.done[wk]) news(st, st.week, `${line}${rec && st.week > 3 ? ", a melhor atuação num mapa no semestre" : ""}. (${e.name})`, "marca");
       }
@@ -55,6 +89,7 @@ const CSStories = (() => {
       b.team = s.team; b.maps++; E.addStats(b.s, s.CT); E.addStats(b.s, s.T);
       if (e.tier === "major") b.major++;
     }
+    if (e.tier !== "qual") context(st, db, e, x, news, big);
     if (!x.draw) { const R = st.records = st.records || {}, gap = (x.win === x.a ? x.rb - x.ra : x.ra - x.rb); if (gap > 0 && (!R.upset || gap > R.upset.gap)) R.upset = { gap, win: x.win, lose: x.lose, wn: tname(db, x.win), ln: tname(db, x.lose), ev: e.name, y: st.year, s: st.sem }; }
     // Major: zebra menor já vira notícia, e cair cedo sendo favorito também
     if (e.tier === "major" && !x.draw) {
@@ -62,6 +97,47 @@ const CSStories = (() => {
       if (lE - wE > 60 && lE - wE <= 130) news(st, st.week, `Surpresa no Major: ${tname(db, x.win)} vence a ${tname(db, x.lose)} (${x.stage || "Major"}).`, "major");
       if (/Playoffs/.test(x.stage || "") && (st.topSet || []).slice(0, 3).includes(x.lose) && once(st, "fav|" + x.lose))
         news(st, st.week, `Uma das favoritas, a ${tname(db, x.lose)} cai nos playoffs do Major diante da ${tname(db, x.win)}.`, "major");
+    }
+  }
+
+  // ---------- contexto da série: ex-time, revanche e retorno ----------
+  function context(st, db, e, x, news, big) {
+    const k = si(st), W = tname(db, x.win || ""), L = tname(db, x.lose || "");
+    const mw = x.res.maps.filter(m => (m.score[0] > m.score[1]) === (x.win === x.a)).length, ml = x.res.maps.length - mw, sc = `${mw}-${ml}`;
+    const played = side => Object.entries(x.res.maps[0] ? x.res.maps[0].stats : {}).filter(([, s]) => s.team === side).map(([pid]) => pid);
+    // Ex-time: quem saiu da equipe derrotada e decidiu a série contra ela (rating 1,25 ou mais)
+    if (!x.draw && (big || relevant(st, x.win) || relevant(st, x.lose))) {
+      for (const pid of played(x.win)) {
+        const p = db.players[pid]; if (!p || !leftFrom(p, x.lose)) continue;
+        const r = seriesRating(x.res, pid); if (!r || r.r < 1.25) continue;
+        if (!once(st, `ex|${pid}|${x.lose}|${k}`)) continue;
+        news(st, st.week, pick(st, `ex|${pid}|${x.lose}|${k}`, [
+          `${p.nick} decide contra o ex-time: ${rf(r.r)} de rating na vitória da ${W} sobre a ${L} por ${sc} (${e.short || e.name}).`,
+          `A ${L} sentiu falta de ${p.nick}: o ex-jogador fez ${rf(r.r)} de rating e a ${W} venceu por ${sc} (${e.short || e.name}).`,
+          `${p.nick} encara a antiga equipe e vence: ${W} ${sc} ${L}, com ${r.k} abates dele (${e.short || e.name}).`]), "marca");
+        break;
+      }
+    }
+    // Revanche: quem perdeu uma final para o mesmo adversário neste semestre e agora venceu
+    if (!x.draw && big) {
+      const prev = st.events.flatMap(ev => (ev.series || []).filter(c => c.w && /Final/.test(c.stage || "") && [c.a, c.b].includes(x.win) && [c.a, c.b].includes(x.lose)).map(c => ({ ev, c })))
+        .filter(({ c }) => (c.w[0] > c.w[1] ? c.a : c.b) === x.lose && c.wk < st.week).pop();
+      if (prev && once(st, `rev|${x.win}|${x.lose}|${prev.ev.id}`))
+        news(st, st.week, pick(st, `rev|${x.win}|${x.lose}|${prev.ev.id}`, [
+          `Revanche: a ${W} devolve a derrota da final do ${prev.ev.short || prev.ev.name} e vence a ${L} por ${sc}.`,
+          `${W} dá o troco na ${L}, que tinha levado a melhor na final do ${prev.ev.short || prev.ev.name}: ${sc}.`]), "marca");
+    }
+    // Retorno: quem ficou fora de um evento (visto ou doença) e voltou a jogar pela mesma equipe
+    const ab = st.absent || {};
+    for (const side of [x.a, x.b]) for (const pid of played(side)) {
+      const a = ab[pid]; if (!a) continue;
+      delete ab[pid];
+      if (a.team !== side || a.ev === (e.short || e.name) || k - a.si > 1) continue;
+      const p = db.players[pid], r = seriesRating(x.res, pid), T = tname(db, side);
+      const why = a.why === "visto" ? "por causa do visto" : "doente";
+      news(st, st.week, r && r.r >= 1.15
+        ? pick(st, `ret|${pid}|${k}|${st.week}`, [`${p.nick} volta à ${T} depois de ficar fora do ${a.ev} ${why} e responde com ${rf(r.r)} de rating.`, `De volta depois de perder o ${a.ev} ${why}, ${p.nick} faz ${rf(r.r)} de rating pela ${T}.`])
+        : `${p.nick} volta ao time da ${T} depois de ficar fora do ${a.ev} ${why}.`, "info");
     }
   }
 
@@ -160,7 +236,12 @@ const CSStories = (() => {
       const vs = series.filter(x => (x.c.a === c.a && x.c.b === c.b) || (x.c.a === c.b && x.c.b === c.a));
       if (vs.length >= 3) {
         const wa = vs.filter(x => (x.c.w[0] > x.c.w[1]) === (x.c.a === c.a)).length, wb = vs.filter(x => x.c.w[0] !== x.c.w[1]).length - wa;
-        add(`rival|${[c.a, c.b].sort().join("|")}|${vs.length}`, "bastidores", `${vs.length}º encontro entre ${tname(db, c.a)} e ${tname(db, c.b)} no semestre (${e.name}). Na série, ${wa > wb ? tname(db, c.a) + " lidera " + wa + "-" + wb : wb > wa ? tname(db, c.b) + " lidera " + wb + "-" + wa : "empate em " + wa + "-" + wb}.`);
+        const lead = wa > wb ? `${tname(db, c.a)} lidera por ${wa} a ${wb}` : wb > wa ? `${tname(db, c.b)} lidera por ${wb} a ${wa}` : `está empatado em ${wa} a ${wb}`;
+        const rk = `rival|${[c.a, c.b].sort().join("|")}|${vs.length}`;
+        add(rk, "bastidores", pick(st, rk, [
+          `${vs.length}º encontro entre ${tname(db, c.a)} e ${tname(db, c.b)} no semestre (${e.name}). No retrospecto, ${lead}.`,
+          `${tname(db, c.a)} e ${tname(db, c.b)} já viraram clássico: foram ${vs.length} séries no semestre, a última no ${e.short || e.name}, e ${lead}.`,
+          `De novo frente a frente: ${tname(db, c.a)} e ${tname(db, c.b)} se cruzaram pela ${vs.length}ª vez no semestre. No retrospecto, ${lead}.`]));
       }
     }
     // Jovens: até 20 anos com rating alto no ano
