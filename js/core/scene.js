@@ -91,7 +91,7 @@ const CSScene = (() => {
       // Imprevistos raros: com as sedes ainda concentradas na Europa, o risco normal de visto dava à Europa quase o dobro
       // de títulos de tier 1 com regiões do mesmo nível (34 a 14 em 6 sementes; com raros, 26 a 22). Sedes locais vêm
       // com as organizadoras da fase 3.
-      world: { incidents: 0.4 }
+      world: { incidents: 0.4, dynasty: true }
     };
   }
   // ---------- Fase 2: economia de cada região ----------
@@ -113,9 +113,12 @@ const CSScene = (() => {
     const totWon = REGIONS.reduce((a, g) => a + won[g], 0) || 1, totT = teams.length || 1;
     const hosted = Object.fromEntries(REGIONS.map(g => [g, 0]));
     for (const e of st.events) if (e.hostReg && e.status === "done") hosted[e.hostReg]++;
+    // Variedade de campeões no semestre (tier 1): o público cresce mais quando não é sempre o mesmo que ganha.
+    const t1 = st.events.filter(e => e.tier === "t1" && e.status === "done" && e.winner);
+    const variety = t1.length ? new Set(t1.map(e => e.winner)).size / t1.length : 1;
     for (const g of REGIONS) {
       const x = R[g], rel = (won[g] / totWon) / Math.max(0.05, nTeams(g) / totT);       // 1 = ganha o proporcional ao tamanho
-      const pull = 0.7 + 0.3 * clamp(rel, 0, 2) + 0.03 * hosted[g] + (rng() - 0.5) * 0.2;
+      const pull = 0.75 + 0.15 * clamp(rel, 0, 2) + 0.15 * variety + 0.03 * hosted[g] + (rng() - 0.5) * 0.2;
       x.pub = +(x.pub * (1 + GROW * (1 - x.pub / CAP) * pull)).toFixed(4);
       x.din = +(x.din + 0.35 * (x.pub - x.din)).toFixed(4);
       x.base = +(x.base + 0.18 * (x.pub - x.base)).toFixed(4);
@@ -153,15 +156,18 @@ const CSScene = (() => {
   }
   function organizers(st, db, ctx, rng) {
     const S = st.scene, R = S.regions, orgs = S.orgs = S.orgs || initOrgs(st);
-    const meanPub = REGIONS.reduce((a, g) => a + R[g].pub, 0) / REGIONS.length;
-    const top = new Set((ctx && ctx.rankList ? ctx.rankList(st, db) : st.teams).slice(0, 10));
+    const rank = ctx && ctx.rankList ? ctx.rankList(st, db) : st.teams, top = new Set(rank.slice(0, 10));
+    const homeTop = g => new Set(rank.filter(id => db.teams[id] && (db.teams[id].home || db.teams[id].region) === g).slice(0, 5));
     for (const o of orgs.filter(o => !o.closed)) {
       // O Major a Valve paga; organizar um dá reputação.
       if (st.events.some(e => e.zorg === o.id && e.tier === "major" && e.status === "done")) o.rep = clamp(o.rep + 0.1, 0, 1);
       const evs = st.events.filter(e => e.zorg === o.id && e.tier !== "major" && e.status === "done");
+      // Receita pelo público da própria região (cresce com ela, não depende das outras) e pela qualidade do evento: metade
+      // pelo top 10 mundial presente, metade pelas 5 melhores da região da casa presentes.
+      const ht = homeTop(o.region);
       for (const e of evs) {
-        const q = e.teams.filter(id => top.has(id)).length / Math.min(10, e.teams.length || 1);
-        const rev = e.prize * Math.sqrt(R[o.region].pub / meanPub) * (0.95 + 0.45 * q) * (0.9 + 0.3 * rng());
+        const q = 0.5 * e.teams.filter(id => top.has(id)).length / Math.min(10, e.teams.length || 1) + 0.5 * e.teams.filter(id => ht.has(id)).length / Math.max(1, Math.min(5, ht.size));
+        const rev = e.prize * (0.9 + 0.04 * R[o.region].pub) * (0.85 + 0.45 * q) * (0.9 + 0.3 * rng());
         o.cash += rev - e.prize; o.rep = clamp(o.rep + 0.15 * (q - 0.4), 0, 1);
       }
       const ref = PRIZE[o.tier] * S.eco;
@@ -170,14 +176,16 @@ const CSScene = (() => {
         else if (o.tier !== "t1" && o.rep > 0.55) { o.tier = LV[LV.indexOf(o.tier) + 1]; o.n = 1; o.cash = 0; mark(st, ctx, `${o.name} sobe de nível: passa a organizar torneios de ${o.tier.replace("t", "tier ")}.`, "org"); }
       } else if (o.cash < -1.0 * ref) {
         o.n--; o.cash = -0.3 * ref;
-        if (o.n <= 0) { o.closed = { y: st.year, s: st.sem }; mark(st, ctx, `${o.name} encerra os torneios de CS: o público não pagou a premiação.`, "fecha"); }
+        // A última organizadora de uma região não fecha: segura um evento por semestre.
+        if (o.n <= 0 && !orgs.some(x => x !== o && !x.closed && x.region === o.region)) o.n = 1;
+        else if (o.n <= 0) { o.closed = { y: st.year, s: st.sem }; mark(st, ctx, `${o.name} encerra os torneios de CS: o público não pagou a premiação.`, "fecha"); }
       }
     }
     // Organizadoras novas onde há dinheiro.
     for (const g of REGIONS) {
       const live = orgs.filter(o => !o.closed && o.region === g).length, want = Math.round(0.5 + 1.2 * Math.pow(R[g].din, 0.7));
       if (live >= want || rng() > 0.6) continue;
-      const name = ORG_NAMES[g].find(n => !orgs.some(o => o.id === n)); if (!name) continue;
+      const name = orgName(orgs, g);
       const o = newOrgz(name, g, R[g].din > 4 ? "t2" : "t3", st, rng() < 0.5 ? "dupla" : "suico"); orgs.push(o);
       mark(st, ctx, `Nova organizadora ${{ "Europa": "na Europa", "Américas": "nas Américas", "Ásia": "na Ásia" }[g]}: ${name} anuncia torneios de ${o.tier.replace("t", "tier ")}.`, "org");
     }
@@ -276,6 +284,10 @@ const CSScene = (() => {
     const V = st.scene.valve || initValve(), orgs = (st.scene.orgs || []).filter(o => !o.closed && o.tier === "t1").sort((a, b) => b.rep - a.rep || a.id.localeCompare(b.id));
     const last = V.hosts[V.hosts.length - 1];
     return orgs.find(o => o.region !== last) || orgs[0] || { name: "Valve", region: "Europa" };
+  }
+  // Nome livre da lista da região; acabando a lista, os nomes voltam com número ("Dragon LAN II").
+  function orgName(orgs, g) {
+    for (let k = 0; ; k++) for (const base of ORG_NAMES[g]) { const n = k ? `${base} ${["", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][k] || k + 1}` : base; if (!orgs.some(o => o.id === n)) return n; }
   }
   // Uma vez por semestre, na última semana (antes de a janela abrir): economia, depois organizadoras.
   function update(st, db, ctx) {

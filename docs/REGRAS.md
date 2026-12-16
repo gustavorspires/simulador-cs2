@@ -25,7 +25,7 @@ st.rules = {
   calendar: { t1: 7, t2: 7, t3: 7, t4: 7, majors: 2 },
   major: { rmr: true, slots: { Europa: 6, "Américas": 6, "Ásia": 4 } },
   maps: { pool: ["mirage", ...], rotate: true },
-  world: { incidents: 1, fatigue: true, growth: 1, balance: "realista", prize: 1, share: "padrao", draw: "potes", rankWindow: 26, bench: 3 }
+  world: { incidents: 1, fatigue: true, growth: 1, balance: "realista", prize: 1, share: "padrao", draw: "potes", rankWindow: 26, bench: 3, dynasty: false }
 }
 ```
 
@@ -82,6 +82,7 @@ st.rules = {
 | `draw` | potes ou aleatorio | sorteio de grupos e ordem inicial do suíço |
 | `rankWindow` | 13, 26 ou 52 semanas | janela do VRS |
 | `bench` | 0 a 3 | reservas por equipe |
+| `dynasty` | sim/não | fim de dinastia: quem ganha título em muitos semestres seguidos perde a fome e estrelas pedem um novo desafio (ver CENARIO.md) |
 
 ## Séries antigas
 

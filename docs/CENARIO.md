@@ -80,7 +80,9 @@ Roda uma vez por semestre, na semana 26, antes de a janela abrir (`CSScene.updat
 - **Resultado** (`rel`): fatia dos prêmios do semestre que a região ganhou dividida pela fatia de equipes que ela
   tem. 1 é ganhar o proporcional ao tamanho.
 - **Público** (`pub`): cresce por uma logística com teto 12 (`GROW` 0,14 por semestre), puxada por
-  `0,7 + 0,3 × rel` (limitado a 0 a 2), mais 0,03 por evento recebido e um ruído de ±0,1.
+  `0,75 + 0,15 × rel` (rel limitado a 0 a 2) `+ 0,15 × variedade` (campeões diferentes de tier 1 no semestre divididos
+  pelos torneios de tier 1), mais 0,03 por evento recebido e um ruído de ±0,1. O público cresce mais quando não é
+  sempre o mesmo que ganha.
 - **Dinheiro** (`din`) anda 35% do caminho até o público; **base** (`base`) 18%; **profissionalização** (`prof`) 10% do
   caminho até o dinheiro e quase não cai.
 - **eco** = 0,1 × média de `din` ponderada pelo número de equipes, de 0,1 a 1,2.
@@ -102,12 +104,16 @@ Efeitos, todos lidos pelo mercado só quando `st.scene` existe:
 `st.scene.orgs`: `{ id, name, region, tier, n, cash, rep, style, born, closed }`. Começa com ESA e CTC na Europa e MLG
 e Pulse nas Américas.
 
-- **Conta**: cada evento terminado rende `prêmio × raiz(pub da região / pub médio) × (0,95 + 0,45 × q) × ruído`, em
-  que `q` é a fração do top 10 do ranking que jogou. O prêmio sai do caixa. A reputação sobe ou desce com `q`.
+- **Conta**: cada evento terminado rende `prêmio × (0,9 + 0,04 × pub da região) × (0,85 + 0,45 × q) × ruído`, em que
+  `q` é metade a fração do top 10 mundial que jogou e metade a fração das 5 melhores da região da casa. O prêmio sai do
+  caixa. A reputação sobe ou desce com `q`. A receita depende só da região da organizadora (antes era o público dela
+  contra a média das regiões, e as asiáticas fechavam todas).
 - Caixa acima de 1,2 prêmio de referência: faz mais um evento por semestre (até 3); com 3 e reputação acima de 0,55,
-  sobe de tier. Caixa abaixo de -1 prêmio: um evento a menos; sem eventos, fecha.
+  sobe de tier. Caixa abaixo de -1 prêmio: um evento a menos; sem eventos, fecha, a não ser que seja a última da
+  região (aí segura um evento por semestre).
 - **Novas**: cada região quer `0,5 + 1,2 × din^0,7` organizadoras vivas; faltando, 40% de chance por semestre de nascer
-  uma (tier 2 se `din` > 4, senão tier 3), com nome da lista da região.
+  uma (tier 2 se `din` > 4, senão tier 3), com nome da lista da região; acabando a lista, os nomes voltam com número
+  ("Dragon LAN II").
 - **Calendário** (`CSScene.plan` e `setupSemester`): até 7 eventos por tier, um por bloco, das organizadoras de maior
   reputação primeiro. Prêmio = 1 milhão, 300 mil ou 100 mil × (0,7 + 0,6 × reputação) × `eco`. Formato pelo tamanho do
   cenário (`CSScene.orgFmt`): chaves de 8 até 55 equipes, de 16 depois, suíço ou grupos duplos pelo estilo da
@@ -160,6 +166,39 @@ Tela em Mundo → Estado do cenário, só no cenário do zero. Tudo sai do que j
 - Dinastias: 3 ou mais semestres seguidos com título de tier 1 ou Major.
 - Linha do tempo: marcos (organizadoras que surgem, sobem ou fecham, troca da região mais rica, decisões da Valve) e
   os primeiros títulos de cada região e o primeiro Major.
+
+## Fim de dinastia (regra `world.dynasty`)
+
+Ligada nas regras do começo do cenário do zero, desligada no cenário atual (e na tela de regras, em Mundo).
+`MK.dynastyEnd`, no fim de cada semestre:
+
+- `st.reign[equipe]`: semestres seguidos com título de tier 1 ou Major.
+- A partir de 3, a moral dos titulares cai 5 por semestre a mais (até 16).
+- A partir de 4, os titulares jogam com 0,4 ponto a menos em todos os atributos por semestre a mais, até 2
+  (`p.sat`, entra no ajuste da série junto com a moral; some quando a sequência acaba ou o jogador sai).
+- A partir de 4, cada titular de até 30 anos tem 12% de chance por semestre a mais (até 40%) de querer um novo
+  desafio (`p.challenge`): pede para sair (não renova, sai mais barato, aceita mais fácil outra equipe) e não aceita ir
+  para outra equipe com 2 ou mais semestres seguidos de título.
+- Na ficha: "quer novo desafio" e "saciado".
+
+## Quinze temporadas, antes e depois das correções
+
+6 sementes de 15 anos (2012 a 2026), mesmo código fora as correções (receita das organizadoras, última organizadora
+da região, nomes, variedade no público, fim de dinastia):
+
+| | Antes | Depois |
+|---|---|---|
+| Títulos de tier 1 (Europa / Américas / Ásia) | 69% / 28% / 3% | 61% / 34% / 4% |
+| Majors (Europa / Américas / Ásia) | 71 / 34 / 3 | 64 / 35 / 5 |
+| Maior sequência com título (média das sementes) | 13,8 semestres | 8,8 |
+| Maior sequência (pior semente) | 22 | 12 |
+| Títulos com as 5 equipes que mais ganharam | 71% | 62% |
+| Campeões diferentes de tier 1 | 17,7 | 19,0 |
+| Organizadoras asiáticas vivas no fim | 4 de 30 | 36 de 36 |
+
+Sem erros nem travas em nenhuma; save comprimido de uns 0,65 milhão de caracteres no fim (menor que 15 anos do
+cenário atual). A Europa ainda ganha mais, com variação grande entre sementes (de 40% a 75% dos títulos), e a Ásia
+continua fraca nos títulos mesmo com torneios em casa.
 
 ## O que as simulações mostram
 

@@ -954,6 +954,7 @@ const CSMarket = (() => {
     if (!p.team) a += 0.2;                                    // livre quer jogar
     if (p.bench) a += 0.25;
     if (p.wantsOut && p.team !== t.id) a += 0.2;              // pediu para sair: topa mais fácil
+    if (p.challenge && st.reign && (st.reign[t.id] || 0) >= 2) a -= 1;   // quer um novo desafio: não vai para outra dinastia
     if (p.team && !p.bench && p.team !== t.id && tenure(st, p) < MIN_STAY) a -= 0.2;   // acabou de chegar: quer ficar
     const lo = levelOver(st, db, p, t, pct);
     if (lo > 0) return 0.02;                                  // equipe fraca demais para ele: não aceita, nem por dinheiro
@@ -1549,6 +1550,36 @@ const CSMarket = (() => {
     }
   }
 
+  // ---------- Fim de dinastia (regra world.dynasty) ----------
+  // st.reign[equipe] = semestres seguidos com título de tier 1 ou Major. Com 4 ou mais, cada titular de até 30 anos tem
+  // chance (12% por semestre a mais, até 40%) de querer um novo desafio: pede para sair (não renova, sai mais barato
+  // e fica mais fácil de contratar) até trocar de equipe. A moral cai junto (moraleTarget). Sem a regra, nada disso.
+  function dynastyEnd(st, db, ctx, r, S) {
+    if (!(st.rules && st.rules.world && st.rules.world.dynasty)) { delete st.reign; return; }
+    const reign = st.reign = st.reign || {};
+    for (const id of st.teams) {
+      const won = (st.titles[id] || []).some(x => x.y === st.year && x.s === st.sem && (x.tier === "t1" || x.tier === "major"));
+      reign[id] = won ? (reign[id] || 0) + 1 : 0;
+      if (!reign[id]) delete reign[id];
+    }
+    // Saciedade: titulares de equipe com 4 ou mais semestres seguidos de título jogam com até 2 pontos a menos em todos
+    // os atributos (0,4 por semestre a mais). Some quando a sequência acaba ou o jogador troca de equipe.
+    for (const p of Object.values(db.players)) if (p.sat != null) { delete p.sat; delete p.satT; }
+    for (const [id, n] of Object.entries(reign)) {
+      const t = db.teams[id]; if (!t || n < 4) continue;
+      for (const pid of t.players.slice(0, 5)) if (db.players[pid]) Object.assign(db.players[pid], { sat: Math.min(2, Math.round(0.4 * (n - 3) * 100) / 100), satT: id });
+    }
+    for (const [id, n] of Object.entries(reign)) {
+      const t = db.teams[id]; if (!t || n < 4 || isManaged(st, id)) continue;
+      const pr = Math.min(0.4, 0.12 * (n - 3));
+      for (const pid of t.players.slice(0, 5)) {
+        const p = db.players[pid]; if (!p || p.wantsOut || ageOf(st, p) > 30 || r() >= pr) continue;
+        p.wantsOut = S; p.challenge = id;
+        feed(st, "pedido", `${p.nick} quer um novo desafio depois de ${n} semestres seguidos com título na ${t.name}.`, { teams: [id], pid });
+        if (ctx && E.ovr(p) >= 80) ctx.news(st, st.week, `${p.nick} (OVR ${E.ovr(p)}) quer um novo desafio depois de ${n} semestres seguidos ganhando com a ${t.name}.`, "mercado");
+      }
+    }
+  }
   // ---------- Moral ----------
   // 0 a 100. Puxa para um alvo toda semana: titular, salário justo e equipe ganhando sobem; banco, salário baixo e
   // derrotas descem. Em jogo: abaixo de 30 tira até 2 pontos de todos os atributos (moral 0), acima de 80 dá até 1.
@@ -1565,6 +1596,9 @@ const CSMarket = (() => {
     } else m += 8;
     if (p.ct && p.ct.sal) { const fair = salaryFor(st, db, p, t, pct); const r = p.ct.sal / fair; m += r < 0.75 ? -12 : r < 0.9 ? -5 : r > 1.25 ? 6 : 0; }
     const sk = st.story && st.story.streak ? st.story.streak[t.id] || 0 : 0;
+    // Fim de dinastia: a partir do 3º semestre seguido com título, os titulares perdem a fome.
+    const rg = st.reign ? st.reign[t.id] || 0 : 0;
+    if (rg >= 3 && !p.bench) m -= Math.min(16, 5 * (rg - 2));
     m += clamp(sk * 2, -12, 10);
     const titles = (st.titles && st.titles[t.id] || []).filter(x => x.y === st.year && x.s === st.sem).length;
     m += Math.min(10, titles * 5);
@@ -1580,7 +1614,9 @@ const CSMarket = (() => {
       p.mor = p.mor == null ? Math.round(tg) : Math.round(clamp(p.mor + (tg - p.mor) * 0.3, 0, 100));
       p.lowW = p.mor < 30 ? (p.lowW || 0) + 1 : 0;
       if (!p.lowW) delete p.lowW;
-      if (p.wantsOut && p.mor >= 50) delete p.wantsOut;
+      if (p.challenge && p.challenge !== p.team) { delete p.challenge; delete p.wantsOut; }   // trocou de equipe: desafio cumprido
+      if (p.sat != null && p.satT !== p.team) { delete p.sat; delete p.satT; }   // saiu da dinastia: a fome volta
+      if (p.wantsOut && p.mor >= 50 && !p.challenge) delete p.wantsOut;
       if (!p.wantsOut && p.lowW >= 4) {
         p.wantsOut = S;
         const t = db.teams[p.team];
@@ -1593,7 +1629,7 @@ const CSMarket = (() => {
   // para que ela possa ser refeita igual depois, mesmo com a moral já diferente.
   function moraleDelta(players, ids) {
     const out = {};
-    for (const id of ids) { const p = players[id], d = p && moraleShift(p.mor); if (d) out[id] = Math.round(d * 100) / 100; }
+    for (const id of ids) { const p = players[id], d = p && moraleShift(p.mor) - (p.sat || 0); if (d) out[id] = Math.round(d * 100) / 100; }
     return out;
   }
   function deltaView(players, delta) {
@@ -1831,6 +1867,7 @@ const CSMarket = (() => {
     const pct = st._pct = rankPct(st, db, ctx);
     const S = si(st), w = 26;
     const touched = new Set();
+    dynastyEnd(st, db, ctx, r, S);
     // 1. Aposentadorias e jovens: acontecem quando a janela abre (windowOpen). Save antigo que chegou aqui sem isso: faz agora.
     if (!st.mkt.opened || st.mkt.opened !== S) windowOpen(st, db, ctx);
     for (const g of st.mkt.retGaps || []) touched.add(g);
@@ -2273,6 +2310,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { dynastyEnd, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

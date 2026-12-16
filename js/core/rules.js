@@ -15,7 +15,7 @@ const CSRules = (() => {
     calendar: { t1: 7, t2: 7, t3: 7, t4: 7, majors: 2 },
     major: { rmr: true, slots: { "Europa": 6, "Américas": 6, "Ásia": 4 } },
     maps: { pool: null, rotate: true },
-    world: { incidents: 1, fatigue: true, growth: 1, balance: "realista", prize: 1, share: "padrao", draw: "potes", rankWindow: 26, bench: 3 }
+    world: { incidents: 1, fatigue: true, growth: 1, balance: "realista", prize: 1, share: "padrao", draw: "potes", rankWindow: 26, bench: 3, dynasty: false }
   };
   const SKILL = { realista: 0.2, zebras: 0.13, previsivel: 0.28 };
   const SHARES = {
@@ -171,7 +171,7 @@ const CSRules = (() => {
     W.incidents = [0, 0.4, 1].includes(+W.incidents) ? +W.incidents : 1; W.growth = [0, 0.5, 1].includes(+W.growth) ? +W.growth : 1;
     W.fatigue = !!W.fatigue; if (!SKILL[W.balance]) W.balance = "realista"; W.prize = [0.5, 1, 2].includes(+W.prize) ? +W.prize : 1;
     if (!SHARES[W.share]) W.share = "padrao"; if (W.draw !== "aleatorio") W.draw = "potes";
-    W.rankWindow = [13, 26, 52].includes(+W.rankWindow) ? +W.rankWindow : 26; W.bench = cl(W.bench, 0, 3, 3);
+    W.rankWindow = [13, 26, 52].includes(+W.rankWindow) ? +W.rankWindow : 26; W.bench = cl(W.bench, 0, 3, 3); W.dynasty = !!W.dynasty;
     const T4 = r.formats.t4; T4.bo = [1, 3].includes(+T4.bo) ? +T4.bo : 1; T4.po = [4, 8].includes(+T4.po) ? +T4.po : 8;
     T4.poBo = [1, 3, 5].includes(+T4.poBo) ? +T4.poBo : 3; T4.final = [1, 3, 5].includes(+T4.final) ? +T4.final : 3;
     const Q = r.formats.qual; Q.bo = [1, 3].includes(+Q.bo) ? +Q.bo : 1; Q.last = [1, 3, 5].includes(+Q.last) ? +Q.last : 3;

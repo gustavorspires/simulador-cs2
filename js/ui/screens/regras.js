@@ -115,7 +115,8 @@ function rgMundo() {
     ${rgRow("Divisão do prêmio", "Padrão: 40% para o campeão.", rgSeg("world.share", [["padrao", "Padrão"], ["topo", "Mais para o campeão"], ["plana", "Mais distribuída"]]))}
     ${rgRow("Sorteio de grupos", "Potes: as melhores do ranking ficam em grupos diferentes.", rgSeg("world.draw", [["potes", "Por potes"], ["aleatorio", "Aleatório"]]))}
     ${rgRow("Janela do ranking", "Quanto tempo um resultado conta no VRS.", rgSeg("world.rankWindow", [[13, "3 meses"], [26, "6 meses"], [52, "12 meses"]]))}
-    ${rgRow("Reservas por equipe", "", rgSeg("world.bench", [[0, "0"], [1, "1"], [2, "2"], [3, "3"]]))}`;
+    ${rgRow("Reservas por equipe", "", rgSeg("world.bench", [[0, "0"], [1, "1"], [2, "2"], [3, "3"]]))}
+    ${rgRow("Fim de dinastia", "Ligado: quem ganha título em muitos semestres seguidos perde a fome, e estrelas passam a querer um novo desafio.", rgSeg("world.dynasty", [[true, "Ligado"], [false, "Desligado"]]))}`;
 }
 
 function renderRegras(el) {

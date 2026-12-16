@@ -48,9 +48,15 @@ const badq = evs.filter(e => e.qslots[e.hostReg] < Math.max(...Object.values(e.q
 ok(!badq.length, "região da casa com mais vagas de classificatório");
 // Contas das organizadoras sem simular: evento lucrativo sobe, prejuízo fecha.
 const fake = { year: 2015, sem: 1, week: 26, seedBase: 1, teams: ["a"], earnings: {}, events: [], news: [],
-  scene: { ...SC.initScene(2015), orgs: [{ id: "X", name: "X", region: "Ásia", tier: "t3", n: 1, cash: -1e9, rep: 0.5 }, { id: "Y", name: "Y", region: "Europa", tier: "t2", n: 3, cash: 1e9, rep: 0.9 }] } };
+  scene: { ...SC.initScene(2015), orgs: [{ id: "X", name: "X", region: "Ásia", tier: "t3", n: 1, cash: -1e9, rep: 0.5 }, { id: "Y", name: "Y", region: "Europa", tier: "t2", n: 3, cash: 1e9, rep: 0.9 },
+  { id: "Z", name: "Z", region: "Ásia", tier: "t3", n: 1, cash: 0, rep: 0.5 }, { id: "W", name: "W", region: "Américas", tier: "t3", n: 1, cash: -1e9, rep: 0.5 }] } };
 SC.organizers(fake, { teams: { a: { id: "a", region: "Europa", players: [] } }, players: {} }, null, () => 0.99);
 ok(fake.scene.orgs[0].closed && fake.scene.orgs[1].tier === "t1", "organizadora no vermelho fecha; com caixa e reputação sobe de nível");
+ok(!fake.scene.orgs[3].closed && fake.scene.orgs[3].n === 1, "a última organizadora de uma região não fecha");
+{ const many = ["Dragon LAN", "Pacific Cup", "Steppe Series", "Orient Masters", "Southern Cross Cup"].map(id => ({ id, region: "Ásia", closed: {} }));
+  const f2 = { ...fake, scene: { ...SC.initScene(2015), orgs: many } }; f2.scene.regions["Ásia"].din = 9;
+  SC.organizers(f2, { teams: { a: { id: "a", region: "Europa", players: [] } }, players: {} }, null, () => 0.1);
+  ok(f2.scene.orgs.some(o => o.id === "Dragon LAN II"), "lista de nomes acabou: nome volta com número"); }
 // Fase 5: métricas
 const M = SC.metrics(st, db);
 ok(M.series.length === 6 && M.years.length === 3 && M.regions.length === 3, "métricas: série por semestre, anos e regiões");
@@ -83,6 +89,17 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   fixed.scene.eco = 0.9; fixed.year = 2030; SC.valve(fixed, fixed.db, null);
   ok(fixed.scene.valve.ver === "cs16" && S.R(fixed).match.half === 15, "regras escolhidas ao começar: a Valve não mexe");
 }
+// Fim de dinastia (regra world.dynasty, ligada no cenário do zero)
+{ const d = S.newSeason(buildWorld(), 2012, 9, undefined, { cenario: "zero" }), ddb = d.db, tid = d.teams[0], T = ddb.teams[tid];
+  ok(S.R(d).world.dynasty === true && S.R(S.newSeason(buildWorld(), 2027, 9)).world.dynasty === false, "fim de dinastia: ligado no cenário do zero, desligado no atual");
+  d.reign = { [tid]: 7 }; d.titles[tid] = [{ y: d.year, s: d.sem, tier: "t1", name: "X" }];
+  let k = 0; S.MK.dynastyEnd(d, ddb, null, () => (k++ % 2 ? 0.99 : 0), 1);
+  const st5 = T.players.slice(0, 5).map(id => ddb.players[id]);
+  ok(d.reign[tid] === 8 && st5.every(p => p.sat === 2 && p.satT === tid), "8 semestres seguidos: titulares jogam com 2 pontos a menos");
+  ok(st5.some(p => p.challenge === tid && p.wantsOut), "estrelas querem um novo desafio");
+  ok(S.MK.moraleDelta(ddb.players, [st5[0].id])[st5[0].id] <= -2 + 1, "saciedade entra no ajuste da série");
+  d.titles[tid] = []; S.MK.dynastyEnd(d, ddb, null, () => 0.99, 1);
+  ok(!d.reign[tid] && st5.every(p => p.sat == null), "sequência acaba: a fome volta"); }
 // Cenário atual não muda
 const cur = S.newSeason(buildWorld(), 2027, 21);
 ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadoras do cenário do zero");
