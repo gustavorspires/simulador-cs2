@@ -432,6 +432,7 @@ const CSSeason = (() => {
       if (!inn) { const s = pickStandin(st, db, e, t, missing.map(x => x.pid), r); inn = s.inn; fromBench = s.bench; }
       if (!inn) continue;
       out.map[m.pid] = inn; out.mod -= 0.2;
+      (st.absent = st.absent || {})[m.pid] = { ev: e.short || e.name, why: m.why, team: tid, si: st.year * 2 + st.sem - 1 };   // para a nota de retorno
       if (told) continue;
       const p = db.players[m.pid], q = db.players[inn];
       news(st, st.week, m.why === "visto" ? `${q.nick} assume a vaga de ${p.nick} na ${t.name} no ${e.name}: o substituto anunciado não está mais disponível.`

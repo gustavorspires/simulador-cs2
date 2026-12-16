@@ -27,6 +27,8 @@ a.team:hover .nm{text-decoration:underline}
 .team .crest{flex:none;width:24px;height:24px;object-fit:contain}
 .team .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .player{color:inherit;font-weight:600;text-decoration:none}a.player:hover{text-decoration:underline}
+/* Links sem classe dentro de tabelas (nomes de torneio nas telas antigas): como os das telas novas */
+#view table a:not([class]){color:var(--ink);text-decoration:none}#view table a:not([class]):hover{text-decoration:underline}
 /* Rótulos */
 .chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border:1px solid var(--box);border-radius:11px;font-size:13px;color:var(--mute);white-space:nowrap}
 .chip.major{border-color:var(--accent);color:var(--accent)}

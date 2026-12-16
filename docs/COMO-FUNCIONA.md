@@ -721,7 +721,7 @@ Toda semana, o simulador compara a posição de cada equipe pela força em jogo 
 
 ### Fase vencedora
 
-O contrário da pressão: quem está ganhando protege o elenco. Na abertura da janela (`markHot`), cada equipe soma os pontos do semestre que acaba nos torneios de tier 1 e no Major: título 1, final 0,5, semifinal 0,25. A fase vencedora é `(pontos − 0,5) / 1,5`, entre 0 e 1: até meio ponto não conta, e com 2 pontos ou mais a proteção é cheia. Ela vale da janela até a janela seguinte (`st.mkt.hot`). Efeitos:
+O contrário da pressão: quem está ganhando protege o elenco. Na abertura da janela (`markHot`), cada equipe soma os pontos do semestre que acaba nos torneios de tier 1 e no Major: título 1, final 0,5, semifinal 0,25, e cada top-4 soma mais 0,15 de regularidade. Assim, quem vive nas semifinais sem ganhar também protege o elenco: quatro semifinais dão 1,6 ponto, mais que um título sozinho (1,15). Com as mesmas quatro sementes de 5 anos, a regularidade abriu um pouco o topo: os campeões distintos por ano subiram de 6,9 para 7,8, e os picos de domínio ficaram menores (a maior fatia de títulos de um ano caiu de 63% para 44%), porque o melhor time passa a ter menos de onde tirar reforço. A fase vencedora é `(pontos − 0,5) / 1,5`, entre 0 e 1: até meio ponto não conta, e com 2 pontos ou mais a proteção é cheia. Ela vale da janela até a janela seguinte (`st.mkt.hot`). Efeitos:
 
 - A equipe desiste de procurar reforço com chance `0,75 × fase`; com fase de 0,5 ou mais, faz no máximo uma contratação por semestre; e o ganho mínimo para trocar alguém sobe `0,08 × fase`.
 - O clube cobra `1 + 0,8 × fase` vezes o preço por um titular. A multa rescisória continua valendo como teto.
@@ -1053,7 +1053,12 @@ Há três canais de texto, todos gerados pelos dados da temporada.
 
 Linhas curtas com tipo (título, Major, transferência, rumor, zebra, ranking, jovens, imprevisto...). Elas saem de todo o código: convites, campeões, zebras, transferências grandes, aposentadorias, novos líderes do ranking. O plantão (`js/core/stories.js`) acrescenta histórias:
 
-- Depois de cada série: sequências de 8, 12, 16 e 20 séries sem perder; fases ruins de 6, 9 e 12 derrotas seguidas; fim de sequência invicta; atuações num mapa com rating de 2,2 ou mais (1,95 em tier 1, RMR e Major), no máximo duas por semana.
+- Depois de cada série: sequências de 8, 12, 16 e 20 séries sem perder; fases ruins de 5, 8 e 11 derrotas seguidas, só para equipes do top 30 do VRS ou geridas (antes valiam para todas, a partir de 6, e eram umas 36 notas por semestre, quase todas de equipes pequenas; agora são umas 4); fim de sequência invicta; atuações num mapa com rating de 2,25 ou mais (2,0 em tier 1, RMR e Major), no máximo duas por semana. A atuação diz quando foi na final ou contra o ex-time.
+- Contexto da série (fora dos classificatórios):
+  - Ex-time: um jogador que saiu da equipe derrotada e fez 1,25 ou mais de rating na série. Só em tier 1, RMR e Major ou com uma equipe do top 30.
+  - Revanche: em tier 1, RMR e Major, quem perdeu uma final para o mesmo adversário no semestre e agora venceu.
+  - Retorno: quem ficou fora de um evento por visto ou doença e voltou a jogar pela mesma equipe, com o rating se foi 1,15 ou mais. O desfalque fica em `st.absent` até ele voltar.
+- Os textos têm variações, escolhidas pelo hash da situação, então o mesmo save gera sempre o mesmo texto.
 - No fim de cada bloco e do Major: quem está em alta e quem vive fase abaixo do esperado.
 - Antes do Major: as favoritas.
 - Mercado: contratos no fim e rumores.

@@ -1211,18 +1211,20 @@ test("renovação: titular de equipe forte quase sempre aceita; nível da equipe
   assert.ok(MK.renewP(st, W, p, t, top, sal) - MK.renewP(st, W, p, t, weak, sal) >= 0.3, "o nível da equipe precisa pesar");
 });
 
-test("fase vencedora: título 1, final 0,5, semifinal 0,25; meio ponto não conta e 2 pontos dão proteção cheia", () => {
+test("fase vencedora: título 1, final 0,5, semifinal 0,25 e 0,15 por top-4; meio ponto não conta e 2 pontos dão proteção cheia", () => {
   const st = season();
   st.events = [
     { tier: "t1", place: { vit: "1º", mouz: "2º", fur: "3º-4º" } },
     { tier: "major", place: { vit: "1º", mouz: "3º-4º", fur: "3º-4º" } },
-    { tier: "t2", place: { g2: "1º" } }
+    { tier: "t2", place: { g2: "1º" } },
+    { tier: "t1", place: { nip: "3º-4º" } }
   ];
   MK.markHot(st);
   assert.strictEqual(MK.hotOf(st, "vit"), 1);
-  assert.strictEqual(MK.hotOf(st, "mouz"), 0.17);   // 0,75 ponto
-  assert.strictEqual(MK.hotOf(st, "fur"), 0);       // 0,5 ponto
+  assert.strictEqual(MK.hotOf(st, "mouz"), 0.37);   // final e semifinal: 1,05 ponto
+  assert.strictEqual(MK.hotOf(st, "fur"), 0.2);     // duas semifinais: 0,8 ponto
   assert.strictEqual(MK.hotOf(st, "g2"), 0);        // tier 2 não conta
+  assert.strictEqual(MK.hotOf(st, "nip"), 0);       // uma semifinal só: 0,4 ponto
 });
 
 test("fase vencedora: titular renova mais fácil", () => {
