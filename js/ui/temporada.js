@@ -53,7 +53,7 @@ function stepGame() { // joga exatamente um jogo; atravessa semanas sem jogos, m
 function finishWeek() { if (!LIVE.gen) { if (SS.st.week > SEMW) { ensureWeek(); while (LIVE.gen) pull(); return; } ensureWeek(); } while (LIVE.gen) { if (LIVE.peek) { const r = pull(); if (!r.done && r.value.type === "played") LIVE.cursor++; LIVE.peek = null; } peekNext(); } }
 { // carregar
   let stored = null; try { stored = loadSeason(); } catch (e) { console.error(e); stored = null; }
-  if (stored && stored.v !== 3) { try { localStorage.removeItem(SKEY); } catch (e) { } setTimeout(() => toast("A temporada salva era de uma versão antiga do formato e foi apagada."), 800); }
+  if (stored && stored.v !== 3) { store.remove(SKEY); setTimeout(() => toast("A temporada salva era de uma versão antiga do formato e foi apagada."), 800); }
   else if (stored && stored.pending) {
     try {
       SS.st = JSON.parse(stored.pending.snap); S.ensureWorld(SS.st, db); applyOvrFix(SS.st); repairDoubleFix(SS.st); LIVE.snap = JSON.stringify(SS.st); LIVE.gen = S.weekGen(SS.st, SD());
@@ -66,7 +66,6 @@ function finishWeek() { if (!LIVE.gen) { if (SS.st.week > SEMW) { ensureWeek(); 
   if (SS.st) { try { S.ensureWorld(SS.st, db); applyOvrFix(SS.st); repairDoubleFix(SS.st); } catch (e) { console.error(e); } }
   if (SS.st && SS.st._repaired) { delete SS.st._repaired; if (LIVE.gen && LIVE.snap) { const o = JSON.parse(LIVE.snap); delete o._repaired; LIVE.snap = JSON.stringify(o); } scheduleSave(); }
 }
-document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".hl-week [data-mser]"); if (!b) return; ev.preventDefault(); const [e, i] = b.dataset.mser.split("|"); openSeries(e, +i, false); });
 function openSeries(evId, idx, live) {
   const st = SS.st, e = st.events.find(x => x.id === evId), c = e && e.series[idx]; if (!c) return;
   const res = S.rebuildSeries(st, SD(), c);
@@ -82,14 +81,6 @@ const tierChip = t => K.tier(t);   // mesma etiqueta das telas novas
 const tname = id => ST(id) ? esc(ST(id).name) : esc(id);
 const tbadge = id => ST(id) ? miniBadge(ST(id)) : "";
 const tlink = id => ST(id) ? `<a class="tl" href="#" data-team="${esc(id)}">${esc(ST(id).name)}</a>` : esc(id);
-document.addEventListener("click", ev => {
-  const a = ev.target.closest && ev.target.closest("[data-team]"); if (!a || !(a.matches("a.tl") || a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;   // a.tl: link de texto (notícias), vale em qualquer tela
-  ev.preventDefault(); ev.stopPropagation(); navigate("/equipe/" + a.dataset.team);
-}, true);
-document.addEventListener("click", ev => {
-  const a = ev.target.closest && ev.target.closest("[data-player]"); if (!a || !(a.matches("a.tl") || a.closest("#v-temporada") || a.closest("#v-page .legacy"))) return;   // a.tl: link de texto (notícias), vale em qualquer tela
-  ev.preventDefault(); ev.stopPropagation(); navigate("/jogador/" + a.dataset.player);
-}, true);
 const plink = id => { const p = SP(id); return p ? `<a class="tl" href="#" data-player="${esc(id)}">${esc(p.nick)}</a>` : esc(id); };
 // Correção de OVR também numa temporada em andamento: soma a diferença (o que o jogador já evoluiu continua valendo).
 // Reparo: temporadas criadas depois da correção de OVR receberam o ajuste duas vezes ao recarregar (Senzu foi a 99).
@@ -179,10 +170,6 @@ function runWeeks(mode, backedUp) {
     scheduleSave(); rerender();
   }, e => { SS.busy = false; if (e && e.stopped) toast("Simulação parada."); else { console.error(e); toast("A simulação falhou: " + e.message); } rerender(); });
 }
-document.addEventListener("click", ev => {
-  const b = ev.target.closest && ev.target.closest("[data-wmore]"); if (!b) return;
-  const w = b.previousElementSibling; if (w) { w.classList.toggle("open"); b.textContent = w.classList.contains("open") ? "Mostrar menos" : `Ver todos os ${w.children.length} jogos`; }
-});
 // ---------- Painel da rodada ----------
 function weekHasGames(st, w) { return st.events.some(e => e.phases.some(p => p.week === w)); }
 function autoStartWeek(st) { if (SS.hold == null && !LIVE.gen && st.week <= SEMW && weekHasGames(st, st.week)) { ensureWeek(); peekNext(); scheduleSave(); } }
@@ -288,8 +275,8 @@ function seasonAwards(st) {
     return `<div class="panel" style="margin-bottom:12px"><div class="row sp"><h2>Time do ano de ${y}${live ? ' <span class="role">parcial</span>' : ""}</h2></div>
       <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px">${CSAwards.TOY.map(([k, lb]) => { const x = toy[k]; return `<div class="kpi" style="min-width:150px;flex:1"><div class="l" style="margin-bottom:4px">Melhor ${lb}</div>${x ? `<div class="v" style="font-size:20px">${plink(x.pid)}</div><div class="l">${ST(x.team) ? esc(ST(x.team).tag) + " · " : ""}${esc(x.role || "")} · rating ${f2(x.rating)} em ${x.maps} mapas</div>` : '<div class="l">—</div>'}</div>`; }).join("")}</div>
       <p class="note">O IGL é escolhido entre os IGLs, com os resultados da equipe pesando mais que o rating (títulos 1,6×, rating e grandes jogos 0,4×, prêmios 0,5×). AWPer, Entry e Lurker usam a pontuação do Top 20 dentro da função. O Rifler é o melhor que sobrou: rifler ou suporte de ofício, ou um entry ou lurker que foi muito bem mas não venceu a própria categoria. Ninguém ganha duas vagas.</p></div>`; })()}
-  <div class="panel scroll"><h3 style="margin-bottom:8px">MVPs e EVPs de ${y}</h3><table class="tw"><tbody>${evs.filter(g => TO[g.tier] <= 2).map(evRow).join("") || '<tr><td class="mute">Nenhum Major, tier 1 ou tier 2 terminou ainda neste ano.</td></tr>'}</tbody></table>
-    ${evs.some(g => TO[g.tier] > 2) ? `<details style="margin-top:10px"><summary class="small" style="cursor:pointer">Ligas regionais e copas tier 3 (${evs.filter(g => TO[g.tier] > 2).length})</summary><table class="tw"><tbody>${evs.filter(g => TO[g.tier] > 2).map(evRow).join("")}</tbody></table></details>` : ""}
+  <div class="panel scroll"><h3 style="margin-bottom:8px">MVPs e EVPs de ${y}</h3><table class="tw"><tbody>${evs.filter(g => CSRules.T(g.tier).rank >= 3 && !CSRules.T(g.tier).feeder).map(evRow).join("") || '<tr><td class="mute">Nenhum Major, tier 1 ou tier 2 terminou ainda neste ano.</td></tr>'}</tbody></table>
+    ${evs.some(g => CSRules.T(g.tier).rank < 3) ? `<details style="margin-top:10px"><summary class="small" style="cursor:pointer">Tier 3 e tier 4 (${evs.filter(g => CSRules.T(g.tier).rank < 3).length})</summary><table class="tw"><tbody>${evs.filter(g => CSRules.T(g.tier).rank < 3).map(evRow).join("")}</tbody></table></details>` : ""}
     <p class="note">MVP: quase sempre o melhor da campeã, às vezes do vice, raramente de quem caiu antes. EVPs são os outros destaques de quem chegou aos playoffs: 5 no Major, 4 no tier 1, 3 no tier 2 e 2 nas ligas e copas tier 3. O rating dos playoffs pesa 40% na escolha.</p></div>`;
 }
 // ---------- Imprensa ----------

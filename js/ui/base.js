@@ -11,10 +11,6 @@ const fmt$ = n => (n < 0 ? "−$" : "$") + Math.abs(Math.round(n)).toLocaleStrin
 // Números na tela com vírgula decimal (pt-BR), como nas matérias. Coordenadas de SVG não passam por aqui.
 const f2 = n => n.toFixed(2).replace(".", ","), f1 = n => n.toFixed(1).replace(".", ","), f0 = n => Math.round(n).toString();
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "x";
-const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-};
 const toast = (msg, ms = 2600) => { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", ms); };
 const SIDE = { CT: "CT", T: "TR" };
 const REASON = { elim: "Eliminação", bomb: "Bomba explodiu", defuse: "Bomba desarmada", time: "Tempo esgotado" };
@@ -953,8 +949,7 @@ async function gz(bytes, dir) {
 async function exportSave() {
   if (typeof flushSave === "function") await flushSave();
   saveDb();
-  const keys = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (SAVE_KEYS(k)) keys[k] = localStorage.getItem(k); }
+  const keys = store.dump(SAVE_KEYS);
   // a temporada fica compactada no navegador num formato que o gzip não reduz; no arquivo vai em texto puro
   for (const [k, v] of Object.entries(keys)) { const m = /^Z1(P\d+)?:/.exec(v); if (m) keys[k] = `U1${m[1] || ""}:` + CSLZ.unpack(v.slice(m[0].length)); }
   let st = null; try { st = SS.st; } catch (e) { }
@@ -989,10 +984,9 @@ async function readSaveFile(file) {
 }
 function importSave(x) {
   if (typeof cancelSaves === "function") cancelSaves();
-  const old = {};
-  for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (SAVE_KEYS(k)) { old[k] = localStorage.getItem(k); localStorage.removeItem(k); } }
-  try { for (let [k, v] of Object.entries(x.keys)) if (SAVE_KEYS(k) && typeof v === "string") { const m = /^U1(P\d+)?:/.exec(v); if (m) v = `Z1${m[1] || ""}:` + CSLZ.pack(v.slice(m[0].length)); localStorage.setItem(k, v); } }
-  catch (e) { for (const k of Object.keys(x.keys)) localStorage.removeItem(k); for (const [k, v] of Object.entries(old)) try { localStorage.setItem(k, v); } catch (e2) { } throw new Error("Não coube no armazenamento deste navegador. O save anterior foi mantido."); }
+  const entries = {};
+  for (let [k, v] of Object.entries(x.keys)) if (SAVE_KEYS(k) && typeof v === "string") { const m = /^U1(P\d+)?:/.exec(v); if (m) v = `Z1${m[1] || ""}:` + CSLZ.pack(v.slice(m[0].length)); entries[k] = v; }
+  try { store.replace(SAVE_KEYS, entries); } catch (e) { throw new Error("Não coube no armazenamento deste navegador. O save anterior foi mantido."); }
   location.hash = "#temporada"; location.reload();
 }
 function savePanel() {

@@ -1,5 +1,7 @@
 // Gestão: equipes geridas numa fileira, abas Elenco/Propostas/Contratar/Histórico e ações num painel lateral.
 // As regras (janela, multa, região, chance) continuam no CSMarket.GM; aqui só a interface.
+// Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
+(() => {
 const GMV = { drawer: null, msg: null, sure: null, F: { status: "livre" } };
 const GM_TABS = [["elenco", "Elenco"], ["propostas", "Propostas"], ["contratar", "Contratar"], ["historico", "Histórico"]];
 const GM_PAGE = 25;
@@ -141,7 +143,7 @@ function gmReadFilter() {
   GMV.F = { q: v("#gmf-q").trim() || undefined, status: v("#gmf-status") || undefined, role: v("#gmf-role") || undefined, igl: v("#gmf-igl") === "1" || undefined, region: v("#gmf-region") || undefined, country: v("#gmf-country").trim() || undefined,
     ageMin: num("#gmf-amin"), ageMax: num("#gmf-amax"), ovrMin: num("#gmf-ovr"), replace: v("#gmf-rep") || undefined, ovrMax: num("#gmf-ovrx"), potMin: num("#gmf-pot"), ctLeft: num("#gmf-ct"), feeMax: num("#gmf-fee") };
 }
-document.addEventListener("click", ev => {
+const GES_CLICK1 = (ev => {
   const t = ev.target; if (!t.closest || currentRoute().section !== "gestao" || !t.closest("#v-page")) return;
   const r = currentRoute(), id = r.params.id, num = s => { const e = $(s); return !e || e.value === "" ? undefined : +e.value; };
   const on = sel => t.closest(sel);
@@ -172,11 +174,13 @@ document.addEventListener("click", ev => {
   if ((x = b("[data-gm-rej]"))) return gmAct((st, W) => GM.respond(st, W, x.dataset.gmRej, "recusar", null, gmCtx));
   if ((x = b("[data-gm-ctr]"))) { const v = +$(`[data-gm-cv="${CSS.escape(x.dataset.gmCtr)}"]`).value; return gmAct((st, W) => GM.respond(st, W, x.dataset.gmCtr, "contra", v, gmCtx)); }
 });
-document.addEventListener("change", ev => {
+const GES_CHANGE2 = (ev => {
   const v = ev.target.closest && ev.target.closest("[data-gm-vote]"); if (!v) return;
   const tid = v.dataset.gmVote, map = v.value || null;
   gmAct((st, W) => S.setMapVote(st, W, tid, map));
 });
-document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches && ev.target.matches("tr[data-gm-player]")) ev.target.click(); if (ev.key === "Escape" && GMV.drawer) { GMV.drawer = null; rerender(); } });
-defineView("/gestao", renderGestao, { title: "Gestão", section: "gestao" });
-defineView("/gestao/:id", renderGestao, { title: "Gestão", section: "gestao" });
+const GES_KEYDOWN3 = (ev => { if (ev.key === "Enter" && ev.target.matches && ev.target.matches("tr[data-gm-player]")) ev.target.click(); if (ev.key === "Escape" && GMV.drawer) { GMV.drawer = null; rerender(); } });
+const GES_ON = { click: GES_CLICK1, change: GES_CHANGE2, keydown: GES_KEYDOWN3 };
+defineView("/gestao", renderGestao, { title: "Gestão", section: "gestao", on: GES_ON });
+defineView("/gestao/:id", renderGestao, { title: "Gestão", section: "gestao", on: GES_ON });
+})();

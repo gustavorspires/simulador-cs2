@@ -1,4 +1,6 @@
 // Sede: estúdio ou pavilhão da primeira fase e arena dos playoffs, na mesma cidade (eventos antigos não têm).
+// Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
+(() => {
 function venueLine(e) {
   const v = e.venue; if (!v) return "";
   const where = x => `${esc(x.name)}${x.name.includes(x.city) ? "" : `, ${esc(x.city)}`} ${flagOf(x.cc)}`;
@@ -74,10 +76,12 @@ function renderTorneio(el, q) {
     <div class="ev-body">${aba === "visao" ? evOverview(st, e) : aba === "jogos" ? evGames(st, e) : aba === "stats" ? evStats(e) : renderLayout({ sections: secs }, e.id)}</div>`;
   wireBracket(el);
 }
-document.addEventListener("click", ev => {
+const TOR_CLICK1 = (ev => {
   const t = ev.target; if (!t.closest || !t.closest("#v-page")) return;
   const tf = t.closest("[data-tierf]"); if (tf) return navigate("/torneios" + (tf.dataset.tierf ? "?tier=" + tf.dataset.tierf : ""));
   const tb = t.closest("[data-evtab]"); if (tb) { const r = currentRoute(); return navigate(`/torneios/${encodeURIComponent(r.params.id)}${tb.dataset.evtab === "visao" ? "" : "?aba=" + tb.dataset.evtab}`); }
 });
-defineView("/torneios", renderTorneios, { title: "Torneios", section: "torneios" });
-defineView("/torneios/:id", renderTorneio, { title: "Torneio", section: "torneios" });
+defineView("/torneios", renderTorneios, { title: "Torneios", section: "torneios", on: { click: TOR_CLICK1 } });
+defineView("/torneios/:id", renderTorneio, { title: "Torneio", section: "torneios", on: { click: [TOR_CLICK1, SERIES_ROW_ON.click], keydown: SERIES_ROW_ON.keydown } });
+  Object.assign(window, { evStatus, evTabs });   // usados por outras telas
+})();

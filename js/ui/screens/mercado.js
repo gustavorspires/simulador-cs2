@@ -1,4 +1,6 @@
 // Mercado: movimentações da liga em letra de leitura, com filtros por tipo, região e equipe, e o resumo da última janela.
+// Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
+(() => {
 const MK_TIPOS = [["all", "Todos"], ["deals", "Contratações"], ["gm", "Gestão"], ["talks", "Negociações"], ["ct", "Contratos"], ["out", "Saídas"], ["teams", "Equipes"], ["evol", "Evolução"]];
 const MK_PAGE = 50;
 function mkSummary(st, W) {
@@ -31,16 +33,17 @@ function renderMercado(el, q) {
     <div class="legacy sec">${youthPanel(st, W)}</div>`;
   el.dataset.mkBase = JSON.stringify({ tipo, regiao: reg, equipe: team });
 }
-document.addEventListener("click", ev => {
+const MER_CLICK1 = (ev => {
   const t = ev.target; if (!t.closest || currentRoute().path !== "/mercado" || !t.closest("#v-page")) return;
   const q = currentRoute().params, go2 = o => { const p = new URLSearchParams({ tipo: q.tipo || "", regiao: q.regiao || "", equipe: q.equipe || "", ...o }); for (const [k, v] of [...p]) if (!v || (k === "tipo" && v === "all") || (k === "p" && v === "1")) p.delete(k); const s = p.toString(); navigate("/mercado" + (s ? "?" + s : "")); };
   const tp = t.closest("[data-mk-tipo]"); if (tp) return go2({ tipo: tp.dataset.mkTipo, p: "" });
   const pg = t.closest("[data-mk-page]"); if (pg && !pg.disabled) return go2({ p: pg.dataset.mkPage });
 });
-document.addEventListener("change", ev => {
+const MER_CHANGE2 = (ev => {
   if (currentRoute().path !== "/mercado") return; const q = currentRoute().params;
   if (ev.target.id !== "mk-reg" && ev.target.id !== "mk-team") return;
   const p = new URLSearchParams({ tipo: q.tipo || "", regiao: ev.target.id === "mk-reg" ? ev.target.value : q.regiao || "", equipe: ev.target.id === "mk-team" ? ev.target.value : q.equipe || "" });
   for (const [k, v] of [...p]) if (!v || (k === "tipo" && v === "all")) p.delete(k); const s = p.toString(); navigate("/mercado" + (s ? "?" + s : ""));
 });
-defineView("/mercado", renderMercado, { title: "Mercado", section: "mercado" });
+defineView("/mercado", renderMercado, { title: "Mercado", section: "mercado", on: { click: MER_CLICK1, change: MER_CHANGE2 } });
+})();

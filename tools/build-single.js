@@ -9,7 +9,7 @@ for (const f of fs.readdirSync(LD)) LOGOS[f.replace(/\.webp$/, "")] = "data:imag
 const strip = s => s.replace(/^if \(typeof module !== "undefined"\) module\.exports = .*$/gm, "");
 let html = R("index.html")
   .replace(/<link rel="stylesheet" href="(css\/[^"]+)">/g, (m, f) => `<style>\n${R(f)}</style>`)
-  .replace(/<script src="(js\/app\/theme\.js)"><\/script>/, (m, f) => `<script>\n${R(f)}</script>`)
+  .replace(/<script src="(js\/app\/(?:store|theme)\.js)"><\/script>/g, (m, f) => `<script>\n${R(f)}</script>`)
   .replace('<script src="js/boot.js"></script>', () => `<script>\nwindow.CS_LOGOS = ${JSON.stringify(LOGOS)};\nwindow.CS_DATA = ${JSON.stringify(DATA).replace(/</g, "\\u003c")};\n// arquivo único: sem os workers (eles são arquivos separados); simula e salva na thread da tela\nwindow.__noWorker = true;\n</script>\n` +
     SCRIPTS.map(f => `<script>\n${strip(R(f))}\n</script>`).join("\n"));
 fs.mkdirSync(path.join(__dirname, "..", "dist"), { recursive: true });

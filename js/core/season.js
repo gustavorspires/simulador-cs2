@@ -37,7 +37,7 @@ const CSSeason = (() => {
   const RMR = { "Europa": { size: 16, kind: "swiss16", slots: 6 }, "Américas": { size: 16, kind: "swiss16", slots: 6 }, "Ásia": { size: 8, kind: "gsl8", slots: 4 } };
   // ---------- Calendário em blocos ----------
   // 7 blocos de 3 semanas (1 a 21): classificatórios em cascata, depois grupos/suíço e playoffs de um tier 1, um tier 2 e
-  // um tier 3 ao mesmo tempo. Semana 22: RMRs. Semanas 23 a 26: Major.
+  // um tier 3 ao mesmo tempo. No padrão, RMRs na semana 22 e Major de 23 a 26 (ver rules.js: calendário e regras).
   // Vagas: tier 1 = 12 pelo ranking + classificatórios (2 EU, 1 AM, 1 AS); tier 2 = 8 melhores fora do tier 1 + abertos
   // (4 EU, 2 AM, 2 AS); tier 3 = só abertos (8 EU, 4 AM, 4 AS), com quem não joga tier 1 nem 2 no bloco.
   const BQ = {
@@ -213,7 +213,7 @@ const CSSeason = (() => {
       const L = rd.label || "";
       if (/^Playoffs · /.test(L)) return ["playoffs", L.slice(11)];
       if (/^Desempate · /.test(L)) return ["desempate", L.slice(12)];
-      if (/^Chave · /.test(L)) return [e.a4 ? "regional" : "chave", e.a4 ? L.slice(8) : L.slice(8)];
+      if (/^Chave · /.test(L)) return [e.a4 ? "regional" : "chave", L.slice(8)];
       const f = /^Fase (\d+) · rodada (\d+)/.exec(L); if (f) return ["suico", `Rodada ${f[2]}`, +f[1] - 1];
       const sw = /^Swiss · rodada (\d+)/.exec(L); if (sw) return ["suico", `Rodada ${sw[1]}`];
       const gr = /^Grupos · rodada (\d+)/.exec(L); if (gr) return ["pontos", `Rodada ${gr[1]}`];
@@ -1203,7 +1203,6 @@ const CSSeason = (() => {
     if (ph.run === "stage") yield* runStage(st, db, e, ph.k);
     else if (ph.run === "po") yield* runPo(st, db, e);
   }
-  const SHARE = [0.40, 0.17, 0.08, 0.08, 0.035, 0.035, 0.035, 0.035];
   function finish(st, db, e, res, rest, restLabels, opt = {}) {
     const SHARE = RU.SHARES[R(st).world.share];
     const [champ, vice, semis = [], quarters = []] = res;

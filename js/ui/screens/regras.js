@@ -1,10 +1,12 @@
 // Regras da temporada (#/regras). Sem temporada: rascunho guardado neste navegador, usado ao começar. Com temporada:
 // a partida fica fixa e o resto (torneios, calendário, mapas e mundo) vale a partir do próximo semestre.
+// Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
+(() => {
 const RG = { tab: "partida", draft: null, key: null, msg: "" };
 const RG_KEY = "cs2sim-rules-draft";
 const RGU = CSRules;
-function rgLoadDraft() { try { const x = JSON.parse(localStorage.getItem(RG_KEY) || "null"); return x ? RGU.normalize(x) : null; } catch (e) { return null; } }
-function rgSaveDraft(r) { try { if (r) localStorage.setItem(RG_KEY, JSON.stringify(r)); else localStorage.removeItem(RG_KEY); } catch (e) { /* sem espaço: segue sem guardar */ } }
+function rgLoadDraft() { const x = store.get(RG_KEY); return x ? RGU.normalize(x) : null; }
+function rgSaveDraft(r) { if (r) store.set(RG_KEY, r); else store.remove(RG_KEY); }
 const rgIsDefault = r => JSON.stringify(RGU.normalize(r)) === JSON.stringify(RGU.normalize(null));
 // Regras para começar uma temporada nova (undefined = padrão, o save fica sem st.rules).
 function rgStartRules() { const d = rgLoadDraft(); return d && !rgIsDefault(d) ? d : undefined; }
@@ -33,7 +35,7 @@ function rgSummary(d) {
 }
 // Receitas do rascunho que não fecham (o começo da temporada e a virada recusam regras assim).
 function rgErrors(d) { return ["t1", "t2", "t3", "major"].filter(k => d.formats[k] && RGU.validate(d.formats[k], 3).length).map(k => k === "major" ? "Major" : S.TIERS[k].label); }
-function rgRawDraft() { try { return JSON.parse(localStorage.getItem(RG_KEY) || "null"); } catch (e) { return null; } }
+function rgRawDraft() { return store.get(RG_KEY); }
 
 // ---------- controles ----------
 const rgSeg = (path, items, locked) => { const v = rgGet(RG.draft, path); return `<div class="seg">${items.map(([k, l]) => `<button type="button" aria-pressed="${JSON.stringify(k) === JSON.stringify(v)}" data-rg-set="${esc(path)}" data-v="${esc(JSON.stringify(k))}"${locked ? " disabled" : ""}>${esc(l)}</button>`).join("")}</div>`; };
@@ -149,7 +151,7 @@ function rgRecipeEdit(key, path, raw) {
   // Playoffs seguem quem avança, quando der.
   if (a !== "po" && r.stages.length) { const ad = RGU.advOf(r.stages[r.stages.length - 1]); if ([2, 4, 8, 16].includes(ad) && r.po.n !== 0 && r.po.n !== 6) r.po.n = ad; }
 }
-document.addEventListener("click", ev => {
+const RGS_CLICK1 = (ev => {
   const t = ev.target; if (!t.closest || !t.closest(".rg-body, .rg-acts, .tabs") || !document.querySelector(".rg-body")) return;
   const tab = t.closest("[data-rg-tab]"); if (tab) { RG.tab = tab.dataset.rgTab; rerender(); return; }
   const set = t.closest("[data-rg-set]"); if (set && !set.disabled) { rgSet(RG.draft, set.dataset.rgSet, JSON.parse(set.dataset.v)); rgAfter(); return; }
@@ -165,7 +167,7 @@ document.addEventListener("click", ev => {
     st.rulesNext = RGU.clone(RG.draft); scheduleSave(); RG.msg = "Guardado: vale a partir do próximo semestre."; rerender();
   } else if (a === "cancel" && st) { delete st.rulesNext; RG.draft = null; scheduleSave(); RG.msg = "O próximo semestre segue com as regras atuais."; rerender(); }
 });
-document.addEventListener("change", ev => {
+const RGS_CHANGE2 = (ev => {
   const t = ev.target; if (!t.closest || !t.closest(".rg-body")) return;
   if (t.dataset.rgNum) {
     rgSet(RG.draft, t.dataset.rgNum, t.value === "" ? 0 : +t.value);
@@ -181,4 +183,6 @@ document.addEventListener("change", ev => {
     RG.draft.maps.pool = all.filter(id => cur.has(id)); rgAfter();
   }
 });
-defineView("/regras", renderRegras, { title: "Regras da temporada", section: "ferramentas" });
+defineView("/regras", renderRegras, { title: "Regras da temporada", section: "ferramentas", on: { click: RGS_CLICK1, change: RGS_CHANGE2 } });
+  Object.assign(window, { rgStartRules, rgLoadDraft, rgSummary, rgErrors, rgKeep, rgRawDraft, rgSaveDraft });   // usados por outras telas
+})();

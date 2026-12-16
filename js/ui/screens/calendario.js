@@ -1,4 +1,6 @@
 // Calendário: grade das 26 semanas com uma linha por tipo de torneio; cada torneio é uma barra nas semanas que ocupa.
+// Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
+(() => {
 const CAL_ROWS = [["t1", "Tier 1"], ["t2", "Tier 2"], ["t3", "Tier 3"], ["t4", "Tier 4"], ["rmr", "RMR"], ["major", "Major"]];
 // Distribui barras em sublinhas para não se sobreporem.
 function calLanes(evs) {
@@ -29,3 +31,4 @@ function renderCalendario(el) {
     <p class="mute small cal-note">Cada barra vai da semana de início à de fim do torneio, já contando os classificatórios. Clique para abrir.</p>`;
 }
 defineView("/calendario", renderCalendario, { title: "Calendário", section: "calendario" });
+})();

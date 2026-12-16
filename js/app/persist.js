@@ -30,8 +30,8 @@ function savePayload() {
   return LIVE.gen ? { prefix: `Z1P${LIVE.cursor}.${window.CS_VERSION || ""}.${seenSig(SS.st)}:`, text: LIVE.snap } : { prefix: "Z1:", text: JSON.stringify(SS.st) };
 }
 function writeSave(raw) {
-  try { localStorage.setItem(SKEY, raw); return true; }
-  catch (e) { toast("Não foi possível salvar a temporada neste navegador (sem espaço ou armazenamento bloqueado)."); return false; }
+  if (store.setRaw(SKEY, raw)) return true;
+  toast("Não foi possível salvar a temporada neste navegador (sem espaço ou armazenamento bloqueado)."); return false;
 }
 // Grava agora. Se outro save começar depois deste, só o mais novo é escrito.
 function flushSave() {
@@ -63,7 +63,7 @@ addEventListener("storage", e => {
 });
 addEventListener("pagehide", () => { if (!PERSIST.off && (PERSIST.dirty || PERSIST.jobs.size)) saveSeasonSync(); });
 function loadSeason() {
-  const raw = localStorage.getItem(SKEY);
+  const raw = store.getRaw(SKEY);
   if (!raw) return null;
   if (raw.startsWith("Z1:")) return JSON.parse(CSLZ.unpack(raw.slice(3)));
   if (raw.startsWith("Z1P")) { const i = raw.indexOf(":"), [cur, ver, sig] = raw.slice(3, i).split("."); return { v: 3, pending: { cursor: +cur, ver, sig, snap: CSLZ.unpack(raw.slice(i + 1)) } }; }
@@ -98,8 +98,7 @@ async function backupNow(reason) {
     seasonRaw = pl.prefix + z;
     if (seq === PERSIST.seq) writeSave(seasonRaw);   // se já houver um save mais novo (depois da virada), ele vale
   }
-  const keys = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (SAVE_KEYS(k)) keys[k] = localStorage.getItem(k); }
+  const keys = store.dump(SAVE_KEYS);
   if (seasonRaw) keys[SKEY] = seasonRaw;   // o backup é do estado de antes da virada, mesmo que o save já tenha avançado
   const obj = { id, app: "cssim", fmt: 1, at: new Date(id).toISOString(), reason, label, keys };
   try {

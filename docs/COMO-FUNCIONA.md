@@ -394,7 +394,23 @@ Cada organizadora tem um estúdio e uma lista de arenas. As regras:
 
 ### Convites e vagas
 
-Os convites saem na semana anterior à primeira fase de cada torneio (os do Major e dos RMRs na semana 21). Todos os torneios que convidam na mesma semana são resolvidos juntos: quem recebe dois convites fica com o de maior valor (peso do tier e posição na lista).
+Os convites saem na semana anterior à primeira fase de cada torneio (os do Major e dos RMRs uma semana antes dos RMRs: semana 21 no padrão). Todos os torneios que convidam na mesma semana são resolvidos juntos: quem recebe dois convites fica com o de maior valor (peso do tier e posição na lista).
+
+De onde vêm os convidados está declarado no próprio evento (`e.src`): `rank` (ranking global; num bloco, os melhores
+ficam com o evento mais alto e o seguinte convida a partir daí), `valve` (vagas diretas do Major pela regra da Valve),
+`regiao` (RMR: ranking da região sem quem o Major convidou), `aberta` (classificatório: inscrição de quem está livre)
+e `livres` (Ascend). Quem se classifica num evento que dá vaga entra no evento pai (`e.parent`): direto na lista, ou na
+fila `e.feed` quando o pai recebe convidados em ordem por fase (o Major).
+
+### Propriedades dos tiers
+
+O que cada tipo de evento é fica numa tabela só (`TIERS` em `js/core/rules.js`), e o código pergunta a propriedade em
+vez de comparar o nome do tier: importância (`rank`), título grande (`elite`), destaque na imprensa (`spotlight`),
+presencial (`inPerson`), se ocupa a semana (`busy`), se só dá vaga (`feeder`), se completa vaga pelo ranking (`fill`),
+se convida (`invites`), se trava o elenco desde o convite (`lock`), se a equipe cansada pode recusar (`skippable`),
+custo de viagem, pesos nos prêmios do ano e nos lances da semana, e o nome da chave na tela. O calendário do
+semestre (fim dos blocos, RMRs, começo e fim do Major) também é calculado dos próprios eventos (`calendar` em
+`rules.js`), e as notícias marcadas para "a semana antes do Major" ou "o fim do bloco" seguem esse calendário.
 
 | Torneio | Vagas por convite | Vagas por classificatório |
 |---|---|---|
@@ -421,11 +437,21 @@ Há um classificatório por região para cada torneio, todos online. As chaves c
 
 Os formatos abaixo são os padrão. As regras da temporada (`st.rules`, tela `#/regras`, design em
 [REGRAS.md](REGRAS.md)) deixam trocar o MR, o veto, a receita de fases de cada tier e do Major, o calendário, a pool
-de mapas e regras do mundo. Os eventos de tier 1 a 3 e o Major guardam a receita em `e.fmt` e rodam com as fases
-genéricas `stage` (uma por fase da receita) e `po` (playoffs). Com as regras padrão, os resultados são idênticos aos
-de antes das receitas.
+de mapas e regras do mundo.
 
-Cada torneio é uma lista de fases (`phases`), cada uma com a semana em que roda e o nome da rotina (`run`). Cada rodada de jogos é aberta com `openRound` antes do primeiro jogo, para a tela já mostrar os confrontos. Cada série passa por `match()`, que avisa "pending" antes de jogar e "played" depois (seção 15).
+Todo evento tem uma receita (`e.fmt`): uma lista de fases (`stages`) e um fechamento (`po`). Os tipos de fase são
+`suico`, `gsl`, `dupla`, `pontos` e `regional` (o Ascend: grupos por região e chave regional). O fechamento é uma chave
+de playoffs (de 2 a 16, ou 6 depois de dupla eliminação, ou nenhuma: a tabela decide), a chave do classificatório
+(`type: "chave"`) ou as vagas do RMR (`type: "vagas"`, com a escada da última vaga). Cada entrada de `e.phases` tem a
+semana e `run: "stage"` (com o índice `k` da fase) ou `run: "po"`; não existe outra rotina. O registro de cada fase
+jogada fica em `e.stages[k]` (quem avançou, quem saiu, grupos, tabela); evento de fase única também guarda os dados em
+`e.groups`, `e.swiss` ou `e.table`, como antes.
+
+Cada rodada é aberta com `openRound` antes do primeiro jogo, para a tela já mostrar os confrontos, e leva o tipo
+(`tipo`: suico, grupo, pontos, playoffs, chave, desempate ou regional), a fase (`stg`) e o nome da coluna (`col`). Cada
+série guarda o tipo da rodada (`c.tp`) e se foi a final (`c.fin`). Tela, imprensa, histórias e viagens leem esses
+campos, nunca o texto da fase. Cada série passa por `match()`, que avisa "pending" antes de jogar e "played" depois
+(seção 15).
 
 ### Suíço de 16 (`swiss16`)
 
@@ -1197,6 +1223,16 @@ Exemplo: FalleN com 0,90 em 198 mapas contra o top 20, 0,90 em 221 contra o top 
 
 Os 88 escudos ficam em `assets/logos/TAG.webp` (128 px). As organizações reservas, que entram quando uma equipe fecha ou vende a vaga, têm sigla fixa em `NEW_ORGS` (`market.js`), no formato `Nome:SIGLA`; um escudo com essa sigla, somado a `LOGO_TAGS` em `base.js`, aparece sozinho. O usuário pode enviar outro escudo pela página da equipe ou pelo painel de escudos; ele é reduzido para até 96 px e guardado no navegador, separado da temporada, e tem prioridade sobre o padrão. Escudos brancos ganham uma placa escura no tema claro. Equipes sem escudo mostram um badge com a sigla.
 
+### Eventos de cada tela
+
+Cada tela declara os eventos que trata em `defineView(path, render, { on: { click, change, input, keydown } })`, e o
+roteador tem um ouvinte por tipo para o app todo que entrega o evento só à tela aberta. Os arquivos de tela ficam
+cada um no próprio escopo e só exportam o que outra tela usa (a linha de série do início, o resumo das regras...).
+Links que valem em qualquer tela (nome de equipe ou jogador, lance da semana, "ver todos os jogos") ficam em
+`shell.js`. O `localStorage` só é usado por `js/app/store.js`, que transforma recusa do navegador em valor padrão ou
+`false`. As telas de conteúdo antigo (ranking, estatísticas, prêmios, histórico e notícias em `temporada.js`) ainda
+são as de antes, já com os eventos registrados na rota.
+
 ### Tema
 
 Escuro ou claro, guardado no navegador. Sem escolha, segue o sistema. O tema é aplicado antes da primeira pintura para não piscar.
@@ -1231,7 +1267,16 @@ Antes de encerrar cada semestre, o simulador guarda uma cópia completa de todas
 
 ### Saves antigos
 
-Ao abrir uma temporada, `ensureWorld` e as funções de reparo da tela trazem saves antigos para o formato atual: criam o mundo próprio e o mercado se não existirem, preenchem a pool de mapas, removem o sistema de personalidade, reconstroem a carreira a partir dos prêmios, aplicam as correções de potencial e de OVR uma vez, corrigem mapas novos de versões anteriores, recalculam o ranking CSTV e definem a região de casa. Um save de formato muito antigo (sem `v: 3`) é apagado com aviso.
+Ao abrir uma temporada, `ensureWorld` roda as migrações que faltam, em ordem (`MIGRATIONS` em `season.js`; `st.sv`
+guarda quantas já rodaram). Elas criam o mundo próprio e o mercado se não existirem, preenchem a pool de mapas,
+convertem o VRS, levam a primeira fase para a cidade da arena, removem o sistema de personalidade, reconstroem a
+carreira a partir dos prêmios, recalculam o ranking CSTV, definem a região de casa, criam os campos de estado que
+faltam e dão uma receita a todo evento de antes das receitas (com o registro das fases já jogadas; ligas regionais do
+calendário antigo ficam encerradas). Temporada nova já nasce com todos os campos (`STATE_FIELDS`) e com `st.sv` no
+fim da lista. Depois das migrações vem a sincronização com os dados atuais, que roda em toda carga: potencial, teto de
+95, mapas novos, estilos e a janela aberta. As correções de OVR por lote seguem na tela (`applyOvrFix`), porque
+dependem dos lotes em `data/ovr-fix.json`. Um save de formato muito antigo (sem `v: 3`) é apagado com aviso.
+`tools/migrate.test.js` carrega um save de antes das receitas (`tests/fixtures/`) e joga dois semestres.
 
 Saves de antes do teto de 95 têm potencial e talento cortados em 95, uma vez, ao carregar (`st.devFix`). Saves de antes da evolução nova passam a usá-la direto: o potencial que havia vira o talento escondido de cada jogador, e a folga pessoal, o ambiente e a estimativa dos olheiros são criados no primeiro uso.
 
@@ -1255,6 +1300,7 @@ Saves de antes do teto de 95 têm potencial e talento cortados em 95, uma vez, a
 | `tools/simrun.test.js` | A lógica do worker dá o mesmo estado que avançar semana a semana, inclusive retomando no meio |
 | `tools/formats.test.js` | O modelo de exibição cobre cada série de cada torneio uma vez, com fases nomeadas |
 | `tools/gm.test.js` | Regras do mercado, do modo gestor, dos prêmios, do dinheiro e dos formatos |
+| `tools/migrate.test.js` | Save de antes das receitas (semana 5) carrega, fecha o semestre com Major e joga o seguinte, com toda série na tela |
 | `tools/rules.test.js` | Receitas e validação; quatro semestres com regras fora do padrão (MR9 e MR15, pools de 5 e 9 mapas, todas as receitas, calendário reduzido, mundo alterado): campeões, placares no MR certo, reconstrução do box score e tela de chaves |
 
 `node tools/golden.js --record` regrava as referências. Só deve ser usado quando uma mudança de regra é intencional.

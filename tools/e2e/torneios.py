@@ -1,4 +1,4 @@
-# Torneios: lista por bloco sem classificatórios, filtro por tier, página com campeão/MVP/abas, jogos abrem o detalhe, liga antiga vira tabela.
+# Torneios: lista por bloco sem classificatórios, filtro por tier, página com campeão/MVP/abas, jogos abrem o detalhe, evento sem receita (save antigo) abre sem erro.
 from _lib import run, page, fresh, check, timed
 async def main(p, base):
     pg = await page(p)
@@ -30,8 +30,8 @@ async def main(p, base):
     check(await pg.evaluate("()=>currentRoute().path") == "/partida" and "13" in await pg.evaluate("()=>document.querySelector('#v-partida').innerText"), "clicar numa série abre o detalhe com placar mapa a mapa")
     await pg.evaluate("""()=>{SS.st.events.push({id:'old-league',tier:'league',kind:'league',name:'Liga Arena antiga',city:'Online',prize:0,status:'live',phases:[{week:1}],teams:Object.keys(SS.st.elo).slice(0,2),series:[],place:{},pstats:{},declined:[],table:Object.fromEntries(Object.keys(SS.st.elo).slice(0,2).map((t,i)=>[t,{w:2-i,l:i,pts:6-3*i}]))}); navigate('/torneios/old-league')}""")
     await pg.wait_for_timeout(100)
-    await timed(pg, "/torneios/old-league?aba=grupos")
-    check(await pg.evaluate("()=>document.querySelectorAll('#v-page .fmt-table tbody tr').length") == 2, "liga do calendário antigo mostra a tabela")
+    await timed(pg, "/torneios/old-league")
+    check("Liga Arena antiga" in await pg.evaluate("()=>document.querySelector('#v-page').innerText"), "evento sem receita (save antigo) abre a página")
     check(not pg.errors, f"sem erros {pg.errors[:3]}")
     await pg.browser_.close()
 run(main)

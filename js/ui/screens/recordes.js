@@ -1,4 +1,6 @@
 // Comparador de jogadores e Recordes / hall da fama.
+// Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
+(() => {
 const ATTR_LABEL = [["aim", "Mira"], ["reflexes", "Reflexo"], ["spray", "Spray"], ["hs", "Headshot"], ["awp", "AWP"], ["entry", "Entrada"], ["positioning", "Posicionamento"], ["gamesense", "Leitura de jogo"], ["utility", "Utilitária"], ["teamwork", "Trabalho em equipe"], ["clutch", "Clutch"], ["consistency", "Consistência"], ["composure", "Frieza"], ["leadership", "Liderança"], ["aggression", "Agressividade"]];
 const r2 = x => x == null ? "—" : x.toFixed(2).replace(".", ",");
 function simCareer(st, pid) {
@@ -50,7 +52,7 @@ function renderComparar(el, q) {
     <form class="row cmp-pick" onsubmit="return false">${pick("a", a)}${pick("b", b)}<button type="button" class="btn primary" id="cmp-go">Comparar</button></form>
     <datalist id="cmp-list">${all.map(p => `<option value="${esc(p.nick)}">`).join("")}</datalist>${body}`;
 }
-document.addEventListener("click", ev => {
+const REC_CLICK1 = (ev => {
   if (!ev.target.closest || !ev.target.closest("#cmp-go")) return;
   const P = SD().players, find = s => { const n = ($("#cmp-" + s).value || "").trim().toLowerCase(); return Object.values(P).filter(p => p.nick.toLowerCase() === n).sort((x, y) => (x.ret ? 1 : 0) - (y.ret ? 1 : 0))[0]; };
   const a = find("a"), b = find("b");
@@ -97,5 +99,7 @@ function renderRecordes(el) {
       <div class="panel"><h3 style="margin-bottom:6px">Equipes com mais títulos</h3>${teamTitles.length ? `<table class="table"><tbody>${teamTitles.map((x, i) => `<tr><td class="n mute">${i + 1}</td><td>${K.team(x.id)}</td><td class="n"><b>${x.n}</b></td><td class="mute small">${x.mj ? `${x.mj} Major${x.mj > 1 ? "s" : ""}` : ""}</td></tr>`).join("")}</tbody></table>` : '<p class="mute small">Ainda ninguém.</p>'}</div>
     </div></section>`;
 }
-defineView("/comparar", renderComparar, { title: "Comparar jogadores", section: "mundo" });
+defineView("/comparar", renderComparar, { title: "Comparar jogadores", section: "mundo", on: { click: REC_CLICK1 } });
 defineView("/recordes", renderRecordes, { title: "Recordes", section: "mundo" });
+  Object.assign(window, { simCareer });   // usados por outras telas
+})();
