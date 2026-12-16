@@ -11,6 +11,7 @@ const CSSeason = (() => {
   const ST = (typeof CSStories !== "undefined") ? CSStories : require("./stories.js");
   const VR = (typeof CSVrs !== "undefined") ? CSVrs : require("./vrs.js");
   const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
+  const SC = (typeof CSScene !== "undefined") ? CSScene : require("./scene.js");
   // Regras da temporada já completas (save antigo: as padrão). Guardadas por objeto para não refazer a cada série.
   const RCACHE = new WeakMap(), RDEF = RU.normalize(null);
   const SEM = RU.SEM_WEEKS;   // semanas do semestre (a janela de transferências é a SEM + 1)
@@ -124,11 +125,15 @@ const CSSeason = (() => {
   // ---------- Estado ----------
   // A temporada tem um mundo próprio (elencos, contratos, dinheiro): o mercado mexe nele, nunca na base global.
   const cloneWorld = db => JSON.parse(JSON.stringify({ players: db.players, teams: db.teams }));
-  function newSeason(gdb, year = 2027, seedBase, rules) {
+  // opts.cenario: "atual" (a base de dados como está) ou "zero" (cenário fictício do começo; ver docs/CENARIO.md).
+  function newSeason(gdb, year = 2027, seedBase, rules, opts = {}) {
+    const zero = opts.cenario === "zero";
+    seedBase = seedBase ?? Math.floor(Math.random() * 1e9);
+    if (zero) { gdb = SC.buildZero(gdb, D.countries || {}, seedBase, year); if (!rules) rules = SC.startRules(); }
     const db = cloneWorld(gdb);
     const teams = Object.values(db.teams).filter(t => t.active !== false).map(t => t.id);   // inativas ficam de fora (reservas)
     const st = {
-      v: 3, year, firstYear: year, sem: 1, week: 1, seedBase: seedBase ?? Math.floor(Math.random() * 1e9),
+      v: 3, year, firstYear: year, sem: 1, week: 1, seedBase,
       teams, elo: {}, eloHist: {}, eloPrev: {}, fatigue: {}, earnings: {}, titles: {}, played: {},
       events: [], news: [], pstats: {}, history: [], lastNo1: null, homeFix: true, sv: MIGRATIONS.length, ...STATE_FIELDS()
     };
@@ -138,7 +143,8 @@ const CSSeason = (() => {
     st.db = db;
     MK.init(st, db, CTX);
     MK.fillStart(st, db, CTX);   // equipe com elenco incompleto completa com livres
-    MK.addFranchise(st, db, CTX);
+    if (zero) st.scene = SC.initScene(year);
+    else MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
     st.pool = startPool(st);
     MK.ensureStyles(db);
@@ -316,7 +322,7 @@ const CSSeason = (() => {
       const studio = v[3] <= 1000 || TP(tier).firstPhase === "mesmo", p = { name: v[2], city: v[0], cc: v[1], cap: v[3] };
       return { city: v[0], cc: v[1], venue: { p, g: studio ? { ...p } : firstPhaseVenue(org, tier, p) } };
     };
-    const RL = R(st), blocks = {};
+    const RL = R(st), blocks = {}, eco = st.scene ? st.scene.eco : 1;   // cenário do zero: a economia escala os prêmios
     for (const t of ["t1", "t2", "t3", "t4"]) blocks[t] = new Set(blocksOf(RL.calendar[t]));
     // Fases de grupo na semana do meio do bloco (uma depois da outra); playoffs na última. Sem fases: mata-mata no meio.
     const phasesOf = (fmt, w) => fmt.stages.length ? [...fmt.stages.map((_, k) => ({ week: w, run: "stage", k })), { week: w + 1, run: "po" }] : [{ week: w, run: "po" }];
@@ -332,7 +338,7 @@ const CSSeason = (() => {
         const n = org === "CSL" ? ++csl[tier] : 0;
         const name = tpl.replace("{c}", c).replace("{n}", n).replace("{v}", sem === 1 ? "Showdown" : "Gauntlet") + (org === "CSL" ? "" : ` ${year}`);
         const size = RU.sizeOf(fmt), Q = scaleQ(BQ[tier], size);
-        const e = add({ name, short: tpl.replace(" · {c}", "").replace(" {c}", "").replace("{n}", n).replace("{v}", sem === 1 ? "Showdown" : "Gauntlet"), tier, kind, size, prize: Math.round(prize * RL.world.prize), org, city: c, cc: V.cc, venue: V.venue, block: b + 1,
+        const e = add({ name, short: tpl.replace(" · {c}", "").replace(" {c}", "").replace("{n}", n).replace("{v}", sem === 1 ? "Showdown" : "Gauntlet"), tier, kind, size, prize: Math.round(prize * RL.world.prize * eco), org, city: c, cc: V.cc, venue: V.venue, block: b + 1,
           phases: phasesOf(fmt, qw + 1), invSize: Q.inv, qslots: Q.slots, fmt, src: { type: "rank" } });
         mains.push(e);
         for (const reg of REGIONS) if (Q.slots[reg] > 0) quals[tier].push({ name: `Classificatório ${REG_LABEL[reg]} · ${name}`, short: `Classificatório ${reg === "Ásia" ? "Ásia" : reg}`, parent: e.id, region: reg, slots: Q.slots[reg], size: Q.size[reg],
@@ -344,7 +350,7 @@ const CSSeason = (() => {
     for (let b = 0; b < 7; b++) {
       if (!blocks.t4.has(b)) continue;
       const qw = 3 * b + 1, sd = { name: "Estúdio Ascend", city: "Belgrado", cc: "RS", studio: true, cap: 300 };
-      add({ name: `Ascend Series ${(sem - 1) * 7 + b + 1} · Belgrado ${year}`, short: "Ascend", tier: "t4", kind: "ascend", size: 0, prize: Math.round(50000 * RL.world.prize), org: "Ascend",
+      add({ name: `Ascend Series ${(sem - 1) * 7 + b + 1} · Belgrado ${year}`, short: "Ascend", tier: "t4", kind: "ascend", size: 0, prize: Math.round(50000 * RL.world.prize * eco), org: "Ascend",
         city: "Belgrado", cc: "RS", venue: { g: { name: "Online", city: "Online", cc: "" }, p: sd }, a4block: b + 1, inviteWeek: -1,
         phases: [{ week: qw + 1, run: "stage", k: 0 }, { week: qw + 2, run: "po" }], src: { type: "livres" },
         fmt: { stages: [{ type: "regional" }], po: { n: RL.formats.t4.po, bo: RL.formats.t4.poBo, final: RL.formats.t4.final } } });
@@ -370,7 +376,7 @@ const CSSeason = (() => {
           fmt: { stages: [X.kind === "gsl8" ? { type: "gsl", n: X.size, bo: 3, inv: 0 } : { type: "suico", n: X.size, bo: "misto", inv: 0 }], po: { type: "vagas", n: slots[reg] } } });
       }
       const mj = add({ name: mname, short: `Major ${mc}`, org: rot.org, city: mc, cc: ma[1], host: rot.reg,
-        venue: { g: { name: "Centro de eventos (fases iniciais)", city: mc, cc: ma[1], cap: 2000 }, p: { name: ma[2], city: mc, cc: ma[1], cap: ma[3] } }, tier: "major", kind: "major", size: RU.sizeOf(fmt), invSize: direct, prize: Math.round(2000000 * RL.world.prize), inviteWeek: rmrW - 1, keepOrder: true, feed: [], src: { type: isDefaultMajor(fmt) ? "valve" : "rank" },
+        venue: { g: { name: "Centro de eventos (fases iniciais)", city: mc, cc: ma[1], cap: 2000 }, p: { name: ma[2], city: mc, cc: ma[1], cap: ma[3] } }, tier: "major", kind: "major", size: RU.sizeOf(fmt), invSize: direct, prize: Math.round(2000000 * RL.world.prize * eco), inviteWeek: rmrW - 1, keepOrder: true, feed: [], src: { type: isDefaultMajor(fmt) ? "valve" : "rank" },
         phases: [...fmt.stages.map((_, k) => ({ week: SEM - S + k, run: "stage", k })), { week: SEM, run: "po" }], fmt });
       for (const x of ev) if (RU.isRmr(x) && !x.parent) x.parent = mj.id;   // RMR dá vaga a este Major
     }
@@ -1398,7 +1404,7 @@ const CSSeason = (() => {
     MK.GM.expire(st);
     MK.develop(st, db, CTX);
     MK.semesterEnd(st, db, CTX);
-    MK.addFranchise(st, db, CTX);   // temporadas antigas recebem as organizações novas na virada
+    if (!st.scene) MK.addFranchise(st, db, CTX);   // temporadas antigas recebem as organizações novas na virada (no cenário do zero, elas vêm do catálogo)
     const newYear = st.sem === 2;
     // Regressão à média entre semestres: o ranking não carrega todo o passado.
     const k = newYear ? 0.2 : 0.1;

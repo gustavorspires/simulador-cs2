@@ -392,6 +392,14 @@ Cada organizadora tem um estúdio e uma lista de arenas. As regras:
 - O Major roda entre quatro regiões, uma por semestre: Europa (Nexus), América do Norte (MLG), América do Sul (CSL) e Ásia/Oceania (Vertex). As fases iniciais ficam num centro de eventos de 2 mil lugares e os playoffs na arena.
 - O Ascend tem grupos online e a fase final no Estúdio Ascend, em Belgrado.
 
+### Cenário do zero
+
+A temporada pode começar no cenário atual ou "do zero" (`newSeason(..., { cenario: "zero" })`): 40 equipes com
+jogadores fictícios, as organizações de geração 1 (NiP, fnatic, SK, MIBR...) mais equipes fictícias, Europa e Américas
+de igual para igual, e as outras organizações da base na fila de cada região por geração. O estado do cenário fica em
+`st.scene` (economia, público, dinheiro, base de jogadores e profissionalização por região). Design e fases em
+[CENARIO.md](CENARIO.md); por enquanto (fase 1) o cenário não cresce sozinho.
+
 ### Convites e vagas
 
 Os convites saem na semana anterior à primeira fase de cada torneio (os do Major e dos RMRs uma semana antes dos RMRs: semana 21 no padrão). Todos os torneios que convidam na mesma semana são resolvidos juntos: quem recebe dois convites fica com o de maior valor (peso do tier e posição na lista).
