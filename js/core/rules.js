@@ -53,7 +53,7 @@ const CSRules = (() => {
     let c = CALC.get(evs);
     if (c && c.n === evs.length) return c;
     const wk = e => (e.phases || []).map(p => p.week).filter(w => w != null);
-    const major = evs.find(e => e.tier === "major"), rmrs = evs.filter(e => e.tier === "rmr" && wk(e).length);
+    const major = evs.find(isMajor), rmrs = evs.filter(e => isRmr(e) && wk(e).length);
     const ends = {};
     for (const e of evs) if (e.block && !TIERS[e.tier].feeder && wk(e).length) ends[e.block] = Math.max(ends[e.block] || 0, ...wk(e));
     const blockEnds = Object.values(ends).sort((a, b) => a - b);
@@ -76,18 +76,19 @@ const CSRules = (() => {
   //   upset: zebra a partir de quantos pontos de VRS vira notícia; finalBo: final da grade padrão
   //   firstPhase: onde é a primeira fase ("estudio", "pavilhao" ou "mesmo" local dos playoffs)
   //   travel: custo de viagem pago pela equipe (0: o organizador paga)
+  //   hl: peso dos lances do evento na seleção da semana
   //   aw, evps, mvp: peso no prêmio do ano, EVPs entregues e pontos do MVP; koLabel: nome da chave na tela
   const base = { elite: false, spotlight: false, inPerson: true, busy: true, feeder: false, minor: false, fill: false, invites: true, lock: false, skippable: false,
-    listed: true, group: "Outros", upset: 150, finalBo: 5, firstPhase: "estudio", evps: 0, mvp: 0, koLabel: "Playoffs", travel: 0 };
+    listed: true, group: "Outros", upset: 150, finalBo: 5, firstPhase: "estudio", evps: 0, mvp: 0, koLabel: "Playoffs", travel: 0, hl: 1 };
   const tier = x => ({ ...base, ...x });
   const TIERS = {
-    major: tier({ label: "Major", k: 40, w: 10, color: "#eab448", rank: 5, elite: true, spotlight: true, lock: true, group: "RMR e Major", aw: 1, evps: 5, mvp: 12 }),
-    t1: tier({ label: "Tier 1", k: 32, w: 7, color: "#5ab0f0", rank: 4, elite: true, spotlight: true, fill: true, lock: true, group: "bloco", aw: 0.8, evps: 4, mvp: 7 }),
-    rmr: tier({ label: "RMR", k: 20, w: 3, color: "#c77dff", rank: 3.5, spotlight: true, feeder: true, lock: true, group: "RMR e Major", aw: 0.35 }),
+    major: tier({ label: "Major", k: 40, w: 10, color: "#eab448", rank: 5, elite: true, spotlight: true, lock: true, hl: 1.6, group: "RMR e Major", aw: 1, evps: 5, mvp: 12 }),
+    t1: tier({ label: "Tier 1", k: 32, w: 7, color: "#5ab0f0", rank: 4, elite: true, spotlight: true, fill: true, lock: true, hl: 1.3, group: "bloco", aw: 0.8, evps: 4, mvp: 7 }),
+    rmr: tier({ label: "RMR", k: 20, w: 3, color: "#c77dff", rank: 3.5, spotlight: true, feeder: true, lock: true, hl: 1.1, group: "RMR e Major", aw: 0.35 }),
     t2: tier({ label: "Tier 2", k: 24, w: 4, color: "#4cc38a", rank: 3, fill: true, skippable: true, group: "bloco", firstPhase: "pavilhao", travel: 25000, aw: 0.5, evps: 3, mvp: 3 }),
-    t3: tier({ label: "Tier 3", k: 18, w: 0.6, color: "#b5a96a", rank: 2, fill: true, group: "bloco", finalBo: 3, firstPhase: "mesmo", travel: 12000, aw: 0.15, evps: 2, mvp: 0.8 }),
-    t4: tier({ label: "Tier 4", k: 12, w: 0.25, color: "#8f8a7a", rank: 1, inPerson: "playoffs", travel: 8000, aw: 0.05, evps: 1, mvp: 0.3 }),
-    qual: tier({ label: "Classificatório", k: 16, w: 1, color: "#d08a5c", rank: 0, inPerson: false, busy: false, feeder: true, minor: true, invites: false, listed: false, upset: 230, aw: 0.08, koLabel: "Chave" })
+    t3: tier({ label: "Tier 3", k: 18, w: 0.6, color: "#b5a96a", rank: 2, fill: true, group: "bloco", finalBo: 3, hl: 0.7, firstPhase: "mesmo", travel: 12000, aw: 0.15, evps: 2, mvp: 0.8 }),
+    t4: tier({ label: "Tier 4", k: 12, w: 0.25, color: "#8f8a7a", rank: 1, inPerson: "playoffs", travel: 8000, hl: 0.45, aw: 0.05, evps: 1, mvp: 0.3 }),
+    qual: tier({ label: "Classificatório", k: 16, w: 1, color: "#d08a5c", rank: 0, inPerson: false, busy: false, feeder: true, minor: true, invites: false, listed: false, upset: 230, aw: 0.08, hl: 0.4, koLabel: "Chave" })
   };
   // Evento a que um classificatório ou RMR dá vaga.
   const parentOf = (st, e) => e && e.parent ? ((st && st.events) || []).find(x => x.id === e.parent) || null : null;

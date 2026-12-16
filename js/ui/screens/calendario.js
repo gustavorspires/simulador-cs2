@@ -1,5 +1,5 @@
 // Calendário: grade das 26 semanas com uma linha por tipo de torneio; cada torneio é uma barra nas semanas que ocupa.
-const CAL_ROWS = [["t1", "Tier 1"], ["t2", "Tier 2"], ["t3", "Tier 3"], ["t4", "Tier 4"], ["rmr", "RMR"], ["major", "Major"], ["league", "Ligas"]];
+const CAL_ROWS = [["t1", "Tier 1"], ["t2", "Tier 2"], ["t3", "Tier 3"], ["t4", "Tier 4"], ["rmr", "RMR"], ["major", "Major"]];
 // Distribui barras em sublinhas para não se sobreporem.
 function calLanes(evs) {
   const lanes = [];
@@ -19,7 +19,6 @@ function renderCalendario(el) {
       if (e.block) return { e, w0: 3 * (e.block - 1) + 1, w1: 3 * e.block };
       const ws = (e.phases || []).map(p => p.week).filter(Boolean); return { e, w0: Math.min(...ws), w1: Math.max(...ws) };
     }).filter(x => isFinite(x.w0));
-    if (!evs.length && tier === "league") return "";
     const n = Math.max(1, calLanes(evs));
     return `<div class="cal-row"><div class="cal-lab">${label}</div><div class="cal-track" style="grid-template-rows:repeat(${n},50px)">
       ${now ? `<span class="cal-now" data-week="${now}" style="grid-column:${now};grid-row:1/${n + 1}"></span>` : ""}

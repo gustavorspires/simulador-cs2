@@ -139,9 +139,9 @@ const CSMarket = (() => {
   // Viagem para um evento presencial: custo pelo nível do evento e por ser fora da região de casa. Major, RMR e tier 1
   // pagam a viagem dos participantes (como os organizadores fazem); a equipe só paga tier 2 a 4.
   const BOOTCAMP = 70000, CAMP_TRIPS = 3;   // gaming house na Europa por semestre; monta com 3+ viagens longas à Europa
-  function travel(st, db, tid, e, stage) {
+  function travel(st, db, tid, e, po) {
     const t = db.teams[tid]; if (!t || !st.mkt || !e.cc || e.city === "Online" || !RU.T(e).travel) return;
-    if (RU.T(e).inPerson === false || (RU.T(e).inPerson === "playoffs" && !String(stage || "").startsWith("Playoffs"))) return;   // só a parte presencial conta (tier 4: a fase final)
+    if (RU.T(e).inPerson === false || (RU.T(e).inPerson === "playoffs" && !po)) return;   // só a parte presencial conta (tier 4: a fase final)
     e.trav = e.trav || {}; if (e.trav[tid]) return; e.trav[tid] = 1;
     const home = t.home || t.region, to = bigOf(e.cc), S = si(st);
     const far = to !== home && !(to === "Europa" && t.camp === S);
@@ -1470,7 +1470,7 @@ const CSMarket = (() => {
   }
   // Registro do semestre das mudanças de atributo e de função (evolução semanal), para refazer uma série antiga
   // com os jogadores como estavam no dia do jogo. Zera a cada semestre (as séries antigas saem da tela).
-  function alog(st, p, k, v) { if (!st) return; (st.alog = st.alog || []).push([st.week, p.id, k, v]); }
+  function alog(st, p, k, v) { if (!st) return; st.alog.push([st.week, p.id, k, v]); }
   function viewAt(st, players, ids, week) {
     const L = st.alog || [], v = Object.create(players), mine = new Set(ids);
     let hit = null;

@@ -281,9 +281,9 @@ const CSChem = (() => {
   // devolve quem passou da referência, recalcula a referência deles pela média da equipe e desinfla a base toda.
   function fixInflation(st, db) {
     if ((st.mapFix || 0) >= 2) return;
+    if (!st.mapIn) st.mapIn = {};   // reparo de save antigo: roda na carga, antes ou sem as migrações
     const pool = st.pool || [], teams = Object.values(db.teams), now = absNow(st);
     const active = (st.teams || []).map(id => db.teams[id]).filter(t => t && !t.disbanded && t.players && t.players.length >= 5);
-    st.mapIn = st.mapIn || {};
     const tracked = pool.filter(m => teams.some(t => t.mapN && t.mapN[m] != null));
     for (const m of tracked) {
       if (st.mapIn[m] != null) continue;
@@ -328,7 +328,7 @@ const CSChem = (() => {
     return { target: mean + rel, rel };
   }
   function newMap(st, db, m, pool, entryAw) {
-    st.mapIn = st.mapIn || {}; st.mapIn[m] = entryAw;
+    st.mapIn[m] = entryAw;
     for (const t of Object.values(db.teams)) {
       t.mapN = t.mapN || {}; t.maps = t.maps || {}; t.mapA = t.mapA || {};
       const { target } = mapTarget(t, m, pool);

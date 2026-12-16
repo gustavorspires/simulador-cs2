@@ -22,11 +22,15 @@ function renderTorneios(el, q) {
       <span class="ev-tier">${K.tier(e.tier)}</span><span class="ev-name"><b>${esc(e.name)}</b><span class="mute">${esc(e.city)} · ${weeksTxt(e)}</span></span>
       <span class="ev-st ${e.status}">${evStatus(e)}</span><span class="ev-win">${e.winner ? K.team(e.winner, { link: false }) : ""}</span></a>`).join("")}</div></section>`).join("") || K.empty("Nenhum torneio com esse filtro.")}`;
 }
-const GROUP_T = /^(Grupo|Suíço|Fase|Tabela|Jogos)/;
+// Nome da aba das fases pela receita: várias fases, suíço, tabela (grupo único) ou grupos.
+function evStageTab(e) {
+  const S0 = (e.fmt && e.fmt.stages) || [], s = S0[0];
+  return S0.length > 1 ? "Fases" : !s ? "Jogos" : s.type === "suico" ? "Suíço" : s.type === "pontos" && s.g === s.n ? "Tabela" : "Grupos";
+}
 function evTabs(e, L) {
   const t = [["visao", "Visão geral"]];
-  if (L.sections.some(s => GROUP_T.test(s.title))) t.push(["grupos", e.a4 ? "Grupos" : e.kind === "major" || (e.fmt && e.fmt.stages.length > 1) ? "Fases" : e.tier === "league" || e.table ? "Tabela" : e.groups ? "Grupos" : "Suíço"]);
-  if (L.sections.some(s => !GROUP_T.test(s.title))) t.push(["playoffs", CSRules.T(e).koLabel]);
+  if (L.sections.some(s => s.tab === "grupos")) t.push(["grupos", evStageTab(e)]);
+  if (L.sections.some(s => s.tab === "playoffs")) t.push(["playoffs", CSRules.T(e).koLabel]);
   if (e.series.length) t.push(["jogos", "Jogos"]);
   if (Object.keys(e.pstats || {}).length) t.push(["stats", "Estatísticas"]);
   return t;
@@ -63,7 +67,7 @@ function renderTorneio(el, q) {
   showSection("v-page"); const st = SS.st; if (!st) return noSeason(el);
   const e = st.events.find(x => x.id === q.id); if (!e) { el.innerHTML = `<h1>Torneio não encontrado</h1>${K.empty("Esse torneio não existe nesta temporada.", '<a class="btn" href="#/torneios">Ver torneios</a>')}`; return; }
   const L = CSFormats.layoutEvent(e, st), tabs = evTabs(e, L), aba = tabs.some(t => t[0] === q.aba) ? q.aba : "visao";
-  const secs = aba === "grupos" ? L.sections.filter(s => GROUP_T.test(s.title)) : aba === "playoffs" ? L.sections.filter(s => !GROUP_T.test(s.title)) : [];
+  const secs = aba === "grupos" || aba === "playoffs" ? L.sections.filter(s => s.tab === aba) : [];
   el.innerHTML = `<div class="page-h"><a class="crumb" href="#/torneios">Torneios</a><h1>${esc(e.name)}</h1>
       <p class="mute">${K.tier(e.tier)} ${[e.org, e.city, weeksTxt(e), e.prize ? fmt$(e.prize) : "", evStatus(e)].filter(Boolean).map(esc).join(" · ")}</p>${venueLine(e)}</div>
     ${K.tabs(tabs, aba, "data-evtab")}

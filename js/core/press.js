@@ -18,10 +18,10 @@ const CSPress = (() => {
   function seriesOf(e, id) {
     return e.series.filter(c => c.a === id || c.b === id).map(c => {
       const side = c.a === id ? 0 : 1, opp = side ? c.a : c.b;
-      return { c, side, opp, won: c.w[side] > c.w[1 - side], my: c.w[side], their: c.w[1 - side], stage: c.stage || "" };
+      return { c, side, opp, won: c.w[side] > c.w[1 - side], my: c.w[side], their: c.w[1 - side], stage: c.stage || "", tp: c.tp, fin: !!c.fin };
     });
   }
-  const isKo = x => /^Playoffs/.test(x.stage);
+  const isKo = x => x.tp === "playoffs";
   function analyze(st, db, e) {
     const W = e.winner; if (!W) return null;
     const path = seriesOf(e, W);
@@ -145,7 +145,7 @@ const CSPress = (() => {
     if (!rs.length) return null;
     const major = st.events.find(RU0.isMajor);
     const body = rs.map(e => {
-      const lad = e.series.filter(c => /Desempate/.test(c.stage || ""));
+      const lad = e.series.filter(c => c.tp === "desempate");
       let s = `${e.rmr === "Ásia" ? "Na Ásia-Pacífico" : e.rmr === "Europa" ? "Na Europa" : "Nas Américas"}, se classificaram ${list(e.qualified.map(T))}.`;
       if (lad.length === 2) { const last = lad[1], wi = last.w[0] > last.w[1] ? 0 : 1; s += ` A última vaga saiu no desempate: a ${T(wi ? last.b : last.a)} venceu a ${T(wi ? last.a : last.b)} por ${Math.max(...last.w)}–${Math.min(...last.w)}.`; }
       return s;
@@ -360,7 +360,6 @@ const CSPress = (() => {
     },
   };
   function weekFeature(st, db, w) {
-    st.pressDone = st.pressDone || {};
     const has = (st.press || []).some(a => a.y === st.year && a.s === st.sem && a.w === w && a.kind === "pauta");
     const fk = `${st.year}-${st.sem}-f${w}`;
     if (has || st.pressDone[fk]) return;
@@ -372,10 +371,10 @@ const CSPress = (() => {
       const o = PAUTAS[k](st, db, w, S); if (!o) continue;
       const sk = `${st.year}-${st.sem}-p|${k}|${o.subj}`; if (st.pressDone[sk]) continue;
       // O mesmo jogador ou equipe só volta a ser assunto de pauta depois de 20 semanas.
-      const who = String(o.subj).split("|")[0], aw = (st.year * 2 + st.sem - 1) * SEM + w, ps = st.pressSubj = st.pressSubj || {};
+      const who = String(o.subj).split("|")[0], aw = (st.year * 2 + st.sem - 1) * SEM + w, ps = st.pressSubj;
       if (ps[who] != null && aw - ps[who] < 20) continue;
       ps[who] = aw;
-      if (k === "revelacao") { (st.pressRev = st.pressRev || {})[o.subj] = 1; st.pressDone[`${st.year}-${st.sem}-revN`] = (st.pressDone[`${st.year}-${st.sem}-revN`] || 0) + 1; }
+      if (k === "revelacao") { st.pressRev[o.subj] = 1; st.pressDone[`${st.year}-${st.sem}-revN`] = (st.pressDone[`${st.year}-${st.sem}-revN`] || 0) + 1; }
       st.pressDone[sk] = 1; st.pressDone[fk] = 1; st.pressDone[`${st.year}-${st.sem}-lastf`] = k;
       const { subj, ...rest } = o;
       push(st, art(st, "pauta", w, { ...rest, id: `${st.year}-${st.sem}-pauta-${w}` }));
@@ -384,10 +383,9 @@ const CSPress = (() => {
   }
 
   // ---------- publicação ----------
-  function push(st, a) { if (!a) return; st.press = st.press || []; if (st.press.some(x => x.id === a.id)) return; st.press.push(a); if (st.press.length > 80) st.press.splice(0, st.press.length - 80); }
+  function push(st, a) { if (!a) return; if (st.press.some(x => x.id === a.id)) return; st.press.push(a); if (st.press.length > 80) st.press.splice(0, st.press.length - 80); }
   // Fim de semana: blocos encerrados, RMRs e Major.
   function afterWeek(st, db, w) {
-    st.pressDone = st.pressDone || {};
     for (let b = 1; b <= RU0.BLOCKS; b++) {
       const k = `${st.year}-${st.sem}-b${b}`; if (st.pressDone[k]) continue;
       const evs = st.events.filter(e => e.block === b && RU0.T(e).listed);
@@ -419,19 +417,18 @@ const CSPress = (() => {
   // ---------- melhores momentos ----------
   // Lances da semana (aces, clutches contra 3 ou mais, viradas grandes), com peso pelo tamanho do lance, pelo nível do
   // evento, pela fase e por acontecer no fim de um mapa apertado. No máximo um lance por jogador.
-  const HL_TIER = { major: 1.6, t1: 1.3, rmr: 1.1, t2: 1, t3: 0.7, t4: 0.45, league: 0.5, qual: 0.4 };
   function highlights(st, week, n = 6) {
     const out = [];
     for (const e of st.events) e.series.forEach((c, idx) => {
       if (c.wk !== week || !c.hl) return;
-      const stage = String(c.stage || ""), ko = stage.startsWith("Playoffs"), fin = ko && /Final$/.test(stage);
+      const ko = c.tp === "playoffs", fin = !!c.fin;
       for (const [mi, k, who, x, sc] of c.hl) {
         let v = k === "clutch" ? (x >= 5 ? 10 : x === 4 ? 7 : 3) : k === "virada" ? (x >= 9 ? 9 : 6) : 2.5;
         if (sc && Math.max(...sc) >= 10 && Math.abs(sc[0] - sc[1]) <= 2) v += 2;
-        v *= (HL_TIER[e.tier] || 0.5) * (fin ? 1.6 : ko ? 1.3 : 1);
+        v *= RU0.T(e).hl * (fin ? 1.6 : ko ? 1.3 : 1);
         const side = k === "virada" ? who : c.ro[0].includes(who) ? 0 : 1;
         out.push({ v, k, pid: k === "virada" ? null : who, x, sc, ev: e.id, en: e.short || e.name, idx, map: (c.maps[mi] || {}).m, final: (c.maps[mi] || {}).s,
-          team: side === 0 ? c.a : c.b, opp: side === 0 ? c.b : c.a, stage });
+          team: side === 0 ? c.a : c.b, opp: side === 0 ? c.b : c.a, stage: c.stage || "", po: ko });
       }
     });
     out.sort((a, b) => b.v - a.v);

@@ -42,7 +42,7 @@ const CSStories = (() => {
       for (const [id, won] of [[x.win, true], [x.lose, false]]) {
         const v = z.streak[id] || 0, n = won ? (v > 0 ? v + 1 : 1) : (v < 0 ? v - 1 : -1);
         z.streak[id] = n;
-        const R = st.records = st.records || {};
+        const R = st.records;
         if (won && (!R.streak || n > R.streak.n)) R.streak = { n, team: id, name: tname(db, id), y: st.year, s: st.sem, w: st.week };
         const me = tname(db, id), other = tname(db, won ? x.lose : x.win), k = `${id}|${n}|${si(st)}|${st.week}`;
         if (won && [8, 12, 16, 20].includes(n)) news(st, st.week, pick(st, "sq|" + k, [
@@ -68,12 +68,12 @@ const CSStories = (() => {
         const opp = s.team === x.a ? x.b : x.a;
         const rec = !z.best || d.rating > z.best.r;
         if (rec) z.best = { r: d.rating, pid, nick: s.nick };
-        const R = st.records = st.records || {};
+        const R = st.records;
         const where = { pid, nick: s.nick, team: s.team, opp, map: m.map, ev: e.name, y: st.year, s: st.sem, w: st.week };
         if (!R.mapRating || d.rating > R.mapRating.r) R.mapRating = { r: Math.round(d.rating * 100) / 100, ...where };
         if (!R.mapKills || t.k > R.mapKills.k) R.mapKills = { k: t.k, d: t.d, ...where };
         const T = tname(db, s.team), O = tname(db, opp), M = mapName(m.map), rr = rf(d.rating), kd = `${t.k}-${t.d}`;
-        const ex = db.players[pid] && leftFrom(db.players[pid], opp), fin = /Final/.test(x.stage || "") ? " na final" : "";
+        const ex = db.players[pid] && leftFrom(db.players[pid], opp), fin = x.fin ? " na final" : "";
         const line = ex ? pick(st, `rl|${pid}|${st.week}|${m.map}`, [
           `${s.nick} brilha contra o ex-time: ${rr} de rating pela ${T} diante da ${O} na ${M}${fin} (${kd})`,
           `Reencontro com a ${O} e noite de ${s.nick}: ${rr} de rating na ${M}${fin} pela ${T} (${kd})`])
@@ -92,12 +92,12 @@ const CSStories = (() => {
       if (RU.isMajor(e)) b.major++;
     }
     if (!RU.T(e).minor) context(st, db, e, x, news, big);
-    if (!x.draw) { const R = st.records = st.records || {}, gap = (x.win === x.a ? x.rb - x.ra : x.ra - x.rb); if (gap > 0 && (!R.upset || gap > R.upset.gap)) R.upset = { gap, win: x.win, lose: x.lose, wn: tname(db, x.win), ln: tname(db, x.lose), ev: e.name, y: st.year, s: st.sem }; }
+    if (!x.draw) { const R = st.records, gap = (x.win === x.a ? x.rb - x.ra : x.ra - x.rb); if (gap > 0 && (!R.upset || gap > R.upset.gap)) R.upset = { gap, win: x.win, lose: x.lose, wn: tname(db, x.win), ln: tname(db, x.lose), ev: e.name, y: st.year, s: st.sem }; }
     // Major: zebra menor já vira notícia, e cair cedo sendo favorito também
     if (RU.isMajor(e) && !x.draw) {
       const wE = x.win === x.a ? x.ra : x.rb, lE = x.win === x.a ? x.rb : x.ra;
       if (lE - wE > 60 && lE - wE <= 130) news(st, st.week, `Surpresa no Major: ${tname(db, x.win)} vence a ${tname(db, x.lose)} (${x.stage || "Major"}).`, "major");
-      if (/Playoffs/.test(x.stage || "") && (st.topSet || []).slice(0, 3).includes(x.lose) && once(st, "fav|" + x.lose))
+      if (x.tp === "playoffs" && (st.topSet || []).slice(0, 3).includes(x.lose) && once(st, "fav|" + x.lose))
         news(st, st.week, `Uma das favoritas, a ${tname(db, x.lose)} cai nos playoffs do Major diante da ${tname(db, x.win)}.`, "major");
     }
   }
@@ -122,7 +122,7 @@ const CSStories = (() => {
     }
     // Revanche: quem perdeu uma final para o mesmo adversário neste semestre e agora venceu
     if (!x.draw && big) {
-      const prev = st.events.flatMap(ev => (ev.series || []).filter(c => c.w && /Final/.test(c.stage || "") && [c.a, c.b].includes(x.win) && [c.a, c.b].includes(x.lose)).map(c => ({ ev, c })))
+      const prev = st.events.flatMap(ev => (ev.series || []).filter(c => c.w && c.fin && [c.a, c.b].includes(x.win) && [c.a, c.b].includes(x.lose)).map(c => ({ ev, c })))
         .filter(({ c }) => (c.w[0] > c.w[1] ? c.a : c.b) === x.lose && c.wk < st.week).pop();
       if (prev && once(st, `rev|${x.win}|${x.lose}|${prev.ev.id}`))
         news(st, st.week, pick(st, `rev|${x.win}|${x.lose}|${prev.ev.id}`, [
@@ -303,7 +303,7 @@ const CSStories = (() => {
   }
 
   // ---------- Carreira, títulos e hall da fama ----------
-  const car = (st, pid) => { st.career = st.career || {}; return st.career[pid] = st.career[pid] || { maps: 0, s: E.blankStats(), titles: 0, t1: 0, majors: 0, mvps: 0, majorMvps: 0, top20: [] }; };
+  const car = (st, pid) => { return st.career[pid] = st.career[pid] || { maps: 0, s: E.blankStats(), titles: 0, t1: 0, majors: 0, mvps: 0, majorMvps: 0, top20: [] }; };
   function champion(st, db, e, champ, mvp) {
     const fin = [...e.series].reverse().find(c => c.a === champ || c.b === champ);
     const ro = fin ? fin.ro[fin.a === champ ? 0 : 1] : (db.teams[champ] ? db.teams[champ].players : []);
@@ -327,7 +327,6 @@ const CSStories = (() => {
     return (c.majors || 0) * 8 + (c.majorMvps || 0) * 6 + (c.t1 || 0) * 3 + (c.mvps || 0) * 2 + t20 + Math.max(0, peak - 84) * 2 + legacy;
   }
   function hallOfFame(st, db, news) {
-    st.hof = st.hof || [];
     for (const p of Object.values(db.players)) {
       if (!p.ret || p.hofChecked) continue;
       p.hofChecked = 1;
