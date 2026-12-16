@@ -51,6 +51,12 @@ const fake = { year: 2015, sem: 1, week: 26, seedBase: 1, teams: ["a"], earnings
   scene: { ...SC.initScene(2015), orgs: [{ id: "X", name: "X", region: "Ásia", tier: "t3", n: 1, cash: -1e9, rep: 0.5 }, { id: "Y", name: "Y", region: "Europa", tier: "t2", n: 3, cash: 1e9, rep: 0.9 }] } };
 SC.organizers(fake, { teams: { a: { id: "a", region: "Europa", players: [] } }, players: {} }, null, () => 0.99);
 ok(fake.scene.orgs[0].closed && fake.scene.orgs[1].tier === "t1", "organizadora no vermelho fecha; com caixa e reputação sobe de nível");
+// Fase 5: métricas
+const M = SC.metrics(st, db);
+ok(M.series.length === 6 && M.years.length === 3 && M.regions.length === 3, "métricas: série por semestre, anos e regiões");
+ok(M.t1Played === st.history.reduce((a, h) => a + h.champions.filter(c => c.tier === "t1").length, 0) && M.regions.reduce((a, r) => a + r.t1, 0) === M.t1Played, "títulos de tier 1 somam por região");
+ok(M.years.every(y => y.distinct <= y.t1 && y.topN <= y.t1 && y.zebras <= y.t1), "competitividade por ano coerente");
+ok(M.timeline.some(x => /Primeiro título de tier 1/.test(x.t)) && M.timeline.every((x, i) => !i || x.y > M.timeline[i - 1].y || (x.y === M.timeline[i - 1].y && x.s >= M.timeline[i - 1].s)), "linha do tempo em ordem, com os primeiros títulos");
 // Fase 4: a "Valve"
 const V0 = Sc.valve;
 ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo: CS 1.6, sem Major, caminho por convite");
@@ -66,9 +72,13 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   const asia = big.teams.filter(id => bdb.teams[id].region !== "Ásia").slice(0, 16);
   big.events = [{ tier: "major", status: "done", teams: asia, host: "Europa" }];
   SC.valve(big, bdb, null); SC.valve(big, bdb, null);
-  ok(big.scene.valve.path === "minors" && S.R(big).major.rmr && S.R(big).major.slots["Ásia"] >= 2 && S.R(big).formats.major.stages.length === 2, "Ásia sem vaga: pressão leva aos Minors regionais");
+  ok(big.scene.valve.path === "minors" && S.R(big).major.rmr && S.R(big).major.slots["Ásia"] >= 2 && S.R(big).formats.major.stages[0].type === "gsl", "Ásia sem vaga: pressão leva aos Minors regionais (Major ainda de 16 em grupos)");
   big.scene.eco = 0.9; big.year = 2024; big.events = []; SC.valve(big, bdb, null);
   ok(big.scene.valve.ver === "cs2" && S.R(big).match.half === 12, "CS2: MR12");
+  ok(big.scene.valve.fmt === 1 && S.R(big).formats.major.stages[0].type === "suico" && S.R(big).formats.major.stages.length === 1, "Major cresce com o cenário: 16 em suíço com 70 equipes");
+  big.scene.eco = 0.5; SC.valve(big, bdb, null);
+  ok(big.scene.valve.fmt === 1, "formato do Major não volta atrás");
+  ok(big.scene.marcos.some(m => m.k === "valve" && /aumenta o Major/.test(m.t)), "decisões da Valve na linha do tempo");
   const fixed = S.newSeason(buildWorld(), 2012, 8, SC.startRules(), { cenario: "zero" });
   fixed.scene.eco = 0.9; fixed.year = 2030; SC.valve(fixed, fixed.db, null);
   ok(fixed.scene.valve.ver === "cs16" && S.R(fixed).match.half === 15, "regras escolhidas ao começar: a Valve não mexe");

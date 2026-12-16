@@ -4,6 +4,7 @@
   --ink:#e9edf2;--mute:#98a3b3;--low:#8692a3;
   --accent:#4d74e8;--accent-ink:#ffffff;--accent-soft:#4d74e826;--link:#465366;
   --live:#e0342b;--up:#3fbf7a;--down:#ef6b6b;
+  --reg-eu:#338ced;--reg-am:#e76624;--reg-as:#00a888;
   --font:Archivo,"Archivo Narrow",system-ui,-apple-system,"Segoe UI",sans-serif;
   /* nomes antigos, para as telas ainda não refeitas */
   --panel:var(--bg);--panel2:var(--raise);--t:var(--accent);--ct:var(--accent);--good:var(--up);--bad:var(--down);--cond:var(--font)}
@@ -11,4 +12,5 @@
   --bg:#ffffff;--raise:#f4f6f8;--line:#dfe3e8;--box:#c4cbd4;--sep:#e1e5ea;
   --ink:#121821;--mute:#5b6573;--low:#6b7583;
   --accent:#1f4fd1;--accent-ink:#ffffff;--accent-soft:#1f4fd11f;--link:#b8c0ca;
-  --live:#e0342b;--up:#1f9d55;--down:#d23c3c}
+  --live:#e0342b;--up:#1f9d55;--down:#d23c3c;
+  --reg-eu:#257de0;--reg-am:#f47230;--reg-as:#00b894}

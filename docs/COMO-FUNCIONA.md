@@ -404,7 +404,9 @@ campeonatos (`CSScene.organizers`) ganham ou perdem dinheiro, crescem, fecham ou
 sai delas, com sedes, vagas e metade dos convites na região de cada uma. A "Valve" (`CSScene.valve`) muda as regras
 da temporada com o tempo: versão do jogo (MR15 e pool fixa, depois pool que muda, depois MR12), quando surgem um e
 dois Majors por ano e o caminho até eles (convites, Minors ou RMRs), que muda quando uma região fica com menos vagas do
-que o tamanho dela justifica. Com regras escolhidas pelo usuário ao começar, a Valve não mexe nelas.
+que o tamanho dela justifica, e o formato do Major, que cresce de 16 para 32 equipes com o cenário. Com regras
+escolhidas pelo usuário ao começar, a Valve não mexe nelas. A tela Mundo → Estado do cenário mostra as métricas ano a
+ano (`CSScene.metrics`).
 
 ### Convites e vagas
 

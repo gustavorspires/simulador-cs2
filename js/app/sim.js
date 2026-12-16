@@ -74,7 +74,7 @@ function simulate(mode, onProgress) {
       SS.st = nst;
       LIVE.gen = null; LIVE.peek = null; LIVE.snap = null; LIVE.cursor = 0;
       SS.hold = m.ended ? null : SS.st.week - 1;
-      if (m.ended) { SS.tab = "hist"; const mj = m.ended.major; toast(`Semestre encerrado. Campeão do Major: ${mj && ST(mj) ? ST(mj).name : "—"}.`); }
+      if (m.ended) { SS.tab = "hist"; const mj = m.ended.major; toast(mj && ST(mj) ? `Semestre encerrado. Campeão do Major: ${ST(mj).name}.` : "Semestre encerrado."); }
       return finish();
     }, e => { SIM.busy = false; if (e && e.stopped) throw e; console.error(e); SIM.broken = true; return simulate(mode, onProgress); });
 }

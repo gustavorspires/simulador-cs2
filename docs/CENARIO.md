@@ -16,7 +16,7 @@ próprios resultados.
    próprios. O calendário deixa de ser uma grade fixa.
 4. **A "Valve"** (feito): o Major surge quando o cenário passa de um tamanho; o caminho até ele (convites, Minors, RMR,
    ranking aberto) muda por pressão das métricas de justiça; versões novas do jogo trocam MR, pool e economia.
-5. **Estado do cenário**: tela com métricas ano a ano (por região e global), competitividade (campeões diferentes,
+5. **Estado do cenário** (feito): tela com métricas ano a ano (por região e global), competitividade (campeões diferentes,
    concentração de títulos, dinastias, zebras), marcos em linha do tempo e gráficos de longo prazo.
 
 Calibragem: em várias sementes de 15 a 20 anos o cenário precisa crescer, as regiões precisam divergir e nenhuma pode
@@ -126,20 +126,40 @@ usuário escolheu regras ao começar (`fixed`), a Valve não mexe em nada.
 - **Majors**: nenhum até eco 0,22 e 44 equipes; depois um por ano, no 2º semestre; com eco 0,5 e 64 equipes, dois. A
   organizadora de tier 1 de maior reputação organiza, numa arena da região dela, evitando a região do Major anterior.
   A Valve paga o prêmio (2 milhões × eco); a organizadora ganha reputação.
-- **Caminho até o Major**: `convite` (16 pelo ranking, grupos GSL e playoffs de 8), `minors` (Minors regionais dão as
-  16 vagas da fase de desafiantes, em suíço; 8 lendas convidadas entram nos grupos GSL; 24 equipes) e `rmr` (o
-  formato de hoje: três fases suíças, vagas diretas por região e RMRs). Vagas regionais divididas pelo número de
-  equipes de cada região, no mínimo 2.
+- **Caminho até o Major** (de onde vêm as equipes): `convite` (pelo ranking), `minors` (Minors regionais) e `rmr`
+  (RMRs; com o formato de 32, também as vagas diretas por região). Vagas regionais divididas pelo número de equipes
+  de cada região, no mínimo 2.
+- **Formato do Major** (quantas equipes e como jogam), que cresce com o cenário, como na vida real, e não volta atrás
+  (`MAJOR_FMTS`): 16 em grupos GSL → 16 em suíço (64 equipes no circuito e eco 0,35) → 24, com fase de desafiantes e
+  fase de lendas de 8 convidados (84 e 0,55) → 32 em três fases suíças, o de hoje (104 e 0,75). Com as fases de
+  lendas, os convidados vêm do ranking; no de 32, das vagas diretas por região, que começam pelo tamanho das regiões.
 - **Pressão**: depois de cada Major, cada região soma 5 × (fatia de equipes - fatia de vagas no Major), quando
   positivo; a pressão antiga vale 70%. Passando de 1, a Valve troca para o caminho seguinte, se o circuito já tem
   equipes para ele (48 para os Minors, 72 para os RMRs), e zera a pressão. Ao entrar nos RMRs, as primeiras vagas
   diretas saem do tamanho das regiões.
-- Cada decisão vira notícia e fica em `valve.log`; o histórico do semestre guarda versão, Majors e caminho.
+- Cada decisão vira notícia e marco da linha do tempo (`st.scene.marcos`); o histórico do semestre guarda versão,
+  Majors, caminho e formato.
 
-Numa semente (21) de 15 anos: primeiro Major em 2016 (ESA, Belgrado, por convite: 9 europeus, 6 das Américas e 1
-asiático), CS:GO em 2016, dois Majors por ano a partir de 2020, Minors em 2020 depois da pressão da Ásia, CS2 em
-2023. Os Majors se alternam entre ESA e MLG; as Américas ganham 5 dos 8 Majors de 2021 a 2024. A pressão da Europa
-subiu depois (10 vagas de 24 com 45% das equipes), mas ainda não levou aos RMRs no fim da simulação.
+Numa semente (21) de 15 anos: primeiro Major em 2016 (ESA, Belgrado, 16 por convite em grupos), CS:GO em 2016, Major
+de 16 em suíço em 2018, Minors e dois Majors por ano em 2020 (pressão da Ásia), Major de 24 em 2021, de 32 em 2023 e
+CS2 em 2023. Os Majors se alternam entre ESA e MLG.
+
+## Fase 5: Estado do cenário (`CSScene.metrics` e `js/ui/screens/cenario.js`)
+
+Tela em Mundo → Estado do cenário, só no cenário do zero. Tudo sai do que já fica salvo (`st.scene` e
+`st.history`), sem estado novo:
+
+- Resumo: anos, versão do jogo, Majors e caminho, formato do Major; equipes, organizadoras, títulos de tier 1,
+  campeões diferentes, fatia dos títulos com as 5 equipes que mais ganharam e Majors jogados.
+- Regiões: equipes, público, dinheiro, base, profissionalização, títulos de tier 1 e Majors.
+- Crescimento: linha por região de público, dinheiro, equipes ou profissionalização, semestre a semestre, com o
+  valor do semestre ao passar o mouse (ou tocar) e a tabela com os números. Cores das regiões validadas para os dois
+  temas (`--reg-eu`, `--reg-am`, `--reg-as`); o nome e o valor ficam na ponta de cada linha.
+- Competitividade por ano: torneios de tier 1, campeões diferentes, quem mais ganhou, zebras (título de quem não
+  estava no top 8 do ranking no fim do semestre anterior), títulos por região e campeões de Major.
+- Dinastias: 3 ou mais semestres seguidos com título de tier 1 ou Major.
+- Linha do tempo: marcos (organizadoras que surgem, sobem ou fecham, troca da região mais rica, decisões da Valve) e
+  os primeiros títulos de cada região e o primeiro Major.
 
 ## O que as simulações mostram
 
