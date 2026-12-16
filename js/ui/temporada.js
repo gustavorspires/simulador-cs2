@@ -11,7 +11,7 @@ const SS = { gmTeam: null, gmF: { status: "livre" }, gmOpen: null, gmMsg: null, 
 const LIVE = { gen: null, snap: null, cursor: 0, peek: null, lastRound: null, roundSeen: false, last: null };
 // Salvamento comprimido (o localStorage tem limite de uns 5 MB por site; a temporada passava disso no fim do semestre).
 // Durante a semana, o estado do começo dela não muda: a versão comprimida é reaproveitada e só o cursor muda.
-function pull() { const r = LIVE.gen.next(); if (r.done) { LIVE.gen = null; LIVE.peek = null; LIVE.snap = null; SS.hold = r.value && r.value.semesterEnded ? null : SS.st.week - 1; if (r.value && r.value.semesterEnded) { SS.tab = "hist"; const m = r.value.semesterEnded.major; toast(`Semestre encerrado. Campeão do Major: ${m && ST(m) ? ST(m).name : "—"}.`); } } return r; }
+function pull() { const r = LIVE.gen.next(); if (r.done) { LIVE.gen = null; LIVE.peek = null; LIVE.snap = null; SS.hold = r.value && r.value.semesterEnded ? null : SS.st.week - 1; if (r.value && r.value.semesterEnded) { SS.tab = "hist"; const m = r.value.semesterEnded.major; toast(m && ST(m) ? `Semestre encerrado. Campeão do Major: ${ST(m).name}.` : "Semestre encerrado."); } } return r; }
 function ensureWeek() { if (!LIVE.gen) { LIVE.snap = JSON.stringify(SS.st); LIVE.gen = S.weekGen(SS.st, SD()); LIVE.cursor = 0; LIVE.peek = null; LIVE.lastRound = null; } }
 function peekNext() { // avança sem efeito até o próximo jogo (ou até a semana fechar)
   while (LIVE.gen) {

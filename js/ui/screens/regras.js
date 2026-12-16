@@ -97,7 +97,8 @@ function rgTorneios() {
 }
 function rgCalendario() {
   const n = [0, 1, 2, 3, 4, 5, 6, 7].map(x => [x, String(x)]);
-  return `${["t1", "t2", "t3", "t4"].map(t => rgRow(`${S.TIERS[t].label} por semestre`, t === "t1" ? "São 7 blocos de 3 semanas; os torneios ficam espalhados por eles." : "", rgSeg(`calendar.${t}`, n))).join("")}
+  const zero = (SS.st && SS.st.scene) || (!SS.st && window.WEL && window.WEL.cen === "zero");
+  return `${zero ? `<p class="mute small">No cenário do zero, os torneios de tier 1 a 3 saem das organizadoras de campeonatos (quantas existem e quantos eventos cada uma faz); os números abaixo só valem para o Ascend e os Majors.</p>` : ""}${["t1", "t2", "t3", "t4"].map(t => rgRow(`${S.TIERS[t].label} por semestre`, t === "t1" ? "São 7 blocos de 3 semanas; os torneios ficam espalhados por eles." : "", rgSeg(`calendar.${t}`, n))).join("")}
     ${rgRow("Majors por ano", "Com um só, ele fecha o 2º semestre.", rgSeg("calendar.majors", [[2, "Dois"], [1, "Um"], [0, "Nenhum"]]))}`;
 }
 function rgMapas() {
@@ -114,7 +115,8 @@ function rgMundo() {
     ${rgRow("Divisão do prêmio", "Padrão: 40% para o campeão.", rgSeg("world.share", [["padrao", "Padrão"], ["topo", "Mais para o campeão"], ["plana", "Mais distribuída"]]))}
     ${rgRow("Sorteio de grupos", "Potes: as melhores do ranking ficam em grupos diferentes.", rgSeg("world.draw", [["potes", "Por potes"], ["aleatorio", "Aleatório"]]))}
     ${rgRow("Janela do ranking", "Quanto tempo um resultado conta no VRS.", rgSeg("world.rankWindow", [[13, "3 meses"], [26, "6 meses"], [52, "12 meses"]]))}
-    ${rgRow("Reservas por equipe", "", rgSeg("world.bench", [[0, "0"], [1, "1"], [2, "2"], [3, "3"]]))}`;
+    ${rgRow("Reservas por equipe", "", rgSeg("world.bench", [[0, "0"], [1, "1"], [2, "2"], [3, "3"]]))}
+    ${rgRow("Fim de dinastia", "Ligado: quem ganha título em muitos semestres seguidos perde a fome, e estrelas passam a querer um novo desafio.", rgSeg("world.dynasty", [[true, "Ligado"], [false, "Desligado"]]))}`;
 }
 
 function renderRegras(el) {

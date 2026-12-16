@@ -1,0 +1,372 @@
+// Cenário do zero: catálogo de organizações por geração, mundo inicial fictício e equilibrado e o estado do cenário
+// por região. Ver docs/CENARIO.md. Puro: funciona no navegador (CSScene) e no Node (module.exports).
+const CSScene = (() => {
+  const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
+  const Y = (typeof CSYouth !== "undefined") ? CSYouth : require("./youth.js");
+  const REGIONS = ["Europa", "Américas", "Ásia"];
+  // Geração de cada organização (pela tag): 1 = já existia no começo; 2 = meio do caminho; o resto é 3.
+  const GEN1 = { NIP: "SE", FNC: "SE", SK: "SE", MOUZ: "DE", NAVI: "UA", VP: "PL", CPHW: "DK", MIBR: "BR", COL: "US", EG: "CA", paiN: "BR", TYL: "CN" };
+  const GEN2 = new Set(["AST", "FaZe", "G2", "TL", "C9", "FUR", "GMB", "F3", "NV", "LG", "NORTH", "HER", "ENCE", "BIG", "RNG", "VKS", "SHK", "TSM", "GODS",
+    "ISU", "forZe", "HAVU", "SPR", "WIN", "GR", "MF", "GRAY", "CHF", "ATK", "BTRG", "LVG", "OG", "IMP", "KRU", "RED", "LEV", "FLX", "VIT", "ALL", "SPRT", "ECLOT"]);
+  const genOf = t => GEN1[t.tag] ? 1 : GEN2.has(t.tag) ? 2 : 3;
+  // Começo: quantas equipes ativas por região, força média e país das equipes fictícias.
+  const START = { "Europa": 16, "Américas": 16, "Ásia": 8 };
+  const LEVEL = { "Europa": 66, "Américas": 66, "Ásia": 63 };
+  const SCENE0 = { "Europa": 1, "Américas": 1, "Ásia": 0.7 };
+  // Nas Américas, metade das equipes fictícias é da América do Norte e metade da América do Sul (as duas cenas
+  // brigavam de igual para igual no começo).
+  const AM_NORTH = { US: 4, CA: 1 }, AM_SOUTH = { BR: 5, AR: 2, CL: 1, UY: 0.5 };
+  const CLAN = ["Kaos", "Rapture", "Overdrive", "Nemesis Five", "Phoenix", "Reason", "Hype", "Frag Machine", "Last Call", "Dynasty", "Wolfpack", "Valkyrie",
+    "Nightfall", "Inferno Squad", "Headshot", "Cyclone", "Mortal", "Storm", "Fallout", "Lockdown", "Vortex", "Sniper Elite", "Rampage", "Shadow", "Titans",
+    "Rebellion", "Element", "Crimson", "Eclipse", "Outlaws", "Revolution", "Sentinels", "Avalanche", "Black Ice", "Hydra", "Lightning", "Exodus", "Requiem"];
+  const ROLES = ["AWPer", "Entry", "Lurker", "Suporte", "Rifler"];
+  const POOL = ["dust2", "inferno", "nuke", "train", "mirage", "cobblestone", "overpass"];
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const gauss = r => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const pick = (w, r) => { const tot = Object.values(w).reduce((a, b) => a + b, 0); let x = r() * tot; for (const [k, v] of Object.entries(w)) { x -= v; if (x <= 0) return k; } return Object.keys(w)[0]; };
+  const hslHex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return "#" + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join(""); };
+
+  // Elenco de 5 de uma equipe: força da equipe (lvl), quase todos do país dela, uma função de cada e um IGL.
+  function roster(st, db, countries, reg, cc, lvl, key, r) {
+    const out = [];
+    for (let i = 0; i < 5; i++) {
+      const pc = r() < 0.85 ? cc : pick(Y.ORIGINS[reg], r);
+      const ovr = Math.round(clamp(lvl + gauss(r) * 3, 50, 80)), age = 17 + Math.floor(r() * 9);
+      const p = Y.adult(st, db, countries, reg, pc, `${key}|${i}`, { role: ROLES[i], igl: i === 3, ovr, age, pa: clamp(ovr + 6 + Math.floor(r() * 12), ovr, 92) });
+      out.push(p);
+    }
+    return out;
+  }
+  // Mundo do zero a partir da base atual: as organizações viram o catálogo (sem os jogadores reais); as de geração 1
+  // entram com elenco gerado, o resto fica inativo na fila da região; equipes fictícias completam o começo.
+  function buildZero(gdb, countries, seedBase, year) {
+    const r = E.rngFrom(E.hashStr(`${seedBase}|cenario-zero`));
+    const st = { year, sem: 1 }, db = { players: {}, teams: {} };
+    const mapsOf = name => Object.fromEntries(POOL.concat(["ancient", "cache", "anubis", "vertigo"]).map(m => [m, 68 + E.hashStr(name + m) % 12]));
+    const catalog = Object.values(gdb.teams).map(t => ({ ...t, gen: genOf(t) })).sort((a, b) => a.gen - b.gen || (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name));
+    const order = {};
+    for (const reg of REGIONS) {
+      const own = catalog.filter(t => t.region === reg), first = own.filter(t => t.gen === 1);
+      for (const t of own) {
+        const id = t.id, active = t.gen === 1;
+        db.teams[id] = { id, name: t.name, tag: t.tag, region: reg, home: reg, color: t.color, maps: mapsOf(t.name), players: [], gen: t.gen, active, order: order[reg] = (order[reg] ?? -1) + 1, src: "catalogo" };
+        if (active) db.teams[id].country = GEN1[t.tag];
+      }
+      // Equipes fictícias até completar o começo da região.
+      const need = START[reg] - first.length;
+      for (let i = 0; i < need; i++) {
+        let base, name;   // nome de clã único (sem "Valkyrie" e "Valkyrie eSports" juntos)
+        do { base = CLAN[Math.floor(r() * CLAN.length)]; } while (Object.values(db.teams).some(t => t.base === base));
+        name = base + (r() < 0.3 ? " Gaming" : r() < 0.4 ? " eSports" : "");
+        const tag = name.replace(/ (Gaming|eSports)$/, "").split(" ").map(w => w[0]).join("").toUpperCase() + (name.split(" ").length === 1 ? name.slice(1, 3).toUpperCase() : "");
+        let id = "z-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-"); while (db.teams[id]) id += "-2";
+        const cc = reg === "Américas" ? pick(i % 2 ? AM_SOUTH : AM_NORTH, r) : pick(Y.ORIGINS[reg], r);
+        db.teams[id] = { id, name, base, tag, region: reg, home: reg, country: cc, color: hslHex(E.hashStr(name) % 360, 55, 52), maps: mapsOf(name), players: [], gen: 0, active: true, src: "ficticia" };
+      }
+      // Elencos: força de cada equipe em torno da média da região.
+      for (const t of Object.values(db.teams).filter(x => x.region === reg && x.active)) {
+        const lvl = LEVEL[reg] + gauss(r) * 3.5;
+        for (const p of roster(st, db, countries, reg, t.country, lvl, `${seedBase}|z|${t.id}`, r)) { p.team = t.id; t.players.push(p.id); }
+      }
+      // Agentes livres: dois por equipe, um pouco abaixo do nível médio.
+      for (let i = 0; i < START[reg] * 2; i++) {
+        const cc = reg === "Américas" ? pick(i % 2 ? AM_SOUTH : AM_NORTH, r) : pick(Y.ORIGINS[reg], r);
+        const ovr = Math.round(clamp(LEVEL[reg] - 3 + gauss(r) * 4, 50, 76));
+        Y.adult(st, db, countries, reg, cc, `${seedBase}|z|fa|${reg}|${i}`, { role: ROLES[i % 5], igl: r() < 0.1, ovr, age: 17 + Math.floor(r() * 8), pa: clamp(ovr + 5 + Math.floor(r() * 14), ovr, 90) });
+      }
+    }
+    for (const p of Object.values(db.players)) { p.src = "z"; delete p.gen; }
+    return db;
+  }
+  // Estado do cenário no começo: público, dinheiro, base de jogadores e profissionalização por região (1 = Europa).
+  function initScene(year) {
+    return { mode: "zero", start: year, eco: 0.1, orgs: initOrgs({ year, sem: 1 }), hist: [], marcos: [], valve: initValve(), regions: Object.fromEntries(REGIONS.map(g => [g, { pub: SCENE0[g], din: SCENE0[g], base: SCENE0[g], prof: SCENE0[g] }])) };
+  }
+  // Regras do começo (quando o jogador não personalizou): MR15, poucos eventos, sem Major e a pool clássica.
+  function startRules() {
+    return {
+      match: { half: 15 },
+      calendar: { t4: 0, majors: 0 },   // tiers 1 a 3 saem das organizadoras (fase 3); Ascend e Major ainda não existem
+      maps: { pool: POOL.slice(), rotate: false },
+      // Imprevistos raros: com as sedes ainda concentradas na Europa, o risco normal de visto dava à Europa quase o dobro
+      // de títulos de tier 1 com regiões do mesmo nível (34 a 14 em 6 sementes; com raros, 26 a 22). Sedes locais vêm
+      // com as organizadoras da fase 3.
+      world: { incidents: 0.4, dynasty: true }
+    };
+  }
+  // ---------- Fase 2: economia de cada região ----------
+  // pub (público), din (dinheiro), base (jogadores) e prof (profissionalização), em unidades em que 1 é a Europa no
+  // começo e uns 10 é o cenário grande de hoje. Por semestre:
+  //   pub cresce por uma logística (teto CAP) puxada pelo resultado da região (prêmios ganhos contra o tamanho dela)
+  //   e pelos eventos que ela recebe; din segue pub com atraso; base segue pub mais devagar; prof segue din.
+  // Efeitos: equipes por região (alvo para o mercado abrir ou fechar organizações), tamanho e potencial das gerações
+  // de jovens, quantas equipes de cada região contratam estrelas de fora (migração) e a escala dos prêmios (eco).
+  const CAP = 12, GROW = 0.14;
+  const TEAM_CAP = { "Europa": 52, "Américas": 40, "Ásia": 28 };
+  function economy(st, db, ctx, rng) {
+    const S = st.scene, R = S.regions, teams = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded);
+    const nTeams = g => teams.filter(t => (t.home || t.region) === g).length;
+    // Prêmios ganhos no semestre por região (diferença dos ganhos acumulados).
+    const won = Object.fromEntries(REGIONS.map(g => [g, 0])), last = S.earn || {};
+    for (const id of Object.keys(st.earnings)) { const t = db.teams[id]; if (!t) continue; const d = (st.earnings[id] || 0) - (last[id] || 0); won[t.home || t.region] += Math.max(0, d); }
+    S.earn = { ...st.earnings };
+    const totWon = REGIONS.reduce((a, g) => a + won[g], 0) || 1, totT = teams.length || 1;
+    const hosted = Object.fromEntries(REGIONS.map(g => [g, 0]));
+    for (const e of st.events) if (e.hostReg && e.status === "done") hosted[e.hostReg]++;
+    // Variedade de campeões no semestre (tier 1): o público cresce mais quando não é sempre o mesmo que ganha.
+    const t1 = st.events.filter(e => e.tier === "t1" && e.status === "done" && e.winner);
+    const variety = t1.length ? new Set(t1.map(e => e.winner)).size / t1.length : 1;
+    for (const g of REGIONS) {
+      const x = R[g], rel = (won[g] / totWon) / Math.max(0.05, nTeams(g) / totT);       // 1 = ganha o proporcional ao tamanho
+      const pull = 0.75 + 0.15 * clamp(rel, 0, 2) + 0.15 * variety + 0.03 * hosted[g] + (rng() - 0.5) * 0.2;
+      x.pub = +(x.pub * (1 + GROW * (1 - x.pub / CAP) * pull)).toFixed(4);
+      x.din = +(x.din + 0.35 * (x.pub - x.din)).toFixed(4);
+      x.base = +(x.base + 0.18 * (x.pub - x.base)).toFixed(4);
+      x.prof = +Math.max(x.prof * 0.98, x.prof + 0.1 * (x.din - x.prof)).toFixed(4);
+      x.rel = +rel.toFixed(2);
+    }
+    S.eco = +clamp(0.1 * REGIONS.reduce((a, g) => a + R[g].din * nTeams(g), 0) / totT, 0.1, 1.2).toFixed(3);
+    // Alvos para o mercado: equipes por região, gerações de jovens e estrelas que vão para onde há dinheiro.
+    S.target = Object.fromEntries(REGIONS.map(g => [g, clamp(Math.round(START[g] * Math.pow(R[g].din / SCENE0["Europa"], 0.5)), 6, TEAM_CAP[g])]));
+    S.cohort = { sizes: Object.fromEntries(REGIONS.map(g => [g, clamp(Math.round(2 + 1.2 * R[g].base * START[g] / 16), 2, 14)])),
+      means: Object.fromEntries(REGIONS.map(g => [g, Math.round(70 + 8 * clamp(R[g].prof / 8, 0, 1))])) };
+    const dinMin = Math.min(...REGIONS.map(g => R[g].din));
+    S.intl = Object.fromEntries(REGIONS.map(g => [g, clamp(Math.round(3 * (R[g].din / dinMin - 1)), 0, 6)]));
+    const ovrs = Object.values(db.players).filter(p => !p.ret && p.team).map(p => E.ovr(p)).sort((a, b) => b - a);
+    S.star = ovrs.length ? ovrs[Math.floor(ovrs.length * 0.04)] : 84;
+    const lead = [...REGIONS].sort((a, b) => R[b].din - R[a].din)[0];
+    if (S.lead && S.lead !== lead) mark(st, ctx, `${lead} passa a ser a região com mais dinheiro no CS; ${S.lead} fica para trás.`, "regiao");
+    S.lead = lead;
+  }
+
+  // ---------- Fase 3: organizadoras de campeonatos ----------
+  // Cada organizadora tem região, nível (t1, t2 ou t3), quantos eventos faz por semestre, caixa e reputação. Ganha com
+  // o público da região em que joga e com a qualidade das equipes que atrai; paga a premiação. Com caixa sobrando faz
+  // mais eventos ou sobe de nível; no vermelho faz menos e, sem eventos, fecha. Regiões com dinheiro ganham organizadoras
+  // novas. O calendário do semestre sai delas (ver season.js: planOrgs).
+  const ORG_NAMES = {
+    "Europa": ["ESA", "CTC", "CORTEX", "Nexus", "Vertex", "CSL", "Nordic LAN", "Baltic Masters", "Iberia Cup", "Alpine Series"],
+    "Américas": ["MLG", "Pulse", "Copa Sul", "North Cup", "Andes LAN", "Pacific Coast Series", "Liga Gaúcha"],
+    "Ásia": ["Dragon LAN", "Pacific Cup", "Steppe Series", "Orient Masters", "Southern Cross Cup"]
+  };
+  const PRIZE = { t1: 1000000, t2: 300000, t3: 100000 }, LV = ["t3", "t2", "t1"];
+  const newOrgz = (id, region, tier, st, style) => ({ id, name: id, region, tier, n: 1, cash: 0, rep: 0.5, style: style || "dupla", born: { y: st.year, s: st.sem } });
+  function initOrgs(st) {
+    return [newOrgz("ESA", "Europa", "t1", st, "dupla"), newOrgz("MLG", "Américas", "t1", st, "suico"), newOrgz("CTC", "Europa", "t2", st, "dupla"), newOrgz("Pulse", "Américas", "t2", st, "suico")];
+  }
+  function organizers(st, db, ctx, rng) {
+    const S = st.scene, R = S.regions, orgs = S.orgs = S.orgs || initOrgs(st);
+    const rank = ctx && ctx.rankList ? ctx.rankList(st, db) : st.teams, top = new Set(rank.slice(0, 10));
+    const homeTop = g => new Set(rank.filter(id => db.teams[id] && (db.teams[id].home || db.teams[id].region) === g).slice(0, 5));
+    for (const o of orgs.filter(o => !o.closed)) {
+      // O Major a Valve paga; organizar um dá reputação.
+      if (st.events.some(e => e.zorg === o.id && e.tier === "major" && e.status === "done")) o.rep = clamp(o.rep + 0.1, 0, 1);
+      const evs = st.events.filter(e => e.zorg === o.id && e.tier !== "major" && e.status === "done");
+      // Receita pelo público da própria região (cresce com ela, não depende das outras) e pela qualidade do evento: metade
+      // pelo top 10 mundial presente, metade pelas 5 melhores da região da casa presentes.
+      const ht = homeTop(o.region);
+      for (const e of evs) {
+        const q = 0.5 * e.teams.filter(id => top.has(id)).length / Math.min(10, e.teams.length || 1) + 0.5 * e.teams.filter(id => ht.has(id)).length / Math.max(1, Math.min(5, ht.size));
+        const rev = e.prize * (0.9 + 0.04 * R[o.region].pub) * (0.85 + 0.45 * q) * (0.9 + 0.3 * rng());
+        o.cash += rev - e.prize; o.rep = clamp(o.rep + 0.15 * (q - 0.4), 0, 1);
+      }
+      const ref = PRIZE[o.tier] * S.eco;
+      if (o.cash > 1.2 * ref) {
+        if (o.n < 3) { o.n++; o.cash -= 0.5 * ref; if (ctx) ctx.news(st, st.week, `${o.name} vai fazer ${o.n} torneios de ${o.tier.replace("t", "tier ")} por semestre.`, "info"); }
+        else if (o.tier !== "t1" && o.rep > 0.55) { o.tier = LV[LV.indexOf(o.tier) + 1]; o.n = 1; o.cash = 0; mark(st, ctx, `${o.name} sobe de nível: passa a organizar torneios de ${o.tier.replace("t", "tier ")}.`, "org"); }
+      } else if (o.cash < -1.0 * ref) {
+        o.n--; o.cash = -0.3 * ref;
+        // A última organizadora de uma região não fecha: segura um evento por semestre.
+        if (o.n <= 0 && !orgs.some(x => x !== o && !x.closed && x.region === o.region)) o.n = 1;
+        else if (o.n <= 0) { o.closed = { y: st.year, s: st.sem }; mark(st, ctx, `${o.name} encerra os torneios de CS: o público não pagou a premiação.`, "fecha"); }
+      }
+    }
+    // Organizadoras novas onde há dinheiro.
+    for (const g of REGIONS) {
+      const live = orgs.filter(o => !o.closed && o.region === g).length, want = Math.round(0.5 + 1.2 * Math.pow(R[g].din, 0.7));
+      if (live >= want || rng() > 0.6) continue;
+      const name = orgName(orgs, g);
+      const o = newOrgz(name, g, R[g].din > 4 ? "t2" : "t3", st, rng() < 0.5 ? "dupla" : "suico"); orgs.push(o);
+      mark(st, ctx, `Nova organizadora ${{ "Europa": "na Europa", "Américas": "nas Américas", "Ásia": "na Ásia" }[g]}: ${name} anuncia torneios de ${o.tier.replace("t", "tier ")}.`, "org");
+    }
+  }
+  // ---------- Fase 4: a "Valve" ----------
+  // Decide três coisas, uma vez por semestre, e grava nas regras da temporada (st.rules) para o semestre seguinte:
+  //   versão do jogo: CS 1.6 (MR15, pool fixa) → CS:GO (a pool passa a mudar) → CS2 (MR12);
+  //   Major: nenhum até o cenário ter dinheiro e equipes; depois um por ano (2º semestre) e, maior, dois;
+  //   caminho até o Major: "convite" (16 pelo ranking, grupos GSL), "minors" (classificatórios regionais para a fase de
+  //   desafiantes e 8 lendas convidadas) e "rmr" (o formato de hoje: três fases suíças, vagas diretas da Valve por
+  //   região e RMRs). O caminho muda por pressão: depois de cada Major, a região com menos vagas do que o tamanho dela
+  //   justifica acumula pressão; passando de 1, a Valve muda o caminho (se o cenário já comporta o seguinte).
+  const VERSIONS = [
+    { id: "cs16", name: "CS 1.6", match: { half: 15 }, rotate: false },
+    { id: "csgo", name: "CS:GO", match: { half: 15 }, rotate: true, when: (S, st) => S.eco >= 0.25 && st.year - S.start >= 3 },
+    { id: "cs2", name: "CS2", match: { half: 12 }, rotate: true, when: (S, st) => S.eco >= 0.8 && st.year - S.start >= 11 }
+  ];
+  const PATHS = ["convite", "minors", "rmr"];
+  const PATH_NAME = { convite: "convites pelo ranking", minors: "Minors regionais", rmr: "RMRs e vagas diretas por região" };
+  const PATH_MIN = { convite: 0, minors: 48, rmr: 72 };   // equipes no circuito para o caminho caber
+  // Formato do Major: cresce com o cenário, como na vida real, e nunca volta atrás. O caminho (acima) decide de onde vêm
+  // as equipes; o formato, quantas são e como jogam.
+  const MAJOR_FMTS = [
+    { id: "m16g", name: "16 equipes em quatro grupos GSL e playoffs de 8", min: 0, eco: 0, fmt: { stages: [{ type: "gsl", n: 16, bo: 3, inv: 0 }], po: { n: 8, bo: 3, final: 3 } } },
+    { id: "m16s", name: "16 equipes em suíço e playoffs de 8", min: 64, eco: 0.35, fmt: { stages: [{ type: "suico", n: 16, bo: "misto", inv: 0 }], po: { n: 8, bo: 3, final: 3 } } },
+    { id: "m24", name: "24 equipes, com fase de desafiantes, fase de lendas (8 convidados) e playoffs de 8", min: 84, eco: 0.55,
+      fmt: { stages: [{ type: "suico", n: 16, bo: "misto", inv: 0 }, { type: "suico", n: 16, bo: 3, inv: 8 }], po: { n: 8, bo: 3, final: 5 } } },
+    { id: "m32", name: "32 equipes em três fases suíças e playoffs de 8", min: 104, eco: 0.75, fmt: null }   // o formato de hoje (rules.js: MAJOR_DEFAULT)
+  ];
+  const splitBy = (total, w, min) => {
+    const sum = REGIONS.reduce((a, g) => a + w[g], 0) || 1, out = {};
+    let used = 0;
+    for (const g of REGIONS) { out[g] = Math.max(min, Math.floor(total * w[g] / sum)); used += out[g]; }
+    for (const g of [...REGIONS].sort((a, b) => w[b] / sum * total - out[b] - (w[a] / sum * total - out[a]))) if (used < total) { out[g]++; used++; }
+    while (used > total) { const g = [...REGIONS].sort((a, b) => out[b] - out[a])[0]; out[g]--; used--; }
+    return out;
+  };
+  const initValve = () => ({ ver: "cs16", majors: 0, path: "convite", fmt: 0, press: { "Europa": 0, "Américas": 0, "Ásia": 0 }, hosts: [] });
+  // Marcos do cenário (linha do tempo da tela Estado do cenário): também viram notícia.
+  function mark(st, ctx, t, k = "info") { (st.scene.marcos = st.scene.marcos || []).push({ y: st.year, s: st.sem, t, k }); if (ctx) ctx.news(st, st.week, t, k === "fecha" ? "decline" : "info"); }
+  function valve(st, db, ctx) {
+    const S = st.scene, V = S.valve = S.valve || initValve(), say = t => mark(st, ctx, t, "valve");
+    if (V.fixed) return;   // regras escolhidas pelo usuário ao começar: a Valve não mexe nelas
+    const live = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded), n = live.length;
+    const cnt = Object.fromEntries(REGIONS.map(g => [g, live.filter(t => (t.home || t.region) === g).length]));
+    // Pressão do Major que acabou de terminar: fatia de vagas contra fatia de equipes, por região.
+    const major = st.events.find(e => e.tier === "major" && e.status === "done");
+    if (major && major.teams && major.teams.length) {
+      for (const g of REGIONS) {
+        const fair = cnt[g] / (n || 1), got = major.teams.filter(id => db.teams[id] && (db.teams[id].home || db.teams[id].region) === g).length / major.teams.length;
+        V.press[g] = +(V.press[g] * 0.7 + Math.max(0, fair - got) * 5).toFixed(2);
+      }
+      V.hosts.push(major.host);
+    }
+    // Caminho até o Major
+    const worst = [...REGIONS].sort((a, b) => V.press[b] - V.press[a])[0], next = PATHS[PATHS.indexOf(V.path) + 1];
+    if (V.majors && V.press[worst] >= 1 && next && n >= PATH_MIN[next]) {
+      V.path = next; V.press = Object.fromEntries(REGIONS.map(g => [g, 0]));
+      say(`A Valve muda o caminho até o Major depois das reclamações ${worst === "Américas" ? "das" : "da"} ${worst}: agora são ${PATH_NAME[next]}.`);
+      if (next === "rmr") st.majorSlots = { s3: splitBy(8, cnt, 1), s2: splitBy(8, cnt, 1) };   // primeiras vagas diretas: pelo tamanho das regiões
+    }
+    // Quantos Majors
+    const want = S.eco >= 0.5 && n >= 64 ? 2 : S.eco >= 0.22 && n >= 44 ? 1 : 0;
+    if (want > V.majors) {
+      say(V.majors ? `A Valve anuncia dois Majors por ano a partir do ano que vem: o cenário cresceu o bastante.` : `A Valve patrocina o primeiro Major de CS: ${st.sem === 2 ? "no 2º semestre do ano que vem" : "no fim do próximo semestre"}, com ${PATH_NAME[V.path]}.`);
+      V.majors = want;
+    }
+    // Formato do Major (só cresce)
+    if (V.majors) {
+      const fi = MAJOR_FMTS.reduce((b, f, i) => n >= f.min && S.eco >= f.eco ? i : b, 0);
+      if (fi > (V.fmt || 0)) {
+        V.fmt = fi; say(`A Valve aumenta o Major: ${MAJOR_FMTS[fi].name}.`);
+        // Formato de hoje: vagas diretas por região (Stages 2 e 3); as primeiras saem do tamanho das regiões.
+        if (!MAJOR_FMTS[fi].fmt && !st.majorSlots) st.majorSlots = { s3: splitBy(8, cnt, 1), s2: splitBy(8, cnt, 1) };
+      }
+    }
+    // Versão do jogo
+    const vi = VERSIONS.findIndex(x => x.id === V.ver), nv = VERSIONS[vi + 1];
+    if (nv && nv.when(S, st)) { V.ver = nv.id; say(`Sai o ${nv.name}: ${nv.match.half === 12 ? "partidas passam a MR12" : "a pool de mapas passa a mudar com o tempo"}.`); }
+    applyValve(st, cnt);
+  }
+  // Grava nas regras da temporada o que a Valve decidiu (objeto novo: as regras normalizadas ficam em cache por objeto).
+  function applyValve(st, cnt) {
+    const V = st.scene.valve, ver = VERSIONS.find(x => x.id === V.ver), r = JSON.parse(JSON.stringify(st.rules || startRules()));
+    r.match = { ...(r.match || {}), ...ver.match };
+    r.maps = { ...(r.maps || {}), rotate: ver.rotate };
+    r.calendar = { ...(r.calendar || {}), majors: V.majors };
+    r.formats = { ...(r.formats || {}) };
+    const mf = MAJOR_FMTS[V.fmt || 0].fmt;
+    if (mf) r.formats.major = mf; else delete r.formats.major;
+    r.major = { rmr: V.path !== "convite", slots: splitBy(16, cnt, 2) };
+    st.rules = r;
+  }
+  // Quem organiza o Major: a organizadora de tier 1 de maior reputação, evitando a região do Major anterior.
+  function majorHost(st) {
+    const V = st.scene.valve || initValve(), orgs = (st.scene.orgs || []).filter(o => !o.closed && o.tier === "t1").sort((a, b) => b.rep - a.rep || a.id.localeCompare(b.id));
+    const last = V.hosts[V.hosts.length - 1];
+    return orgs.find(o => o.region !== last) || orgs[0] || { name: "Valve", region: "Europa" };
+  }
+  // Nome livre da lista da região; acabando a lista, os nomes voltam com número ("Dragon LAN II").
+  function orgName(orgs, g) {
+    for (let k = 0; ; k++) for (const base of ORG_NAMES[g]) { const n = k ? `${base} ${["", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][k] || k + 1}` : base; if (!orgs.some(o => o.id === n)) return n; }
+  }
+  // Uma vez por semestre, na última semana (antes de a janela abrir): economia, depois organizadoras.
+  function update(st, db, ctx) {
+    if (!st.scene) return;
+    const rng = E.rngFrom(E.hashStr(`${st.seedBase}|${st.year}|${st.sem}|cenario`));
+    economy(st, db, ctx, rng);
+    organizers(st, db, ctx, rng);
+    valve(st, db, ctx);
+    const R = st.scene.regions;
+    (st.scene.hist = st.scene.hist || []).push({ y: st.year, s: st.sem, eco: st.scene.eco, orgs: st.scene.orgs.filter(o => !o.closed).length,
+      ver: st.scene.valve.ver, majors: st.scene.valve.majors, path: st.scene.valve.path, fmt: st.scene.valve.fmt || 0,
+      regions: Object.fromEntries(REGIONS.map(g => [g, { pub: R[g].pub, din: R[g].din, base: R[g].base, prof: R[g].prof, rel: R[g].rel,
+        teams: st.teams.filter(id => db.teams[id] && (db.teams[id].home || db.teams[id].region) === g).length }])) });
+  }
+  // Calendário do semestre a partir das organizadoras: [{ org, tier }] por tier, no máximo 7 de cada (um por bloco).
+  function plan(st) {
+    const orgs = (st.scene.orgs = st.scene.orgs || initOrgs(st)).filter(o => !o.closed);
+    const out = { t1: [], t2: [], t3: [] };
+    for (const o of [...orgs].sort((a, b) => b.rep - a.rep || a.id.localeCompare(b.id))) for (let i = 0; i < o.n; i++) if (out[o.tier].length < 7) out[o.tier].push(o);
+    return out;
+  }
+  // Formato do evento da organizadora pelo tamanho do cenário: chaves de 8 enquanto há poucas equipes, de 16 depois.
+  function orgFmt(o, tier, nTeams) {
+    const big = nTeams >= 56;
+    if (tier === "t1") return big ? (o.style === "suico" ? { stages: [{ type: "suico", n: 16, bo: "misto", inv: 0 }], po: { n: 8, bo: 3, final: 5 } } : { stages: [{ type: "dupla", n: 16, bo: 3, adv: 3, inv: 0 }], po: { n: 6, bo: 3, final: 5 } })
+      : { stages: [{ type: "gsl", n: 8, bo: 3, inv: 0 }], po: { n: 4, bo: 3, final: 3 } };
+    return big ? (o.style === "suico" ? { stages: [{ type: "suico", n: 16, bo: "misto", inv: 0 }], po: { n: 8, bo: 3, final: 3 } } : { stages: [{ type: "gsl", n: 16, bo: 3, inv: 0 }], po: { n: 8, bo: 3, final: 3 } })
+      : { stages: [], po: { n: 8, bo: tier === "t3" ? 1 : 3, final: 3 } };
+  }
+  // ---------- Fase 5: métricas para a tela Estado do cenário ----------
+  // Tudo sai do que já está salvo: st.scene (economia, organizadoras, Valve, histórico e marcos) e st.history (campeões
+  // de cada semestre e o ranking do fim dele).
+  function metrics(st, db) {
+    const S = st.scene, V = S.valve || initValve(), H = S.hist || [], hist = st.history || [];
+    const regOf = id => { const t = db.teams[id]; return t ? (t.home || t.region) : null; };
+    const tn = id => (db.teams[id] && db.teams[id].name) || id, NA = { "Europa": "da Europa", "Américas": "das Américas", "Ásia": "da Ásia" };
+    const live = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded);
+    const titles = []; // { y, s, tier, winner, name, zebra }
+    hist.forEach((h, i) => {
+      const prev = i ? new Set((hist[i - 1].ranking || []).slice(0, 8).map(x => x.id)) : null;
+      for (const c of h.champions || []) if (c.tier === "t1" || c.tier === "major") titles.push({ y: h.y, s: h.s, tier: c.tier, winner: c.winner, name: c.name, zebra: !!prev && c.tier === "t1" && !prev.has(c.winner) });
+    });
+    const regions = REGIONS.map(g => ({ g, teams: live.filter(t => (t.home || t.region) === g).length, ...S.regions[g],
+      t1: titles.filter(x => x.tier === "t1" && regOf(x.winner) === g).length, majors: titles.filter(x => x.tier === "major" && regOf(x.winner) === g).length }));
+    const years = [...new Set(hist.map(h => h.y))].map(y => {
+      const t1 = titles.filter(x => x.y === y && x.tier === "t1"), by = {};
+      t1.forEach(x => by[x.winner] = (by[x.winner] || 0) + 1);
+      const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+      return { y, t1: t1.length, distinct: Object.keys(by).length, top: top ? top[0] : null, topN: top ? top[1] : 0, zebras: t1.filter(x => x.zebra).length,
+        byReg: Object.fromEntries(REGIONS.map(g => [g, t1.filter(x => regOf(x.winner) === g).length])),
+        majors: titles.filter(x => x.y === y && x.tier === "major").map(x => ({ name: x.name, winner: x.winner, s: x.s })) };
+    });
+    // Dinastias: semestres seguidos com título de tier 1 ou Major.
+    const sems = hist.map(h => `${h.y}.${h.s}`), runs = [];
+    for (const id of new Set(titles.map(x => x.winner))) {
+      let cur = null;
+      sems.forEach((k, i) => {
+        const won = titles.filter(x => `${x.y}.${x.s}` === k && x.winner === id);
+        if (won.length) { const at = { y: hist[i].y, s: hist[i].s }; if (!cur) cur = { id, from: at, to: at, sems: 0, t1: 0, majors: 0 }; cur.to = at; cur.sems++; cur.t1 += won.filter(x => x.tier === "t1").length; cur.majors += won.filter(x => x.tier === "major").length; }
+        else if (cur) { if (cur.sems >= 3) runs.push(cur); cur = null; }
+      });
+      if (cur && cur.sems >= 3) runs.push(cur);
+    }
+    runs.sort((a, b) => b.sems - a.sems || (b.t1 + 3 * b.majors) - (a.t1 + 3 * a.majors));
+    const firsts = [];
+    for (const g of REGIONS) { const f = titles.find(x => x.tier === "t1" && regOf(x.winner) === g); if (f) firsts.push({ y: f.y, s: f.s, t: `Primeiro título de tier 1 ${NA[g]}: ${tn(f.winner)}, no ${f.name}.`, team: f.winner }); }
+    const fm = titles.find(x => x.tier === "major"); if (fm) firsts.push({ y: fm.y, s: fm.s, t: `${tn(fm.winner)} ganha o primeiro Major, o ${fm.name}.`, team: fm.winner });
+    const timeline = [...(S.marcos || []).map(m => ({ ...m })), ...firsts.map(f => ({ ...f, k: "marco" }))].sort((a, b) => a.y - b.y || a.s - b.s);
+    const allT1 = titles.filter(x => x.tier === "t1"), byTeam = {};
+    allT1.forEach(x => byTeam[x.winner] = (byTeam[x.winner] || 0) + 1);
+    const top5 = Object.values(byTeam).sort((a, b) => b - a).slice(0, 5).reduce((a, b) => a + b, 0);
+    return {
+      start: S.start, y: st.year, s: st.sem, eco: S.eco, teams: live.length, orgs: (S.orgs || []).filter(o => !o.closed).length,
+      ver: (VERSIONS.find(v => v.id === V.ver) || VERSIONS[0]).name, majors: V.majors, path: PATH_NAME[V.path], fmt: V.majors ? MAJOR_FMTS[V.fmt || 0].name : null,
+      majorsPlayed: titles.filter(x => x.tier === "major").length, t1Played: allT1.length, champs: Object.keys(byTeam).length, top5Share: allT1.length ? top5 / allT1.length : 0,
+      regions, years, runs: runs.slice(0, 6), timeline,
+      series: H.map(h => ({ k: `${h.y}.${h.s}`, y: h.y, s: h.s, eco: h.eco, orgs: h.orgs, r: h.regions }))
+    };
+  }
+  return { metrics, GEN1, GEN2, genOf, START, LEVEL, POOL, PRIZE, VERSIONS, PATHS, PATH_NAME, MAJOR_FMTS, REGIONS, buildZero, initScene, startRules, update, plan, orgFmt, economy, organizers, valve, majorHost };
+})();
+if (typeof module !== "undefined") module.exports = CSScene;

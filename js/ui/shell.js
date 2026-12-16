@@ -1,7 +1,7 @@
 // Barra superior (navegação, tema, simular) e telas antigas registradas no roteador até serem refeitas.
 const NAV = [["inicio", "Início", "/inicio"], ["torneios", "Torneios", "/torneios"], ["calendario", "Calendário", "/calendario"], ["gestao", "Gestão", "/gestao"], ["mercado", "Mercado", "/mercado"]];
 const MENUS = [
-  ["mundo", "Mundo", [["Equipes", "/equipes"], ["Jogadores", "/jogadores"], ["Ranking", "/ranking"], ["Estatísticas", "/estatisticas"], ["Prêmios", "/premios"], ["Histórico", "/historico"], ["Recordes e hall da fama", "/recordes"], ["Copa das Nações", "/copa"], ["Comparar jogadores", "/comparar"], ["Notícias", "/noticias"]]],
+  ["mundo", "Mundo", [["Equipes", "/equipes"], ["Jogadores", "/jogadores"], ["Ranking", "/ranking"], ["Estatísticas", "/estatisticas"], ["Prêmios", "/premios"], ["Histórico", "/historico"], ["Estado do cenário", "/cenario"], ["Recordes e hall da fama", "/recordes"], ["Copa das Nações", "/copa"], ["Comparar jogadores", "/comparar"], ["Notícias", "/noticias"]]],
   ["ferramentas", "Ferramentas", [["Regras da temporada", "/regras"], ["Partida avulsa", "/partida"], ["Histórico de partidas", "/partidas"], ["Previsão", "/previsao"], ["Criar e editar", "/criar"], ["Dados e save", "/dados"]]]
 ];
 const SHELL = { menuOpen: false, endSure: false };
@@ -23,7 +23,7 @@ function renderShell() {
     <button type="button" class="btn sm" id="app-menu" aria-expanded="${SHELL.menuOpen}">Menu</button>
     <nav id="app-nav" class="${SHELL.menuOpen ? "open" : ""}">
       ${NAV.map(([k, l, h]) => `<a href="#${h}" data-nav="${k}" class="${sec === k ? "on" : ""}">${l}${k === "gestao" && n ? ` <span class="count">${n}</span>` : ""}</a>`).join("")}
-      ${MENUS.map(([k, l, items]) => `<details class="dd"><summary data-nav="${k}" class="${sec === k ? "on" : ""}">${l}</summary><div class="menu">${items.map(([il, h]) => `<a href="#${h}">${il}</a>`).join("")}</div></details>`).join("")}
+      ${MENUS.map(([k, l, items]) => `<details class="dd"><summary data-nav="${k}" class="${sec === k ? "on" : ""}">${l}</summary><div class="menu">${items.filter(([, h]) => h !== "/cenario" || (SS.st && SS.st.scene)).map(([il, h]) => `<a href="#${h}">${il}</a>`).join("")}</div></details>`).join("")}
     </nav>
     <button type="button" class="btn sm ghost" id="theme-btn">${getTheme() === "dark" ? "Tema claro" : "Tema escuro"}</button>
     <div id="app-sim" class="${SS.st ? "" : "empty"}">${simControls()}</div>

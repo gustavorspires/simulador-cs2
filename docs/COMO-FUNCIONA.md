@@ -392,6 +392,22 @@ Cada organizadora tem um estúdio e uma lista de arenas. As regras:
 - O Major roda entre quatro regiões, uma por semestre: Europa (Nexus), América do Norte (MLG), América do Sul (CSL) e Ásia/Oceania (Vertex). As fases iniciais ficam num centro de eventos de 2 mil lugares e os playoffs na arena.
 - O Ascend tem grupos online e a fase final no Estúdio Ascend, em Belgrado.
 
+### Cenário do zero
+
+A temporada pode começar no cenário atual ou "do zero" (`newSeason(..., { cenario: "zero" })`): 40 equipes com
+jogadores fictícios, as organizações de geração 1 (NiP, fnatic, SK, MIBR...) mais equipes fictícias, Europa e Américas
+de igual para igual, e as outras organizações da base na fila de cada região por geração. O estado do cenário fica em
+`st.scene` (economia, público, dinheiro, base de jogadores e profissionalização por região). Design e fases em
+[CENARIO.md](CENARIO.md). A cada semestre a economia de cada região anda com os resultados dela (`CSScene.economy`)
+e decide o tamanho da região no circuito, as gerações de jovens e quem importa estrelas; as organizadoras de
+campeonatos (`CSScene.organizers`) ganham ou perdem dinheiro, crescem, fecham ou surgem, e o calendário dos tiers 1 a 3
+sai delas, com sedes, vagas e metade dos convites na região de cada uma. A "Valve" (`CSScene.valve`) muda as regras
+da temporada com o tempo: versão do jogo (MR15 e pool fixa, depois pool que muda, depois MR12), quando surgem um e
+dois Majors por ano e o caminho até eles (convites, Minors ou RMRs), que muda quando uma região fica com menos vagas do
+que o tamanho dela justifica, e o formato do Major, que cresce de 16 para 32 equipes com o cenário. Com regras
+escolhidas pelo usuário ao começar, a Valve não mexe nelas. A tela Mundo → Estado do cenário mostra as métricas ano a
+ano (`CSScene.metrics`).
+
 ### Convites e vagas
 
 Os convites saem na semana anterior à primeira fase de cada torneio (os do Major e dos RMRs uma semana antes dos RMRs: semana 21 no padrão). Todos os torneios que convidam na mesma semana são resolvidos juntos: quem recebe dois convites fica com o de maior valor (peso do tier e posição na lista).
