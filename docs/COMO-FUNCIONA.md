@@ -1262,7 +1262,7 @@ Exemplo: FalleN com 0,90 em 198 mapas contra o top 20, 0,90 em 221 contra o top 
 
 ### Escudos
 
-Os 88 escudos ficam em `assets/logos/TAG.webp` (128 px). As organizações reservas, que entram quando uma equipe fecha ou vende a vaga, têm sigla fixa em `NEW_ORGS` (`market.js`), no formato `Nome:SIGLA`; um escudo com essa sigla, somado a `LOGO_TAGS` em `base.js`, aparece sozinho. O usuário pode enviar outro escudo pela página da equipe ou pelo painel de escudos; ele é reduzido para até 96 px e guardado no navegador, separado da temporada, e tem prioridade sobre o padrão. Escudos brancos ganham uma placa escura no tema claro. Equipes sem escudo mostram um badge com a sigla.
+Os 212 escudos ficam em `assets/logos/TAG.webp` (128 px); de onde veio cada um e quais faltam está em [ESCUDOS.md](ESCUDOS.md). As organizações reservas, que entram quando uma equipe fecha ou vende a vaga, têm sigla fixa em `NEW_ORGS` (`market.js`), no formato `Nome:SIGLA`; um escudo com essa sigla, somado a `LOGO_TAGS` em `base.js`, aparece sozinho. O usuário pode enviar outro escudo pela página da equipe ou pelo painel de escudos; ele é reduzido para até 96 px e guardado no navegador, separado da temporada, e tem prioridade sobre o padrão. Escudos brancos ganham uma placa escura no tema claro (`LOGO_PLATE`), e os pretos, uma placa clara no tema escuro (`LOGO_LIGHT`). Equipes sem escudo mostram um badge com a sigla.
 
 ### Eventos de cada tela
 
