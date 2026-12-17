@@ -8,7 +8,7 @@ function welcome(el) {
   const zero = WEL.cen === "zero";
   el.innerHTML = `<div class="welcome"><h1>Comece uma temporada</h1>
     <div class="seg" id="t-cen" style="margin-bottom:12px">${[["atual", "Cenário atual"], ["zero", "Do zero"]].map(([k, l]) => `<button type="button" data-cen="${k}" aria-pressed="${WEL.cen === k}">${l}</button>`).join("")}</div>
-    ${zero ? `<p>O cenário começa pequeno: 40 equipes com jogadores fictícios e as organizações que existiam no começo (NiP, fnatic, SK, MIBR, Natus Vincere...), com Europa e Américas de igual para igual. O público e o dinheiro de cada região crescem com os resultados dela, as organizadoras de campeonatos nascem, crescem ou fecham conforme a conta fecha, e o tamanho do circuito acompanha. O jogo começa no CS: Source; o primeiro Major, o CS:GO e o CS2 chegam em anos diferentes a cada semente.</p>`
+    ${zero ? `<p>O cenário começa pequeno: 40 equipes com jogadores fictícios e as organizações que existiam no começo (NiP, fnatic, SK, MIBR, Natus Vincere...), com Europa e Américas de igual para igual. O público e o dinheiro de cada região crescem com os resultados dela, as organizadoras de campeonatos nascem, crescem ou fecham conforme a conta fecha, e o tamanho do circuito acompanha. O jogo começa no CS 1.6 e passa por CS: Source, CS:GO e CS2 perto dos anos reais; o primeiro Major pode surgir do Source em diante.</p>`
     : `<p>Você acompanha um circuito de 88 equipes por semestres de 26 semanas, com torneios de três tiers, RMRs e um Major no fim.</p>`}
     <p>Simule jogo a jogo ou semanas inteiras, veja as chaves de cada torneio e, se quiser, gerencie equipes no mercado.</p>
     <p>Tudo fica salvo neste navegador, e você leva o save para outro lugar com um arquivo.</p>

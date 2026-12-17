@@ -443,6 +443,7 @@ Há um classificatório por região para cada torneio, todos online. As chaves c
 - Entram todas as equipes da região que não estão no torneio principal, não estão ocupadas na semana do torneio com um evento de tier igual ou maior e têm desgaste abaixo de 4,5 (geridas sempre podem).
 - A chave é de eliminação simples, completada até uma potência de 2 com byes para as melhores seeds. Joga-se até sobrarem tantas equipes quanto as vagas. As rodadas são MD1 e a rodada que vale vaga é MD3.
 - Se as inscritas forem menos que as vagas, todas passam sem jogar.
+- Quando as vagas não são potência de 2 (3 ou 6, no cenário do zero), a chave deixa gente a mais: as de pior ranking entre as vencedoras jogam mais uma, o jogo pela vaga.
 - Os classificatórios correm em cascata: primeiro os de tier 1, depois os de tier 2, depois os de tier 3. Assim, quem cai no de tier 1 ainda pode tentar o de tier 2.
 - Um convidado do tier 2 que passa no classificatório do tier 1 sobe de torneio, e a vaga dele no tier 2 vai para o próximo do ranking que não joga nada no bloco.
 - Vaga que sobra num torneio do bloco é completada pelo ranking geral, com quem não joga nada no bloco.

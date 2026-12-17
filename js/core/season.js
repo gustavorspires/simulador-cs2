@@ -1080,6 +1080,16 @@ const CSSeason = (() => {
       cur = next;
     }
     cur = cur.filter(Boolean);
+    // Vagas que não são potência de 2 (3, 5, 6...): a chave deixa gente a mais. As de pior ranking jogam mais uma, até
+    // sobrar o número certo.
+    const extra = cur.length - slots;
+    if (extra > 0) {
+      const low = [...cur].sort((a, b) => rv(st, b) - rv(st, a)).slice(-2 * extra), keep = cur.filter(id => !low.includes(id));
+      const rd = openRound(e, "Chave · Jogo pela vaga", Array.from({ length: extra }, (_, i) => ({ a: low[i], b: low[low.length - 1 - i], bo: QF.last, t: "vale vaga", pos: i })), "chave", "Jogo pela vaga"); rd.wk = st.week; rd.ko = true;
+      for (const sl of rd.list) { const res = yield* match(st, db, e, sl.a, sl.b, sl.bo, "Jogo pela vaga", sl); keep.push(res.win); out.unshift(res.lose); }
+      yield { type: "round", ev: e.id, label: `${e.name}: jogos pela vaga concluídos` };
+      cur = keep;
+    }
     e.qualified = cur; e.status = "done";
     e.order = [...cur, ...out];
     e.place = {}; cur.forEach(id => e.place[id] = "Classificada"); out.forEach(id => e.place[id] = "Eliminada");
@@ -1130,9 +1140,11 @@ const CSSeason = (() => {
   const groupRest = (G, from) => { const out = []; for (let pos = from; pos < Math.max(...G.map(g => g.order.length)); pos++) out.push(...G.map(g => g.order[pos]).filter(Boolean)); return out; };
   // Uma fase da receita. Evento de fase única roda no próprio evento (e.swiss, e.groups, e.table, como antes); com
   // várias fases (e o Major), cada uma roda num evento temporário e fica guardada em e.stages.
+  const canShrink = e => !!(e.zorg && !RU.isMajor(e)) || !!(e.src && e.src.only);
   function* runStage(st, db, e, k) {
-    // Evento regional sem equipes para a chave (cenário do zero): vira grupos GSL do maior tamanho que cabe.
-    if (k === 0 && e.src && e.src.only && e.teams.length < e.fmt.stages[0].n && e.teams.length >= 4 && !e.fmt.stages[0].inv) {
+    // Torneio de organizadora sem equipes para a chave (cenário do zero: regional, ou circuito ainda pequeno para os
+    // torneios simultâneos do bloco): vira grupos GSL do maior tamanho que cabe.
+    if (k === 0 && canShrink(e) && e.teams.length < e.fmt.stages[0].n && e.teams.length >= 4 && !e.fmt.stages[0].inv) {
       const n = e.teams.length >= 16 ? 16 : e.teams.length >= 8 ? 8 : 4;
       e.teams = [...e.teams].sort((a, b) => rv(st, b) - rv(st, a)).slice(0, n);
       e.fmt.stages = [{ type: "gsl", n, bo: 3, inv: 0 }]; e.size = n;
@@ -1287,12 +1299,12 @@ const CSSeason = (() => {
   // Todo evento tem uma receita (e.fmt): as fases ("stage", uma por fase da receita) e o fechamento ("po": playoffs,
   // chave do classificatório ou vagas do RMR).
   function* runPhase(st, db, e, ph) {
-    // Evento regional que não juntou nem 4 equipes (cenário do zero): cancelado, sem prêmio.
-    if (ph === e.phases[0] && e.src && e.src.only && e.teams.length < 4 && TP(e).fill) {
+    // Torneio de organizadora que não juntou nem 4 equipes (cenário do zero): cancelado, sem prêmio.
+    if (ph === e.phases[0] && canShrink(e) && e.teams.length < 4 && TP(e).fill) {
       for (const id of rankList(st, db)) { if (e.teams.length >= e.size) break; if (okFor(db, e, id) && !e.teams.includes(id) && !st.events.some(x => x !== e && TP(x).busy && x.teams.includes(id) && x.phases.some(p => p.week === st.week))) e.teams.push(id); }
       if (e.teams.length < 4) {
         e.status = "done"; e.cancelled = true; e.prize = 0; e.teams = []; e.phases = [];
-        news(st, st.week, `${e.name} é cancelado: não houve equipes da região livres para jogar.`, "decline");
+        news(st, st.week, `${e.name} é cancelado: não houve equipes ${e.src && e.src.only ? "da região " : ""}livres para jogar.`, "decline");
         return;
       }
     }
@@ -1300,6 +1312,10 @@ const CSSeason = (() => {
       // Vaga de qualifier que não foi preenchida: vai para a próxima do ranking.
       for (const id of rankList(st, db)) { if (e.teams.length >= e.size) break; if (okFor(db, e, id) && !e.teams.includes(id) && !st.events.some(x => x !== e && TP(x).busy && x.teams.includes(id) && x.phases.some(p => p.week === st.week))) e.teams.push(id); }
       e.teams.sort((a, b) => rv(st, b) - rv(st, a));
+    }
+    // Mata-mata direto sem equipes para a chave: joga com as 4 melhores.
+    if (ph === e.phases[0] && ph.run === "po" && canShrink(e) && !e.fmt.stages.length && e.fmt.po && !e.fmt.po.type && e.teams.length < e.fmt.po.n) {
+      e.teams = [...e.teams].sort((a, b) => rv(st, b) - rv(st, a)).slice(0, 4); e.fmt.po.n = e.size = 4;
     }
     if (ph.run === "stage") yield* runStage(st, db, e, ph.k);
     else if (ph.run === "po") yield* runPo(st, db, e);

@@ -16,4 +16,4 @@ A decidir antes de começar:
 - O que o meta altera no motor (economia e armas, peso das funções, vantagem de cada lado, estilos de equipe).
 - Que números das partidas disparam a mudança, e em quantas semanas são medidos.
 - Se os jogadores e as equipes se adaptam em ritmos diferentes.
-- Se vale nos dois cenários ou só no do zero, junto com as versões do jogo (CS: Source, CS:GO e CS2).
+- Se vale nos dois cenários ou só no do zero, junto com as versões do jogo (CS 1.6, CS: Source, CS:GO e CS2).
