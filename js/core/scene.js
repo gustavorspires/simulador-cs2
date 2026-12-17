@@ -91,7 +91,7 @@ const CSScene = (() => {
       // Imprevistos raros: com as sedes ainda concentradas na Europa, o risco normal de visto dava à Europa quase o dobro
       // de títulos de tier 1 com regiões do mesmo nível (34 a 14 em 6 sementes; com raros, 26 a 22). Sedes locais vêm
       // com as organizadoras da fase 3.
-      world: { incidents: 0.4, burnout: true, scrims: true, booms: true }
+      world: { incidents: 0.4, burnout: true, scrims: true, booms: true, rankWindow: 52 }
     };
   }
   // ---------- Fase 2: economia de cada região ----------
@@ -283,6 +283,8 @@ const CSScene = (() => {
     const V = st.scene.valve, ver = VERSIONS.find(x => x.id === V.ver), r = JSON.parse(JSON.stringify(st.rules || startRules()));
     r.match = { ...(r.match || {}), ...ver.match };
     r.maps = { ...(r.maps || {}), rotate: ver.rotate };
+    // Ranking com memória de 12 meses (com 6, um semestre ruim de um elenco do topo o jogava para fora do top 20).
+    r.world = { ...(r.world || {}), rankWindow: 52 };
     // Circuito aberto (Copa Aberta, tier 4: quem está fora dos tiers 1 a 3 no bloco) cresce com o circuito: um a cada 8
     // equipes acima de 40, até 7.
     const nT = REGIONS.reduce((a, g) => a + (cnt[g] || 0), 0);

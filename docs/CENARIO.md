@@ -167,6 +167,16 @@ Tela em Mundo → Estado do cenário, só no cenário do zero. Tudo sai do que j
 - Linha do tempo: marcos (organizadoras que surgem, sobem ou fecham, troca da região mais rica, decisões da Valve) e
   os primeiros títulos de cada região e o primeiro Major.
 
+## Ranking com memória de 12 meses (cenário do zero)
+
+Elenco do top 10 sem nenhuma troca caía para o top 20 ou 30 num semestre. Medido: o resultado de cada equipe no
+semestre varia quase só por sorte (variância 1,1 a 1,4 vez a de uma moeda com a chance dada pelo OVR), mas o top 20
+fica a poucos pontos de OVR, então um semestre de azar reordena tudo, e o VRS com janela de 6 meses (peso cheio só no
+último mês) leva isso direto para o ranking, e daí para os convites. Com a janela de 12 meses (regra
+`world.rankWindow`, que a Valve do cenário do zero passa a usar), em 20 semestres: variação média de posição dos
+elencos do top 10 sem troca de 3,6 para 2,2; pior queda de 26 para 8 posições; saídas do top 20 de 3 para 0. No
+cenário atual a regra também está disponível (12 meses na tela de regras): 4,2 para 2,8, pior queda de 19 para 9.
+
 ## Calendário livre (cenário do zero)
 
 O calendário dos tiers 1 a 3 continua saindo das organizadoras, mas sem o molde de um evento por tier e bloco:
