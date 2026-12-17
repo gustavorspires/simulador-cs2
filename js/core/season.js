@@ -13,6 +13,7 @@ const CSSeason = (() => {
   const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
   const ME = (typeof CSMeta !== "undefined") ? CSMeta : require("./meta.js");
   const SC = (typeof CSScene !== "undefined") ? CSScene : require("./scene.js");
+  const CO = (typeof CSCoach !== "undefined") ? CSCoach : require("./coach.js");
   // Regras da temporada já completas (save antigo: as padrão). Guardadas por objeto para não refazer a cada série.
   const RCACHE = new WeakMap(), RDEF = RU.normalize(null);
   const SEM = RU.SEM_WEEKS;   // semanas do semestre (a janela de transferências é a SEM + 1)
@@ -159,6 +160,7 @@ const CSSeason = (() => {
     for (const m of st.pool) if (!E.defaultPool().includes(m)) CH.newMap(st, db, m, st.pool, (year * 2) * SEM + 1);   // mapa fora da pool padrão: equipes começam do zero nele
     // Quem começa num time do top 20 já tem carreira de alto nível fora do simulador (critério da revelação).
     st.vet0 = rankList(st, db).slice(0, 20).flatMap(id => db.teams[id].players);
+    CO.ensure(st, db);   // técnicos: um por equipe no cenário atual, nenhum no do zero
     setupSemester(st, db);
     return st;
   }
@@ -302,6 +304,7 @@ const CSSeason = (() => {
     MK.applyPotential(st, st.db, D);
     MK.capPotential(st, st.db);                          // teto de 95 no potencial e na evolução
     CH.fixNewMaps(st, st.db);
+    CO.ensure(st, st.db);                                // save sem técnicos ganha os seus
     if (st.week > SEM) MK.windowOpen(st, st.db, CTX);   // salvo com a janela aberta: jovens e aposentadorias (não repete)
     return st.db;
   }

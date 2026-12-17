@@ -6,6 +6,7 @@ const CSMarket = (() => {
   const CH = (typeof CSChem !== "undefined") ? CSChem : require("./chem.js");
   const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
   const OR = (typeof CSOrgs !== "undefined") ? CSOrgs : require("./orgs.js");
+  const CO = () => (typeof CSCoach !== "undefined") ? CSCoach : require("./coach.js");   // técnicos (carregado depois)
   const SEM = RU.SEM_WEEKS;   // semanas do semestre; a janela é a semana SEM + 1
   // Regra de mundo da temporada (normalizada; cache por objeto de regras).
   const WRC = new WeakMap(), WR = (st, k) => { if (!st.rules) return RU.normalize(null).world[k]; let x = WRC.get(st.rules); if (!x) { x = RU.normalize(st.rules); WRC.set(st.rules, x); } return x.world[k]; };
@@ -2061,6 +2062,7 @@ const CSMarket = (() => {
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded && !isManaged(st, id) && r() < 0.12 + 0.1 * Math.min(pressOf(st, id), 2)) tryUpgrade(st, db, t, pct, locked, ctx, r, true); }
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded) { CH.initTeam(st, db, t, si(st)); CH.prune(t); } }
     delete st._r; delete st._pct; delete st._win;
+    CO().windowStep(st, db, { feed });              // técnicos: quem não tem contrata (sorteios próprios)
   }
   // ---------- Finanças da janela ----------
   // Patrocínio se aproxima do que a posição da equipe atrai; eventos de organização; a diretoria define o orçamento de
@@ -2149,6 +2151,7 @@ const CSMarket = (() => {
         if (!quit) retirees.push(p);          // quem desistiu por falta de equipe não abre vaga para um jovem
       }
     }
+    CO().retirees(st, db, retirees.filter(p => !p.ret.job));   // ex-jogadores que viram técnicos
     if (retirees.length) {
       const means = regionMeans(st, db);
       const kids = scouted(st, retirees.map(p => Y.replacement(st, db, COUNTRIES, bigOf(p.country), p.country, `${st.seedBase}|${st.year}|${st.sem}|rep|${p.id}`, { means })));

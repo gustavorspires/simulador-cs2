@@ -386,7 +386,7 @@ function renderEquipeTemp() {
   const tabs = [["visao", "Visão geral"], ["elenco", "Elenco e mapas"], ["mercado", "Mercado e finanças"], ["historia", "História"]];
   const aba = tabs.some(x => x[0] === SS.teamTab) ? SS.teamTab : "visao";
   const head = `<div class="page-h tm-head"><a class="crumb" href="#/equipes">Equipes</a>
-    <div class="tm-top"><label class="tm-crest" title="${crestOf(t) ? "Trocar o escudo" : "Enviar o escudo"}">${badge(t, "lg")}<input type="file" accept="image/*" id="tm-crest" style="display:none"></label><div><h1>${esc(t.name)}</h1><p class="mute">${esc(reg)} · ${t.players.length} jogadores${titles.length ? ` · ${titles.length} título${titles.length > 1 ? "s" : ""} na temporada` : ""}</p></div></div></div>
+    <div class="tm-top"><label class="tm-crest" title="${crestOf(t) ? "Trocar o escudo" : "Enviar o escudo"}">${badge(t, "lg")}<input type="file" accept="image/*" id="tm-crest" style="display:none"></label><div><h1>${esc(t.name)}</h1><p class="mute">${esc(reg)} · ${t.players.length} jogadores${coachLink(t)}${titles.length ? ` · ${titles.length} título${titles.length > 1 ? "s" : ""} na temporada` : ""}</p></div></div></div>
     ${K.tabs(tabs, aba, "data-tmtab")}`;
   const kpis = `<div class="kpis">${kpi(vrsPts(st, id), `VRS (${d0 >= 0 ? "+" : ""}${d0} no semestre)`)}${kpi(gl + "º", "ranking global")}${kpi(rl + "º", "ranking " + esc(reg))}${(() => { const rk = (st.hl && st.hl.rk) || [], i = rk.findIndex(r => r.id === id); return i < 0 ? kpi("—", "ranking CSTV") : kpi(`${i + 1}º`, `ranking CSTV (${rk[i].p} pts)`); })()}${kpi(`${sw}-${sd ? sd + "-" : ""}${sl}`, `séries (V-${sd ? "E-" : ""}D)`)}${kpi(`${mw}-${ml}`, "mapas")}${kpi(fmt$(st.earnings[id] || 0), "prêmios no ano")}${kpi("●".repeat(Math.round(st.fatigue[id] || 0)) || "0", "desgaste")}${kpi(Math.round(CSChem.chem(SD(), t)), "entrosamento")}</div>`;
   const body = aba === "elenco" ? `<div class="panel scroll"><h3 style="margin-bottom:8px">Elenco e números no ano</h3><table class="sticky1"><thead><tr><th>Jogador</th><th>Função</th><th class="n">OVR</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${roster}</tbody></table></div>
@@ -405,12 +405,14 @@ function renderEquipeTemp() {
   el.querySelectorAll("[data-mser]").forEach(b => b.onclick = () => { const [ev, i] = b.dataset.mser.split("|"); openSeries(ev, +i, false); });
 }
 
+// Técnico da equipe na linha do cabeçalho.
+const coachLink = t => { const c = t.coach && SD().coaches && SD().coaches[t.coach]; return c ? ` · técnico <a href="#/tecnico/${encodeURIComponent(c.id)}">${esc(c.nick)}</a>` : ""; };
 // ---------- Mercado ----------
 const semName = i => `${Math.floor(i / 2)} · ${i % 2 + 1}º sem.`;
 const MKIND = { gestor: ["Gestão", "var(--ct)"], contrata: ["Contratação", "var(--good)"], livre: ["Livre", "var(--good)"], sonda: ["Sondagem", "var(--mute)"], busca: ["Busca sem acordo", "var(--mute)"], igl: ["Assumiu a call", "var(--t)"], proposta: ["Proposta", "var(--t)"], recusa: ["Recusa", "var(--mute)"], fracasso: ["Sem acordo", "var(--bad)"],
-  renova: ["Renovação", "var(--ct)"], fim: ["Fim de contrato", "var(--t)"], dispensa: ["Dispensa", "var(--bad)"], banco: ["Banco", "var(--mute)"], aposenta: ["Aposentadoria", "var(--live)"],
+  renova: ["Renovação", "var(--ct)"], fim: ["Fim de contrato", "var(--t)"], dispensa: ["Dispensa", "var(--bad)"], banco: ["Banco", "var(--mute)"], aposenta: ["Aposentadoria", "var(--live)"], tecnico: ["Técnico", "var(--ct)"],
   disband: ["Disband", "var(--live)"], fecha: ["Saiu do CS", "var(--bad)"], nova: ["Equipe nova", "var(--good)"], reset: ["Ranking zerado", "var(--live)"], regiao: ["Mudou de região", "var(--ct)"], evolucao: ["Evolução", "var(--good)"], geracao: ["Nova geração", "var(--ct)"], saida: ["Fim de contrato", "var(--t)"], pressao: ["Pressão", "var(--live)"], aposta: ["Aposta", "var(--ct)"], info: ["Mercado", "var(--mute)"] };
-const MGROUP = { all: null, gm: ["gestor"], deals: ["contrata", "livre"], talks: ["busca", "sonda", "proposta", "recusa", "fracasso"], ct: ["renova", "fim", "saida"], out: ["dispensa", "banco", "aposenta"], teams: ["disband", "fecha", "nova", "reset", "regiao", "pressao"], evol: ["evolucao", "aposenta", "geracao", "aposta"] };
+const MGROUP = { all: null, gm: ["gestor"], deals: ["contrata", "livre"], talks: ["busca", "sonda", "proposta", "recusa", "fracasso"], ct: ["renova", "fim", "saida"], out: ["dispensa", "banco", "aposenta"], teams: ["disband", "fecha", "nova", "reset", "regiao", "pressao", "tecnico"], evol: ["evolucao", "aposenta", "geracao", "aposta"] };
 const kindChip = k => { const [l, c] = MKIND[k] || [k, "var(--mute)"]; return `<span class="role" style="background:color-mix(in srgb, ${c} 18%, transparent);color:${c}">${l}</span>`; };
 const mPct = st => MK.rankPct(st, SD(), { rankList: S.rankList });
 function feedRows(items) {

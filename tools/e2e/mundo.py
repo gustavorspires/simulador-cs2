@@ -1,6 +1,6 @@
 # Mercado e Mundo: rotas rápidas, jogadores paginados com busca, feed do mercado legível, páginas de equipe e jogador com e sem temporada.
 from _lib import run, page, fresh, check, timed
-ROUTES = ["/mercado", "/equipes", "/jogadores", "/ranking", "/estatisticas", "/premios", "/historico", "/noticias"]
+ROUTES = ["/mercado", "/equipes", "/jogadores", "/tecnicos", "/ranking", "/estatisticas", "/premios", "/historico", "/noticias"]
 async def main(p, base):
     pg = await page(p)
     await fresh(pg, base, "#/inicio")
@@ -41,6 +41,16 @@ async def main(p, base):
     check(len(k) > 0 and all(x in ("Contratação", "Livre") for x in k), f"filtro de tipo funciona ({set(k)})")
     await timed(pg, "/equipe/fur")
     check(await pg.evaluate("()=>!!document.querySelector('#view #tm-crest')"), "com temporada: página da equipe permite enviar escudo")
+    ch = await pg.evaluate("()=>{const a=document.querySelector('#view .tm-head a[href^=\"#/tecnico/\"]'); return a?a.getAttribute('href'):''}")
+    check(ch != "", f"equipe mostra o técnico ({ch})")
+    await timed(pg, ch[1:])
+    tc = await pg.evaluate("()=>({t:document.querySelector('#v-page').innerText, bars:document.querySelectorAll('#v-page .cbar').length})")
+    check(tc["bars"] == 4 and "Leitura de jogo" in tc["t"] and "Carreira" in tc["t"] and not pg.errors, f"página do técnico com as quatro notas ({tc['bars']})")
+    await pg.screenshot(path="/tmp/tecnico.png")
+    await timed(pg, "/tecnicos")
+    n = await pg.evaluate("()=>document.querySelectorAll('#v-page table tbody tr').length")
+    check(n >= 30, f"lista de técnicos ({n} linhas)")
+    await pg.screenshot(path="/tmp/tecnicos.png")
     await timed(pg, "/jogador/kscerato")
     check("KSCERATO" in await pg.evaluate("()=>document.querySelector('#view').innerText"), "com temporada: página do jogador abre")
     pl = await pg.evaluate("()=>({tabs:document.querySelectorAll('#v-page [data-pltab]').length, form:document.querySelectorAll('#v-page .pl-ev').length, series:document.querySelectorAll('#v-page [data-pl-series]').length, crumb:!!document.querySelector('#v-page .crumb[href=\"#/jogadores\"]')})")
