@@ -25,7 +25,7 @@ async def main(p, base):
         await pg.evaluate("()=>simulate('semester')"); await pg.wait_for_function("()=>!SIM.busy", timeout=120000)
     await pg.evaluate("()=>{location.hash='#/cenario'}"); await pg.wait_for_timeout(300)
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
-    check(all(x in t for x in ["Estado do cenário", "Regiões", "Crescimento", "Competitividade", "Linha do tempo"]), "tela Estado do cenário")
+    check(all(x in t for x in ["Estado do cenário", "Regiões", "Elencos", "Meta do jogo", "Crescimento", "Competitividade", "Linha do tempo"]), "tela Estado do cenário")
     check(await pg.evaluate("()=>document.querySelectorAll('.cen-line').length") == 3, "gráfico com uma linha por região")
     await pg.click("[data-cen-m='teams']"); await pg.wait_for_timeout(150)
     check(await pg.evaluate("()=>document.querySelector('[data-cen-m=teams]').getAttribute('aria-pressed')") == "true", "troca a métrica do gráfico")

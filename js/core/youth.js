@@ -82,7 +82,7 @@ const CSYouth = (() => {
   // Gera a leva do semestre. countries: mapa de países conhecidos (os que faltarem são ignorados).
   // Um jovem da região (16 ou 17 anos). Potencial: normal em torno da média (desvio 5), até 94.
   function makeOne(st, db, countries, reg, r, seedKey, used, opts = {}) {
-    let cc = opts.country || weighted(opts.mom || opts.boom ? momWeights(reg, opts.mom || {}, opts.boom) : ORIGINS[reg], r); if (!countries[cc]) cc = Object.keys(ORIGINS[reg])[0];
+    let cc = opts.country || weighted(opts.mom || opts.boom || opts.demand ? momWeights(reg, opts.mom || {}, opts.boom, opts.demand) : ORIGINS[reg], r); if (!countries[cc]) cc = Object.keys(ORIGINS[reg])[0];
     // Momento do país: fase boa ou ruim da cena local, que puxa o potencial dos jovens para cima ou para baixo; fase de
     // ouro (opts.boom[país], de 1 a 0): mais 4 pontos no começo.
     const mean = ((opts.means && opts.means[reg]) ?? PA_MEAN[reg]) + ((opts.mom && opts.mom[cc]) || 0) + 4 * ((opts.boom && opts.boom[cc]) || 0) + (opts.paAdd || 0);
@@ -104,9 +104,12 @@ const CSYouth = (() => {
   }
   // Pesos dos países de uma região ajustados pelo momento (cena em alta forma mais jovens).
   // Fase de ouro: peso ×(1 + 2s) mais s × metade do maior peso da região (país pequeno também aparece).
-  function momWeights(reg, mom, boom) {
-    const o = {}, mx = Math.max(...Object.values(ORIGINS[reg]));
-    for (const [cc, w] of Object.entries(ORIGINS[reg])) { const b = (boom && boom[cc]) || 0; o[cc] = w * Math.max(0.4, 1 + (mom[cc] || 0) / 8) * (1 + 2 * b) + b * mx * 0.5; }
+  // demand (cenário do zero): { [região]: { [país]: fatia das equipes } } e k: onde há equipes de um país, há mais garotos dele.
+  function momWeights(reg, mom, boom, demand) {
+    const o = {}, mx = Math.max(...Object.values(ORIGINS[reg])), tot = Object.values(ORIGINS[reg]).reduce((a, b) => a + b, 0), D = demand && demand[reg], k = D ? demand.k[reg] : 0;
+    const base = { ...ORIGINS[reg] };
+    if (D) for (const cc of new Set([...Object.keys(base), ...Object.keys(D)])) base[cc] = (base[cc] || 0) * (1 - k) + (D[cc] || 0) * tot * k;
+    for (const [cc, w] of Object.entries(base)) { const b = (boom && boom[cc]) || 0; o[cc] = w * Math.max(0.4, 1 + (mom[cc] || 0) / 8) * (1 + 2 * b) + b * mx * 0.5; }
     return o;
   }
   // Geração de ouro: cinco jovens fortes do mesmo país, que já jogam juntos fora do circuito.

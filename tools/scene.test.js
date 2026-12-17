@@ -222,6 +222,21 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   ps[0].nick = real[0][0]; ps[1].nick = real[1][0]; ps[1].born = real[1][1][1]; const pa = ps[0].pa; S.ensureWorld(x, x.db);
   ok(ps[0].born === was && ps[0].pa === pa, "xará de jogador real mantém idade e potencial");
   ok(Object.values(x.db.players).every(p => 2001 - p.born >= 17), "ninguém do começo com menos de 17 anos, nem em temporada já estragada"); }
+// Contratação por época: no começo quase tudo é de um país só, e o mercado abre com a profissionalização.
+{ const x = S.newSeason(buildWorld(), 2001, 6, undefined, { cenario: "zero" }), xdb = x.db, MK = S.MK, top = t => { const c = {}; t.players.forEach(id => { const k = xdb.players[id].country; c[k] = (c[k] || 0) + 1; }); return Math.max(...Object.values(c)); };
+  const T = () => x.teams.map(id => xdb.teams[id]), nac = () => T().filter(t => top(t) >= 4).length / x.teams.length;
+  ok(nac() >= 0.85, `2001: elencos de um país só (${Math.round(100 * nac())}%)`);
+  ok(T().every(t => t.maxf === 0 && MK.hireScope(x, t) <= 1), "2001: ninguém contrata de outra região, no máximo quem fala a mesma língua");
+  while (x.history.length < 6) S.advanceWeek(x, xdb);
+  ok(nac() >= 0.65, `2004: a maioria segue nacional (${Math.round(100 * nac())}%)`);
+  ok(T().every(t => t.players.length === 5), "ninguém fica sem titular por causa da trava");
+  const opened = o => { for (const g of SC.REGIONS) x.scene.open[g] = o; MK.eraHiring(x, xdb); return T().map(t => MK.hireScope(x, t)); };
+  const a0 = opened(0), a5 = opened(0.5), a1 = opened(1), m = l => l.reduce((p, q) => p + q, 0) / l.length;
+  ok(m(a0) < m(a5) && m(a5) < m(a1) && a1.some(k => k === 0) && a1.some(k => k === 3), `abertura maior, contratação mais ampla; algumas nunca se abrem (${m(a0).toFixed(1)} ${m(a5).toFixed(1)} ${m(a1).toFixed(1)})`);
+  const t = T().find(q => q.maxf == null), z = T().find(q => q.maxf === 0);
+  ok(t && z, "com o mercado aberto há equipes dos dois tipos");
+  MK.GM.setTeam(x, xdb, z.id, "teste", true); ok(z.maxf == null, "equipe gerida não tem a trava da época");
+  ok(SC.openOf(1) === 0 && SC.openOf(9) === 1 && SC.openOf(4) < SC.openOf(6), "abertura cresce com a profissionalização"); }
 // Cenário atual não muda
 const cur = S.newSeason(buildWorld(), 2027, 21);
 ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadoras do cenário do zero");

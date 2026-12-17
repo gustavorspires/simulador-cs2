@@ -56,8 +56,19 @@ function cenBindChart(el) {
 
 // Largura útil da página (sem o recuo lateral).
 const cenWidth = el => { const cs = getComputedStyle(el); return el.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0) - 4; };
+// Meta do jogo: o que está forte agora (barra para a direita) ou fraco (para a esquerda) e as últimas mudanças.
+function cenMeta(st) {
+  const M = st.meta; if (!M || !S.R(st).world.meta) return "";
+  const ME = CSMeta, row = (a, l) => { const v = M.x[a] || 0, w = Math.round(Math.abs(v) * 50); return `<li><span>${esc(l)}</span><i class="cen-bar" aria-hidden="true"><b class="${a === "ct" ? (v >= 0 ? "ctb" : "trb") : v >= 0 ? "up" : "down"}" style="width:${w}%;${v >= 0 ? "left:50%" : "right:50%"}"></b></i><em>${esc(ME.word(a, v))}</em></li>`; };
+  const col = (t, l) => `<div><h3>${t}</h3><ul class="cen-axes">${l.join("")}</ul></div>`;
+  const hist = [...M.hist].reverse().slice(0, 8).map(h => `<li><b>${semL(h.y, h.s)}</b><span>${esc(h.t || "")}</span></li>`).join("");
+  return `<section class="cen-sec"><h2>Meta do jogo</h2><p class="mute small">${esc(ME.NAMES[ME.gameOf(st).ver])}. Muda com as atualizações do jogo e quando as equipes copiam ou aprendem a responder ao que dá certo.</p>
+    <div class="cen-meta">${col("Jogo", ["ct", "awp", "smg", "pistol"].map(a => row(a, ME.LABEL[a])))}${col("Funções", ME.ROLES.map(a => row(a, a)))}${col("Estilos", ME.STYLES.map(a => row(a, a)))}</div>
+    ${hist ? `<h3>Últimas mudanças</h3><ul class="cen-mh">${hist}</ul>` : `<p class="mute">Nenhuma mudança ainda.</p>`}</section>`;
+}
 function renderCenario(el) {
   showSection("v-page"); const st = SS.st;
+  if (st && !st.scene && cenMeta(st)) { el.innerHTML = `<h1>Estado do cenário</h1>${cenMeta(st)}`; return; }
   if (!st || !st.scene) {
     el.innerHTML = `<h1>Estado do cenário</h1>${K.empty("Esta tela acompanha uma temporada começada do zero: escolha \"Do zero\" no início.", '<a class="btn primary" href="#/inicio">Ir para o início</a>')}`;
     return;
@@ -82,6 +93,9 @@ function renderCenario(el) {
     <div class="kpis">${kpis.map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("")}</div>
     <section class="cen-sec"><h2>Regiões</h2><p class="mute small">Público, dinheiro, base de jogadores e profissionalização em unidades em que 1 é a Europa no começo.</p>
       <div class="scroll"><table class="table"><thead><tr><th>Região</th><th class="n">Equipes</th><th class="n">Público</th><th class="n">Dinheiro</th><th class="n">Base</th><th class="n">Profissionalização</th><th class="n">Tier 1</th><th class="n">Majors</th></tr></thead><tbody>${regRows}</tbody></table></div></section>
+    <section class="cen-sec"><h2>Elencos</h2><p class="mute small">De um país: 4 ou 5 titulares do mesmo. De fora: com gente de outra região. No começo quase todos são assim; o mercado se abre com a profissionalização e com o sucesso dos mistos.</p>
+      <div class="scroll"><table class="table"><thead><tr><th>Região</th><th class="n">De um país</th><th class="n">Da região</th><th class="n">De fora</th></tr></thead><tbody>${m.mix.map((x, i) => `<tr><td>${regDot(REG[i][1])}${x.g}</td>${["nac", "reg", "intl"].map(k => `<td class="n">${x.n ? pct(x[k] / x.n) : "–"}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>
+    ${cenMeta(st)}
     <section class="cen-sec"><h2>Crescimento</h2>${K.seg(METRICS, CEN.m, "data-cen-m")}${cenChart(m, CEN.m, cenWidth(el))}${table}</section>
     <section class="cen-sec"><h2>Competitividade</h2><p class="mute small">Zebra: título de tier 1 de quem não estava no top 8 do ranking no fim do semestre anterior.</p>
       ${m.years.length ? `<div class="scroll"><table class="table"><thead><tr><th>Ano</th><th class="n">Tier 1</th><th class="n">Campeões</th><th>Quem mais ganhou</th><th class="n">Zebras</th><th class="n">EU / AM / AS</th><th>Major</th></tr></thead><tbody>${yrs}</tbody></table></div>` : `<p class="mute">A tabela começa quando o primeiro semestre terminar.</p>`}</section>
