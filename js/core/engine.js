@@ -274,6 +274,8 @@ const CSEngine = (() => {
   // ---------- Duelo ----------
   // SKILL_NOW: peso do nível da equipe no mapa em andamento (regra "equilíbrio" da temporada; sem ela, TUNE.skill).
   let SKILL_NOW = 0.2;
+  // Meta do jogo no mapa em andamento (CSMeta.forEngine; null = neutro) e contagem de kills por classe de arma (opts.tally).
+  let META = null, TALLY = null;
   const TUNE = { skill: 0.2, ind: 0.35, temp: 13, teamForm: 1.0, roundForm: 3.5, ctx: 0.35, util: 0.4, tactics: 0.3, map: 0.04, numbers: 0.9, formRho: 0.9 };
   function utilScore(t) { let s = 0; const ps = t.players; for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (p.alive) s = s + p.gear.nades.length * p.a.utility / 99; } return s; }
   function aliveCount(t) { let n = 0; const ps = t.players; for (let i = 0; i < ps.length; i++) if (ps[i].alive) n++; return n; }
@@ -283,7 +285,8 @@ const CSEngine = (() => {
     let s = sniper ? 0.46 * a.awp + 0.2 * a.reflexes + 0.14 * a.aim + 0.2 * a.positioning
                    : 0.32 * a.aim + 0.2 * a.reflexes + 0.16 * a.spray + 0.14 * a.hs + 0.18 * a.positioning;
     if (sniper && p.gear.primary === "awp" && a.awp < 70) s -= (70 - a.awp) / 4;
-    s = 80 + (t.avgBase - 80) * SKILL_NOW + (s - t.avgBase) * TUNE.ind;
+    if (META) s = 80 + (t.avgBase - 80) * SKILL_NOW + (s - t.avgBase) * TUNE.ind * (META.lev[p.role] || 1) + META.w[w.cls] + (META.add[p.role] || 0) + (t.side === "CT" && !ctx.planted ? META.ct : 0);
+    else s = 80 + (t.avgBase - 80) * SKILL_NOW + (s - t.avgBase) * TUNE.ind;
     s += (a.gamesense - 70) * 0.05 * TUNE.ctx + p.form + w.pow;
     if (!p.gear.armor) s -= oppWeapon.cls === "pistol" ? 1.6 : 2.4;
     else if (!p.gear.helmet && oppWeapon.cls !== "awp") s -= 1;
@@ -343,6 +346,7 @@ const CSEngine = (() => {
       const hs = rng() < hsBase + killer.a.hs * (w.cls === "awp" ? 0.1 : 0.32) / 99;
       const dealt = victim.hp;
       victim.hp = 0; victim.alive = false;
+      if (TALLY) TALLY[w.cls]++;
       const ks = killer.st[kt.side], vs = victim.st[vt.side];
       ks.k++; ks.dmg += dealt; if (hs) ks.hs++; if (w.cls === "awp") ks.awpk++;
       vs.d++;
@@ -505,6 +509,7 @@ const CSEngine = (() => {
   function simulateMap(teamA, teamB, players, mapId, opts = {}) {
     const rules = { ...defaultRules, ...(opts.rules || {}) };
     SKILL_NOW = opts.skill ?? TUNE.skill;
+    META = opts.meta || null; TALLY = opts.tally || null;
     const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
     const rng = rngFrom(seed);
     const map = CS_MAPS.find(m => m.id === mapId);

@@ -27,7 +27,7 @@ const CSScene = (() => {
   function roster(st, db, countries, reg, cc, lvl, key, r) {
     const out = [];
     for (let i = 0; i < 5; i++) {
-      const pc = r() < 0.85 ? cc : pick(Y.ORIGINS[reg], r);
+      const pc = r() < 0.94 ? cc : pick(Y.ORIGINS[reg], r);
       const ovr = Math.round(clamp(lvl + gauss(r) * 3, 50, 80)), age = 17 + Math.floor(r() * 9);
       const p = Y.adult(st, db, countries, reg, pc, `${key}|${i}`, { role: ROLES[i], igl: i === 3, ovr, age, pa: clamp(ovr + 6 + Math.floor(r() * 12), ovr, 92) });
       out.push(p);
@@ -80,8 +80,10 @@ const CSScene = (() => {
         for (const p of roster(st, db, countries, reg, t.country, lvl, `${seedBase}|z|${t.id}`, r)) { p.team = t.id; t.players.push(p.id); }
       }
       // Agentes livres: dois por equipe, um pouco abaixo do nível médio.
+      // Três em cada quatro são dos países das equipes do começo (quem já tem equipe tem gente jogando).
+      const homes = Object.values(db.teams).filter(x => x.region === reg && x.active).map(x => x.country);
       for (let i = 0; i < START[reg] * 2; i++) {
-        const cc = reg === "Américas" ? pick(i % 2 ? AM_SOUTH : AM_NORTH, r) : pick(Y.ORIGINS[reg], r);
+        const cc = i % 4 ? homes[Math.floor(r() * homes.length)] : reg === "Américas" ? pick(i % 8 ? AM_SOUTH : AM_NORTH, r) : pick(Y.ORIGINS[reg], r);
         const ovr = Math.round(clamp(LEVEL[reg] - 3 + gauss(r) * 4, 50, 76));
         Y.adult(st, db, countries, reg, cc, `${seedBase}|z|fa|${reg}|${i}`, { role: ROLES[i % 5], igl: r() < 0.1, ovr, age: 17 + Math.floor(r() * 8), pa: clamp(ovr + 5 + Math.floor(r() * 14), ovr, 90) });
       }
@@ -91,7 +93,7 @@ const CSScene = (() => {
   }
   // Estado do cenário no começo: público, dinheiro, base de jogadores e profissionalização por região (1 = Europa).
   function initScene(year) {
-    return { mode: "zero", start: year, eco: 0.1, orgs: initOrgs({ year, sem: 1 }), hist: [], marcos: [], valve: initValve(), regions: Object.fromEntries(REGIONS.map(g => [g, { pub: SCENE0[g], din: SCENE0[g], base: SCENE0[g], prof: SCENE0[g] }])) };
+    return { mode: "zero", start: year, eco: 0.1, open: Object.fromEntries(REGIONS.map(g => [g, openOf(SCENE0[g])])), orgs: initOrgs({ year, sem: 1 }), hist: [], marcos: [], valve: initValve(), regions: Object.fromEntries(REGIONS.map(g => [g, { pub: SCENE0[g], din: SCENE0[g], base: SCENE0[g], prof: SCENE0[g] }])) };
   }
   // Regras do começo (quando o jogador não personalizou): MR15, poucos eventos, sem Major e a pool clássica.
   function startRules() {
@@ -102,7 +104,7 @@ const CSScene = (() => {
       // Imprevistos raros: com as sedes ainda concentradas na Europa, o risco normal de visto dava à Europa quase o dobro
       // de títulos de tier 1 com regiões do mesmo nível (34 a 14 em 6 sementes; com raros, 26 a 22). Sedes locais vêm
       // com as organizadoras da fase 3.
-      world: { incidents: 0.4, burnout: true, scrims: true, booms: true, rankWindow: 52 }
+      world: { incidents: 0.4, burnout: true, scrims: true, booms: true, meta: true, rankWindow: 52 }
     };
   }
   // ---------- Fase 2: economia de cada região ----------
@@ -117,6 +119,19 @@ const CSScene = (() => {
   // Sorteio fixo da semente para cada decisão (0 a 1): ritmo do público, interesse da Valve e tamanhos que ela espera.
   const luck = (st, k) => E.hashStr(`${st.seedBase}|cenario|${k}`) % 10007 / 10007;
   const TEAM_CAP = { "Europa": 52, "Américas": 40, "Ásia": 28 };
+  // Abertura do mercado (0 a 1) por região: quanto se contrata fora do próprio país. Sai da profissionalização (salário,
+  // gaming house e torneio internacional é que fazem um elenco misto valer a pena) e do exemplo (S.openAdj): elenco misto
+  // ganhando mais títulos de tier 1 do que a fatia dele no top 30 abre; ganhando menos, fecha. Quem usa: CSMarket.eraHiring.
+  const openOf = (prof, adj = 0) => +clamp((prof - 1.5) / 7.5 + adj, 0, 1).toFixed(3);
+  function openness(st, db) {
+    const S = st.scene, mixed = ids => { const c = {}; ids.forEach(id => { const p = db.players[id]; if (p) c[p.country] = (c[p.country] || 0) + 1; }); return Math.max(0, ...Object.values(c)) <= 3 ? 1 : 0; };
+    const won = st.events.filter(e => (e.tier === "t1" || e.tier === "major") && e.status === "done" && db.teams[e.winner]), top = [...st.teams].sort((a, b) => st.elo[b] - st.elo[a]).slice(0, 30).filter(id => db.teams[id]);
+    if (won.length && top.length) {
+      const d = won.reduce((a, e) => a + mixed(db.teams[e.winner].players), 0) / won.length - top.reduce((a, id) => a + mixed(db.teams[id].players), 0) / top.length;
+      S.openAdj = +clamp((S.openAdj || 0) * 0.9 + 0.04 * clamp(d / 0.3, -1, 1), -0.12, 0.12).toFixed(3);
+    }
+    S.open = Object.fromEntries(REGIONS.map(g => [g, openOf(S.regions[g].prof, S.openAdj || 0)]));
+  }
   function economy(st, db, ctx, rng) {
     const S = st.scene, R = S.regions, teams = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded);
     const nTeams = g => teams.filter(t => (t.home || t.region) === g).length;
@@ -148,8 +163,9 @@ const CSScene = (() => {
     S.target = Object.fromEntries(REGIONS.map(g => [g, clamp(Math.round(START[g] * Math.pow(R[g].din / SCENE0["Europa"], 0.5)), 6, TEAM_CAP[g])]));
     S.cohort = { sizes: Object.fromEntries(REGIONS.map(g => [g, clamp(Math.round(2 + 1.2 * R[g].base * START[g] / 16), 2, 14)])),
       means: Object.fromEntries(REGIONS.map(g => [g, Math.round(70 + 8 * clamp(R[g].prof / 8, 0, 1))])) };
+    openness(st, db);
     const dinMin = Math.min(...REGIONS.map(g => R[g].din));
-    S.intl = Object.fromEntries(REGIONS.map(g => [g, clamp(Math.round(3 * (R[g].din / dinMin - 1)), 0, 6)]));
+    S.intl = Object.fromEntries(REGIONS.map(g => [g, Math.round(clamp(3 * (R[g].din / dinMin - 1), 0, 6) * S.open[g])]));   // com o cenário fechado, ninguém importa
     const ovrs = Object.values(db.players).filter(p => !p.ret && p.team).map(p => E.ovr(p)).sort((a, b) => b - a);
     S.star = ovrs.length ? ovrs[Math.floor(ovrs.length * 0.04)] : 84;
     const lead = [...REGIONS].sort((a, b) => R[b].din - R[a].din)[0];
@@ -361,6 +377,7 @@ const CSScene = (() => {
     r.maps = { ...(r.maps || {}), rotate: ver.rotate };
     // Ranking com memória de 12 meses (com 6, um semestre ruim de um elenco do topo o jogava para fora do top 20).
     r.world = { ...(r.world || {}), rankWindow: 52 };
+    if (r.world.meta == null) r.world.meta = true;   // temporada começada antes de existir o meta
     // Circuito aberto (Copa Aberta, tier 4: quem está fora dos tiers 1 a 3 no bloco) cresce com o circuito: um a cada 8
     // equipes acima de 40, até 7.
     const nT = REGIONS.reduce((a, g) => a + (cnt[g] || 0), 0);
@@ -392,7 +409,7 @@ const CSScene = (() => {
     const R = st.scene.regions;
     (st.scene.hist = st.scene.hist || []).push({ y: st.year, s: st.sem, eco: st.scene.eco, orgs: st.scene.orgs.filter(o => !o.closed).length,
       ver: st.scene.valve.ver, majors: st.scene.valve.majors, path: st.scene.valve.path, fmt: st.scene.valve.fmt || 0,
-      regions: Object.fromEntries(REGIONS.map(g => [g, { pub: R[g].pub, din: R[g].din, base: R[g].base, prof: R[g].prof, rel: R[g].rel,
+      regions: Object.fromEntries(REGIONS.map(g => [g, { pub: R[g].pub, din: R[g].din, base: R[g].base, prof: R[g].prof, rel: R[g].rel, open: st.scene.open[g],
         teams: st.teams.filter(id => db.teams[id] && (db.teams[id].home || db.teams[id].region) === g).length }])) });
   }
   // Calendário do semestre a partir das organizadoras: [{ org, tier }] por tier, no máximo 7 de cada (um por bloco).
@@ -432,6 +449,8 @@ const CSScene = (() => {
     });
     const regions = REGIONS.map(g => ({ g, teams: live.filter(t => (t.home || t.region) === g).length, ...S.regions[g],
       t1: titles.filter(x => x.tier === "t1" && regOf(x.winner) === g).length, majors: titles.filter(x => x.tier === "major" && regOf(x.winner) === g).length }));
+    // Elencos de hoje: um país (4 ou 5 titulares dele), vários países da mesma região ou gente de outra região.
+    const mix = REGIONS.map(g => { const o = { g, nac: 0, reg: 0, intl: 0, n: 0 }; for (const t of live.filter(t => (t.home || t.region) === g && t.players.length >= 5)) { const c = {}; let out = 0; for (const id of t.players.slice(0, 5)) { const p = db.players[id], cc = p && p.country; c[cc] = (c[cc] || 0) + 1; if (!Y.ORIGINS[g][cc]) out++; } o.n++; o[Math.max(...Object.values(c)) >= 4 ? "nac" : out ? "intl" : "reg"]++; } return o; });
     const years = [...new Set(hist.map(h => h.y))].map(y => {
       const t1 = titles.filter(x => x.y === y && x.tier === "t1"), by = {};
       t1.forEach(x => by[x.winner] = (by[x.winner] || 0) + 1);
@@ -463,10 +482,10 @@ const CSScene = (() => {
       start: S.start, y: st.year, s: st.sem, eco: S.eco, teams: live.length, orgs: (S.orgs || []).filter(o => !o.closed).length,
       ver: verOf(V.ver).name, majors: V.majors, path: PATH_NAME[V.path], fmt: V.majors ? MAJOR_FMTS[V.fmt || 0].name : null,
       majorsPlayed: titles.filter(x => x.tier === "major").length, t1Played: allT1.length, champs: Object.keys(byTeam).length, top5Share: allT1.length ? top5 / allT1.length : 0,
-      regions, years, runs: runs.slice(0, 6), timeline,
+      regions, mix, years, runs: runs.slice(0, 6), timeline,
       series: H.map(h => ({ k: `${h.y}.${h.s}`, y: h.y, s: h.s, eco: h.eco, orgs: h.orgs, r: h.regions }))
     };
   }
-  return { metrics, catalogOf, START, LEVEL, POOL, PRIZE, VERSIONS, PATHS, PATH_NAME, MAJOR_FMTS, REGIONS, buildZero, initScene, startRules, update, plan, orgFmt, economy, organizers, valve, launch, majorHost };
+  return { metrics, mark, openOf, catalogOf, START, LEVEL, POOL, PRIZE, VERSIONS, PATHS, PATH_NAME, MAJOR_FMTS, REGIONS, buildZero, initScene, startRules, update, plan, orgFmt, economy, organizers, valve, launch, majorHost };
 })();
 if (typeof module !== "undefined") module.exports = CSScene;

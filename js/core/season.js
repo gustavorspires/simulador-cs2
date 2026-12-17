@@ -11,6 +11,7 @@ const CSSeason = (() => {
   const ST = (typeof CSStories !== "undefined") ? CSStories : require("./stories.js");
   const VR = (typeof CSVrs !== "undefined") ? CSVrs : require("./vrs.js");
   const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
+  const ME = (typeof CSMeta !== "undefined") ? CSMeta : require("./meta.js");
   const SC = (typeof CSScene !== "undefined") ? CSScene : require("./scene.js");
   // Regras da temporada já completas (save antigo: as padrão). Guardadas por objeto para não refazer a cada série.
   const RCACHE = new WeakMap(), RDEF = RU.normalize(null);
@@ -148,6 +149,7 @@ const CSSeason = (() => {
     MK.fillStart(st, db, CTX);   // equipe com elenco incompleto completa com livres
     if (zero) {
       st.scene = SC.initScene(year); if (!auto) st.scene.valve.fixed = true;
+      MK.eraHiring(st, db);
       // Sem histórico, o ranking inicial sai da força dos elencos (senão todos empatam e a ordem do catálogo decide os convites).
       for (const id of teams) { const t = db.teams[id], o = t.players.slice(0, 5).map(p => E.ovr(db.players[p])); st.elo[id] = st.eloHist[id][0] = Math.round(1400 + 15 * (o.reduce((a, b) => a + b, 0) / (o.length || 1) - 67)); }
     } else MK.addFranchise(st, db, CTX);
@@ -683,11 +685,14 @@ const CSSeason = (() => {
     const adapt = T => -0.12 * T.players.filter(id => db.players[id] && db.players[id].roleAdapt).length;   // função nova: período de adaptação
     const mods = [fatigueMod(st, a) + CH.chemMod(ch[0]) + adapt(T0) + LA.mod, fatigueMod(st, b) + CH.chemMod(ch[1]) + adapt(T1) + LB.mod].map(x => Math.round(x * 1000) / 1000);
     const mv = MK.moraleDelta(db.players, [...A.players, ...B.players]);
-    const res = E.simulateSeries(A, B, MK.deltaView(db.players, mv), plan, { seed, mods, lite: true, rules: defM ? undefined : mr, skill: sk });
+    const tally = RL.world.meta && st.meta ? { awp: 0, rifle: 0, smg: 0, pistol: 0 } : undefined, mt = tally ? st.meta.id : null;
+    if (tally) [A, B].forEach((T, i) => mods[i] = Math.round((mods[i] + ME.styleMod(st, db, T.players)) * 1000) / 1000);   // estilo do elenco contra o meta
+    const res = E.simulateSeries(A, B, MK.deltaView(db.players, mv), plan, { seed, mods, lite: true, rules: defM ? undefined : mr, skill: sk, meta: tally ? ME.at(st, mt) : undefined, tally });
     const wi = res.winner, draw = wi === -1, win = draw ? null : wi === 0 ? a : b, lose = draw ? null : wi === 0 ? b : a;
     // ELO (empate de MD2 vale 0,5)
     const ra = st.elo[a], rb = st.elo[b];
     const ea = 1 / (1 + 10 ** ((rb - ra) / 400));
+    if (tally) ME.count(st, db, A.players, B.players, res, ea, tally);
     const margin = bo === 1 ? 0.8 : (Math.max(...res.wins) - Math.min(...res.wins) >= 2 ? 1.15 : 1);
     // ELO provisório: equipe nova ou com titulares novos ganha/perde mais por série até o ranking se acertar.
     const pm = id => (st.prov[id] || 0) > 0 ? 1.8 : 1;
@@ -738,6 +743,7 @@ const CSSeason = (() => {
     if (Object.keys(mv).length) c.mv = mv;
     if (!defM) c.rl = { ...mr, decider: RL.match.decider };   // regras da época, para reconstruir a série
     if (sk !== undefined) c.sk = sk;
+    if (mt != null) c.mt = mt;
     // Lances para os melhores momentos: [mapa, tipo, jogador ou lado, detalhe, placar no lance].
     const hl = [];
     res.maps.forEach((m, i) => {
@@ -1347,6 +1353,7 @@ const CSSeason = (() => {
     if (st.week === 0) { MK.preseason(st, db, CTX); st.week = 1; return { preseason: true }; }   // semana 0: só mercado
     const w = st.week;
     MK.ensureStyles(db);
+    if (R(st).world.meta && !st.meta) ME.init(st);
     st.topSet = rankList(st, db).slice(0, 20);
     st.wload = {};   // "contra o top 20" usa o ranking do começo da semana
     // Convites saem na semana anterior ao torneio (o Major, no corte da semana 21).
@@ -1381,6 +1388,8 @@ const CSSeason = (() => {
     MK.developWeek(st, db, CTX);
     MK.moraleWeek(st, db, CTX);
     if (w === SEM) { SC.update(st, db, CTX); MK.windowOpen(st, db, CTX); ST.hallOfFame(st, db, news); MK.GM.incoming(st, db, CTX); }   // janela abre: aposentadorias, nova geração e propostas da IA pelos jogadores das equipes geridas
+    if (R(st).world.meta && st.meta) ME.week(st, db, { rank: rankList(st, db), major: st.events.some(e => e.tier === "major" && e.phases.some(p => p.week === w)),
+      say: (t, big) => { if (big && st.scene) SC.mark(st, CTX, t, "valve"); else news(st, w, t, "info"); } });
     PR.afterWeek(st, db, w);                     // matérias: fim de bloco, RMRs e Major
     ST.afterWeek(st, db, w, news, MK);           // plantão: sequências, destaques, mercado e bastidores
     HL.week(st, db, w);                          // ranking CSTV (só exibição)
@@ -1516,6 +1525,8 @@ const CSSeason = (() => {
     const lineup0 = Object.fromEntries(st.teams.filter(id => db.teams[id]).map(id => [id, [...db.teams[id].players]]));
     MK.GM.expire(st);
     MK.develop(st, db, CTX);
+    const sh = ME.applyShock(st, db, 95);
+    if (sh && (sh.up.length || sh.down.length)) { const L = l => l.map(p => p.nick).join(", "); news(st, SEM, `Adaptação: com ${sh.why}, ${[sh.up.length ? `${L(sh.up)} ${sh.up.length > 1 ? "crescem" : "cresce"}` : "", sh.down.length ? `${L(sh.down)} ${sh.down.length > 1 ? "sentem" : "sente"} a mudança` : ""].filter(Boolean).join(" e ")}.`, "info"); }
     MK.semesterEnd(st, db, CTX);
     if (!st.scene) MK.addFranchise(st, db, CTX);   // temporadas antigas recebem as organizações novas na virada (no cenário do zero, elas vêm do catálogo)
     const newYear = st.sem === 2;
@@ -1572,7 +1583,7 @@ const CSSeason = (() => {
     const plan = E.seriesMaps(log, [A, B], rng);
     // Jogadores como estavam na semana do jogo (desfaz a evolução das semanas seguintes) e com a moral daquele dia.
     const then = c.wk ? MK.viewAt(st, db.players, [...A.players, ...B.players], c.wk) : db.players;
-    const res = E.simulateSeries(A, B, c.mv ? MK.deltaView(then, c.mv) : then, plan, { seed: c.seed, mods: c.mods, rules: c.rl, skill: c.sk });
+    const res = E.simulateSeries(A, B, c.mv ? MK.deltaView(then, c.mv) : then, plan, { seed: c.seed, mods: c.mods, rules: c.rl, skill: c.sk, meta: c.mt != null ? ME.at(st, c.mt) : undefined });
     res.veto = log; res.plan = plan; res.rules = `MR${c.rl ? c.rl.half : 12}`;
     res.snap = [A, B].map(t => ({ id: t.id, name: t.name, tag: t.tag, color: t.color }));
     res.matchesStored = res.maps.length === c.maps.length && res.maps.every((m, i) => m.score[0] === c.maps[i].s[0] && m.score[1] === c.maps[i].s[1]);

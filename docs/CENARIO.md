@@ -241,6 +241,39 @@ cada), com 2 a 5 blocos de eventos simultâneos; tier 2 e 3 chegam a 14 cada; 4 
 Abertas; e de 93% a 100% das equipes jogam algum torneio no semestre (antes, 56% a 67% nos primeiros anos e sem tier 4).
 Noutra semente (5), a CTC também chega ao tier 1 (12 eventos por semestre de 4 organizadoras).
 
+## Contratação por época (`CSMarket.eraHiring` e `CSScene.openness`)
+
+No começo quase não havia elenco internacional, e isso foi mudando. Aqui a mudança sai do próprio cenário, sem ano marcado.
+
+- **Abertura** (`st.scene.open`, 0 a 1 por região): `(profissionalização - 1,5) / 7,5`, mais até 0,12 para cima ou para
+  baixo pelo exemplo. Elenco misto ganhando mais títulos de tier 1 do que a fatia dele no top 30 abre o mercado.
+- **Cada organização no seu ritmo**: 20% nunca saem do próprio país; as outras somam de -0,85 a +0,05 à abertura da
+  região. Até 0,25, só o próprio país; até 0,5, quem fala a mesma língua; até 0,75, a região inteira; acima, o mundo.
+- **Trava de região**: só quem está no último nível joga com gente de outra região, até 2 titulares. O limite de 2 não
+  muda. Equipe gerida não tem a trava da época, só a de sempre.
+- **Jogador**: com o mercado fechado, mudar de região ou de língua pesa mais na resposta dele.
+- **Equipe nova** procura gente do próprio país. Faltando, completa com jogadores locais de nível baixo.
+- **Jovens**: com o mercado fechado, aparecem mais nos países que têm equipes (peso de 80%, caindo a 20%).
+
+Medido em 4 sementes de 25 anos, com as equipes de todo o circuito:
+
+| Ano | De um país (4 ou 5 titulares) | Mesma língua ou região | Com gente de outra região |
+|---|---|---|---|
+| 2005 | 85% | 15% | 0% |
+| 2010 | 80% | 20% | 0% |
+| 2016 | 66% | 34% | 0% |
+| 2019 | 51% | 42% | 7% |
+| 2025 | 40% | 40% | 21% |
+
+No top 30 a abertura vai mais longe: 48% com gente de outra região em 2025. A Ásia sai perdendo: de 2013 em diante ganha
+7% dos títulos de tier 1 e Major (antes desta regra, 16%).
+
+O cenário atual não usa nada disso.
+
+## Meta do jogo
+
+Ver [META.md](META.md).
+
 ## Burnout, nível do treino e cenas em alta (regras `world.burnout`, `world.scrims`, `world.booms`)
 
 Ligadas nas regras do começo do cenário do zero e desligadas no cenário atual (tela de regras, em Mundo). Vieram da
