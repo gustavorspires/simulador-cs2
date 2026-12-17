@@ -270,6 +270,30 @@ No top 30 a abertura vai mais longe: 48% com gente de outra região em 2025. A �
 
 O cenário atual não usa nada disso.
 
+## Quebra do domínio no começo
+
+Com poucos times e o mercado fechado, uma equipe podia ganhar quase tudo por anos. Além da saciedade e da compra do core
+(que valem nos dois cenários, ver COMO-FUNCIONA.md), o cenário do zero tem três regras ligadas à profissionalização da
+região (prof 1 no começo; nenhuma delas vale com 4 ou mais):
+
+- **Estrela não fica presa** (`starMove`): jogador no nível de estrela (`st.scene.star`) pode ir para uma equipe do terço
+  de cima mesmo com o mercado dela fechado, com até um estrangeiro de outra região, e topa mais fácil.
+- **Organização que fecha** (`takeOver`): até 5% por semestre o patrocinador sai. Metade das vezes o elenco segue junto numa
+  organização nova, com os pontos; na outra metade, cada um vai para um lado.
+- **Estudar ou trabalhar** (`jobQuit`): até 4% por semestre com 21 anos ou mais (2% antes), metade para estrelas. Abre vaga
+  para um jovem da região, como uma aposentadoria.
+
+Em 4 simulações de 25 anos, a fatia dos dois maiores campeões em títulos grandes ficou assim (antes, depois):
+
+| Período | Antes | Depois |
+|---|---|---|
+| 2001 a 2005 | 48% a 77% | 37% a 57% |
+| 2006 a 2010 | 33% a 46% | 27% a 33% |
+| 2011 a 2015 | 24% a 35% | 24% a 30% |
+| 2016 a 2025 | 19% a 23% | 14% a 21% |
+
+A queda do top 10 para fora do top 30 em um ano foi de 10,1% para 13,9%.
+
 ## Meta do jogo
 
 Ver [META.md](META.md).

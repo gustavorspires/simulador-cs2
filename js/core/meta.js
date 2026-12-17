@@ -96,8 +96,17 @@ const CSMeta = (() => {
   }
   // Mudança das próprias equipes: o estilo que mais rende acima do esperado é copiado e fica mais forte; quando já é comum
   // demais, as equipes aprendem a responder, ele cai e o estilo contrário sobe.
-  function flow(st, db, sg, r, rank, say) {
-    const x = { ...st.meta.x }, all = shares2(st, db), s = r.pick(STYLES, STYLES.map(k => Math.exp(0.9 * (sg ? sg[k] : 0))));
+  function flow(st, db, sg, r, rank, say, champ) {
+    const x = { ...st.meta.x };
+    // Equipe ganhando demais (saciedade alta): as outras estudam o jogo dela, e o estilo do elenco campeão perde força.
+    if (champ && r() < 0.7) {
+      const sh = shares(db, db.teams[champ].players), s = [...STYLES].sort((a, b) => (sh[b] || 0) - (sh[a] || 0))[0], c = COUNTER[s];
+      x[s] = Math.min(x[s], 0) - 0.45 - 0.25 * r(); x[c] += 0.35 + 0.25 * r(); if (WITH[s]) x[WITH[s]] -= 0.25; if (WITH[c]) x[WITH[c]] += 0.25;
+      change(st, x, { k: "resposta", style: s, to: c, team: champ }); st.meta.flow = weekIx(st);
+      say(`As equipes estudaram a ${db.teams[champ].name}: o jogo ${s.toLowerCase()} dela já não surpreende, e quem joga no estilo ${c.toLowerCase()} leva vantagem.`, false);
+      return;
+    }
+    const all = shares2(st, db), s = r.pick(STYLES, STYLES.map(k => Math.exp(0.9 * (sg ? sg[k] : 0))));
     const ex = rank.slice(0, 20).map(id => [id, shares(db, db.teams[id].players)[s] || 0]).sort((a, b) => b[1] - a[1])[0], low = s.toLowerCase();
     const common = [...STYLES].sort((a, b) => x[b] - x[a])[0];
     if (x[common] >= 0.45 && (all[common] >= 0.28 || r() < 0.35)) {
@@ -144,7 +153,7 @@ const CSMeta = (() => {
     const sg = signals(st), dom = l => sg ? Math.min(1.5, Math.max(...l.map(a => STYLES.includes(a) ? sg[a] : Math.abs(sg[a]))) / 2) : 0.5;
     const pw = w - M.patch, fw = w - M.flow;
     if (pw >= 16 && r() < 0.02 * Math.min(2, pw / 40) * (0.6 + 0.8 * dom(VALVE))) { smallPatch(st, sg, r, o.say); return; }
-    if (fw >= 12 && pw >= 4 && r() < 0.02 * Math.min(2, fw / 40) * (0.6 + 0.8 * dom(STYLES))) flow(st, db, sg, r, o.rank, o.say);
+    if (fw >= 12 && pw >= 4 && r() < 0.02 * Math.min(2, fw / 40) * (0.6 + 0.8 * dom(STYLES)) * (o.champ ? 2.5 : 1)) flow(st, db, sg, r, o.rank, o.say, o.champ);
   }
   // Virada do semestre depois de uma troca de versão ou atualização grande: cada jogador se adapta de um jeito. O sorteio é
   // em torno de zero, um pouco abaixo para quem tem 28 anos ou mais. Devolve quem mais subiu e mais caiu.
