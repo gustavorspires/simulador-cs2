@@ -29,6 +29,27 @@ test("setIgl: só em equipe gerida e só com jogador do elenco", () => {
   assert.strictEqual(GM.setIgl(st, W, "g2", W.teams.navi.players[0], ctx).ok, false);
 });
 
+test("fim de ciclo: equipe da IA perde 3 a 5 titulares juntos e se reconstrói mais barato; a gerida só recebe pedidos", () => {
+  const st = season(), W = st.db, E = require("../js/core/engine.js"), S0 = MK.si(st);
+  const top = S.rankList(st, W).slice(0, 10), n = st.teams.length, pct = Object.fromEntries(S.rankList(st, W).map((id, i) => [id, 1 - i / (n - 1)]));
+  const [ai, gm, hot] = top.slice(2, 5), avg = E.teamOvr(W.teams[ai], W.players), before = [...W.teams[ai].players], gmBefore = [...W.teams[gm].players];
+  GM.setTeam(st, W, gm, "teste", true);
+  st.mkt.hot = { [hot]: 1 };
+  for (const id of st.teams) W.teams[id].cyc = 0;
+  W.teams[ai].cyc = 4; W.teams[gm].cyc = 4;
+  st._r = E.rngFrom(5); st._win = true;
+  MK.cycles(st, W, pct, ctx, 1, () => 0.3);
+  delete st._r; delete st._win;
+  const t = W.teams[ai], gone = before.filter(id => !t.players.includes(id)), star = [...before].sort((a, b) => E.ovr(W.players[b]) - E.ovr(W.players[a]))[0];
+  assert.ok(gone.length >= 3 && gone.includes(star), `saíram ${gone.length}`);
+  assert.strictEqual(t.players.length, 5);
+  assert.ok(t.cyc === 0 && t.rebuild.until === S0 + 1);
+  assert.ok(E.teamOvr(t, W.players) < avg - 1, "elenco novo devia ser mais fraco");
+  assert.deepStrictEqual(W.teams[gm].players, gmBefore);
+  assert.strictEqual(W.teams[gm].players.filter(id => W.players[id].wantsOut != null && W.players[id].mor <= 25).length, 3);
+  assert.ok(W.teams[hot].cyc === 0, "quem ganha não desgasta");
+});
+
 test("filtro: OVR máximo", () => {
   const st = season(), W = st.db;
   GM.setTeam(st, W, "g2", "teste", true);

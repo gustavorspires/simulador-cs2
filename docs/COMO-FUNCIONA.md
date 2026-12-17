@@ -833,10 +833,22 @@ Assim as equipes geridas podem contratar os jovens e repor quem parou antes da I
 
 ### Renovação do circuito (regra `world.churn`)
 
-Ligada por padrão nos dois cenários (tela de regras, em Mundo: Realista, Moderada, que corta as chances pela metade, e Desligada, que deixa o mercado como era antes da regra). Usa um sorteio próprio, e as equipes geridas não saem nem se desmontam por ela.
+Ligada por padrão nos dois cenários (tela de regras, em Mundo: Realista, Moderada, que corta as chances pela metade, e Desligada, que deixa o mercado como era antes da regra). Usa um sorteio próprio, e as equipes geridas não saem do CS nem perdem titulares sozinhas por ela.
 
 - Saída do CS conforme a posição no ranking: 3% por semestre para quem está abaixo do terço de cima, 1,5% no terço de cima e 0,3% no top 10%.
-- Reformulação: equipe do terço de cima sem nenhum resultado de tier 1 no semestre tem mais 8% de chance de dar disband na line.
+- Fim de ciclo (`cycles`): cada elenco acumula desgaste (`t.cyc`) a cada semestre. Soma 0,25 por seguir junto, até 1 pela pressão, 0,35 sem resultado de tier 1 e 0,2 com média de idade de 28 ou mais; a fase vencedora tira até 0,9, e 3 ou mais trocas zeram a conta. Cada ponto vale 13% de chance por semestre de o ciclo acabar no top 10 e 6% até o 30º, no máximo 40%.
+  - Na equipe da IA, 3, 4 ou 5 titulares saem juntos e ficam livres: a estrela e quem mais jogou ao lado dela. Por um ano (`t.rebuild`) a organização só contrata jogadores pelo menos 6 pontos abaixo da média do elenco que acabou, ou jovens de até 20 anos. Com 3 ou mais trocas, o VRS recomeça.
+  - Na equipe gerida, a estrela e mais dois pedem para sair, com a moral em 25 ou menos. Ninguém sai sem o gestor decidir, e o pedido cai se a moral voltar a 50.
+  - Meta: de 8% a 12% do top 10 de um fim de ano fora do top 30 no seguinte (no HLTV, de 2016 a 2026, foram 12%). Medido pelo ranking CSTV:
+
+    | | Cenário atual, antes | Cenário atual | Do zero, antes | Do zero |
+    |---|---|---|---|---|
+    | Top 10 que sai do top 30 em um ano | 3,6% | 9,2% | 5,3% | 8,2% |
+    | Top 10 que segue no top 10 | 74% | 68% | 67% | 64% |
+    | 11º a 20º que sai do top 30 | 22% | 28% | 16% | 27% |
+    | Novos no top 10 vindos de fora do top 30, por ano | 0,31 | 0,69 | 0,35 | 0,71 |
+
+    Cenário atual: 4 sementes antes e 8 depois, de 10 anos. Do zero: 6 antes e 4 depois, de 25 anos, sem contar os 3 primeiros. Varia bastante entre sementes (de 6% a 13%).
 - Explosão coletiva (`breakouts`): cerca de 1,25 vez por janela num circuito de 88 equipes (menos em circuitos menores), um elenco de fora do topo com idade média de até 25 anos sobe junto. Cada titular ganha de 4 a 9 pontos nos atributos, menos liderança e agressividade, e o potencial acompanha. A mesma equipe só explode de novo depois de 3 anos. Vale também para equipes geridas.
 - Volta ao CS: 35% das vagas abertas numa região vão para uma organização que saiu dela há 2 anos ou mais, com os títulos antigos no histórico. Quando a fila de organizações novas acaba, todas.
 
