@@ -5,6 +5,7 @@ const CSMarket = (() => {
   const Y = (typeof CSYouth !== "undefined") ? CSYouth : require("./youth.js");
   const CH = (typeof CSChem !== "undefined") ? CSChem : require("./chem.js");
   const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
+  const OR = (typeof CSOrgs !== "undefined") ? CSOrgs : require("./orgs.js");
   const SEM = RU.SEM_WEEKS;   // semanas do semestre; a janela é a semana SEM + 1
   // Regra de mundo da temporada (normalizada; cache por objeto de regras).
   const WRC = new WeakMap(), WR = (st, k) => { if (!st.rules) return RU.normalize(null).world[k]; let x = WRC.get(st.rules); if (!x) { x = RU.normalize(st.rules); WRC.set(st.rules, x); } return x.world[k]; };
@@ -53,7 +54,8 @@ const CSMarket = (() => {
   // Próxima org livre da região: nome e sigla (se a sigla já estiver em uso, troca a última letra).
   function nextOrg(db, reg) {
     const used = new Set(Object.values(db.teams).map(t => t.name.toLowerCase())), tags = new Set(Object.values(db.teams).map(t => t.tag));
-    const e = (NEW_ORGS[reg] || []).map(x => x.split(":")).find(([n]) => !used.has(n.toLowerCase()));
+    const zero = Object.values(db.teams).some(t => t.src === "catalogo");   // cenário do zero: sem filiais nem academies
+    const e = (NEW_ORGS[reg] || []).map(x => x.split(":")).find(([n]) => !used.has(n.toLowerCase()) && !(zero && OR.isAcademy(n)));
     if (!e) return null;
     let tag = e[1];
     for (let i = 0; tags.has(tag) && i < 60; i++) tag = e[1].slice(0, 4) + (i < 26 ? String.fromCharCode(65 + i) : String(i - 26));   // tentativas limitadas
@@ -71,8 +73,18 @@ const CSMarket = (() => {
     return out;
   }
   // Próxima equipe inativa da região no mundo da temporada (a de menor ordem).
+  // No cenário do zero cada uma tem a data em que surge (debut). Entra quem já surgiu: antes as marcas conhecidas, depois a
+  // mais recente (quem perdeu a vez só volta a ter chance quando falta gente nova). Sem ninguém, a próxima é adiantada, as
+  // de fundação confirmada por último.
   function nextInactive(st, db, reg) {
-    return Object.values(db.teams).filter(t => t.active === false && !st.teams.includes(t.id) && !t.disbanded && t.region === reg).sort((a, b) => (a.order ?? 999) - (b.order ?? 999))[0] || null;
+    const S = st.year * 2 + st.sem, soon = t => t.debut > S;   // S: o semestre que vai começar
+    return Object.values(db.teams).filter(t => t.active === false && !st.teams.includes(t.id) && !t.disbanded && t.region === reg)
+      .sort((a, b) => {
+        const byOrder = (a.order ?? 999) - (b.order ?? 999);
+        if (a.debut == null || b.debut == null) return byOrder;
+        if (soon(a) !== soon(b)) return soon(a) - soon(b);
+        return soon(a) ? (a.fixed || 0) - (b.fixed || 0) || byOrder : (b.big || 0) - (a.big || 0) || (a.big ? byOrder : b.debut - a.debut || byOrder);
+      })[0] || null;
   }
 
   // ---------- Utilidades ----------
@@ -1807,7 +1819,16 @@ const CSMarket = (() => {
   // Correção de potencial (data/potential.json + anos de nascimento corrigidos em data/bio.json).
   // Roda uma vez por save: sobe pa e o teto de evolução, nunca baixa.
   const PA_FIX = 1;
+  // No cenário do zero ninguém é real: um nick igual ao de um jogador da base não vale nada. Antes valia, e o fictício
+  // recebia o nascimento e o potencial do xará (um sueco de 3 anos na fnatic em 2005). Quem começou a temporada tinha de
+  // 17 a 25 anos; quem aparece mais novo do que isso ganha uma idade dessa faixa de volta.
   function applyPotential(st, db, D) {
+    if (st.scene) {
+      let n = 0;
+      for (const p of Object.values(db.players)) if (p.src === "z" && p.born && st.scene.start - p.born < 17) { p.born = st.scene.start - 17 - hash(st.seedBase, p.id, "idade") % 9; n++; }
+      st.paFix = PA_FIX;
+      return n;
+    }
     if ((st.paFix || 0) >= PA_FIX) return 0;
     const pot = (D && D.potential) || {}, bio = (D && D.bio) || {};
     let n = 0;
@@ -2283,6 +2304,7 @@ const CSMarket = (() => {
     if (inact) {   // a org inativa compra a vaga: os jogadores que ela tinha na base ficam livres
       for (const id of inact.players) { const p = db.players[id]; if (p && p.team === inact.id) p.team = null; }
       if (inact.recruit) t.recruit = { ...inact.recruit };
+      if (inact.country) t.country = inact.country;
       delete db.teams[inact.id];
     }
     const debt = -(t.budget || 0), inj = round(debt + targetBudget(pct[t.id] ?? 0.3) * 0.8, 50000);
@@ -2451,6 +2473,8 @@ const CSMarket = (() => {
     t.players = []; own.forEach(p => { p.team = null; });
     const reg = t.region;
     const fas = Object.values(db.players).filter(p => !p.team && !p.ret && !own.includes(p) && (bigOf(p.country) === reg || recruitFit(db, t, p) > 0)).sort((a, b) => (score(st, b) + recruitFit(db, t, b)) - (score(st, a) + recruitFit(db, t, a)));
+    // Cenário do zero: a organização nova procura primeiro gente do próprio país e, depois, quem fala a mesma língua.
+    if (st.scene && t.country) { const home = p => p.country === t.country ? 0.15 : langOf(p.country) === langOf(t.country) ? 0.06 : 0, v = new Map(fas.map(p => [p, score(st, p) + recruitFit(db, t, p) + home(p)])); fas.sort((a, b) => v.get(b) - v.get(a)); }
     const pick = [...own];
     if (!pick.some(p => p.role === "AWPer")) { const a = fas.find(p => p.role === "AWPer"); if (a) pick.push(a); }
     if (!pick.some(p => p.igl)) { const g = fas.find(p => p.igl && !pick.includes(p)); if (g) pick.push(g); }
@@ -2498,6 +2522,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

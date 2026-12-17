@@ -1,20 +1,17 @@
-// Cenário do zero: catálogo de organizações por geração, mundo inicial fictício e equilibrado e o estado do cenário
+// Cenário do zero: catálogo de organizações por época, mundo inicial equilibrado e o estado do cenário
 // por região. Ver docs/CENARIO.md. Puro: funciona no navegador (CSScene) e no Node (module.exports).
 const CSScene = (() => {
   const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
   const Y = (typeof CSYouth !== "undefined") ? CSYouth : require("./youth.js");
+  const O = (typeof CSOrgs !== "undefined") ? CSOrgs : require("./orgs.js");
   const REGIONS = ["Europa", "Américas", "Ásia"];
-  // Geração de cada organização (pela tag): 1 = já existia no começo; 2 = meio do caminho; o resto é 3.
-  const GEN1 = { NIP: "SE", FNC: "SE", SK: "SE", MOUZ: "DE", NAVI: "UA", VP: "PL", CPHW: "DK", MIBR: "BR", COL: "US", EG: "CA", paiN: "BR", TYL: "CN" };
-  const GEN2 = new Set(["AST", "FaZe", "G2", "TL", "C9", "FUR", "GMB", "F3", "NV", "LG", "NORTH", "HER", "ENCE", "BIG", "RNG", "VKS", "SHK", "TSM", "GODS",
-    "ISU", "forZe", "HAVU", "SPR", "WIN", "GR", "MF", "GRAY", "CHF", "ATK", "BTRG", "LVG", "OG", "IMP", "KRU", "RED", "LEV", "FLX", "VIT", "ALL", "SPRT", "ECLOT"]);
-  const genOf = t => GEN1[t.tag] ? 1 : GEN2.has(t.tag) ? 2 : 3;
   // Começo: quantas equipes ativas por região, força média e país das equipes fictícias.
   const START = { "Europa": 16, "Américas": 16, "Ásia": 8 };
   const LEVEL = { "Europa": 66, "Américas": 66, "Ásia": 63 };
   const SCENE0 = { "Europa": 1, "Américas": 1, "Ásia": 0.7 };
-  // Nas Américas, metade das equipes fictícias é da América do Norte e metade da América do Sul (as duas cenas
-  // brigavam de igual para igual no começo).
+  // Começo nas Américas: pelo menos SOUTH_MIN equipes da América do Sul, adiantando as primeiras de lá (os registros de
+  // 2001 são quase todos dos Estados Unidos e do Canadá). Os agentes livres saem metade de cada lado.
+  const SOUTH_MIN = 6;
   const AM_NORTH = { US: 4, CA: 1 }, AM_SOUTH = { BR: 5, AR: 2, CL: 1, UY: 0.5 };
   const CLAN = ["Kaos", "Rapture", "Overdrive", "Nemesis Five", "Phoenix", "Reason", "Hype", "Frag Machine", "Last Call", "Dynasty", "Wolfpack", "Valkyrie",
     "Nightfall", "Inferno Squad", "Headshot", "Cyclone", "Mortal", "Storm", "Fallout", "Lockdown", "Vortex", "Sniper Elite", "Rampage", "Shadow", "Titans",
@@ -37,23 +34,37 @@ const CSScene = (() => {
     }
     return out;
   }
-  // Mundo do zero a partir da base atual: as organizações viram o catálogo (sem os jogadores reais); as de geração 1
-  // entram com elenco gerado, o resto fica inativo na fila da região; equipes fictícias completam o começo.
+  // Catálogo do cenário do zero: as organizações históricas (orgs.js) e as da base, sem filiais nem academies, cada uma
+  // com a data em que surge (debut, índice do semestre), sorteada dentro da faixa dela. As faixas são contadas a partir de
+  // um começo em 2001; noutro ano inicial andam junto, como a cronologia do jogo.
+  function catalogOf(gdb, seedBase, year) {
+    const own = Object.values(gdb.teams).filter(t => !O.isAcademy(t.name)), names = new Set(own.map(t => t.name.toLowerCase())), tags = new Set(own.map(t => t.tag.toLowerCase()));
+    const old = O.old.filter(o => !names.has(o.name.toLowerCase()) && !tags.has(o.tag.toLowerCase())).map(o => ({ ...o, id: "h-" + o.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), color: hslHex(E.hashStr(o.name) % 360, 55, 52) }));
+    return [...own.map(t => ({ ...(O.base[t.tag] || O.OTHER), id: t.id, name: t.name, tag: t.tag, region: t.region, color: t.color })), ...old].map(o => {
+      const n = (o.to - o.from + 1) * 2, h = E.hashStr(`${seedBase}|surge|${o.id}`);
+      return { ...o, debut: (o.from + year - 2001) * 2 + h % n, tie: E.hashStr(`${o.id}|${seedBase}`) };
+    }).sort((a, b) => a.debut - b.debut || a.tie - b.tie);
+  }
+  // Mundo do zero: as primeiras organizações de cada região entram com elenco gerado; as outras ficam inativas, com a data
+  // delas. Faltando organização da época, as seguintes são adiantadas. Equipe fictícia, só se a lista acabar.
   function buildZero(gdb, countries, seedBase, year) {
     const r = E.rngFrom(E.hashStr(`${seedBase}|cenario-zero`));
     const st = { year, sem: 1 }, db = { players: {}, teams: {} };
     const mapsOf = name => Object.fromEntries(POOL.concat(["ancient", "cache", "anubis", "overpass"]).map(m => [m, 68 + E.hashStr(name + m) % 12]));
-    const catalog = Object.values(gdb.teams).map(t => ({ ...t, gen: genOf(t) })).sort((a, b) => a.gen - b.gen || (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name));
-    const order = {};
+    const catalog = catalogOf(gdb, seedBase, year);
     for (const reg of REGIONS) {
-      const own = catalog.filter(t => t.region === reg), first = own.filter(t => t.gen === 1);
-      for (const t of own) {
-        const id = t.id, active = t.gen === 1;
-        db.teams[id] = { id, name: t.name, tag: t.tag, region: reg, home: reg, color: t.color, maps: mapsOf(t.name), players: [], gen: t.gen, active, order: order[reg] = (order[reg] ?? -1) + 1, src: "catalogo" };
-        if (active) db.teams[id].country = GEN1[t.tag];
-      }
-      // Equipes fictícias até completar o começo da região.
-      const need = START[reg] - first.length;
+      const own = catalog.filter(t => t.region === reg), S0 = year * 2;
+      // Primeiro quem já existe no 1º ano; depois, adiantando, quem surge antes (fundação confirmada por último).
+      const early = [...own].sort((a, b) => (a.debut > S0 + 1) - (b.debut > S0 + 1) || (a.debut > S0 + 1 ? !!a.fixed - !!b.fixed : 0) || a.debut - b.debut || a.tie - b.tie);
+      const south = reg === "Américas" ? early.filter(t => AM_SOUTH[t.country]).slice(0, SOUTH_MIN) : [];
+      const first = new Set([...south, ...early.filter(t => !south.includes(t))].slice(0, START[reg]).map(t => t.id));
+      own.forEach((t, i) => {
+        const active = first.has(t.id);
+        db.teams[t.id] = { id: t.id, name: t.name, tag: t.tag, region: reg, home: reg, color: t.color, maps: mapsOf(t.name), players: [], active, order: i, debut: t.debut, ...(t.fixed ? { fixed: 1 } : {}), ...(t.big ? { big: 1 } : {}), src: "catalogo" };
+        if (t.country || active) db.teams[t.id].country = t.country || pick(Y.ORIGINS[reg], r);
+      });
+      // Lista curta demais para o começo da região (base muito mexida no editor): completa com equipes fictícias.
+      const need = START[reg] - first.size;
       for (let i = 0; i < need; i++) {
         let base, name;   // nome de clã único (sem "Valkyrie" e "Valkyrie eSports" juntos)
         do { base = CLAN[Math.floor(r() * CLAN.length)]; } while (Object.values(db.teams).some(t => t.base === base));
@@ -61,7 +72,7 @@ const CSScene = (() => {
         const tag = name.replace(/ (Gaming|eSports)$/, "").split(" ").map(w => w[0]).join("").toUpperCase() + (name.split(" ").length === 1 ? name.slice(1, 3).toUpperCase() : "");
         let id = "z-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-"); while (db.teams[id]) id += "-2";
         const cc = reg === "Américas" ? pick(i % 2 ? AM_SOUTH : AM_NORTH, r) : pick(Y.ORIGINS[reg], r);
-        db.teams[id] = { id, name, base, tag, region: reg, home: reg, country: cc, color: hslHex(E.hashStr(name) % 360, 55, 52), maps: mapsOf(name), players: [], gen: 0, active: true, src: "ficticia" };
+        db.teams[id] = { id, name, base, tag, region: reg, home: reg, country: cc, color: hslHex(E.hashStr(name) % 360, 55, 52), maps: mapsOf(name), players: [], active: true, src: "ficticia" };
       }
       // Elencos: força de cada equipe em torno da média da região.
       for (const t of Object.values(db.teams).filter(x => x.region === reg && x.active)) {
@@ -456,6 +467,6 @@ const CSScene = (() => {
       series: H.map(h => ({ k: `${h.y}.${h.s}`, y: h.y, s: h.s, eco: h.eco, orgs: h.orgs, r: h.regions }))
     };
   }
-  return { metrics, GEN1, GEN2, genOf, START, LEVEL, POOL, PRIZE, VERSIONS, PATHS, PATH_NAME, MAJOR_FMTS, REGIONS, buildZero, initScene, startRules, update, plan, orgFmt, economy, organizers, valve, launch, majorHost };
+  return { metrics, catalogOf, START, LEVEL, POOL, PRIZE, VERSIONS, PATHS, PATH_NAME, MAJOR_FMTS, REGIONS, buildZero, initScene, startRules, update, plan, orgFmt, economy, organizers, valve, launch, majorHost };
 })();
 if (typeof module !== "undefined") module.exports = CSScene;

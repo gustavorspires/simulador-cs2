@@ -6,7 +6,7 @@ async def main(p, base):
     await fresh(pg, base, "#/inicio")
     await pg.click("[data-cen='zero']"); await pg.wait_for_timeout(150)
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
-    check("40 equipes" in t and "MR15" in t, "início explica o cenário do zero e as regras do começo")
+    check("40 organizações" in t and "MR15" in t, "início explica o cenário do zero e as regras do começo")
     check(await pg.evaluate("()=>document.querySelector('#t-year').value") == "2001", "ano padrão 2001")
     await pg.evaluate("()=>{document.querySelector('#t-seed').value='5';document.querySelector('#t-start').click()}"); await pg.wait_for_timeout(400)
     st = await pg.evaluate("()=>[SS.st.teams.length, SS.st.scene && SS.st.scene.mode, SS.st.year, SS.st.teams.some(id=>SD().teams[id].tag==='NIP')]")
