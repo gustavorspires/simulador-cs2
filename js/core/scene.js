@@ -97,11 +97,14 @@ const CSScene = (() => {
   // ---------- Fase 2: economia de cada região ----------
   // pub (público), din (dinheiro), base (jogadores) e prof (profissionalização), em unidades em que 1 é a Europa no
   // começo e uns 10 é o cenário grande de hoje. Por semestre:
-  //   pub cresce por uma logística (teto CAP) puxada pelo resultado da região (prêmios ganhos contra o tamanho dela)
+  //   pub cresce por uma logística (teto da versão do jogo) puxada pelo resultado da região (prêmios ganhos contra o tamanho dela)
   //   e pelos eventos que ela recebe; din segue pub com atraso; base segue pub mais devagar; prof segue din.
   // Efeitos: equipes por região (alvo para o mercado abrir ou fechar organizações), tamanho e potencial das gerações
   // de jovens, quantas equipes de cada região contratam estrelas de fora (migração) e a escala dos prêmios (eco).
-  const CAP = 12, GROW = 0.14;
+  // O ritmo (GROW) varia de 15% para mais ou para menos com a semente.
+  const GROW = 0.3;
+  // Sorteio fixo da semente para cada decisão (0 a 1): ritmo do público, interesse da Valve e tamanhos que ela espera.
+  const luck = (st, k) => E.hashStr(`${st.seedBase}|cenario|${k}`) % 10007 / 10007;
   const TEAM_CAP = { "Europa": 52, "Américas": 40, "Ásia": 28 };
   function economy(st, db, ctx, rng) {
     const S = st.scene, R = S.regions, teams = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded);
@@ -119,10 +122,11 @@ const CSScene = (() => {
     // Cenas em alta (st.booms, do mercado): o país em fase de ouro puxa o público da região.
     const Si = st.year * 2 + st.sem - 1, boomPull = Object.fromEntries(REGIONS.map(g => [g, 0]));
     for (const [cc, b] of Object.entries(st.booms || {})) if (Si >= b.from && Si < b.until) { const g = REGIONS.find(x => Y.ORIGINS[x] && Y.ORIGINS[x][cc] != null); if (g) boomPull[g] += 0.1 * (1 - (Si - b.from) / 8); }
+    const CAP = verOf((S.valve || initValve()).ver).cap, grow = GROW * (0.85 + 0.3 * luck(st, "ritmo"));
     for (const g of REGIONS) {
       const x = R[g], rel = (won[g] / totWon) / Math.max(0.05, nTeams(g) / totT);       // 1 = ganha o proporcional ao tamanho
       const pull = 0.75 + 0.15 * clamp(rel, 0, 2) + 0.15 * variety + boomPull[g] + 0.03 * hosted[g] + (rng() - 0.5) * 0.2;
-      x.pub = +(x.pub * (1 + GROW * (1 - x.pub / CAP) * pull)).toFixed(4);
+      x.pub = +(x.pub * (1 + grow * (1 - x.pub / CAP) * pull)).toFixed(4);
       x.din = +(x.din + 0.35 * (x.pub - x.din)).toFixed(4);
       x.base = +(x.base + 0.18 * (x.pub - x.base)).toFixed(4);
       x.prof = +Math.max(x.prof * 0.98, x.prof + 0.1 * (x.din - x.prof)).toFixed(4);
@@ -203,17 +207,22 @@ const CSScene = (() => {
   }
   // ---------- Fase 4: a "Valve" ----------
   // Decide três coisas, uma vez por semestre, e grava nas regras da temporada (st.rules) para o semestre seguinte:
-  //   versão do jogo: CS 1.6 (MR15, pool fixa) → CS:GO (a pool passa a mudar) → CS2 (MR12);
-  //   Major: nenhum até o cenário ter dinheiro e equipes; depois um por ano (2º semestre) e, maior, dois;
+  //   versão do jogo: CS: Source (MR15, pool fixa) → CS:GO (a pool passa a mudar) → CS2 (MR12). Cada versão tem um teto
+  //   de público; depois de uma idade mínima, a seguinte pode sair a cada semestre, com mais chance quanto mais velho é o
+  //   jogo e mais perto do teto está o público. A troca encolhe ou aumenta o público na hora;
+  //   Major: a chance de a Valve anunciar o primeiro cresce com o dinheiro do cenário, em qualquer versão; depois um por
+  //   ano (2º semestre) e, maior, dois;
   //   caminho até o Major: "convite" (16 pelo ranking, grupos GSL), "minors" (classificatórios regionais para a fase de
   //   desafiantes e 8 lendas convidadas) e "rmr" (o formato de hoje: três fases suíças, vagas diretas da Valve por
   //   região e RMRs). O caminho muda por pressão: depois de cada Major, a região com menos vagas do que o tamanho dela
   //   justifica acumula pressão; passando de 1, a Valve muda o caminho (se o cenário já comporta o seguinte).
   const VERSIONS = [
-    { id: "cs16", name: "CS 1.6", match: { half: 15 }, rotate: false },
-    { id: "csgo", name: "CS:GO", match: { half: 15 }, rotate: true, when: (S, st) => S.eco >= 0.25 && st.year - S.start >= 3 },
-    { id: "cs2", name: "CS2", match: { half: 12 }, rotate: true, when: (S, st) => S.eco >= 0.8 && st.year - S.start >= 11 }
+    { id: "css", name: "CS: Source", match: { half: 15 }, rotate: false, cap: 5 },
+    { id: "csgo", name: "CS:GO", match: { half: 15 }, rotate: true, cap: 9, after: 5 },
+    { id: "cs2", name: "CS2", match: { half: 12 }, rotate: true, cap: 12, after: 7 }
   ];
+  // Saves de quando o começo era o CS 1.6: vale como a primeira versão, com o nome antigo.
+  const verOf = id => VERSIONS.find(v => v.id === id) || { ...VERSIONS[0], id: "cs16", name: "CS 1.6" };
   const PATHS = ["convite", "minors", "rmr"];
   const PATH_NAME = { convite: "convites pelo ranking", minors: "Minors regionais", rmr: "RMRs e vagas diretas por região" };
   const PATH_MIN = { convite: 0, minors: 48, rmr: 72 };   // equipes no circuito para o caminho caber
@@ -234,11 +243,12 @@ const CSScene = (() => {
     while (used > total) { const g = [...REGIONS].sort((a, b) => out[b] - out[a])[0]; out[g]--; used--; }
     return out;
   };
-  const initValve = () => ({ ver: "cs16", majors: 0, path: "convite", fmt: 0, press: { "Europa": 0, "Américas": 0, "Ásia": 0 }, hosts: [] });
+  const initValve = () => ({ ver: "css", majors: 0, path: "convite", fmt: 0, press: { "Europa": 0, "Américas": 0, "Ásia": 0 }, hosts: [] });
   // Marcos do cenário (linha do tempo da tela Estado do cenário): também viram notícia.
   function mark(st, ctx, t, k = "info") { (st.scene.marcos = st.scene.marcos || []).push({ y: st.year, s: st.sem, t, k }); if (ctx) ctx.news(st, st.week, t, k === "fecha" ? "decline" : "info"); }
   function valve(st, db, ctx) {
     const S = st.scene, V = S.valve = S.valve || initValve(), say = t => mark(st, ctx, t, "valve");
+    const rv = E.rngFrom(E.hashStr(`${st.seedBase}|${st.year}|${st.sem}|valve`)), d1 = rv(), d2 = rv(), d3 = rv();
     if (V.fixed) return;   // regras escolhidas pelo usuário ao começar: a Valve não mexe nelas
     const live = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded), n = live.length;
     const cnt = Object.fromEntries(REGIONS.map(g => [g, live.filter(t => (t.home || t.region) === g).length]));
@@ -259,14 +269,17 @@ const CSScene = (() => {
       if (next === "rmr") st.majorSlots = { s3: splitBy(8, cnt, 1), s2: splitBy(8, cnt, 1) };   // primeiras vagas diretas: pelo tamanho das regiões
     }
     // Quantos Majors
-    const want = S.eco >= 0.5 && n >= 64 ? 2 : S.eco >= 0.22 && n >= 44 ? 1 : 0;
+    // O primeiro é sorteado a cada semestre: chance de 0 com eco 0,12 a 45% com eco 0,37, vezes o interesse da Valve nesta
+    // semente (0,6 a 1,4). O segundo pede um eco que varia com a semente (0,45 a 0,65) e sai em 1 de cada 3 semestres.
+    const p1 = (0.6 + 0.8 * luck(st, "major")) * 0.45 * clamp((S.eco - 0.12) / 0.25, 0, 1);
+    const want = !V.majors ? (n >= 44 && d1 < p1 ? 1 : 0) : V.majors === 1 && n >= 64 && S.eco >= 0.45 + 0.2 * luck(st, "major2") && d2 < 1 / 3 ? 2 : V.majors;
     if (want > V.majors) {
       say(V.majors ? `A Valve anuncia dois Majors por ano a partir do ano que vem: o cenário cresceu o bastante.` : `A Valve patrocina o primeiro Major de CS: ${st.sem === 2 ? "no 2º semestre do ano que vem" : "no fim do próximo semestre"}, com ${PATH_NAME[V.path]}.`);
       V.majors = want;
     }
     // Formato do Major (só cresce)
     if (V.majors) {
-      const fi = MAJOR_FMTS.reduce((b, f, i) => n >= f.min && S.eco >= f.eco ? i : b, 0);
+      const fi = MAJOR_FMTS.reduce((b, f, i) => n >= f.min && S.eco >= f.eco * (0.85 + 0.3 * luck(st, f.id)) ? i : b, 0);
       if (fi > (V.fmt || 0)) {
         V.fmt = fi; say(`A Valve aumenta o Major: ${MAJOR_FMTS[fi].name}.`);
         // Formato de hoje: vagas diretas por região (Stages 2 e 3); as primeiras saem do tamanho das regiões.
@@ -274,13 +287,30 @@ const CSScene = (() => {
       }
     }
     // Versão do jogo
-    const vi = VERSIONS.findIndex(x => x.id === V.ver), nv = VERSIONS[vi + 1];
-    if (nv && nv.when(S, st)) { V.ver = nv.id; say(`Sai o ${nv.name}: ${nv.match.half === 12 ? "partidas passam a MR12" : "a pool de mapas passa a mudar com o tempo"}.`); }
+    const vi = Math.max(0, VERSIONS.findIndex(x => x.id === V.ver)), nv = VERSIONS[vi + 1], age = st.year + (st.sem - 1) / 2 - (V.since ?? S.start);
+    if (nv && age >= nv.after) {
+      const full = REGIONS.reduce((a, g) => a + S.regions[g].pub, 0) / 3 / verOf(V.ver).cap;
+      if (d3 < 0.03 * (age - nv.after + 1) * (0.5 + clamp(full, 0, 1))) launch(st, ctx, nv);
+    }
     applyValve(st, cnt);
+  }
+  // Troca de versão: a recepção do jogo novo muda o público de cada região na hora (de -15% a +15%, com até 4 pontos de
+  // diferença entre regiões) e metade disso no dinheiro. O teto maior da versão nova vale dali em diante.
+  function launch(st, ctx, nv) {
+    const S = st.scene, V = S.valve, r = E.rngFrom(E.hashStr(`${st.seedBase}|recepcao|${nv.id}`)), base = (r() - 0.5) * 0.3;
+    const before = REGIONS.reduce((a, g) => a + S.regions[g].pub, 0);
+    for (const g of REGIONS) {
+      const x = S.regions[g], k = base + (r() - 0.5) * 0.08;
+      x.pub = +(x.pub * (1 + k)).toFixed(4); x.din = +(x.din * (1 + k / 2)).toFixed(4);
+    }
+    const pc = Math.round(100 * (REGIONS.reduce((a, g) => a + S.regions[g].pub, 0) / before - 1));
+    V.ver = nv.id; V.since = st.year + (st.sem - 1) / 2 + 0.5; V.recep = { ...(V.recep || {}), [nv.id]: pc };
+    const how = pc <= -2 ? `parte do público não troca de jogo e o cenário encolhe ${-pc}%` : pc >= 2 ? `gente nova chega com o jogo e o cenário cresce ${pc}%` : "o público quase todo muda junto e o cenário fica do mesmo tamanho";
+    mark(st, ctx, `Sai o ${nv.name}: ${how}. ${nv.match.half === 12 ? "As partidas passam a MR12" : "A pool de mapas passa a mudar com o tempo"}.`, "valve");
   }
   // Grava nas regras da temporada o que a Valve decidiu (objeto novo: as regras normalizadas ficam em cache por objeto).
   function applyValve(st, cnt) {
-    const V = st.scene.valve, ver = VERSIONS.find(x => x.id === V.ver), r = JSON.parse(JSON.stringify(st.rules || startRules()));
+    const V = st.scene.valve, ver = verOf(V.ver), r = JSON.parse(JSON.stringify(st.rules || startRules()));
     r.match = { ...(r.match || {}), ...ver.match };
     r.maps = { ...(r.maps || {}), rotate: ver.rotate };
     // Ranking com memória de 12 meses (com 6, um semestre ruim de um elenco do topo o jogava para fora do top 20).
@@ -385,12 +415,12 @@ const CSScene = (() => {
     const top5 = Object.values(byTeam).sort((a, b) => b - a).slice(0, 5).reduce((a, b) => a + b, 0);
     return {
       start: S.start, y: st.year, s: st.sem, eco: S.eco, teams: live.length, orgs: (S.orgs || []).filter(o => !o.closed).length,
-      ver: (VERSIONS.find(v => v.id === V.ver) || VERSIONS[0]).name, majors: V.majors, path: PATH_NAME[V.path], fmt: V.majors ? MAJOR_FMTS[V.fmt || 0].name : null,
+      ver: verOf(V.ver).name, majors: V.majors, path: PATH_NAME[V.path], fmt: V.majors ? MAJOR_FMTS[V.fmt || 0].name : null,
       majorsPlayed: titles.filter(x => x.tier === "major").length, t1Played: allT1.length, champs: Object.keys(byTeam).length, top5Share: allT1.length ? top5 / allT1.length : 0,
       regions, years, runs: runs.slice(0, 6), timeline,
       series: H.map(h => ({ k: `${h.y}.${h.s}`, y: h.y, s: h.s, eco: h.eco, orgs: h.orgs, r: h.regions }))
     };
   }
-  return { metrics, GEN1, GEN2, genOf, START, LEVEL, POOL, PRIZE, VERSIONS, PATHS, PATH_NAME, MAJOR_FMTS, REGIONS, buildZero, initScene, startRules, update, plan, orgFmt, economy, organizers, valve, majorHost };
+  return { metrics, GEN1, GEN2, genOf, START, LEVEL, POOL, PRIZE, VERSIONS, PATHS, PATH_NAME, MAJOR_FMTS, REGIONS, buildZero, initScene, startRules, update, plan, orgFmt, economy, organizers, valve, launch, majorHost };
 })();
 if (typeof module !== "undefined") module.exports = CSScene;

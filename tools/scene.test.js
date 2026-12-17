@@ -4,7 +4,7 @@ const { buildWorld, S, D, E } = require("./world.js");
 const SC = require("../js/core/scene.js");
 let fail = 0; const ok = (c, m) => { if (!c) { console.log("  FALHOU: " + m); fail++; } };
 const gdb = buildWorld(), real = new Set(Object.values(gdb.players).map(p => p.nick.toLowerCase()));
-const st = S.newSeason(gdb, 2012, 21, undefined, { cenario: "zero" }), db = st.db;
+const st = S.newSeason(gdb, 2001, 21, undefined, { cenario: "zero" }), db = st.db;
 const act = st.teams.map(id => db.teams[id]);
 const byReg = g => act.filter(t => t.region === g);
 ok(byReg("Europa").length === 16 && byReg("Américas").length === 16 && byReg("Ásia").length === 8, "40 equipes: 16, 16 e 8");
@@ -23,7 +23,7 @@ ok(fila.length > 20 && fila[0].gen === 2 && fila[fila.length - 1].gen === 3, "or
 ok(st.scene && st.scene.mode === "zero" && st.scene.regions["Ásia"].pub < st.scene.regions["Europa"].pub, "estado do cenário criado");
 ok(S.R(st).match.half === 15 && S.R(st).calendar.majors === 0 && st.pool.includes("cobblestone"), "regras do começo: MR15, sem Major, pool clássica");
 ok(st.events.filter(e => e.tier === "t1").every(e => e.prize === 100000), "premiação escalada pela economia do cenário");
-const st2 = S.newSeason(buildWorld(), 2012, 21, undefined, { cenario: "zero" });
+const st2 = S.newSeason(buildWorld(), 2001, 21, undefined, { cenario: "zero" });
 ok(JSON.stringify(st2.db.teams) === JSON.stringify(db.teams) && Object.keys(st2.db.players).join() === Object.keys(db.players).join(), "mesma semente, mesmo mundo");
 try {
   for (let n = 0; n < 6; n++) { const s0 = st.sem; while (st.sem === s0) S.advanceWeek(st, db); }
@@ -31,10 +31,10 @@ try {
 ok(st.history.length === 6 && st.history.every(h => h.champions.length >= 4), `6 semestres com campeões (${st.history.map(h => h.champions.length).join(",")})`);
 ok(st.teams.length >= 40, `circuito cresce com a economia (${st.teams.length} equipes)`);
 // Fase 2: economia
-const S0 = SC.initScene(2012), Sc = st.scene, H = Sc.hist;
+const S0 = SC.initScene(2001), Sc = st.scene, H = Sc.hist;
 ok(H.length === 6 && H.every((h, i) => !i || h.eco >= H[i - 1].eco), `economia cresce semestre a semestre (${H.map(h => h.eco).join(" ")})`);
 ok(["Europa", "Américas", "Ásia"].every(g => Sc.regions[g].pub > S0.regions[g].pub && Sc.regions[g].din > S0.regions[g].din), "público e dinheiro crescem nas três regiões");
-ok(Object.values(Sc.regions).every(x => x.pub < 12 && x.din <= x.pub + 0.01), "público abaixo do teto e dinheiro atrás do público");
+ok(Object.values(Sc.regions).every(x => x.pub < SC.VERSIONS[0].cap && x.din <= x.pub + 0.01), "público abaixo do teto e dinheiro atrás do público");
 ok(Sc.target && Object.values(Sc.target).every(n => n >= 6) && Sc.cohort && Sc.cohort.sizes && Sc.intl, "alvos para o mercado (equipes, gerações, importação)");
 ok(H.every(h => ["Europa", "Américas", "Ásia"].every(g => h.regions[g].teams > 0)), "histórico guarda equipes por região");
 // Fase 3: organizadoras
@@ -65,30 +65,61 @@ ok(M.years.every(y => y.distinct <= y.t1 && y.topN <= y.t1 && y.zebras <= y.t1),
 ok(M.timeline.some(x => /Primeiro título de tier 1/.test(x.t)) && M.timeline.every((x, i) => !i || x.y > M.timeline[i - 1].y || (x.y === M.timeline[i - 1].y && x.s >= M.timeline[i - 1].s)), "linha do tempo em ordem, com os primeiros títulos");
 // Fase 4: a "Valve"
 const V0 = Sc.valve;
-ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo: CS 1.6, sem Major, caminho por convite");
+ok(V0 && V0.ver === "css" && V0.majors === 0 && V0.path === "convite", "começo: CS: Source, sem Major, caminho por convite");
 { // Cenário grande de mentira: a Valve cria o Major, troca a versão e, com pressão, o caminho.
-  const big = S.newSeason(buildWorld(), 2012, 8, undefined, { cenario: "zero" }), bdb = big.db;
-  big.year = 2016; big.scene.eco = 0.3; big.week = 26;
+  const big = S.newSeason(buildWorld(), 2001, 8, undefined, { cenario: "zero" }), bdb = big.db;
+  // Roda só a Valve, semestre a semestre, até a condição (a decisão é sorteada em cada um).
+  const until = (st, db, f, max = 60) => { let n = 0; while (!f() && n++ < max) { SC.valve(st, db, null); if (f()) break; if (st.sem === 1) st.sem = 2; else { st.sem = 1; st.year++; } } return f(); };
+  const grow = (st, db, n) => { for (const t of Object.values(db.teams)) if (t.active === false && st.teams.length < n) { t.active = true; st.teams.push(t.id); } };
+  big.scene.eco = 0.36; big.week = 26;
   SC.valve(big, bdb, null);
   ok(big.scene.valve.majors === 0, "Major só com equipes suficientes");
-  for (const t of Object.values(bdb.teams)) if (t.active === false && big.teams.length < 70) { t.active = true; big.teams.push(t.id); }
-  SC.valve(big, bdb, null);
-  ok(big.scene.valve.majors === 1 && S.R(big).calendar.majors === 1 && !S.R(big).major.rmr, "Major por ano, por convite, nas regras da temporada");
-  ok(big.scene.valve.ver === "csgo" && S.R(big).maps.rotate && S.R(big).match.half === 15, "CS:GO: pool passa a mudar, ainda MR15");
+  grow(big, bdb, 60);
+  ok(until(big, bdb, () => big.scene.valve.majors === 1) && S.R(big).calendar.majors === 1 && !S.R(big).major.rmr, "Major por ano, por convite, nas regras da temporada");
+  ok(big.scene.valve.ver === "css" && big.year <= 2006, `Major ainda no CS: Source, com o cenário grande (${big.year}.${big.sem})`);
+  const R0 = JSON.parse(JSON.stringify(big.scene.regions)), V = big.scene.valve;
+  ok(until(big, bdb, () => V.ver === "csgo") && S.R(big).maps.rotate && S.R(big).match.half === 15 && big.year >= 2006, `CS:GO depois de 5 anos ou mais: pool passa a mudar, ainda MR15 (${big.year}.${big.sem})`);
+  const ks = SC.REGIONS.map(g => big.scene.regions[g].pub / R0[g].pub);
+  ok(ks.every(k => k >= 0.8 && k <= 1.2) && ks.some(k => k !== 1) && V.recep.csgo != null, `troca de jogo muda o público na hora (${ks.map(k => k.toFixed(2)).join(" ")})`);
+  grow(big, bdb, 70);
   const asia = big.teams.filter(id => bdb.teams[id].region !== "Ásia").slice(0, 16);
   big.events = [{ tier: "major", status: "done", teams: asia, host: "Europa" }];
   SC.valve(big, bdb, null); SC.valve(big, bdb, null);
   ok(big.scene.valve.path === "minors" && S.R(big).major.rmr && S.R(big).major.slots["Ásia"] >= 2 && S.R(big).formats.major.stages[0].type === "gsl", "Ásia sem vaga: pressão leva aos Minors regionais (Major ainda de 16 em grupos)");
-  big.scene.eco = 0.9; big.year = 2024; big.events = []; SC.valve(big, bdb, null);
-  ok(big.scene.valve.ver === "cs2" && S.R(big).match.half === 12, "CS2: MR12");
+  big.scene.eco = 0.9; big.events = [];
+  ok(until(big, bdb, () => V.ver === "cs2") && S.R(big).match.half === 12, "CS2: MR12");
   ok(big.scene.valve.fmt === 1 && S.R(big).formats.major.stages[0].type === "suico" && S.R(big).formats.major.stages.length === 1, "Major cresce com o cenário: 16 em suíço com 70 equipes");
   big.scene.eco = 0.5; SC.valve(big, bdb, null);
   ok(big.scene.valve.fmt === 1, "formato do Major não volta atrás");
   ok(big.scene.marcos.some(m => m.k === "valve" && /aumenta o Major/.test(m.t)), "decisões da Valve na linha do tempo");
   const fixed = S.newSeason(buildWorld(), 2012, 8, SC.startRules(), { cenario: "zero" });
   fixed.scene.eco = 0.9; fixed.year = 2030; SC.valve(fixed, fixed.db, null);
-  ok(fixed.scene.valve.ver === "cs16" && S.R(fixed).match.half === 15, "regras escolhidas ao começar: a Valve não mexe");
+  ok(fixed.scene.valve.ver === "css" && S.R(fixed).match.half === 15, "regras escolhidas ao começar: a Valve não mexe");
+  // Cenário pequeno: sem Major, mesmo com o tempo passando. E cada semente tem a sua história.
+  const small = S.newSeason(buildWorld(), 2001, 3, undefined, { cenario: "zero" }); small.week = 26; grow(small, small.db, 60); small.scene.eco = 0.11;
+  ok(!until(small, small.db, () => small.scene.valve.majors > 0, 20), "cenário pequeno: 10 anos sem Major");
+  const years = [1, 2, 3, 4, 5, 6, 7, 8].map(sd => { const x = S.newSeason(buildWorld(), 2001, sd, undefined, { cenario: "zero" }); x.week = 26; grow(x, x.db, 60); let m = null;
+    until(x, x.db, () => { x.scene.eco = 0.1 + 0.03 * ((x.year - 2001) * 2 + x.sem); if (!m && x.scene.valve.majors) m = `${x.year}.${x.sem}`; return x.scene.valve.ver === "csgo"; }); return { m, go: `${x.year}.${x.sem}` }; });
+  ok(new Set(years.map(y => y.m)).size >= 3 && new Set(years.map(y => y.go)).size >= 3, `primeiro Major e CS:GO variam com a semente (${years.map(y => y.m + "/" + y.go).join(" ")})`);
+  // Save de quando o começo era o CS 1.6
+  const old = S.newSeason(buildWorld(), 2012, 5, undefined, { cenario: "zero" }); old.scene.valve.ver = "cs16"; old.week = 26; SC.update(old, old.db, null);
+  ok(SC.metrics(old, old.db).ver === "CS 1.6" && until(old, old.db, () => old.scene.valve.ver === "csgo"), "save antigo no CS 1.6 segue e chega ao CS:GO");
 }
+// Renovação do circuito (regra world.churn)
+{ const RU = require("../js/core/rules.js");
+  ok(RU.normalize(null).world.churn === 1 && RU.normalize({ world: { churn: 7 } }).world.churn === 1 && RU.normalize({ world: { churn: 0 } }).world.churn === 0, "renovação: ligada por padrão, aceita 0, 0,5 e 1");
+  const run = churn => { const c = S.newSeason(buildWorld(), 2001, 12, undefined, { cenario: "zero" }); c.rules = RU.normalize({ ...c.rules, world: { ...c.rules.world, churn } });
+    while (c.history.length < 6) S.advanceWeek(c, c.db); return c; };
+  const on = run(1), off = run(0), gone = c => c.mkt.disbanded.filter(d => d.kind === "org").length, burst = c => Object.values(c.db.teams).filter(t => t.burst != null).length;
+  ok(gone(on) > gone(off) && burst(on) > 0 && !burst(off), `renovação ligada: mais saídas (${gone(off)} → ${gone(on)}) e elencos em explosão (${burst(on)})`);
+  ok(on.teams.every(id => on.db.teams[id].players.length === 5) && Object.values(on.db.players).every(p => (p.pa || 0) <= 95 && Object.values(p.attrs).every(v => v <= 99)), "circuito completo e atributos dentro do limite");
+  // Organização que saiu pode voltar, com o histórico
+  const ids = on.teams.filter(id => on.db.teams[id].region === "Ásia"), back = on.db.teams[ids[0]];
+  on.titles[back.id] = [{ y: 2001, s: 1, tier: "t1", name: "X" }]; on.teams = on.teams.filter(x => x !== back.id);
+  for (const pid of back.players.concat(back.bench || [])) { on.db.players[pid].team = null; on.db.players[pid].bench = false; } back.players = []; back.bench = []; back.disbanded = { y: 1990, s: 1, why: "teste" };
+  let k = 1; while (E.hashStr([k, on.year * 2 + on.sem - 1, "Ásia", on.teams.length, "volta"].join("|")) % 100 >= 35) k++;   // semente em que o sorteio cai em quem volta
+  on.seedBase = k; S.MK.createOrgFor(on, on.db, "Ásia", {}, S.CTX);
+  ok(!back.disbanded && on.teams.includes(back.id) && back.players.length === 5 && on.titles[back.id].length === 1, `organização volta ao CS com o histórico`); }
 // Burnout, nível do treino e cenas em alta (regras ligadas no cenário do zero, desligadas no atual)
 { const d = S.newSeason(buildWorld(), 2012, 9, undefined, { cenario: "zero" }), ddb = d.db, tid = d.teams[0], T = ddb.teams[tid];
   const W0 = S.R(d).world, W1 = S.R(S.newSeason(buildWorld(), 2027, 9)).world;

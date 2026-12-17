@@ -119,7 +119,8 @@ function rgMundo() {
     ${rgRow("Reservas por equipe", "", rgSeg("world.bench", [[0, "0"], [1, "1"], [2, "2"], [3, "3"]]))}
     ${rgRow("Burnout", "Ligado: calendário cheio e pressão de quem ganha tudo desgastam os jogadores semestre a semestre; desgastados rendem menos e podem se afastar por um semestre.", rgSeg("world.burnout", [[true, "Ligado"], [false, "Desligado"]]))}
     ${rgRow("Nível do treino", "Ligado: jogador evolui mais treinando numa região com equipes fortes, e menos numa região fraca.", rgSeg("world.scrims", [[true, "Ligado"], [false, "Desligado"]]))}
-    ${rgRow("Cenas em alta", "Ligado: uma geração de ouro ou um título histórico faz o país viver uma fase de ouro, com mais jovens e jovens melhores por alguns anos.", rgSeg("world.booms", [[true, "Ligado"], [false, "Desligado"]]))}`;
+    ${rgRow("Cenas em alta", "Ligado: uma geração de ouro ou um título histórico faz o país viver uma fase de ouro, com mais jovens e jovens melhores por alguns anos.", rgSeg("world.booms", [[true, "Ligado"], [false, "Desligado"]]))}
+    ${rgRow("Renovação do circuito", "Organizações saem do CS e dão lugar a outras, equipes do topo sem resultado desmontam o elenco e elencos jovens de baixo explodem juntos. As equipes que você gere não saem nem se desmontam sozinhas.", rgSeg("world.churn", [[1, "Realista"], [0.5, "Moderada"], [0, "Desligada"]]))}`;
 }
 
 function renderRegras(el) {

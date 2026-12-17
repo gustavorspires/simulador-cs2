@@ -1925,17 +1925,24 @@ const CSMarket = (() => {
     // 3. Disband de line (a organização dispensa os titulares e monta outra) e, muito raramente, saída do circuito
     // Cenário do zero: o tamanho de cada região segue a economia dela (CSScene.economy); sem economia, o de sempre.
     const reg0 = (st.scene && st.scene.target) || st.mkt.regionCount || {};
+    // Renovação do circuito (regra world.churn, 0 a 1): sorteio próprio, para a regra desligada não mudar o resto.
+    const churn = WR(st, "churn") || 0, rc = E.rngFrom(hash(st.seedBase, S, "renovacao"));
     for (const id of [...st.teams]) {
       const t = db.teams[id]; if (!t || t.disbanded || isManaged(st, id)) continue;
       const h = st.eloHist[id] || [], start = h[0] || st.elo[id], drop = start - st.elo[id];
       const pc = pct[id] ?? 0.3;
       // Sair do CS: só numa decisão rara da organização (sem dinheiro, ela é obrigada a vender, não fecha).
       if (r() < 0.001) { leave(st, db, t, ctx, "a organização desistiu do CS"); continue; }
+      // Saída conforme a posição: 0,3% por semestre no top 10% do ranking, 1,5% no terço de cima, 3% no resto.
+      if (churn && rc() < churn * (pc >= 0.89 ? 0.003 : pc >= 0.66 ? 0.015 : 0.03)) { leave(st, db, t, ctx, pc >= 0.66 ? "a organização mudou de rumo e deixou o CS" : "o projeto não se pagou"); continue; }
       let ch = 0.004;
       if (drop >= 120 && pc < 0.5) ch += 0.06;
       if (pressOf(st, id) >= 1.5) ch += 0.05;
-      if (r() < ch) disband(st, db, t, pct, ctx, drop >= 120 ? "maus resultados" : pressOf(st, id) >= 1.5 ? "elenco rendendo abaixo do esperado" : "decisão da organização");
+      // Terço de cima sem nenhum resultado de tier 1 no semestre: mais 8% de chance de desmontar o elenco.
+      const rebuild = pc >= 0.66 && !hotOf(st, id) ? 0.08 * churn : 0;
+      if (r() < ch + rebuild) disband(st, db, t, pct, ctx, drop >= 120 ? "maus resultados" : pressOf(st, id) >= 1.5 ? "elenco rendendo abaixo do esperado" : rebuild ? "reformulação depois de um semestre sem resultado" : "decisão da organização");
     }
+    if (churn) breakouts(st, db, pct, ctx, churn, rc);
     // 4. Organizações novas para repor a região
     const count = {};
     st.teams.forEach(id => { const t = db.teams[id]; if (t && !t.disbanded) count[t.region] = (count[t.region] || 0) + 1; });
@@ -2316,7 +2323,46 @@ const CSMarket = (() => {
     feed(st, "fecha", `${t.name} sai do CS (${why}). ${names.map(p => p.nick).join(", ")} ficam livres.`, { teams: [t.id] });
     ctx.news(st, 26, `${t.name} encerra as atividades no CS (${why}).`, "decline");
   }
+  // Explosão coletiva (regra world.churn): um elenco jovem (média até 25 anos) de fora do topo sobe junto. Cerca de 1,25
+  // por janela num circuito de 88 equipes; cada titular ganha de 4 a 9 pontos nos atributos (menos liderança e
+  // agressividade) e o talento acompanha. A mesma equipe só volta a explodir depois de 3 anos.
+  function breakouts(st, db, pct, ctx, churn, r) {
+    const S = si(st), k = churn * Math.min(1, st.teams.length / 88);
+    const n = (r() < 0.75 * k ? 1 : 0) + (r() < 0.5 * k ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const cand = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded && t.players.length === 5 && (t.burst == null || S - t.burst >= 6)
+        && (pct[t.id] ?? 0) >= 0.2 && (pct[t.id] ?? 0) <= 0.72 && t.players.reduce((a, x) => a + ageOf(st, db.players[x]), 0) / 5 <= 25);
+      if (!cand.length) return;
+      const t = cand[Math.floor(r() * cand.length)], o0 = E.teamOvr(t, db.players);
+      for (const id of t.players) {
+        const p = db.players[id], up = 4 + r() * 5, d = devProfile(p);
+        for (const a of Object.keys(p.attrs)) if (a !== "leadership" && a !== "aggression") p.attrs[a] = Math.max(p.attrs[a], Math.min(97, Math.round((p.attrs[a] + up) * 10) / 10));
+        d.tal = Math.min(CEIL_MAX, Math.max(d.tal || 0, E.ovr(p) + 2));
+        p.pa = Math.min(CEIL_MAX, Math.max(p.pa || 0, E.ovr(p)));
+        if (p.ct && !isManaged(st, t.id)) p.ct.end = Math.max(p.ct.end, S + 2);   // a organização segura o elenco por mais um ano
+      }
+      t.burst = S;
+      const nicks = t.players.map(x => db.players[x].nick).join(", "), d1 = Math.round(E.teamOvr(t, db.players) - o0);
+      feed(st, "geracao", `Elenco em explosão: ${nicks} (${t.name}) sobem juntos, ${d1} pontos de OVR em média.`, { teams: [t.id], pids: [...t.players] });
+      ctx.news(st, 26, `A ${t.name} virou assunto: ${nicks} cresceram juntos e chegam à próxima temporada em outro nível.`, "jovens");
+    }
+  }
+  // Organização que saiu há pelo menos 2 anos e pode voltar ao CS pela mesma região (a que saiu há mais tempo).
+  function comeback(st, db, reg) {
+    const S = si(st);
+    return Object.values(db.teams).filter(t => t.disbanded && (t.home || t.region) === reg && S - (t.disbanded.y * 2 + t.disbanded.s - 1) >= 4)
+      .sort((a, b) => a.disbanded.y - b.disbanded.y || a.disbanded.s - b.disbanded.s || a.id.localeCompare(b.id))[0] || null;
+  }
   function createOrg(st, db, reg, pct, ctx) {
+    // Com a renovação ligada, 35% das vagas vão para quem volta; e, acabando a fila, todas.
+    if (WR(st, "churn")) {
+      const back = comeback(st, db, reg);
+      if (back && (hash(st.seedBase, si(st), reg, st.teams.length, "volta") % 100 < 35 || !(nextInactive(st, db, reg) || nextOrg(db, reg)))) {
+        const old = back.disbanded; delete back.disbanded; delete back.proj;
+        if (activate(st, db, back, pct, ctx)) return true;
+        back.disbanded = old;
+      }
+    }
     const inact = nextInactive(st, db, reg);
     if (inact) return activate(st, db, inact, pct, ctx);
     const org = nextOrg(db, reg);
@@ -2359,7 +2405,7 @@ const CSMarket = (() => {
     Object.assign(t, { active: true, home: reg, pairs: {}, bench: [], budget: round(targetBudget(0.3)), ledger: [], spon: null });
     for (const p of pick.slice(0, 5)) sign(st, db, t, p, 0, "livre", pct);
     t.core = [...t.players]; ctx.provisional(st, t.id, 16);
-    st.teams.push(t.id); st.elo[t.id] = RESET_ELO; st.eloHist[t.id] = [RESET_ELO]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = [];
+    st.teams.push(t.id); st.elo[t.id] = RESET_ELO; st.eloHist[t.id] = [RESET_ELO]; st.fatigue[t.id] = 0; st.earnings[t.id] = st.earnings[t.id] || 0; st.titles[t.id] = st.titles[t.id] || [];   // quem volta mantém o histórico
     st.mkt.created.push({ id: t.id, y: st.year, s: st.sem });
     const nicks = t.players.map(id => db.players[id].nick);
     feed(st, "nova", `Nova equipe em ${reg}: ${t.name} entra no circuito com ${nicks.join(", ")} (ELO ${RESET_ELO}).`, { teams: [t.id] });

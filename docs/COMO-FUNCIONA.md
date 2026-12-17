@@ -827,8 +827,17 @@ Assim as equipes geridas podem contratar os jovens e repor quem parou antes da I
 
 1. Empréstimos que terminam: o jogador volta ao dono.
 2. Contratos que terminam: renovação ou saída. Vagas de titular abertas são repostas.
-3. Disband e saída do circuito: uma organização da IA dá disband na line com 0,4% de chance por semestre, mais 6% se perdeu 120 de ELO no semestre e está na metade de baixo, mais 5% com pressão 1,5 ou mais. Ela dispensa os titulares e monta outro elenco (primeiro o AWPer, depois o IGL). Sair do CS é raríssimo (0,1%): a organização some e todos ficam livres. Falta de dinheiro não fecha organização.
+3. Disband e saída do circuito: uma organização da IA dá disband na line com 0,4% de chance por semestre, mais 6% se perdeu 120 de ELO no semestre e está na metade de baixo, mais 5% com pressão 1,5 ou mais. Ela dispensa os titulares e monta outro elenco (primeiro o AWPer, depois o IGL). Sair do CS tem 0,1% de chance, mais a da renovação do circuito (abaixo): a organização some e todos ficam livres. Falta de dinheiro não fecha organização.
 4. Organizações novas repõem a região que perdeu equipes. O circuito mantém o número de equipes de cada região do começo da temporada (48 na Europa, 24 nas Américas e 16 na Ásia na base padrão). Entra a equipe inativa da região com a menor ordem de entrada (veja Equipes ativas e inativas). Ela fica com os jogadores que tinha na base e completa com os melhores agentes livres que encaixam no perfil dela (um AWPer e um IGL quando possível), com ELO 1350. Sem inativa na região, vale a lista antiga `NEW_ORGS`.
+
+### Renovação do circuito (regra `world.churn`)
+
+Ligada por padrão nos dois cenários (tela de regras, em Mundo: Realista, Moderada, que corta as chances pela metade, e Desligada, que deixa o mercado como era antes da regra). Usa um sorteio próprio, e as equipes geridas não saem nem se desmontam por ela.
+
+- Saída do CS conforme a posição no ranking: 3% por semestre para quem está abaixo do terço de cima, 1,5% no terço de cima e 0,3% no top 10%.
+- Reformulação: equipe do terço de cima sem nenhum resultado de tier 1 no semestre tem mais 8% de chance de dar disband na line.
+- Explosão coletiva (`breakouts`): cerca de 1,25 vez por janela num circuito de 88 equipes (menos em circuitos menores), um elenco de fora do topo com idade média de até 25 anos sobe junto. Cada titular ganha de 4 a 9 pontos nos atributos, menos liderança e agressividade, e o potencial acompanha. A mesma equipe só explode de novo depois de 3 anos. Vale também para equipes geridas.
+- Volta ao CS: 35% das vagas abertas numa região vão para uma organização que saiu dela há 2 anos ou mais, com os títulos antigos no histórico. Quando a fila de organizações novas acaba, todas.
 
 ### Equipes ativas e inativas
 
