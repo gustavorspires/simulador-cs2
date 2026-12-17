@@ -1,4 +1,4 @@
-// Cenário do zero: mundo inicial fictício e equilibrado, organizações do começo, fila das outras por geração, regras do
+// Cenário do zero: mundo inicial equilibrado, organizações de cada época (começo, fila e adiantamento), regras do
 // começo (fase 1), economia das regiões (fase 2), organizadoras e calendário (fase 3) e vários semestres sem erro.
 const { buildWorld, S, D, E } = require("./world.js");
 const SC = require("../js/core/scene.js");
@@ -9,17 +9,29 @@ const act = st.teams.map(id => db.teams[id]);
 const byReg = g => act.filter(t => t.region === g);
 ok(byReg("Europa").length === 16 && byReg("Américas").length === 16 && byReg("Ásia").length === 8, "40 equipes: 16, 16 e 8");
 ok(act.every(t => t.players.length === 5), "todas com 5 jogadores");
-ok(Object.keys(SC.GEN1).every(tag => act.some(t => t.tag === tag)), "organizações de geração 1 no começo");
+ok(act.every(t => t.src === "catalogo") && ["NIP", "aAa", "M19", "X3", "g3x"].every(tag => act.some(t => t.tag === tag)), "só organizações reais no começo, com as de 2001");
+ok(!["NAVI", "MIBR", "FNC", "paiN", "TYL", "CPHW"].some(tag => act.some(t => t.tag === tag)), "quem surge depois não está em 2001");
 ok(Object.values(db.players).every(p => !real.has(p.nick.toLowerCase()) || p.src === "z"), "jogadores fictícios");
 ok(Object.values(db.players).every(p => p.src === "z"), "nenhum jogador real no mundo");
 const mean = g => { const v = byReg(g).flatMap(t => t.players.map(id => E.ovr(db.players[id]))); return v.reduce((a, b) => a + b, 0) / v.length; };
 ok(Math.abs(mean("Europa") - mean("Américas")) < 2.5, `Europa e Américas equilibradas (${mean("Europa").toFixed(1)} e ${mean("Américas").toFixed(1)})`);
 ok(mean("Ásia") < mean("Europa") + 1, "Ásia um pouco atrás");
-const SUL = new Set(["BR", "AR", "CL", "UY"]), fict = byReg("Américas").filter(t => t.src === "ficticia");
-const sul = fict.filter(t => SUL.has(t.country)).length;
-ok(sul >= fict.length / 2 - 2 && sul <= fict.length / 2 + 2, `Américas fictícias divididas entre norte e sul (${sul} de ${fict.length} do sul)`);
-const fila = Object.values(db.teams).filter(t => t.active === false && t.region === "Europa").sort((a, b) => a.order - b.order);
-ok(fila.length > 20 && fila[0].gen === 2 && fila[fila.length - 1].gen === 3, "organizações de fora na fila da região, geração 2 antes da 3");
+const SUL = new Set(["BR", "AR", "CL", "UY"]), sul = byReg("Américas").filter(t => SUL.has(t.country)).length;
+ok(sul >= 6 && sul <= 8, `América do Sul representada no começo (${sul} de 16)`);
+{ const O = require("../js/core/orgs.js"), C = require("../js/data-node.js").countries, all = [...O.old, ...Object.entries(O.base).map(([tag, o]) => ({ tag, name: tag, ...o }))];
+  ok(new Set(all.map(o => o.tag.toLowerCase())).size === all.length && new Set(O.old.map(o => o.name.toLowerCase())).size === O.old.length, "siglas e nomes sem repetição");
+  ok(all.every(o => o.from >= 2001 && o.to >= o.from && o.to <= 2030 && (!o.country || C[o.country])), "faixas e países válidos");
+  ok(O.old.every(o => S.MK.bigOf(o.country) === o.region), "região de cada organização bate com o país");
+  ok(Object.values(gdb.teams).every(t => O.base[t.tag] || O.isAcademy(t.name)), "toda organização da base tem faixa");
+  const names = Object.values(db.teams).map(t => t.name);
+  ok(!names.some(n => O.isAcademy(n)) && names.filter(n => /^eyeballers$/i.test(n)).length === 1 && !names.some(n => /Argentina/.test(n)), "sem academies nem filiais; EYEBALLERS é uma só");
+  const q = SC.catalogOf(gdb, 21, 2001), q12 = SC.catalogOf(gdb, 21, 2012);
+  ok(q.every(o => o.debut >= o.from * 2 && o.debut <= o.to * 2 + 1) && q12.every(o => o.debut === q.find(x => x.id === o.id).debut + 22), "data de cada uma dentro da faixa, contada do ano inicial");
+  // Fila: em 2016 entra quem já surgiu, as marcas conhecidas antes; em 2001 a próxima é adiantada, fundação confirmada por último.
+  const mk = (id, debut, o) => [id, { id, name: id, region: "Europa", active: false, players: [], debut, order: debut, ...o }], nx = (year, l) => (S.MK.nextInactive({ year, sem: 1, teams: [] }, { teams: Object.fromEntries(l) }, "Europa") || {}).id;
+  const F = [mk("velha", 4004), mk("nova", 4030), mk("marca", 4020, { big: 1 }), mk("futura", 4060)];
+  ok(nx(2016, F) === "marca" && nx(2016, F.filter(x => x[0] !== "marca")) === "nova" && nx(2016, [F[3]]) === "futura", "fila: marca conhecida, depois a mais recente; sem ninguém, adianta");
+  ok(nx(2001, [mk("certa", 4006, { fixed: 1 }), mk("solta", 4010)]) === "solta", "fundação confirmada só é adiantada por último"); }
 ok(st.scene && st.scene.mode === "zero" && st.scene.regions["Ásia"].pub < st.scene.regions["Europa"].pub, "estado do cenário criado");
 ok(S.R(st).match.half === 15 && S.R(st).calendar.majors === 0 && st.pool.includes("cobblestone") && !st.pool.includes("overpass"), "regras do começo: MR15, sem Major, pool clássica");
 ok(st.events.filter(e => e.tier === "t1").every(e => e.prize === 100000), "premiação escalada pela economia do cenário");
@@ -205,6 +217,11 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   let k = 0; while (c.sem === 1 && k++ < 40) S.advanceWeek(c, cdb);
   ok(c.sem === 2 && c.history.at(-1).champions.some(x => x.tier === "t1"), "semestre com calendário livre termina");
 }
+// Nick igual ao de um jogador real não muda o fictício (idade, potencial), e temporada já estragada se conserta ao abrir.
+{ const x = S.newSeason(buildWorld(), 2001, 5, undefined, { cenario: "zero" }), ps = x.db.teams[x.teams[0]].players.map(id => x.db.players[id]), real = Object.entries(D.bio).filter(([, b]) => b[1] >= 2000 && b[2] === "k"), was = ps[0].born;
+  ps[0].nick = real[0][0]; ps[1].nick = real[1][0]; ps[1].born = real[1][1][1]; const pa = ps[0].pa; S.ensureWorld(x, x.db);
+  ok(ps[0].born === was && ps[0].pa === pa, "xará de jogador real mantém idade e potencial");
+  ok(Object.values(x.db.players).every(p => 2001 - p.born >= 17), "ninguém do começo com menos de 17 anos, nem em temporada já estragada"); }
 // Cenário atual não muda
 const cur = S.newSeason(buildWorld(), 2027, 21);
 ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadoras do cenário do zero");

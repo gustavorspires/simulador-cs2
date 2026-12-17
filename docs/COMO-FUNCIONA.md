@@ -61,6 +61,7 @@ Aberto direto do disco (`file://`), o navegador bloqueia a leitura dos JSON, e o
 | `season.js` | `CSSeason` | Estado da temporada, calendário, convites, formatos, ELO interno, semana, virada do semestre, reconstrução de séries |
 | `market.js` | `CSMarket` | Contratos, salários, transferências, caixa, moral, evolução, aposentadoria, novas orgs, modo gestor |
 | `chem.js` | `CSChem` | Idioma, entrosamento, crise, rating de mapa, estilos e mapa novo |
+| `orgs.js` | `CSOrgs` | Organizações do cenário do zero: país e época em que cada uma surge |
 | `youth.js` | `CSYouth` | Geração de jovens, nicks, geração de ouro, jogadores do cenário local |
 | `awards.js` | `CSAwards` | MVP e EVPs por evento, Top 20 do ano, revelação, time do ano |
 | `vrs.js` | `CSVrs` | Ranking oficial (VRS da Valve): fatores de base, ajuste por confrontos, elencos e janela de 6 meses |
@@ -395,8 +396,8 @@ Cada organizadora tem um estúdio e uma lista de arenas. As regras:
 ### Cenário do zero
 
 A temporada pode começar no cenário atual ou "do zero" (`newSeason(..., { cenario: "zero" })`): 40 equipes com
-jogadores fictícios, as organizações de geração 1 (NiP, fnatic, SK, MIBR...) mais equipes fictícias, Europa e Américas
-de igual para igual, e as outras organizações da base na fila de cada região por geração. O estado do cenário fica em
+jogadores fictícios, as organizações que existiam em 2001 (NiP, M19, X3, g3nerationX...), Europa e Américas de igual
+para igual, e as outras na fila de cada região, cada uma com a época em que surge. O estado do cenário fica em
 `st.scene` (economia, público, dinheiro, base de jogadores e profissionalização por região). Design e fases em
 [CENARIO.md](CENARIO.md). A cada semestre a economia de cada região anda com os resultados dela (`CSScene.economy`)
 e decide o tamanho da região no circuito, as gerações de jovens e quem importa estrelas; as organizadoras de

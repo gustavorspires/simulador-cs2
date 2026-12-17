@@ -1,13 +1,12 @@
 # Cenário do zero (design)
 
 Modo de temporada que começa num cenário pequeno, com regiões equilibradas, e cresce sozinho ao longo de muitos anos.
-Os jogadores são todos fictícios; as organizações são reais (as que existiam no começo, e outras surgindo com o tempo)
-mais equipes fictícias. Nada segue datas reais: quem cresce, quando surge o Major e como as regras mudam sai dos
-próprios resultados.
+Os jogadores são todos fictícios; as organizações são reais, cada uma surgindo perto da época dela. O resto não segue
+roteiro: quem cresce, quem fecha, quando surge o Major e como as regras mudam sai dos próprios resultados.
 
 ## Fases
 
-1. **Mundo inicial** (feito): catálogo de organizações por geração, geração do mundo fictício equilibrado,
+1. **Mundo inicial** (feito): catálogo de organizações por época, geração do mundo equilibrado,
    estado do cenário por região e escolha do modo ao começar.
 2. **Economia** (feito): público, dinheiro, base de jogadores e profissionalização por região, que se alimentam dos
    resultados; migração de jogadores para onde há dinheiro; organizações surgindo quando a região sustenta e fechando
@@ -24,23 +23,34 @@ dominar sempre.
 
 ## Fase 1
 
-### Catálogo de organizações (`js/core/scene.js`)
+### Organizações (`js/core/orgs.js` e `CSScene.catalogOf`)
 
-As organizações são as da base atual (as 80 do circuito, as da franquia e as reservas), cada uma com uma geração:
+São as da base atual mais uma lista de organizações históricas, quase todas de 2001 a 2012. Cada uma tem país e uma
+faixa de anos em que surge (fnatic, 2004 a 2006). A cada temporada nova a data exata (`debut`) é sorteada dentro da
+faixa. As faixas contam de um começo em 2001; noutro ano inicial, andam junto, como a cronologia do jogo.
 
-- **Geração 1**, já existiam no começo: NiP, fnatic, SK, MOUZ, Natus Vincere, Virtus.pro, Copenhagen Wolves, MIBR,
-  Complexity, Evil Geniuses, paiN e TYLOO.
-- **Geração 2**, do meio do caminho (Astralis, FaZe, G2, Liquid, Cloud9, FURIA, Gambit...).
-- **Geração 3**, o resto.
+Quando abre uma vaga na região (`CSMarket.nextInactive`), entra:
 
-A geração só diz a ordem em que as organizações ficam disponíveis; na fase 2 quem decide se uma organização entra é a
-economia da região. Na fase 1 elas ficam inativas, na fila da região (`order`), e entram pelo mecanismo que já
-existe: quando uma equipe da região fecha, a próxima inativa da fila assume a vaga.
+1. uma marca conhecida que já surgiu (marcadas com `*`: NAVI, Astralis, FURIA...), a mais antiga primeiro;
+2. senão, a organização que surgiu há menos tempo. Quem perdeu a vez só entra se faltar gente nova;
+3. senão, a próxima da fila, adiantada. As de fundação confirmada (marcadas com `!`) são adiantadas por último.
+
+Não há data de saída: quem fecha, e quando, é o cenário que decide. Com 35% de chance a vaga vai para quem já saiu
+(renovação do circuito, abaixo). Se a lista acabar, entram equipes fictícias.
+
+- Filiais e academies ficam fora (g3nerationX Argentina, MIBR Academy): o dono não pode ter duas equipes no circuito.
+- A Eyeballers de 2004 e a EYEBALLERS de hoje são a mesma marca, então são uma organização só.
+- As franquias da CGS (2007 e 2008) entram.
+- As faixas são aproximadas. A maior parte vem de torneios da época, o resto é de memória; a planilha de trabalho com as
+  fontes é https://claude.ai/artifact/7dfkUbn4tw168ywDYfh3s3.
+
+Medido em 2 sementes de 25 anos (a lista inteira basta: nenhuma equipe fictícia em 4 sementes), de 2002 em diante a metade das entradas acontece a até 1 ano da data sorteada. Na Ásia
+até 2005 elas são adiantadas em 1 ano (mediana).
 
 ### Mundo inicial
 
-- 40 equipes ativas: 16 na Europa, 16 nas Américas (metade com país da América do Norte, metade da América do Sul) e
-  8 na Ásia. As organizações de geração 1 entram; o resto são equipes fictícias com nomes de clã.
+- 40 equipes ativas: 16 na Europa, 16 nas Américas e 8 na Ásia, todas reais. Entram as que surgem em 2001 e, para
+  completar, as seguintes adiantadas. Nas Américas, pelo menos 6 são da América do Sul.
 - Cada equipe tem um país de origem (o da organização, para as reais) e quase sempre joga com 5 jogadores dele.
 - Jogadores gerados (nomes pelo país, como os jovens do mercado), com nível amador: força da equipe sorteada em torno
   de 66 na Europa e nas Américas e de 63 na Ásia, e potencial acima do nível atual para o cenário poder crescer.
@@ -91,7 +101,7 @@ Roda uma vez por semestre, na semana 26, antes de a janela abrir (`CSScene.updat
 Efeitos, todos lidos pelo mercado só quando `st.scene` existe:
 
 - `target[região]` = 16 (8 na Ásia) × raiz de `din`, com teto de 52, 40 e 28. O passo 4 de `MK.semesterEnd` repõe até o
-  alvo (organização da fila por geração, senão fictícia) e, se a região passou do alvo em mais de 2, a mais fraca
+  alvo (organização da fila pela data em que surge, senão fictícia) e, se a região passou do alvo em mais de 2, a mais fraca
   sai do CS (uma por semestre e região).
 - `cohort.sizes` e `cohort.means`: a geração de jovens tem 2 + 1,2 × `base` × (tamanho inicial / 16) por região e
   potencial médio de 70 (cena amadora) a 78 (o do cenário atual) conforme `prof`.

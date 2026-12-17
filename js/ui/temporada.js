@@ -86,7 +86,7 @@ const plink = id => { const p = SP(id); return p ? `<a class="tl" href="#" data-
 // Reparo: temporadas criadas depois da correção de OVR receberam o ajuste duas vezes ao recarregar (Senzu foi a 99).
 // Quem está bem acima do nível corrigido perde a segunda dose; a evolução de depois fica.
 function repairDoubleFix(st) {
-  if (!st.db || st.ovrRepair1) return;
+  if (!st.db || st.scene || st.ovrRepair1) return;   // cenário do zero: só nicks iguais, ninguém é real
   const src = {};
   for (const t of CS_DATA.teams) for (const p of t.players) src[p[0]] = p;
   for (const p of CS_DATA.freeAgents || []) if (!src[p[0]]) src[p[0]] = p;
@@ -114,7 +114,7 @@ function repairDoubleFix(st) {
 function applyOvrFix(st) {
   // Lotes de correção: 1 (43 jogadores) e 2 (nilo). Temporadas antigas marcavam o lote 1 com ovrFix1.
   const done = st.ovrFixB || (st.ovrFix1 ? 1 : 0), last = Math.max(1, ...Object.values(CS_DATA.ovrFix || {}).map(f => f[2] || 1));
-  if (!st.db || done >= last) return;
+  if (!st.db || st.scene || done >= last) return;
   const src = {};
   for (const t of CS_DATA.teams) for (const p of t.players) src[p[0]] = p;
   for (const p of CS_DATA.freeAgents || []) if (!src[p[0]]) src[p[0]] = p;
