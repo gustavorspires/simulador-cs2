@@ -841,7 +841,6 @@ Ligada por padrão nos dois cenários (tela de regras, em Mundo: Realista, Moder
 - Fim de ciclo (`cycles`): cada elenco acumula desgaste (`t.cyc`) a cada semestre. Soma 0,25 por seguir junto, até 1 pela pressão, 0,35 sem resultado de tier 1 e 0,2 com média de idade de 28 ou mais; a fase vencedora tira até 0,9, e 3 ou mais trocas zeram a conta. Cada ponto vale 13% de chance por semestre de o ciclo acabar no top 10 e 6% até o 30º, no máximo 40%.
   - Na equipe da IA, 3, 4 ou 5 titulares saem juntos e ficam livres: a estrela e quem mais jogou ao lado dela. Por um ano (`t.rebuild`) a organização só contrata jogadores pelo menos 6 pontos abaixo da média do elenco que acabou, ou jovens de até 20 anos. Com 3 ou mais trocas, o VRS recomeça.
   - Na equipe gerida, a estrela e mais dois pedem para sair, com a moral em 25 ou menos. Ninguém sai sem o gestor decidir, e o pedido cai se a moral voltar a 50.
-  - Com a regra do meta do jogo ligada, as chances de fim de ciclo caem 30%, porque o meta já derruba equipes do topo (10,1% em 4 sementes do cenário do zero).
   - Meta: de 8% a 12% do top 10 de um fim de ano fora do top 30 no seguinte (no HLTV, de 2016 a 2026, foram 12%). Medido pelo ranking CSTV:
 
     | | Cenário atual, antes | Cenário atual | Do zero, antes | Do zero |

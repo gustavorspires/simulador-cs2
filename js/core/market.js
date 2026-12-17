@@ -2395,7 +2395,7 @@ const CSMarket = (() => {
   // (até o 30º), no máximo 40%. Calibrado para 8% a 12% do top 10 cair para fora do top 30 de um ano para o outro.
   const CYC_TOP = 0.13, CYC_MID = 0.06, CYC_MAX = 0.4;
   function cycles(st, db, pct, ctx, churn, r) {
-    const S = si(st), N = st.teams.length, km = WR(st, "meta") ? 0.7 : 1;   // com o meta ligado, ele já derruba equipes do topo
+    const S = si(st), N = st.teams.length;
     for (const id of [...st.teams]) {
       const t = db.teams[id]; if (!t || t.disbanded || t.players.length < 5) continue;
       const pos = Math.round((1 - (pct[id] ?? 0)) * (N - 1));   // 0 = primeira do ranking
@@ -2403,7 +2403,7 @@ const CSMarket = (() => {
       const age = t.players.reduce((a, x) => a + ageOf(st, db.players[x]), 0) / t.players.length;
       const c = kept <= 2 ? 0 : Math.max(0, (t.cyc || 0) + 0.25 + 0.5 * Math.min(2, pressOf(st, id)) + (hot ? -0.9 * hot : 0.35) + (age >= 28 ? 0.2 : 0));
       t.cyc = Math.round(c * 100) / 100; t.cycRef = [...t.players];
-      const p = pos < Math.min(30, N / 3) ? churn * km * Math.min(CYC_MAX, (pos < 10 ? CYC_TOP : CYC_MID) * t.cyc) : 0;
+      const p = pos < Math.min(30, N / 3) ? churn * Math.min(CYC_MAX, (pos < 10 ? CYC_TOP : CYC_MID) * t.cyc) : 0;
       if (r() >= p) continue;
       if (isManaged(st, id)) askOut(st, db, t, ctx); else endCycle(st, db, t, pct, ctx, r);
     }
