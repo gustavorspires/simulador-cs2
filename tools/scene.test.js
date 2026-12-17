@@ -243,6 +243,26 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   ok(tags.length === files.size && tags.every(t => files.has(t)), "escudos listados e arquivos batem");
   ok(new Set(tags.map(t => t.toLowerCase())).size === tags.length, "nenhum escudo difere só por maiúsculas");
   ok([...list("LOGO_PLATE"), ...list("LOGO_LIGHT")].every(t => files.has(t)) && tags.every(t => known.has(t)), "placas e siglas existem"); }
+// Quebra do domínio: saciedade, estrela que não fica presa, saída para estudar ou trabalhar, organização que fecha e compra do core.
+{ const MK = S.MK, x = S.newSeason(buildWorld(), 2001, 7, undefined, { cenario: "zero" }), xdb = x.db, T = () => x.teams.map(id => xdb.teams[id]);
+  const id0 = x.teams[0]; x.titles[id0] = [1, 2, 3, 4, 5, 6].map(i => ({ y: 2001, s: 1, tier: i % 2 ? "t1" : "major" }));
+  ok(MK.satOf(x, id0) === 1 && MK.satOf(x, x.teams[1]) === 0, "saciedade com 6 títulos grandes no ano");
+  x.titles[id0] = [{ y: 2001, s: 1, tier: "t2" }, { y: 2001, s: 1, tier: "t1" }, { y: 2001, s: 1, tier: "t1" }]; x.titles[x.teams[1]] = Array(8).fill({ y: 2001, s: 1, tier: "t1" }); x.week++;
+  ok(MK.satOf(x, id0) === 0 && MK.satOf(x, x.teams[1]) === 1, "tier 2 não conta; 2 de 10 títulos não pesam, 8 de 10 sim");
+  const p = Object.values(xdb.players).find(q => !q.ret);
+  x.scene.regions[MK.bigOf(p.country)].prof = 1; const q1 = MK.jobQuit(x, p, 23); x.scene.regions[MK.bigOf(p.country)].prof = 4.5; const q4 = MK.jobQuit(x, p, 23);
+  ok(q1 > 0.02 && q4 === 0 && MK.jobQuit(x, p, 31) === 0, `saída para estudar ou trabalhar some com a profissionalização (${q1.toFixed(3)})`);
+  x.scene.star = x.scene.star || 74; x._r = E.rngFrom(9); x._win = true;
+  const pct = MK.rankPct(x, xdb, S.CTX || { rankList: S.rankList }), top = T().find(t => t.maxf === 0), star = Object.values(xdb.players).filter(q => !q.ret && MK.isStar(x, q) && q.team && q.team !== (top && top.id))[0];
+  ok(top && star, "há estrela e equipe de mercado fechado no começo");
+  const ctx = S.CTX;
+  // Compra do core: o elenco e os pontos ficam na vaga, que passa a ter o nome da compradora.
+  const [sx, bx] = T().slice(0, 2), core = [...sx.players], old = [...bx.players], elo = x.elo[sx.id], sn = sx.name, bn = bx.name; bx.budget = 9e6;
+  MK.coreSale(x, xdb, sx, bx, 500000, pct, ctx);
+  ok(sx.name === bn && bx.name === sn && sx.players.join() === core.join() && x.elo[sx.id] === elo, "compra do core: elenco e pontos com a compradora");
+  ok(old.every(id => !bx.players.includes(id) && xdb.players[id].team !== bx.id) && bx.players.length === 5 && sx.formerly.some(f => f.name === sn), "vendedora monta elenco novo, o antigo da compradora fica livre");
+  // Organização que fecha: o elenco segue junto numa organização nova, com a vaga.
+  const tf = T()[5], fn = tf.name, fp = [...tf.players]; ok(MK.takeOver(x, xdb, tf, pct, ctx, "fold") && tf.name !== fn && tf.players.join() === fp.join(), "org que fecha: elenco segue junto em outra"); }
 // Cenário atual não muda
 const cur = S.newSeason(buildWorld(), 2027, 21);
 ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadoras do cenário do zero");

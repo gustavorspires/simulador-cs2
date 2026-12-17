@@ -686,6 +686,7 @@ const CSSeason = (() => {
     const mods = [fatigueMod(st, a) + CH.chemMod(ch[0]) + adapt(T0) + LA.mod, fatigueMod(st, b) + CH.chemMod(ch[1]) + adapt(T1) + LB.mod].map(x => Math.round(x * 1000) / 1000);
     const mv = MK.moraleDelta(db.players, [...A.players, ...B.players]);
     const tally = RL.world.meta && st.meta ? { awp: 0, rifle: 0, smg: 0, pistol: 0 } : undefined, mt = tally ? st.meta.id : null;
+    if (R(st).world.churn) [a, b].forEach((id, i) => { const z = MK.satOf(st, id); if (z) mods[i] = Math.round((mods[i] - 0.5 * z) * 1000) / 1000; });   // saciedade de quem ganhou demais
     if (tally) [A, B].forEach((T, i) => mods[i] = Math.round((mods[i] + ME.styleMod(st, db, T.players)) * 1000) / 1000);   // estilo do elenco contra o meta
     const res = E.simulateSeries(A, B, MK.deltaView(db.players, mv), plan, { seed, mods, lite: true, rules: defM ? undefined : mr, skill: sk, meta: tally ? ME.at(st, mt) : undefined, tally });
     const wi = res.winner, draw = wi === -1, win = draw ? null : wi === 0 ? a : b, lose = draw ? null : wi === 0 ? b : a;
@@ -1388,7 +1389,7 @@ const CSSeason = (() => {
     MK.developWeek(st, db, CTX);
     MK.moraleWeek(st, db, CTX);
     if (w === SEM) { SC.update(st, db, CTX); MK.windowOpen(st, db, CTX); ST.hallOfFame(st, db, news); MK.GM.incoming(st, db, CTX); }   // janela abre: aposentadorias, nova geração e propostas da IA pelos jogadores das equipes geridas
-    if (R(st).world.meta && st.meta) ME.week(st, db, { rank: rankList(st, db), major: st.events.some(e => e.tier === "major" && e.phases.some(p => p.week === w)),
+    if (R(st).world.meta && st.meta) ME.week(st, db, { rank: rankList(st, db), champ: R(st).world.churn ? st.teams.filter(id => MK.satOf(st, id) >= 0.5).sort((x, y) => MK.satOf(st, y) - MK.satOf(st, x))[0] : undefined, major: st.events.some(e => e.tier === "major" && e.phases.some(p => p.week === w)),
       say: (t, big) => { if (big && st.scene) SC.mark(st, CTX, t, "valve"); else news(st, w, t, "info"); } });
     PR.afterWeek(st, db, w);                     // matérias: fim de bloco, RMRs e Major
     ST.afterWeek(st, db, w, news, MK);           // plantão: sequências, destaques, mercado e bastidores
