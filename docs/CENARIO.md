@@ -49,7 +49,7 @@ existe: quando uma equipe da região fecha, a próxima inativa da fila assume a 
 ### Estado do cenário (`st.scene`)
 
 ```js
-st.scene = { mode: "zero", start: 2012, eco: 0.1,
+st.scene = { mode: "zero", start: 2001, eco: 0.1,
   regions: { "Europa": { pub, din, base, prof }, "Américas": {...}, "Ásia": {...} } }
 ```
 
@@ -60,7 +60,7 @@ st.scene = { mode: "zero", start: 2012, eco: 0.1,
 ### Regras do começo
 
 Sem regras personalizadas, o modo usa as regras da época: MR15, sem tier 4 nem Major, a pool clássica (Dust2,
-Inferno, Nuke, Train, Mirage, Cobblestone e Overpass) e imprevistos raros. Os tiers 1 a 3 saem das organizadoras
+Inferno, Nuke, Train, Mirage, Cobblestone e Vertigo; a Overpass só nasceu no CS:GO) e imprevistos raros. Os tiers 1 a 3 saem das organizadoras
 (fase 3); no começo são dois tier 1 (ESA e MLG) e dois tier 2 (CTC e Pulse). Com regras personalizadas, formatos de
 tier escolhidos ali valem por cima do formato da organizadora.
 
@@ -70,7 +70,7 @@ organizadoras o visto deixou de pesar (zerar os imprevistos não muda a conta), 
 
 ### Tela
 
-O início ganha a escolha "Cenário atual" ou "Do zero" (com o ano padrão 2012). Na aba Calendário das regras, um aviso
+O início ganha a escolha "Cenário atual" ou "Do zero" (com o ano padrão 2001). Na aba Calendário das regras, um aviso
 diz que os tiers 1 a 3 vêm das organizadoras.
 
 ## Fase 2: economia (`CSScene.economy`)
@@ -79,7 +79,8 @@ Roda uma vez por semestre, na semana 26, antes de a janela abrir (`CSScene.updat
 
 - **Resultado** (`rel`): fatia dos prêmios do semestre que a região ganhou dividida pela fatia de equipes que ela
   tem. 1 é ganhar o proporcional ao tamanho.
-- **Público** (`pub`): cresce por uma logística com teto 12 (`GROW` 0,14 por semestre), puxada por
+- **Público** (`pub`): cresce por uma logística com o teto da versão do jogo (4 no CS 1.6, 5,5 no CS: Source, 9 no CS:GO e 12 no CS2) e ritmo
+  `GROW` de 0,3 por semestre, 15% para mais ou para menos conforme a semente, puxada por
   `0,75 + 0,15 × rel` (rel limitado a 0 a 2) `+ 0,15 × variedade` (campeões diferentes de tier 1 no semestre divididos
   pelos torneios de tier 1), mais 0,03 por evento recebido e um ruído de ±0,1. O público cresce mais quando não é
   sempre o mesmo que ganha.
@@ -105,14 +106,22 @@ Efeitos, todos lidos pelo mercado só quando `st.scene` existe:
 e Pulse nas Américas.
 
 - **Conta**: cada evento terminado rende `prêmio × (0,9 + 0,04 × pub da região) × (0,85 + 0,45 × q) × ruído`, em que
-  `q` é metade a fração do top 10 mundial que jogou e metade a fração das 5 melhores da região da casa. O prêmio sai do
-  caixa. A reputação sobe ou desce com `q`. A receita depende só da região da organizadora (antes era o público dela
+  `q` é metade a fração do top 10 mundial que jogou e metade a fração das 5 melhores da região da casa (nos tiers 2 e 3,
+  do top 30 ou 60 e das 10 ou 15 da casa). O prêmio sai do
+  caixa. No tier 1 a reputação sobe ou desce com `q`. Nos tiers 2 e 3 ela compara o evento com os outros do mesmo tier
+  no semestre (quantas das 30 ou 60 melhores do mundo e das 10 ou 15 melhores da casa jogaram, contra a média do tier) e
+  volta aos poucos para 0,5; com a régua do tier 1, quem fazia tier 2 e 3 caía a zero e nunca subia. A receita depende só da região da organizadora (antes era o público dela
   contra a média das regiões, e as asiáticas fechavam todas).
 - Caixa acima de 1,2 prêmio de referência: faz mais um evento por semestre (até 3); com 3 e reputação acima de 0,55,
   sobe de tier. Caixa abaixo de -1 prêmio: um evento a menos; sem eventos, fecha, a não ser que seja a última da
   região (aí segura um evento por semestre).
+- **Nenhum tier fica vazio**: só sobe de tier quem deixa pelo menos outra organizadora no tier de onde sai. O tier 2
+  comporta 3 + 8 × eco eventos; faltando, a de tier 3 de maior reputação sobe, se a base
+  tiver pelo menos metade dos eventos do tier 2. Sem nenhuma no tier 2 ou no tier 3, nasce
+  uma. Ninguém sobe nem cria mais um evento num tier que já está no limite (4 + 6 × eco no tier 1, 3 + 8 × eco no 2).
+  Antes, as duas de tier 2 do começo subiam e ele passava até 9 anos sem torneios.
 - **Novas**: cada região quer `0,5 + 1,2 × din^0,7` organizadoras vivas; faltando, 40% de chance por semestre de nascer
-  uma (tier 2 se `din` > 4, senão tier 3), com nome da lista da região; acabando a lista, os nomes voltam com número
+  uma (tier 2 se `din` > 4 e o tier 3 não tiver menos eventos que o 2, senão tier 3), com nome da lista da região; acabando a lista, os nomes voltam com número
   ("Dragon LAN II").
 - **Calendário** (`CSScene.plan` e `setupSemester`): até 7 eventos por tier, um por bloco, das organizadoras de maior
   reputação primeiro. Prêmio = 1 milhão, 300 mil ou 100 mil × (0,7 + 0,6 × reputação) × `eco`. Formato pelo tamanho do
@@ -127,9 +136,19 @@ Roda depois das organizadoras, na semana 26, e grava a decisão nas regras da te
 novo) para o semestre seguinte. Estado em `st.scene.valve`: `{ ver, majors, path, press, log, hosts, fixed }`. Se o
 usuário escolheu regras ao começar (`fixed`), a Valve não mexe em nada.
 
-- **Versão do jogo**: CS 1.6 (MR15, pool fixa) → CS:GO quando o eco passa de 0,25 e já se foram 3 anos (a pool passa a
-  mudar pela rotação de sempre) → CS2 com eco acima de 0,8 e 11 anos (MR12).
-- **Majors**: nenhum até eco 0,22 e 44 equipes; depois um por ano, no 2º semestre; com eco 0,5 e 64 equipes, dois. A
+Nada tem data marcada: cada decisão é sorteada a cada semestre, com uma chance que sai do estado do cenário e da
+semente, então cada semente tem a sua história.
+
+- **Versão do jogo**: a ordem real, perto dos anos reais: CS 1.6 (MR15, pool fixa) → CS: Source → CS:GO (a pool passa a
+  mudar pela rotação de sempre) → CS2 (MR12). A distância real da versão anterior é de 3,5, 8 e 11 anos; a troca pode adiantar
+  ou atrasar 1,5, 2 e 2,5 anos, sorteada a cada semestre, mais cedo quando o público está perto do teto da versão.
+- **Recepção do jogo novo** (`CSScene.launch`): na troca, o público muda na hora de -15% a +15%, com até 4 pontos a mais ou a
+  menos por região, e o dinheiro sente metade. Com o público caindo, o alvo de equipes cai e as mais fracas podem sair. O teto
+  maior da versão nova deixa o cenário voltar a crescer.
+- **Majors**: o primeiro pode ser anunciado do CS: Source em diante, com 44 equipes no circuito. A chance por semestre vai de
+  0, com eco 0,12, a 45%, com eco 0,37, vezes o interesse da Valve na semente (0,6 a 1,4); cenário pequeno fica sem Major.
+  Depois é um por ano, no 2º semestre. Com 64 equipes e um eco que varia com a semente (0,45 a 0,65), a Valve anuncia
+  dois por ano, com 1 chance em 3 por semestre. A
   organizadora de tier 1 de maior reputação organiza, numa arena da região dela, evitando a região do Major anterior.
   A Valve paga o prêmio (2 milhões × eco); a organizadora ganha reputação.
 - **Caminho até o Major** (de onde vêm as equipes): `convite` (pelo ranking), `minors` (Minors regionais) e `rmr`
@@ -137,7 +156,7 @@ usuário escolheu regras ao começar (`fixed`), a Valve não mexe em nada.
   de cada região, no mínimo 2.
 - **Formato do Major** (quantas equipes e como jogam), que cresce com o cenário, como na vida real, e não volta atrás
   (`MAJOR_FMTS`): 16 em grupos GSL → 16 em suíço (64 equipes no circuito e eco 0,35) → 24, com fase de desafiantes e
-  fase de lendas de 8 convidados (84 e 0,55) → 32 em três fases suíças, o de hoje (104 e 0,75). Com as fases de
+  fase de lendas de 8 convidados (84 e 0,55) → 32 em três fases suíças, o de hoje (104 e 0,75). O eco pedido varia 15% com a semente. Com as fases de
   lendas, os convidados vêm do ranking; no de 32, das vagas diretas por região, que começam pelo tamanho das regiões.
 - **Pressão**: depois de cada Major, cada região soma 5 × (fatia de equipes - fatia de vagas no Major), quando
   positivo; a pressão antiga vale 70%. Passando de 1, a Valve troca para o caminho seguinte, se o circuito já tem
@@ -146,9 +165,20 @@ usuário escolheu regras ao começar (`fixed`), a Valve não mexe em nada.
 - Cada decisão vira notícia e marco da linha do tempo (`st.scene.marcos`); o histórico do semestre guarda versão,
   Majors, caminho e formato.
 
-Numa semente (21) de 15 anos: primeiro Major em 2016 (ESA, Belgrado, 16 por convite em grupos), CS:GO em 2016, Major
-de 16 em suíço em 2018, Minors e dois Majors por ano em 2020 (pressão da Ásia), Major de 24 em 2021, de 32 em 2023 e
-CS2 em 2023. Os Majors se alternam entre ESA e MLG.
+6 sementes de 25 anos (2001 a 2025), com a renovação do circuito ligada:
+
+| Semente | CS: Source | Anúncio do 1º Major | Dois Majors por ano | CS:GO | CS2 | Majors / campeões |
+|---|---|---|---|---|---|---|
+| 1 | 2003.2 (-10%) | 2005.1 | 2007.1 | 2010.2 (-14%) | 2020.1 (-3%) | 39 / 18 |
+| 2 | 2004.2 (+14%) | 2005.1 | 2007.2 | 2013.2 (-4%) | 2024.1 (-9%) | 39 / 19 |
+| 3 | 2003.2 (-12%) | 2005.1 | 2011.2 | 2010.2 (+12%) | 2021.1 (-3%) | 35 / 21 |
+| 4 | 2003.2 (-13%) | 2005.2 | 2011.2 | 2010.2 (+6%) | 2022.1 (-6%) | 34 / 19 |
+| 5 | 2005.1 (-7%) | 2006.1 | 2009.2 | 2013.1 (+4%) | 2023.1 (+6%) | 36 / 17 |
+| 6 | 2003.2 (0%) | 2004.2 | 2011.2 | 2010.2 (+14%) | 2020.2 (-13%) | 35 / 16 |
+
+Entre parênteses, o efeito da troca no público. O circuito passa de 40 para 52 a 57 equipes em 2003, 70 a 78 em 2006 e
+101 a 112 em 2015. Torneios de tier 1/2/3 por semestre: 2/2/0 no começo, 6/2 a 6/1 a 4 em 2006 e 10 a 11/14/14 no fim, sem nenhum
+semestre vazio de tier 2 (o tier 3 só falta no primeiro).
 
 ## Fase 5: Estado do cenário (`CSScene.metrics` e `js/ui/screens/cenario.js`)
 
@@ -167,6 +197,16 @@ Tela em Mundo → Estado do cenário, só no cenário do zero. Tudo sai do que j
 - Linha do tempo: marcos (organizadoras que surgem, sobem ou fecham, troca da região mais rica, decisões da Valve) e
   os primeiros títulos de cada região e o primeiro Major.
 
+## Ranking com memória de 12 meses (cenário do zero)
+
+Elenco do top 10 sem nenhuma troca caía para o top 20 ou 30 num semestre. Medido: o resultado de cada equipe no
+semestre varia quase só por sorte (variância 1,1 a 1,4 vez a de uma moeda com a chance dada pelo OVR), mas o top 20
+fica a poucos pontos de OVR, então um semestre de azar reordena tudo, e o VRS com janela de 6 meses (peso cheio só no
+último mês) leva isso direto para o ranking, e daí para os convites. Com a janela de 12 meses (regra
+`world.rankWindow`, que a Valve do cenário do zero passa a usar), em 20 semestres: variação média de posição dos
+elencos do top 10 sem troca de 3,6 para 2,2; pior queda de 26 para 8 posições; saídas do top 20 de 3 para 0. No
+cenário atual a regra também está disponível (12 meses na tela de regras): 4,2 para 2,8, pior queda de 19 para 9.
+
 ## Calendário livre (cenário do zero)
 
 O calendário dos tiers 1 a 3 continua saindo das organizadoras, mas sem o molde de um evento por tier e bloco:
@@ -178,7 +218,7 @@ O calendário dos tiers 1 a 3 continua saindo das organizadoras, mas sem o molde
   classificatório para ela, prêmio de 60% do internacional e 80% do valor na escolha das equipes. O primeiro evento de
   uma organizadora de tier 1 é sempre internacional; os outros são regionais com chance de 25% (tier 1), 50% (tier 2)
   e 65% (tier 3), e de 10% enquanto o circuito tem menos de 56 equipes. No máximo um regional por região em cada bloco, e
-  só se a região tem equipes para encher a chave duas vezes; regional curto vira grupos GSL de 16, 8 ou 4, e sem 4
+  só se a região tem equipes para encher a chave duas vezes. Qualquer torneio de organizadora sem equipes para a chave vira grupos GSL de 16, 8 ou 4, e sem 4
   equipes é cancelado sem prêmio.
 - **Organizadoras**: até 3 eventos por semestre no tier 1 e 4 nos outros; sobem de tier com 2 eventos e reputação 0,5.
   O tier 1 comporta 4 + 6 × eco eventos; faltando, a organizadora de tier 2 de maior reputação (preferindo a região com
@@ -227,6 +267,8 @@ a chave vira grupos GSL de 8 ou 4, com no máximo metade das vagas.
 
 ## Quinze temporadas, antes e depois das correções
 
+Medido com o começo antigo (2012, no CS 1.6, com crescimento mais lento e datas fixas da Valve).
+
 6 sementes de 15 anos (2012 a 2026). "Correções": receita das organizadoras, última organizadora da região, nomes,
 variedade no público e fim de dinastia. Última coluna: burnout no lugar do fim de dinastia, nível do treino, cenas
 em alta e Lendas. Numa semente de 12 anos houve 12 fases de ouro (6 por geração de ouro, 4 por título histórico, 2 por
@@ -247,6 +289,8 @@ cenário atual). A Europa ainda ganha mais, com variação grande entre sementes
 continua fraca nos títulos mesmo com torneios em casa.
 
 ## O que as simulações mostram
+
+Também do começo antigo.
 
 Numa semente (21) de 10 anos: o eco vai de 0,1 a 0,7, o circuito de 40 para 99 equipes (45, 40 e 14), as
 organizadoras de 4 para 13 vivas (3 fecharam, todas na Ásia), a Europa tem mais dinheiro desde o começo e as Américas

@@ -51,7 +51,7 @@ js/app/           rotas, save e simulação em segundo plano
 js/worker/        workers da simulação e da compressão do save
 js/ui/            telas e componentes
 tools/            testes e scripts
-docs/             documentação, capturas de tela e planos de design
+docs/             documentação, pendências, capturas de tela e planos de design
 ```
 
 ## Testes

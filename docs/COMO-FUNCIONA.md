@@ -443,6 +443,7 @@ Há um classificatório por região para cada torneio, todos online. As chaves c
 - Entram todas as equipes da região que não estão no torneio principal, não estão ocupadas na semana do torneio com um evento de tier igual ou maior e têm desgaste abaixo de 4,5 (geridas sempre podem).
 - A chave é de eliminação simples, completada até uma potência de 2 com byes para as melhores seeds. Joga-se até sobrarem tantas equipes quanto as vagas. As rodadas são MD1 e a rodada que vale vaga é MD3.
 - Se as inscritas forem menos que as vagas, todas passam sem jogar.
+- Quando as vagas não são potência de 2 (3 ou 6, no cenário do zero), a chave deixa gente a mais: as de pior ranking entre as vencedoras jogam mais uma, o jogo pela vaga.
 - Os classificatórios correm em cascata: primeiro os de tier 1, depois os de tier 2, depois os de tier 3. Assim, quem cai no de tier 1 ainda pode tentar o de tier 2.
 - Um convidado do tier 2 que passa no classificatório do tier 1 sobe de torneio, e a vaga dele no tier 2 vai para o próximo do ranking que não joga nada no bloco.
 - Vaga que sobra num torneio do bloco é completada pelo ranking geral, com quem não joga nada no bloco.
@@ -827,8 +828,29 @@ Assim as equipes geridas podem contratar os jovens e repor quem parou antes da I
 
 1. Empréstimos que terminam: o jogador volta ao dono.
 2. Contratos que terminam: renovação ou saída. Vagas de titular abertas são repostas.
-3. Disband e saída do circuito: uma organização da IA dá disband na line com 0,4% de chance por semestre, mais 6% se perdeu 120 de ELO no semestre e está na metade de baixo, mais 5% com pressão 1,5 ou mais. Ela dispensa os titulares e monta outro elenco (primeiro o AWPer, depois o IGL). Sair do CS é raríssimo (0,1%): a organização some e todos ficam livres. Falta de dinheiro não fecha organização.
+3. Disband e saída do circuito: uma organização da IA dá disband na line com 0,4% de chance por semestre, mais 6% se perdeu 120 de ELO no semestre e está na metade de baixo, mais 5% com pressão 1,5 ou mais. Ela dispensa os titulares e monta outro elenco (primeiro o AWPer, depois o IGL). Sair do CS tem 0,1% de chance, mais a da renovação do circuito (abaixo): a organização some e todos ficam livres. Falta de dinheiro não fecha organização.
 4. Organizações novas repõem a região que perdeu equipes. O circuito mantém o número de equipes de cada região do começo da temporada (48 na Europa, 24 nas Américas e 16 na Ásia na base padrão). Entra a equipe inativa da região com a menor ordem de entrada (veja Equipes ativas e inativas). Ela fica com os jogadores que tinha na base e completa com os melhores agentes livres que encaixam no perfil dela (um AWPer e um IGL quando possível), com ELO 1350. Sem inativa na região, vale a lista antiga `NEW_ORGS`.
+
+### Renovação do circuito (regra `world.churn`)
+
+Ligada por padrão nos dois cenários (tela de regras, em Mundo: Realista, Moderada, que corta as chances pela metade, e Desligada, que deixa o mercado como era antes da regra). Usa um sorteio próprio, e as equipes geridas não saem do CS nem perdem titulares sozinhas por ela.
+
+- Saída do CS conforme a posição no ranking: 3% por semestre para quem está abaixo do terço de cima, 1,5% no terço de cima e 0,3% no top 10%.
+- Fim de ciclo (`cycles`): cada elenco acumula desgaste (`t.cyc`) a cada semestre. Soma 0,25 por seguir junto, até 1 pela pressão, 0,35 sem resultado de tier 1 e 0,2 com média de idade de 28 ou mais; a fase vencedora tira até 0,9, e 3 ou mais trocas zeram a conta. Cada ponto vale 13% de chance por semestre de o ciclo acabar no top 10 e 6% até o 30º, no máximo 40%.
+  - Na equipe da IA, 3, 4 ou 5 titulares saem juntos e ficam livres: a estrela e quem mais jogou ao lado dela. Por um ano (`t.rebuild`) a organização só contrata jogadores pelo menos 6 pontos abaixo da média do elenco que acabou, ou jovens de até 20 anos. Com 3 ou mais trocas, o VRS recomeça.
+  - Na equipe gerida, a estrela e mais dois pedem para sair, com a moral em 25 ou menos. Ninguém sai sem o gestor decidir, e o pedido cai se a moral voltar a 50.
+  - Meta: de 8% a 12% do top 10 de um fim de ano fora do top 30 no seguinte (no HLTV, de 2016 a 2026, foram 12%). Medido pelo ranking CSTV:
+
+    | | Cenário atual, antes | Cenário atual | Do zero, antes | Do zero |
+    |---|---|---|---|---|
+    | Top 10 que sai do top 30 em um ano | 3,6% | 9,2% | 5,3% | 8,2% |
+    | Top 10 que segue no top 10 | 74% | 68% | 67% | 64% |
+    | 11º a 20º que sai do top 30 | 22% | 28% | 16% | 27% |
+    | Novos no top 10 vindos de fora do top 30, por ano | 0,31 | 0,69 | 0,35 | 0,71 |
+
+    Cenário atual: 4 sementes antes e 8 depois, de 10 anos. Do zero: 6 antes e 4 depois, de 25 anos, sem contar os 3 primeiros. Varia bastante entre sementes (de 6% a 13%).
+- Explosão coletiva (`breakouts`): cerca de 1,25 vez por janela num circuito de 88 equipes (menos em circuitos menores), um elenco de fora do topo com idade média de até 25 anos sobe junto. Cada titular ganha de 4 a 9 pontos nos atributos, menos liderança e agressividade, e o potencial acompanha. A mesma equipe só explode de novo depois de 3 anos. Vale também para equipes geridas.
+- Volta ao CS: 35% das vagas abertas numa região vão para uma organização que saiu dela há 2 anos ou mais, com os títulos antigos no histórico. Quando a fila de organizações novas acaba, todas.
 
 ### Equipes ativas e inativas
 

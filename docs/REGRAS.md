@@ -25,7 +25,7 @@ st.rules = {
   calendar: { t1: 7, t2: 7, t3: 7, t4: 7, majors: 2 },
   major: { rmr: true, legends: false, slots: { Europa: 6, "Américas": 6, "Ásia": 4 } },
   maps: { pool: ["mirage", ...], rotate: true },
-  world: { incidents: 1, fatigue: true, growth: 1, balance: "realista", prize: 1, share: "padrao", draw: "potes", rankWindow: 26, bench: 3, burnout: false, scrims: false, booms: false }
+  world: { incidents: 1, fatigue: true, growth: 1, balance: "realista", prize: 1, share: "padrao", draw: "potes", rankWindow: 26, bench: 3, burnout: false, scrims: false, booms: false, churn: 1 }
 }
 ```
 
