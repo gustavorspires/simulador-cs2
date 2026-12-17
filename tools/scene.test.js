@@ -237,6 +237,12 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   ok(t && z, "com o mercado aberto há equipes dos dois tipos");
   MK.GM.setTeam(x, xdb, z.id, "teste", true); ok(z.maxf == null, "equipe gerida não tem a trava da época");
   ok(SC.openOf(1) === 0 && SC.openOf(9) === 1 && SC.openOf(4) < SC.openOf(6), "abertura cresce com a profissionalização"); }
+// Escudos: a lista da interface bate com a pasta, e toda sigla listada é de alguma organização.
+{ const fs = require("fs"), path = require("path"), root = path.join(__dirname, ".."), src = fs.readFileSync(path.join(root, "js/ui/base.js"), "utf8"), list = k => new RegExp(`const ${k} = new Set\\("([^"]*)"`).exec(src)[1].split(" "), O = require("../js/core/orgs.js");
+  const tags = list("LOGO_TAGS"), files = new Set(fs.readdirSync(path.join(root, "assets/logos")).map(f => f.replace(/\.webp$/, ""))), known = new Set([...O.old.map(o => o.tag), ...Object.keys(O.base), ...Object.values(gdb.teams).map(t => t.tag)]);
+  ok(tags.length === files.size && tags.every(t => files.has(t)), "escudos listados e arquivos batem");
+  ok(new Set(tags.map(t => t.toLowerCase())).size === tags.length, "nenhum escudo difere só por maiúsculas");
+  ok([...list("LOGO_PLATE"), ...list("LOGO_LIGHT")].every(t => files.has(t)) && tags.every(t => known.has(t)), "placas e siglas existem"); }
 // Cenário atual não muda
 const cur = S.newSeason(buildWorld(), 2027, 21);
 ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadoras do cenário do zero");

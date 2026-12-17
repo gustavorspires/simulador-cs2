@@ -184,10 +184,12 @@ const LOGO_KEY = "cssim-logos-v1";
 const LOGOS = (() => { const o = store.get(LOGO_KEY, {}); return o && typeof o === "object" ? o : {}; })();
 // Escudos que vêm com o site (assets/logos/TAG.webp). Um escudo enviado pelo navegador tem prioridade. Os de PLATE são
 // brancos: no tema claro ganham uma placa escura (o "#p" no endereço só marca isso para o CSS).
-const LOGO_TAGS = new Set("100T 9Z AE ALL AST AUR B8 BH BIG BST CHF COL CW DDL DEPO EF EG ENCE EYE F3 FKS FLC FLY FNC FUR FUT FaZe G2 GAL GL GMB GODS HER HOTU HUNS IC ILL IMP JJH K27 KRU LEV LG LGC LOUD LVG M80 MGC MGLZ MIBR MOUZ MTZ NAVI NIP NMG NMS NORTH NOUNS NRG NT NV PHN PRX PUA RA RED RNG SASHI SAW SGL SHD SIN SK SPR Secret T1 TH TL TSM TYL UNT VIT VKS VP WC WIN forZe paiN".split(" "));
-const LOGO_PLATE = new Set("100T B8 BIG BST DEPO FUT HOTU MIBR NORTH NV PHN PRX PUA SAW SPR Secret TSM forZe paiN".split(" "));
+const LOGO_TAGS = new Set("100T 2GAME 3D 4K 9Z A51 aAa AE aL ALL ANX APEKS AST ATK ATOX ATX AUR AVG B8 BEG BH BIG BLEED BLT BNE BST BTRG C6 C9 CASE CG CHF CLG CNB COL CPHW CRS CW CZN DDL DEPO DEX DIG DLT DNL DR DTS ECLOT ECS EF EG ELV emu ENCE END eoL EPS ERU ESC EXE EYE F3 FaZe FF FG FG.A FKS FLA FLC FLX FLY FNC forZe FUR FUT FX G2 g3x GAL GG GHO GL GMB GODS GR GRAY H2k HAVU HER HOO HOTU HR HUNS iBP IC IHC ILL iM IMP IMT INTZ ISU ITB JJH JMC JS k23 K27 KBM KLG KN KOI KRU LDLC LEV LG LGC LH LLL LOUD LVG M19 M5 M80 MF MGC MGLZ MIBR MIBRA MIL MONTE MOUZ mTw MTZ MYM n! NAVI NHL NIP NMG NMS NoA NORTH NOUNS NRG NT NV NXL OCR ODDIK OG OpTic PA paiN PDC PERM PGS PHN PLRS PRTZ PRX PTD PUA QTC RA RBLS RED RNG ROC ROOST RVL SASHI SAW Secret SG SGL SH SHD SHK SIN SJ SK SoA SPR SPRT SSO sX T1 TF TH TL TLN TS TSM TTAN TTS TYL U5 UNT VeG VG VIT VKS VOX VP WC WIN WU WW X6 XCN zEx".split(" "));
+const LOGO_PLATE = new Set("100T B8 BIG BST DEPO ERU FG.A FLX forZe FUT GHO HOTU k23 MIBR MIBRA MIL mTw NORTH NV paiN PERM PHN PRX PUA SAW Secret SPR SPRT TSM WU".split(" "));
+// Os de LIGHT são pretos ou muito escuros: no tema escuro ganham uma placa clara ("#l").
+const LOGO_LIGHT = new Set("3D ANX BEG CG EPS JMC LDLC LH OpTic PGS TTAN TTS".split(" "));
 // No arquivo único (dist/simulador.html) os escudos vêm embutidos em window.CS_LOGOS.
-const defCrest = t => t && !t.custom && LOGO_TAGS.has(t.tag) ? (window.CS_LOGOS ? window.CS_LOGOS[t.tag] : `assets/logos/${encodeURIComponent(t.tag)}.webp?v=${window.CS_VERSION || ""}`) + (LOGO_PLATE.has(t.tag) ? "#p" : "") : null;
+const defCrest = t => t && !t.custom && t.src !== "ficticia" && LOGO_TAGS.has(t.tag) ? (window.CS_LOGOS ? window.CS_LOGOS[t.tag] : `assets/logos/${encodeURIComponent(t.tag)}.webp?v=${window.CS_VERSION || ""}`) + (LOGO_PLATE.has(t.tag) ? "#p" : LOGO_LIGHT.has(t.tag) ? "#l" : "") : null;
 const ownCrest = t => t && (LOGOS[t.id] || (t.tag ? LOGOS["tag:" + t.tag] : null));
 const crestOf = t => t && (ownCrest(t) || defCrest(t));
 function setCrest(t, url) {
