@@ -33,7 +33,26 @@ ok(sul >= 6 && sul <= 8, `América do Sul representada no começo (${sul} de 16)
   ok(nx(2016, F) === "marca" && nx(2016, F.filter(x => x[0] !== "marca")) === "nova" && nx(2016, [F[3]]) === "futura", "fila: marca conhecida, depois a mais recente; sem ninguém, adianta");
   ok(nx(2001, [mk("certa", 4006, { fixed: 1 }), mk("solta", 4010)]) === "solta", "fundação confirmada só é adiantada por último"); }
 ok(st.scene && st.scene.mode === "zero" && st.scene.regions["Ásia"].pub < st.scene.regions["Europa"].pub, "estado do cenário criado");
-ok(S.R(st).match.half === 15 && S.R(st).calendar.majors === 0 && st.pool.includes("cobblestone") && !st.pool.includes("overpass"), "regras do começo: MR15, sem Major, pool clássica");
+ok(S.R(st).match.half === 15 && S.R(st).calendar.majors === 0 && st.pool.join() === "dust2,inferno,nuke,train,aztec", "regras do começo: MR15, sem Major, o big 5 do 1.6 (Dust2, Inferno, Nuke, Train, Aztec)");
+{ // Pool por época (CSScene.rotatePool): fixa no 1.6; troca 1 ou 2 na chegada do Source; no CS:GO cresce até 7; depois do
+  // Major, sai um e entra um da época; no CS2, votação.
+  const SCm = require("../js/core/scene.js"), mk = (ver, pool, y) => ({ seedBase: 3, year: y, sem: 1, pool: pool.slice(), scene: { valve: { ver, poolVer: ver } } });
+  const big5 = ["dust2", "inferno", "nuke", "train", "aztec"], cnt = { dust2: 30, inferno: 25, nuke: 20, train: 18, aztec: 2 };
+  ok(SCm.rotatePool(mk("cs16", big5, 2003), cnt, 2003, 1, true) === null, "1.6: a pool não muda nem com Major");
+  const s1 = mk("cs16", big5, 2005); s1.scene.valve.ver = "css";
+  const r1 = SCm.rotatePool(s1, cnt, 2005, 1, false);
+  ok(r1 && r1.pool.length === 5 && r1.in.length >= 1 && r1.in.length <= 2 && r1.in.every(m => SCm.mapsAt(2005.5, "css").includes(m)), `Source: troca ${r1 && r1.in.length} mapa(s), mantendo 5 (${r1 && r1.pool})`);
+  ok(SCm.rotatePool(s1, cnt, 2005, 2, false) === null, "Source sem Major: nada muda");
+  const r2 = SCm.rotatePool(s1, cnt, 2006, 1, true);
+  ok(r2 && r2.out.length === 1 && r2.in.length === 1 && !r1.in.includes(r2.out[0]) && r2.pool.length === 5, `depois do Major: sai ${r2 && r2.out}, entra ${r2 && r2.in} (nunca o que acabou de entrar)`);
+  const g = mk("csgo", ["dust2", "inferno", "nuke", "train", "mirage"], 2014), r3 = SCm.rotatePool(g, cnt, 2014, 1, true);
+  ok(r3 && r3.pool.length === 6 && r3.out.length === 0 && r3.in.every(m => SCm.mapsAt(2014.5, "csgo").includes(m)), `CS:GO: a pool cresce (${r3 && r3.in})`);
+  const old = mk("css", ["dust2", "inferno", "nuke", "prodigy", "mirage"], 2013); old.scene.valve.ver = "csgo";
+  const r4 = SCm.rotatePool(old, cnt, 2013, 1, false);
+  ok(r4 && !r4.pool.includes("prodigy") && r4.out.includes("prodigy"), "chegada do CS:GO: sai o mapa que não existe nele (Prodigy)");
+  ok(SCm.rotatePool(mk("cs2", big5, 2027), cnt, 2027, 1, true).vote === true, "CS2: a troca depois do Major é votada");
+  ok(SCm.mapsAt(2024.5, "cs2").includes("thera") && !SCm.mapsAt(2026, "cs2").includes("thera") && SCm.mapsAt(2026, "cs2").includes("cache") && !SCm.mapsAt(2025, "cs2").includes("cache"), "candidatos pelas datas reais (Thera em 2024, Cache de volta em 2026)");
+}
 ok(st.events.filter(e => e.tier === "t1").every(e => e.prize === 100000), "premiação escalada pela economia do cenário");
 const st2 = S.newSeason(buildWorld(), 2001, 21, undefined, { cenario: "zero" });
 ok(JSON.stringify(st2.db.teams) === JSON.stringify(db.teams) && Object.keys(st2.db.players).join() === Object.keys(db.players).join(), "mesma semente, mesmo mundo");
@@ -101,7 +120,7 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   ok(until(big, bdb, () => big.scene.valve.majors === 1) && S.R(big).calendar.majors === 1 && !S.R(big).major.rmr, "Major por ano, por convite, nas regras da temporada");
   ok(big.scene.valve.ver === "css" && big.year >= 2002 && big.year <= 2008, `Major só do CS: Source em diante (${big.year}.${big.sem})`);
   const R0 = JSON.parse(JSON.stringify(big.scene.regions)), V = big.scene.valve;
-  ok(until(big, bdb, () => V.ver === "csgo") && S.R(big).maps.rotate && S.R(big).match.half === 15 && big.year >= 2008, `CS:GO perto do ano real: pool passa a mudar, ainda MR15 (${big.year}.${big.sem})`);
+  ok(until(big, bdb, () => V.ver === "csgo") && !S.R(big).maps.rotate && S.R(big).match.half === 15 && big.year >= 2008, `CS:GO perto do ano real: a Valve decide a pool, ainda MR15 (${big.year}.${big.sem})`);
   const ks = SC.REGIONS.map(g => big.scene.regions[g].pub / R0[g].pub);
   ok(ks.every(k => k >= 0.8 && k <= 1.2) && ks.some(k => k !== 1) && V.recep.csgo != null, `troca de jogo muda o público na hora (${ks.map(k => k.toFixed(2)).join(" ")})`);
   grow(big, bdb, 70);

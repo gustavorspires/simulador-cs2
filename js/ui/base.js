@@ -691,7 +691,7 @@ function renderJogadores() {
 // ================= CRIAR E EDITAR =================
 const C = { player: null, team: null, pDraft: null, tDraft: null };
 function newPlayerDraft() { const lvl = 75; return { id: null, nick: "", name: "", role: "Rifler", igl: false, team: "", level: lvl, country: "BR", born: BIO_YEAR - 20, pa: 85, attrs: E.genAttrs(lvl, "Rifler", false, "novo" + Date.now()) }; }
-function newTeamDraft() { return { id: null, name: "", tag: "", region: "", color: "#5ab0f0", players: ["", "", "", "", ""], maps: Object.fromEntries(MAPS_ALL.map(m => [m.id, 75])), active: true }; }
+function newTeamDraft() { return { id: null, name: "", tag: "", region: "", color: "#5ab0f0", players: ["", "", "", "", ""], maps: Object.fromEntries(MAPS_ALL.filter(m => !m.zero).map(m => [m.id, 75])), active: true }; }
 // Seletor de equipe do editor: ativas por região e inativas na ordem de entrada.
 // Calculadora de OVR pelo HLTV (js/core/ovrcalc.js). Os números ficam guardados no jogador (p.hltv).
 const HL_ROWS = [["r20", "m20", "vs top 20"], ["r30", "m30", "vs top 30"], ["r50", "m50", "vs top 50"], ["r", "m", "Total"]];
@@ -783,7 +783,7 @@ function renderCriar() {
     <h3>Elenco</h3><p class="note" style="margin:-8px 0 0">Até 5 jogadores. Uma equipe ativa com menos de 5 completa com agentes livres no começo da temporada; uma inativa completa quando entrar. Escolher um jogador de outra equipe faz a transferência.</p>
     ${t.players.map((pid, i) => `<label>Jogador ${i + 1}<select data-slot="${i}"><option value="">—</option>${groupsOpt(pid)}</select></label>`).join("")}
     <h3>Força por mapa</h3>
-    ${MAPS_ALL.map(m => `<div class="sl"><span>${m.name}</span><input type="range" min="40" max="99" value="${t.maps[m.id] || 75}" data-map="${m.id}" aria-label="${m.name}"><span class="n" id="m-${m.id}">${t.maps[m.id] || 75}</span></div>`).join("")}
+    ${MAPS_ALL.filter(m => !m.zero).map(m => `<div class="sl"><span>${m.name}</span><input type="range" min="40" max="99" value="${t.maps[m.id] || 75}" data-map="${m.id}" aria-label="${m.name}"><span class="n" id="m-${m.id}">${t.maps[m.id] || 75}</span></div>`).join("")}
     <div class="row"><button class="btn go" type="submit">Salvar equipe</button><button class="btn" type="button" id="t-clear">Limpar</button>${t.id ? '<button class="btn" type="button" id="t-del">Excluir</button>' : ""}</div>
   </form></div>`;
   const fp = el.querySelector("#f-player"), ft = el.querySelector("#f-team");

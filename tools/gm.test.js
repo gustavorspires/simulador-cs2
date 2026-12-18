@@ -238,8 +238,9 @@ test("liderança: quem vira IGL sobe rápido no começo, mais ainda no auge", ()
 });
 
 const D = require("../js/data-node.js");
-test("mapas: 13 mapas, cada um com um estilo só; 7 na pool inicial", () => {
-  assert.strictEqual(D.maps.length, 13);
+test("mapas: 13 do cenário atual e 6 só do cenário do zero, cada um com um estilo só; 7 na pool inicial", () => {
+  assert.strictEqual(D.maps.filter(m => !m.zero).length, 13);
+  assert.deepStrictEqual(D.maps.filter(m => m.zero).map(m => m.id).sort(), ["aztec", "forge", "grail", "mills", "prodigy", "season"]);
   const st = season();
   assert.deepStrictEqual(st.pool.slice().sort(), ["ancient", "anubis", "cache", "dust2", "inferno", "mirage", "nuke"]);
   const by = {}; for (const m of D.maps) (by[m.style] = by[m.style] || []).push(m.id);
@@ -251,6 +252,8 @@ test("mapas: na virada sai o menos jogado e entra um da reserva", () => {
   while (st.week <= 26) S.advanceWeek(st, W);
   const count = {}; for (const e of st.events) for (const c of e.series) for (const m of c.maps) count[m.m] = (count[m.m] || 0) + 1;
   const min = Math.min(...st.pool.map(m => count[m] || 0)), least = st.pool.filter(m => (count[m] || 0) === min);
+  const zeroOnly = D.maps.filter(m => m.zero).map(m => m.id);
+  for (let k = 1; k <= 6; k++) assert.ok(!S.mapCandidates(st, st.year + k, 1).some(m => zeroOnly.includes(m)), "candidato só do cenário do zero no cenário atual");
   const before = st.pool.slice();
   S.advanceWeek(st, W);
   assert.strictEqual(st.pool.length, 7);

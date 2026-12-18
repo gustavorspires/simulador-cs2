@@ -69,9 +69,9 @@ st.scene = { mode: "zero", start: 2001, eco: 0.1,
 
 ### Regras do começo
 
-Sem regras personalizadas, o modo usa as regras da época: MR15, sem tier 4 nem Major, a pool clássica (Dust2,
-Inferno, Nuke, Train, Mirage, Cobblestone e Vertigo; a Overpass só nasceu no CS:GO) e imprevistos raros. Os tiers 1 a 3 saem das organizadoras
-(fase 3); no começo são dois tier 1 (ESA e MLG) e dois tier 2 (CTC e Pulse). Com regras personalizadas, formatos de
+Sem regras personalizadas, o modo usa as regras da época: MR15, sem tier 4 nem Major, o big 5 do CS 1.6 (Dust2,
+Inferno, Nuke, Train e Aztec; ver Mapas por época) e imprevistos raros. Os tiers 1 a 3 saem das organizadoras
+(fase 3); no começo são duas por tier. Com regras personalizadas, formatos de
 tier escolhidos ali valem por cima do formato da organizadora.
 
 Os imprevistos raros vieram da fase 1, quando as sedes ainda eram as da grade (quase todas na Europa) e o risco de
@@ -156,8 +156,8 @@ usuário escolheu regras ao começar (`fixed`), a Valve não mexe em nada.
 Nada tem data marcada: cada decisão é sorteada a cada semestre, com uma chance que sai do estado do cenário e da
 semente, então cada semente tem a sua história.
 
-- **Versão do jogo**: a ordem real, perto dos anos reais: CS 1.6 (MR15, pool fixa) → CS: Source → CS:GO (a pool passa a
-  mudar pela rotação de sempre) → CS2 (MR12). A distância real da versão anterior é de 3,5, 8 e 11 anos; a troca pode adiantar
+- **Versão do jogo**: a ordem real, perto dos anos reais: CS 1.6 (MR15, pool fixa) → CS: Source (a Valve mexe na pool) → CS:GO
+  (a pool cresce até 7) → CS2 (MR12, a troca de mapa vira votação). Ver Mapas por época. A distância real da versão anterior é de 3,5, 8 e 11 anos; a troca pode adiantar
   ou atrasar 1,5, 2 e 2,5 anos, sorteada a cada semestre, mais cedo quando o público está perto do teto da versão.
 - **Recepção do jogo novo** (`CSScene.launch`): na troca, o público muda na hora de -15% a +15%, com até 4 pontos a mais ou a
   menos por região, e o dinheiro sente metade. Com o público caindo, o alvo de equipes cai e as mais fracas podem sair. O teto
@@ -333,6 +333,40 @@ Quem tem organização também é protegido:
 Em 12 anos (sementes 7 e 3), as contratações de equipes sem organização foram de 66 a 68, contra 7 a 10 compras de line de uma organização por outra (fim de patrocínio, dívida e compra do core). Antes do ajuste, a SK, a NiP, a Team 3D e a TitaNs tinham saído até 2003 na semente 7; depois, em 2012 seguiam NiP, Evil Geniuses, MIBR, fnatic e 4Kings (semente 7) e SK, NiP, Evil Geniuses, MIBR, Virtus.pro e 4Kings (semente 3). Equipe sem organização que fica com menos de 4 jogadores se desfaz na janela. Numa simulação (semente 7), eram 30 das 40 equipes sem organização em 2001, 29 de 64 em 2005, 13 de 89 em 2009 e 3 de 92 em 2011.
 
 Numa simulação do cenário do zero (semente 7, 18 anos), havia de 1 a 4 equipes sem organização por vez; no cenário atual (semente 11, 8 anos), de 0 a 5.
+
+## Mapas por época (`CSScene.rotatePool`, `MAP_ERA`)
+
+No cenário do zero quem decide a pool é a Valve do simulador, na virada do semestre. A rotação do cenário atual (sai o menos jogado, entra o votado) fica desligada até o CS2.
+
+- **CS 1.6**: pool fixa com o big 5, Dust2, Inferno, Nuke, Train e Aztec (a WCG 2002, por exemplo, usou esses cinco).
+- **Chegada do CS: Source**: a Valve troca 1 ou 2 mapas, mantendo 5.
+- **Depois de cada Major** (a partir do primeiro): sai um mapa e entra um candidato. Sai por sorteio, com peso 3 para o menos jogado do semestre, 1,5 para os abaixo da mediana e 1 para os outros; o que acabou de entrar não sai, e mapa que a época já não permite sai primeiro (peso 51). Entra um candidato da época, com peso 1,5 para quem nunca esteve na pool; os 2 últimos que saíram esperam.
+- **CS:GO**: chega com a pool que estava, menos os mapas que não existem nele (Prodigy, Forge). Nos dois primeiros Majors a pool cresce até 7 (entra um, nenhum sai); depois, a troca de sempre.
+- **CS2**: a troca depois de cada Major vira a votação do cenário atual (sai o menos jogado; as equipes votam entre dois candidatos da época; a campeã do Major vota com peso 2).
+
+Candidatos, um punhado por época, com as datas reais de lançamento (ou de quando ficaram prontos para o competitivo); 2013,5 é o 2º semestre de 2013:
+
+| Mapa | Quando pode entrar | Versões |
+|---|---|---|
+| Dust2, Inferno, Nuke, Train | sempre | todas |
+| Aztec | 2000 a 2017,5 | 1.6, Source, CS:GO |
+| Cobblestone | desde 2000 | todas |
+| Prodigy | 1999 a 2012,5 | 1.6, Source |
+| Mirage (o cpl_strike da CPL) | desde 2004 | todas |
+| Tuscan (a versão livre do cpl_mill) | 2005 a 2012,5 e 2022,5 a 2023,5 | todas |
+| Forge | 2011 a 2012,5 | 1.6, Source |
+| Cache | 2013,5 a 2023,5 e desde 2026 | CS:GO, CS2 |
+| Overpass | desde 2013,5 | CS:GO, CS2 |
+| Season | 2013 a 2015,5 | CS:GO, CS2 |
+| Vertigo (a versão de 2019) | desde 2019 | CS:GO, CS2 |
+| Anubis | desde 2020 | CS:GO, CS2 |
+| Ancient | desde 2020,5 | CS:GO, CS2 |
+| Thera, Mills | 2024,5 | CS2 |
+| Grail | 2025 a 2025,5 | CS2 |
+
+Aztec, Prodigy, Forge, Season, Mills e Grail só existem no cenário do zero (`data/maps.json`, `"zero": true`): não aparecem na rotação, nas regras nem na criação de equipe do cenário atual.
+
+Numa simulação (semente 7): o Source chegou em 2005 e trocou Aztec e Train por Tuscan e Mirage; o primeiro Major veio em 2008, e a partir daí a pool mudou depois de cada Major; o CS:GO chegou em 2013 (o Prodigy saiu) e a pool chegou a 7 em 2015,5.
 
 ## Meta do jogo
 

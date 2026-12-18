@@ -16,7 +16,7 @@ const CSStories = (() => {
   const once = (st, key) => { const x = S(st); if (x.done[key]) return false; x.done[key] = 1; return true; };
   const tname = (db, id) => (db.teams[id] && db.teams[id].name) || id;
   const ovr = p => E.ovr(p);
-  const MAPN = { dust2: "Dust2", mirage: "Mirage", inferno: "Inferno", nuke: "Nuke", ancient: "Ancient", anubis: "Anubis", train: "Train", overpass: "Overpass", vertigo: "Vertigo", cache: "Cache", cobblestone: "Cobblestone", tuscan: "Tuscan", thera: "Thera" };
+  const MAPN = { dust2: "Dust2", mirage: "Mirage", inferno: "Inferno", nuke: "Nuke", ancient: "Ancient", anubis: "Anubis", train: "Train", overpass: "Overpass", vertigo: "Vertigo", cache: "Cache", cobblestone: "Cobblestone", tuscan: "Tuscan", thera: "Thera", aztec: "Aztec", prodigy: "Prodigy", forge: "Forge", season: "Season", mills: "Mills", grail: "Grail" };
   const mapName = m => MAPN[m] || m;
   // Texto escolhido entre variações, sempre o mesmo para a mesma chave (o save reproduz igual).
   const pick = (st, key, arr) => arr[hs(st.seedBase, key) % arr.length];

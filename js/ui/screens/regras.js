@@ -103,7 +103,7 @@ function rgCalendario() {
     ${rgRow("Majors por ano", "Com um só, ele fecha o 2º semestre.", rgSeg("calendar.majors", [[2, "Dois"], [1, "Um"], [0, "Nenhum"]]))}`;
 }
 function rgMapas() {
-  const all = (CS_DATA.maps || []), pool = RG.draft.maps.pool || E.defaultPool(), n = pool.length;
+  const all = (CS_DATA.maps || []).filter(m => !m.zero), pool = RG.draft.maps.pool || E.defaultPool(), n = pool.length;
   return `${rgRow("Pool inicial", `${n} mapas escolhidos (de 5 a 9).${n < 5 || n > 9 ? " <b>Fora do limite: vale a pool padrão.</b>" : ""}`, `<div class="rg-maps">${all.map(m => `<label class="rg-map"><input type="checkbox" data-rg-map="${esc(m.id)}"${pool.includes(m.id) ? " checked" : ""}> ${esc(m.name)}</label>`).join("")}</div>`)}
     ${rgRow("Rotação", "Ligada: na virada do semestre sai o mapa menos jogado e entra um votado pelas equipes.", rgSeg("maps.rotate", [[true, "Ligada"], [false, "Desligada"]]))}`;
 }
@@ -185,7 +185,7 @@ const RGS_CHANGE2 = (ev => {
     RG.draft.formats[k] = p ? RGU.clone(p.r) : RGU.clone(RG.draft.formats[k] || (k === "major" ? RGU.MAJOR_DEFAULT : RGU.PRESETS.evento[1].r)); rgAfter(); }
   else if (t.dataset.rgSt) { const [k, path] = t.dataset.rgSt.split("|"); rgRecipeEdit(k, path, t.type === "number" ? String(+t.value || 0) : t.value); rgAfter(); }
   else if (t.dataset.rgMap) {
-    const all = (CS_DATA.maps || []).map(m => m.id), cur = new Set(RG.draft.maps.pool || E.defaultPool());
+    const all = (CS_DATA.maps || []).filter(m => !m.zero).map(m => m.id), cur = new Set(RG.draft.maps.pool || E.defaultPool());
     if (t.checked) cur.add(t.dataset.rgMap); else cur.delete(t.dataset.rgMap);
     RG.draft.maps.pool = all.filter(id => cur.has(id)); rgAfter();
   }

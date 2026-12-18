@@ -1420,8 +1420,11 @@ const CSSeason = (() => {
   }
   // Candidatos a entrar na rotação na virada do semestre (py, ps): dois mapas da reserva, sorteados pela semente.
   // Fixos desde o começo do semestre, para a tela mostrar quem disputa a vaga.
+  // Cenário do zero: só no CS2, e só com os mapas da época (CSScene.voteCands). Cenário atual: sem os mapas que só existem
+  // no cenário do zero (data/maps.json, "zero").
   function mapCandidates(st, py, ps) {
-    const pool = st.pool || E.defaultPool(), reserve = (D.maps || []).map(m => m.id).filter(id => !pool.includes(id));
+    if (st.scene) return SC.voteCands(st, py, ps);
+    const pool = st.pool || E.defaultPool(), reserve = (D.maps || []).filter(m => !m.zero).map(m => m.id).filter(id => !pool.includes(id));
     return reserve.slice().sort((a, b) => hash(st.seedBase, py, ps, "rot-cand", a) - hash(st.seedBase, py, ps, "rot-cand", b)).slice(0, 2);
   }
   // Votação: cada equipe do circuito vota no candidato em que vai jogar melhor (o mesmo gosto que define o nível dela no
@@ -1468,12 +1471,19 @@ const CSSeason = (() => {
     const win = cands.slice().sort((a, b) => votes[b] - votes[a] || hash(st.seedBase, py, ps, "rot-tie", a) - hash(st.seedBase, py, ps, "rot-tie", b))[0];
     return { y: py, s: ps, cands, votes, by, gm, major: major || null, win };
   }
+  function applyZeroPool(st, db, zp, py, ps) {
+    st.pool = zp.pool.slice();
+    for (const m of zp.in) CH.newMap(st, db, m, st.pool, (py * 2 + ps - 1) * SEM + SEM + 1);   // entra na 1ª semana do semestre seguinte
+    const nm = id => ((D.maps || []).find(m => m.id === id) || { name: id }).name, L = l => l.map(nm).join(" e ");
+    SC.mark(st, CTX, `Mapas (${zp.why}): ${zp.out.length ? `${L(zp.out)} ${zp.out.length > 1 ? "saem" : "sai"} da pool e ` : ""}${L(zp.in)} ${zp.in.length > 1 ? "entram" : "entra"}. Pool do semestre: ${st.pool.map(nm).join(", ")}.`, "valve");
+  }
   function rotateMaps(st, db, count, py, ps, major) {
     const pool = (st.pool || E.defaultPool()).slice();
-    const all = (D.maps || []).map(m => m.id), reserve = all.filter(id => !pool.includes(id));
+    const all = (D.maps || []).filter(m => st.scene || !m.zero).map(m => m.id), reserve = all.filter(id => !pool.includes(id));
     if (!reserve.length) return;
     const out = leastPlayed(st, pool, count, py, ps);
     const cands = mapCandidates(st, py, ps), rest = pool.filter(id => id !== out);
+    if (!cands.length) return;
     const vote = cands.length > 1 ? mapVote(st, db, cands, rest, py, ps, major) : null;
     const inn = vote ? vote.win : cands[0];
     if (vote) { vote.out = out; st.mapVotes.push(vote); }
@@ -1546,7 +1556,11 @@ const CSSeason = (() => {
     st.week = 0;   // semana 0: pré-temporada (janela curta, sem jogos)
     CH.mapSemester(st, db);
     const newPool = applyNextRules(st, db, py, ps);
-    if (R(st).maps.rotate && !newPool) rotateMaps(st, db, playedCount, py, ps, major && major.winner);
+    // Cenário do zero: a Valve decide a pool (CSScene.rotatePool); no CS2, a troca depois do Major é a votação.
+    const zp = st.scene && !newPool ? SC.rotatePool(st, playedCount, py, ps, !!(major && major.winner)) : null;
+    if (zp && zp.vote) rotateMaps(st, db, playedCount, py, ps, major && major.winner);
+    else if (zp) applyZeroPool(st, db, zp, py, ps);
+    else if (!st.scene && R(st).maps.rotate && !newPool) rotateMaps(st, db, playedCount, py, ps, major && major.winner);
     // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.
     for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; }
     VR.compute(st, db); VR.newSemester(st);   // ranking já com os elencos da janela
