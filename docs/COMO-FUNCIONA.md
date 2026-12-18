@@ -63,7 +63,7 @@ Aberto direto do disco (`file://`), o navegador bloqueia a leitura dos JSON, e o
 | `chem.js` | `CSChem` | Idioma, entrosamento, crise, rating de mapa, estilos e mapa novo |
 | `orgs.js` | `CSOrgs` | Organizações do cenário do zero: país e época em que cada uma surge |
 | `meta.js` | `CSMeta` | Meta do jogo: o que está forte e como muda (ver [META.md](META.md)) |
-| `coach.js` | `CSCoach` | Técnicos: geração, contratação e ex-jogadores que viram técnicos (ver [TECNICOS.md](TECNICOS.md)) |
+| `coach.js` | `CSCoach` | Técnicos: geração, contratação, efeito nas partidas, mercado e a aba da Gestão (ver [TECNICOS.md](TECNICOS.md)) |
 | `youth.js` | `CSYouth` | Geração de jovens, nicks, geração de ouro, jogadores do cenário local |
 | `awards.js` | `CSAwards` | MVP e EVPs por evento, Top 20 do ano, revelação, time do ano |
 | `vrs.js` | `CSVrs` | Ranking oficial (VRS da Valve): fatores de base, ajuste por confrontos, elencos e janela de 6 meses |

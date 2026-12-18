@@ -73,13 +73,18 @@ const CSCoach = (() => {
   }
   // Janela: equipe que saiu do circuito libera o técnico; quem não tem, contrata (no cenário do zero, conforme a época);
   // técnico livre velho ou parado há muito tempo para.
+  // ctx: { feed, pct (percentil no ranking), pressOf(id), managed(id) }. Equipe gerida não demite nem é assediada pela IA,
+  // mas contrata sozinha se ficar sem técnico. Equipe sem organização não tem como pagar técnico.
   function windowStep(st, db, ctx) {
     db.coaches = db.coaches || {};
+    const managed = (ctx && ctx.managed) || (() => false), press = (ctx && ctx.pressOf) || (() => 0);
+    if (ctx && ctx.pct) { contracts(st, db, ctx, press, managed); poach(st, db, ctx, ctx.pct, managed); }
     for (const c of all(db)) if (c.team && (!db.teams[c.team] || db.teams[c.team].disbanded || db.teams[c.team].coach !== c.id)) { const t = db.teams[c.team]; c.team = null; delete c.ct; c.hist.push({ y: st.year, s: st.sem, k: "sai", team: t ? t.id : null, name: t ? t.name : "" }); }
     const r = rngOf(st.seedBase, si(st), "tecnicos");
     for (const id of st.teams) {
       const t = db.teams[id]; if (!t || t.disbanded || t.players.length < 5) continue;
       if (t.coach && !(db.coaches[t.coach] && db.coaches[t.coach].team === id)) delete t.coach;
+      if (t.orgless) { if (t.coach) leave(st, db, t); continue; }
       if (!t.coach && r() < wantP(st, t)) hire(st, db, t, ctx);
     }
     for (const c of all(db)) if (!c.team && !c.ret && (ageOf(st, c) >= 60 || (c.idle = (c.idle || 0) + 1) >= 8)) c.ret = { y: st.year, s: st.sem };
@@ -106,10 +111,115 @@ const CSCoach = (() => {
   // Títulos de tier 1 e Major das equipes enquanto ele estava lá (st.titles não guarda a semana: conta o semestre inteiro).
   function titlesOf(st, c) {
     const spans = []; let open = null;
-    for (const h of c.hist) { const s = h.y * 2 + h.s - 1; if (h.k === "contrata") open = { team: h.team, from: s }; else if (open && h.team === open.team) { spans.push({ ...open, to: s }); open = null; } }
+    for (const h of c.hist) { const s = h.y * 2 + h.s - 1; if (h.k === "contrata") open = { team: h.team, from: s }; else if (open && h.team === open.team && h.k !== "contrata") { spans.push({ ...open, to: s }); open = null; } }
     if (open) spans.push({ ...open, to: Infinity });
     return spans.flatMap(sp => ((st.titles || {})[sp.team] || []).filter(x => { if (x.tier !== "t1" && x.tier !== "major") return false; const s = x.y * 2 + x.s - 1; return s >= sp.from && s <= sp.to; }).map(x => ({ ...x, team: sp.team })));
   }
-  return { ATTRS, LABEL, HINT, ovr, ageOf, fresh, fromPlayer, fits, hire, leave, wantP, windowStep, retirees, ensure, titlesOf };
+  // ---------- Fase 2: efeito nas partidas ----------
+  // Sem técnico, a equipe joga como se tivesse um de nota 50 em tudo. A média dos técnicos fica perto de 62.
+  const NONE = { prep: 50, read: 50, mgmt: 50, dev: 60 };   // sem técnico, os jovens evoluem como antes dos técnicos
+  function of(db, t) { const c = t && t.coach && db.coaches && db.coaches[t.coach]; return c && c.team === t.id ? c : null; }
+  const att = (db, t) => { const c = of(db, t); return c ? c.attrs : NONE; };
+  // Força no mapa: Preparação (veto e estudo) e Leitura (timeouts e ajustes), 0,06 cada para 30 pontos de diferença da
+  // nota 62. 1 ponto de força vale uns 17 pontos percentuais por mapa entre equipes iguais: o melhor técnico possível dá
+  // uns 2 pontos a mais que um médio, e uns 4 a mais que o pior.
+  // Efeitos de um conjunto de notas (a): força no mapa (mod), fatia do prejuízo do meta que some (meta), fatia da
+  // saciedade que some (sat), entrosamento a mais por semana (chem) e ambiente de evolução dos jovens (dev).
+  function fx(a) {
+    return { mod: Math.round((0.06 * (a.prep - 62) / 30 + 0.06 * (a.read - 62) / 30) * 1000) / 1000,
+      meta: 0.3 * clamp((a.read - 50) / 45, 0, 1), sat: 0.35 * clamp((a.mgmt - 50) / 45, 0, 1),
+      chem: Math.round(0.5 * clamp((a.mgmt - 55) / 40, 0, 1) * 100) / 100, dev: Math.round(0.08 * clamp((a.dev - 60) / 35, -1, 1) * 1000) / 1000 };
+  }
+  const matchMod = (db, t) => fx(att(db, t)).mod;
+  const metaShield = (db, t) => fx(att(db, t)).meta;
+  const satShield = (db, t) => fx(att(db, t)).sat;
+  const chemExtra = (db, t) => fx(att(db, t)).chem;
+  const devEnv = (db, t) => fx(att(db, t)).dev;
+
+  // ---------- Fase 3: mercado ----------
+  const MKS = st => MK().si(st);
+  function sack(st, db, t, ctx, why) {
+    const c = of(db, t); if (!c) return null;
+    leave(st, db, t); c.hist[c.hist.length - 1].k = "demitido"; c.hist[c.hist.length - 1].why = why;
+    if (ctx && ctx.feed) ctx.feed(st, "tecnico", `${t.name} demite o técnico ${c.nick} (${why}).`, { teams: [t.id] });
+    return c;
+  }
+  // Pressão (CSMarket.pressOf de 0,6 para cima): a diretoria demite o técnico antes de mexer no elenco. Só depois de um ano
+  // de trabalho; chance de 35% por ponto de pressão acima de 0,3, até 50%. Devolve true se demitiu (o desmonte fica
+  // menos provável nessa janela).
+  function pressure(st, db, t, ctx, press) {
+    const c = of(db, t), S = MKS(st); if (!c || press < 0.6 || !c.ct || S - c.ct.since < 2) return false;
+    if (rngOf(st.seedBase, S, "pressao-tecnico", t.id)() >= clamp(0.35 * (press - 0.3), 0, 0.5)) return false;
+    sack(st, db, t, ctx, "resultados abaixo do esperado"); hire(st, db, t, ctx, "depois da demissão"); return true;
+  }
+  // Fim de contrato: renova se a equipe vai bem (75%, menos 25% por ponto de pressão); senão, ele sai.
+  function contracts(st, db, ctx, pressOf, managed) {
+    const S = MKS(st);
+    for (const c of all(db)) {
+      const t = c.team && db.teams[c.team]; if (!t || !c.ct || c.ct.end >= S || managed(t.id)) continue;
+      const r = rngOf(st.seedBase, S, "renova-tecnico", c.id);
+      if (r() < clamp(0.75 - 0.25 * pressOf(t.id), 0.15, 0.85)) { c.ct.end = S + 2 + Math.floor(r() * 3); continue; }
+      leave(st, db, t); c.hist[c.hist.length - 1].k = "fim";
+      if (ctx && ctx.feed) ctx.feed(st, "tecnico", `${c.nick} deixa a ${t.name} ao fim do contrato.`, { teams: [t.id] });
+    }
+  }
+  // Equipe de cima (terço superior) vai atrás de um técnico melhor: livre ou de uma equipe bem abaixo dela, com pelo
+  // menos 6 de nota a mais que o dela. 25% de chance por janela.
+  function poach(st, db, ctx, pct, managed) {
+    const S = MKS(st), took = new Set();
+    for (const id of st.teams.slice().sort((a, b) => (pct[b] ?? 0) - (pct[a] ?? 0))) {
+      const t = db.teams[id], pc = pct[id] ?? 0; if (!t || t.disbanded || t.orgless || pc < 0.66 || managed(id)) continue;
+      const cur = of(db, t), base = cur ? ovr(cur) : 50;
+      const r = rngOf(st.seedBase, S, "busca-tecnico", id); if (r() >= 0.25) continue;
+      const pick = all(db).filter(c => !c.ret && !took.has(c.id) && c.id !== t.coach && ovr(c) >= base + 6 && fits(st, db, t, c)
+        && (!c.team || ((pct[c.team] ?? 0) < pc - 0.25 && !managed(c.team) && db.teams[c.team]))).sort((a, b) => ovr(b) - ovr(a))[0];
+      if (!pick) continue;
+      const from = pick.team && db.teams[pick.team];
+      if (from) { leave(st, db, from); pick.hist[pick.hist.length - 1].k = "saiu"; }
+      if (cur) { leave(st, db, t); cur.hist[cur.hist.length - 1].k = "demitido"; }
+      took.add(pick.id);
+      pick.team = t.id; pick.ct = { since: S, end: S + 3 + Math.floor(r() * 3) }; pick.hist.push({ y: st.year, s: st.sem, k: "contrata", team: t.id, name: t.name }); t.coach = pick.id;
+      if (ctx && ctx.feed) ctx.feed(st, "tecnico", from ? `${t.name} tira o técnico ${pick.nick} da ${from.name}${cur ? ` e dispensa ${cur.nick}` : ""}.` : `${t.name} troca de técnico: sai ${cur ? cur.nick : "ninguém"}, chega ${pick.nick}.`, { teams: [t.id].concat(from ? [from.id] : []) });
+      if (from) hire(st, db, from, ctx, "depois de perder o técnico");
+    }
+  }
+  // Compra do core (CSMarket.coreSale): o técnico do elenco vai junto (a org compradora fica com o objeto da equipe do
+  // core). Se o técnico da compradora for melhor (5 de nota ou mais), ela fica com o dela e o do core vai para o outro lado.
+  function coreSwap(st, db, s, b, ctx) {
+    const cs = of(db, s), cb = of(db, b);
+    if (!cb || (cs && ovr(cb) < ovr(cs) + 5)) return false;
+    s.coach = cb.id; cb.team = s.id; if (cs) { b.coach = cs.id; cs.team = b.id; } else delete b.coach;
+    cb.hist.push({ y: st.year, s: st.sem, k: "contrata", team: s.id, name: s.name }); if (cs) cs.hist.push({ y: st.year, s: st.sem, k: "contrata", team: b.id, name: b.name });
+    if (ctx && ctx.feed) ctx.feed(st, "tecnico", `${cb.nick} segue como técnico da ${s.name} com o elenco comprado${cs ? `; ${cs.nick} fica na ${b.name}` : ""}.`, { teams: [s.id, b.id] });
+    return true;
+  }
+  // ---------- Gestão (equipes geridas por pessoas) ----------
+  // Candidatos: livres que servem à equipe (pela regra de nacionalidade da época), da maior nota para a menor.
+  function candidates(st, db, tid) { const t = db.teams[tid]; return t ? all(db).filter(c => !c.team && !c.ret && fits(st, db, t, c)).sort((a, b) => ovr(b) - ovr(a)) : []; }
+  // Procurar no mercado: surgem 3 técnicos novos que servem à equipe (uma vez por semestre).
+  function scout(st, db, tid) {
+    const t = db.teams[tid], S = MKS(st); if (!t) return { msg: "Equipe não encontrada." };
+    if (t.coachScout === S) return { msg: "A busca por técnicos novos já foi feita neste semestre." };
+    t.coachScout = S; const r = rngOf(st.seedBase, S, "busca-gestor", tid), lvl = clamp(50 + ((E.teamOvr(t, db.players) || 70) - 70) * 1.2, 40, 85);
+    const out = [0, 1, 2].map(i => { const c = fresh(st, db, countryFor(st, db, t, r), lvl + (i - 1) * 4, `${S}|${tid}|gestor|${i}`); c.idle = 0; return c; });
+    return { ok: true, msg: `Apareceram ${out.map(c => c.nick).join(", ")}.` };
+  }
+  function gmHire(st, db, tid, cid, ctx) {
+    const t = db.teams[tid], c = db.coaches && db.coaches[cid], S = MKS(st);
+    if (!t || !c || c.team || c.ret) return { msg: "Esse técnico não está livre." };
+    if (!fits(st, db, t, c)) return { msg: `${c.nick} não serve à equipe nesta época (nacionalidade ou idioma).` };
+    const old = of(db, t); if (old) { leave(st, db, t); old.hist[old.hist.length - 1].k = "demitido"; }
+    c.team = t.id; c.ct = { since: S, end: S + 3 }; c.hist.push({ y: st.year, s: st.sem, k: "contrata", team: t.id, name: t.name }); t.coach = c.id; delete c.idle;
+    if (ctx && ctx.news) ctx.news(st, st.week, `${t.name} anuncia ${c.nick} como técnico${old ? `, no lugar de ${old.nick}` : ""}.`, "transfer");
+    return { ok: true, msg: `${c.nick} é o novo técnico da ${t.name}.` };
+  }
+  function gmFire(st, db, tid, ctx) {
+    const t = db.teams[tid], c = of(db, t); if (!c) return { msg: "A equipe está sem técnico." };
+    leave(st, db, t); c.hist[c.hist.length - 1].k = "demitido";
+    if (ctx && ctx.news) ctx.news(st, st.week, `${t.name} demite o técnico ${c.nick}.`, "transfer");
+    return { ok: true, msg: `${c.nick} foi demitido. A equipe joga sem técnico até contratar outro.` };
+  }
+  return { ATTRS, LABEL, HINT, ovr, ageOf, fresh, fromPlayer, fits, hire, leave, wantP, windowStep, retirees, ensure, titlesOf, of, fx, NONE, matchMod, metaShield, satShield, chemExtra, devEnv,
+    sack, pressure, contracts, poach, coreSwap, candidates, scout, gmHire, gmFire };
 })();
 if (typeof module !== "undefined") module.exports = CSCoach;

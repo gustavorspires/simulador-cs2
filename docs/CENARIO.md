@@ -294,6 +294,21 @@ Em 4 simulações de 25 anos, a fatia dos dois maiores campeões em títulos gra
 
 A queda do top 10 para fora do top 30 em um ano foi de 10,1% para 13,9%.
 
+## Equipes sem organização (`CSMarket.orgLeave`, `goOrgless`)
+
+Vale nos dois cenários. Quando uma organização sai do CS (decisão rara, renovação do circuito, patrocinador que sai no cenário do zero, região encolhendo) e o elenco está completo, metade das vezes os jogadores seguem juntos sem organização, como "ex-Nome" (60% quando a região ainda é amadora, com profissionalização abaixo de 2). A equipe guarda o elenco e os pontos.
+
+Sem organização, a equipe:
+
+- recebe um quarto do patrocínio que a posição no ranking atrairia, fica com 10% do caixa e não tem técnico nem escudo;
+- perde jogadores com mais facilidade: quem joga nela aceita proposta de uma equipe com organização com 0,25 a mais de chance.
+
+A partir da janela seguinte, uma organização contrata o elenco com chance de 30% mais 45% vezes o percentil no ranking (de 30% para a última a 75% para a primeira), e fica com os pontos. Depois de um ano sem organização, o elenco se desfaz com 60% de chance por janela (30% na metade de cima do ranking).
+
+Nas equipes do banco de dados (cenário atual), uma equipe pode ser marcada com `"orgless": true` em `data/teams.json`. Em dezembro de 2026 nenhuma está marcada: as que pareciam mix (magic, FOKUS, DENDELE, Phantom, JiJieHao, K27, UNiTY) têm organização, e a DEPO ficou sem confirmação.
+
+Numa simulação do cenário do zero (semente 7, 18 anos), havia de 1 a 4 equipes sem organização por vez; no cenário atual (semente 11, 8 anos), de 0 a 5.
+
 ## Meta do jogo
 
 Ver [META.md](META.md).
