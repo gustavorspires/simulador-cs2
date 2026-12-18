@@ -190,11 +190,16 @@ const LOGO_PLATE = new Set("100T B8 BIG BST DEPO ERU FG.A FLX forZe FUT GHO HOTU
 const LOGO_LIGHT = new Set("3D ANX BEG CG EPS JMC LDLC LH OpTic PGS TTAN TTS".split(" "));
 // No arquivo único (dist/simulador.html) os escudos vêm embutidos em window.CS_LOGOS.
 const defCrest = t => t && !t.custom && t.src !== "ficticia" && LOGO_TAGS.has(t.tag) ? (window.CS_LOGOS ? window.CS_LOGOS[t.tag] : `assets/logos/${encodeURIComponent(t.tag)}.webp?v=${window.CS_VERSION || ""}`) + (LOGO_PLATE.has(t.tag) ? "#p" : LOGO_LIGHT.has(t.tag) ? "#l" : "") : null;
-const ownCrest = t => t && (LOGOS[t.id] || (t.tag ? LOGOS["tag:" + t.tag] : null));
+// Escudo enviado pelo usuário: vale pela sigla e, guardado pela equipe, só enquanto ela tiver a sigla de quando foi
+// enviado. A equipe que muda de organização (compra da vaga, elenco sem organização contratado, compra do core) guarda o
+// mesmo id, e sem essa trava a organização nova aparecia com o escudo da antiga. Escudo antigo, sem a sigla guardada,
+// vale para a primeira sigla da equipe.
+const crestTagOf = t => LOGOS["idtag:" + t.id] || ((t.formerly || [])[0] || t).tag;
+const ownCrest = t => t && ((t.tag ? LOGOS["tag:" + t.tag] : null) || (LOGOS[t.id] && crestTagOf(t) === t.tag ? LOGOS[t.id] : null));
 const crestOf = t => t && (ownCrest(t) || defCrest(t));
 function setCrest(t, url) {
-  if (url) { LOGOS[t.id] = url; if (t.tag) LOGOS["tag:" + t.tag] = url; }
-  else { delete LOGOS[t.id]; if (t.tag && LOGOS["tag:" + t.tag]) delete LOGOS["tag:" + t.tag]; }
+  if (url) { LOGOS[t.id] = url; LOGOS["idtag:" + t.id] = t.tag; if (t.tag) LOGOS["tag:" + t.tag] = url; }
+  else { delete LOGOS[t.id]; delete LOGOS["idtag:" + t.id]; if (t.tag && LOGOS["tag:" + t.tag]) delete LOGOS["tag:" + t.tag]; }
   if (!store.set(LOGO_KEY, LOGOS)) toast("Não coube mais escudos no armazenamento do navegador.");
 }
 // Lê a imagem, reduz para um quadrado de até 96 px (proporção mantida) e devolve como texto (webp, ou png se o navegador não fizer webp).

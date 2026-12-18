@@ -2571,7 +2571,8 @@ const CSMarket = (() => {
   // compradora fica livre). No máximo uma por região a cada janela, com chance de 12% quando há par possível.
   const ORG_KEYS = ["name", "tag", "color", "custom", "country", "recruit", "budget", "spon", "ledger", "youth", "scout", "eu", "tb", "camp", "formerly", "crisis", "debt", "debtSi"];
   function buyCores(st, db, pct, ctx, churn, r) {
-    const S = si(st), T = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded && !isManaged(st, t.id));
+    // Sem organização não compra nem vende core: o elenco dela vai para uma organização pela compra da vaga (takeOver).
+    const S = si(st), T = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded && !isManaged(st, t.id) && !t.orgless);
     for (const reg of ["Europa", "Américas", "Ásia"]) {
       const home = T.filter(t => (t.home || t.region) === reg);
       const sellers = home.filter(t => (pct[t.id] ?? 0) >= 0.75 && t.players.length === 5 && t.players.filter(id => tenure(st, db.players[id]) >= 2).length >= 4).sort((a, b) => (pct[b.id] ?? 0) - (pct[a.id] ?? 0));
