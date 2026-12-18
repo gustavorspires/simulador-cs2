@@ -1374,13 +1374,15 @@ const CSMarket = (() => {
   // Até 0,5 ponto não conta; com 2 pontos ou mais a proteção é cheia. Vale da janela até a próxima.
   const hotOf = (st, id) => (st.mkt && st.mkt.hot && st.mkt.hot[id]) || 0;
   function markHot(st) {
-    const pts = {};
+    const pts = {}, pts2 = {}, val = p => p === "1º" ? 1.15 : p === "2º" ? 0.65 : p === "3º-4º" ? 0.4 : 0;
     for (const e of st.events || []) {
-      if (!RU.T(e).elite || !e.place) continue;
-      for (const [id, p] of Object.entries(e.place)) pts[id] = (pts[id] || 0) + (p === "1º" ? 1.15 : p === "2º" ? 0.65 : p === "3º-4º" ? 0.4 : 0);
+      if (!e.place) continue;
+      const T = RU.T(e), to = T.elite ? pts : T.rank === 3 ? pts2 : null; if (!to) continue;
+      for (const [id, p] of Object.entries(e.place)) to[id] = (to[id] || 0) + val(p);
     }
-    st.mkt.hot = {};
-    for (const [id, x] of Object.entries(pts)) { const h = clamp((x - 0.5) / 1.5, 0, 1); if (h > 0) st.mkt.hot[id] = Math.round(h * 100) / 100; }
+    const norm = o => { const h = {}; for (const [id, x] of Object.entries(o)) { const v = clamp((x - 0.5) / 1.5, 0, 1); if (v > 0) h[id] = Math.round(v * 100) / 100; } return h; };
+    st.mkt.hot = norm(pts);
+    st.mkt.hot2 = norm(pts2);   // a mesma conta no tier 2: segura o elenco que está subindo (fim de ciclo)
   }
 
   // ---------- Renovação ----------
@@ -2424,13 +2426,12 @@ const CSMarket = (() => {
   function sellSpot(st, db, t, pct, ctx) { if (!takeOver(st, db, t, pct, ctx, "debt")) forcedSale(st, db, t, pct, ctx); }
   // Outra organização assume o elenco e a vaga (com os pontos): por dívida (why "debt") ou porque a antiga fechou ("fold").
   function takeOver(st, db, t, pct, ctx, why) {
-    // Cenário do zero: quem fica com o elenco é uma organização do país dele. Sem nenhuma do catálogo, metade das vezes
-    // surge uma organização local nova (fictícia, com o país do elenco); na outra metade, ninguém compra nesta janela.
+    // Cenário do zero: quem fica com o elenco é uma organização do catálogo, do país dele. Sem nenhuma, ninguém compra
+    // nesta janela (o cenário do zero não cria organização que não esteja na base).
     const reg = t.home || t.region, cc = st.scene ? homeCountry(db, t) : null, inact = nextInactive(st, db, reg, true, cc);
     let org = inact ? { name: inact.name, tag: inact.tag } : null;
-    if (!org && (!cc || E.rngFrom(hash(st.seedBase, si(st), t.id, "org-local"))() < 0.5)) org = nextOrg(db, reg);
+    if (!org && !st.scene) org = nextOrg(db, reg);
     if (!org) return false;
-    if (!inact && cc) t.country = cc;
     const old = t.name, { name, tag } = org;
     if (inact) {   // a org inativa compra a vaga: os jogadores que ela tinha na base ficam livres
       for (const id of inact.players) { const p = db.players[id]; if (p && p.team === inact.id) p.team = null; }
@@ -2541,7 +2542,7 @@ const CSMarket = (() => {
     const c = st._sat.n[id] || 0; if (c < 2) return 0;
     return Math.round(clamp(Math.max((c - 2) / 4, (c / st._sat.all - 0.25) / 0.35), 0, 1) * 100) / 100;
   }
-  const CYC_TOP = 0.13, CYC_MID = 0.06, CYC_MAX = 0.4;
+  const CYC_TOP = 0.13, CYC_MID = 0.06, CYC_MAX = 0.4, CYC_LONG = 0.025;
   function cycles(st, db, pct, ctx, churn, r) {
     const S = si(st), N = st.teams.length;
     for (const id of [...st.teams]) {
@@ -2550,9 +2551,18 @@ const CSMarket = (() => {
       const kept = t.cycRef ? t.players.filter(x => t.cycRef.includes(x)).length : 5, hot = hotOf(st, id);
       const age = t.players.reduce((a, x) => a + ageOf(st, db.players[x]), 0) / t.players.length;
       const sat = satOf(st, id);   // ganhou demais: o título recente segura menos e o desgaste cresce
-      const c = kept <= 2 ? 0 : Math.max(0, (t.cyc || 0) + 0.25 + 0.5 * Math.min(2, pressOf(st, id)) + (hot ? -0.9 * hot * (1 - sat) : 0.35) + (age >= 28 ? 0.2 : 0) + 0.3 * sat);
-      t.cyc = Math.round(c * 100) / 100; t.cycRef = [...t.players];
-      const p = pos < Math.min(30, N / 3) ? churn * Math.min(CYC_MAX, (pos < 10 ? CYC_TOP : CYC_MID) * t.cyc) : 0;
+      // Elenco subindo (cenário do zero): fora do top 10, ir bem no tier 2 (hot2) ou subir no ranking conta como resultado; quem está
+      // construindo não sente falta de título de tier 1.
+      const climb = t.cycPos != null ? clamp((t.cycPos - pos) / 10, 0, 1) : 0, up = st.scene && pos >= 10 ? Math.max(0.7 * ((st.mkt.hot2 || {})[id] || 0), climb) : 0;
+      const res = hot ? -0.9 * hot * (1 - sat) : up ? -0.5 * up : 0.35;
+      const c = kept <= 2 ? 0 : Math.max(0, (t.cyc || 0) + 0.25 + 0.5 * Math.min(2, pressOf(st, id)) + res + (age >= 28 ? 0.2 : 0) + 0.3 * sat);
+      t.cyc = Math.round(c * 100) / 100; t.cycRef = [...t.players]; t.cycPos = pos;
+      // Tempo do núcleo (3 ou mais dos titulares juntos): depois de 3 anos, o ciclo pesa mesmo ganhando (+2,5% por
+      // semestre a mais, no top 30). Resultado não zera isso: uma hora o elenco cansa um do outro.
+      // O núcleo é quem estava no elenco quando ele se formou; acaba quando restam 2 ou menos deles.
+      if (t.coreSince == null || !t.coreIds || t.players.filter(x => t.coreIds.includes(x)).length <= 2) { t.coreSince = S; t.coreIds = [...t.players]; }
+      const long = st.scene ? Math.max(0, S - t.coreSince - 6) * CYC_LONG : 0;   // cenário do zero; o atual segue calibrado sem isso
+      const p = pos < Math.min(30, N / 3) ? churn * Math.min(CYC_MAX, (pos < 10 ? CYC_TOP : CYC_MID) * t.cyc + long) : 0;
       if (r() >= p) continue;
       if (isManaged(st, id)) askOut(st, db, t, ctx); else endCycle(st, db, t, pct, ctx, r);
     }
@@ -2573,7 +2583,7 @@ const CSMarket = (() => {
     const names = out.map(p => p.nick).join(", ");
     feed(st, "disband", `Fim de ciclo na ${t.name}: ${names} saem juntos e ficam livres. A organização se reconstrói com um elenco mais barato.`, { teams: [t.id], pids: out.map(p => p.id) });
     refill(st, db, t, pct, ctx, {});
-    t.cyc = 0; t.cycRef = [...t.players];
+    t.cyc = 0; t.cycRef = [...t.players]; t.coreSince = S; t.coreIds = [...t.players];
     st.mkt.disbanded.push({ id: t.id, y: st.year, s: st.sem, why: "fim de ciclo", kind: "line" });
     const nw = t.players.filter(id => !stay.some(p => p.id === id)).map(id => db.players[id].nick).join(", ");
     ctx.news(st, 26, `Fim de ciclo na ${t.name}: ${names} deixam a equipe juntos. ${stay.length ? `${stay.map(p => p.nick).join(" e ")} ${stay.length > 1 ? "ficam" : "fica"}, e chegam` : "Chegam"} ${nw}.`, "transfer");
@@ -2663,7 +2673,7 @@ const CSMarket = (() => {
     // Com a renovação ligada, 35% das vagas vão para quem volta; e, acabando a fila, todas.
     if (WR(st, "churn")) {
       const back = comeback(st, db, reg);
-      if (back && (hash(st.seedBase, si(st), reg, st.teams.length, "volta") % 100 < 35 || !(nextInactive(st, db, reg) || nextOrg(db, reg)))) {
+      if (back && (hash(st.seedBase, si(st), reg, st.teams.length, "volta") % 100 < 35 || !(nextInactive(st, db, reg) || (!st.scene && nextOrg(db, reg))))) {
         const old = back.disbanded; delete back.disbanded; delete back.proj;
         if (activate(st, db, back, pct, ctx)) return true;
         back.disbanded = old;
@@ -2671,7 +2681,7 @@ const CSMarket = (() => {
     }
     const inact = nextInactive(st, db, reg);
     if (inact) return activate(st, db, inact, pct, ctx);
-    const org = nextOrg(db, reg);
+    const org = st.scene ? null : nextOrg(db, reg);   // cenário do zero: só entra org que está na base
     if (!org) return false;
     const { name, tag } = org;
     const fas = Object.values(db.players).filter(p => !p.team && !p.ret && bigOf(p.country) === reg).sort((a, b) => score(st, b) - score(st, a));
