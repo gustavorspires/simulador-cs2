@@ -56,7 +56,7 @@ function buildDefault() {
       players[id] = applyBio({ id, nick, name: "", role, igl, team: tid, level: lvl, src: src || "e", attrs: E.genAttrs(lvl, role, igl, nick, ov) }, t.region);
       return id;
     });
-    teams[tid] = { id: tid, name: t.name, tag: t.tag, region: t.region, vrsRank: t.vrsRank, vrsPts: t.vrsPts, color: t.color, maps: { ...t.maps }, players: ids };
+    teams[tid] = { id: tid, name: t.name, tag: t.tag, region: t.region, ...(t.orgless ? { orgless: true } : {}), vrsRank: t.vrsRank, vrsPts: t.vrsPts, color: t.color, maps: { ...t.maps }, players: ids };
   }
   for (const [nick, role, igl, lvl, ov, src] of CS_DATA.freeAgents || []) {
     let id = slug(nick); while (players[id]) id += "-fa";
@@ -141,7 +141,7 @@ function ensureReserves(d) {
   for (const t of CS_DATA.teams) if (!has(t.name, t.tag)) {
     ref = ref || buildDefault();
     const rt = Object.values(ref.teams).find(x => x.tag === t.tag), recruit = rt ? { ...CSMarket.recruitOf(ref, { ...rt, recruit: null }), fixed: 1 } : null;
-    add({ id: slug(t.tag), name: t.name, tag: t.tag, region: t.region, vrsRank: t.vrsRank, vrsPts: t.vrsPts, color: t.color, maps: { ...t.maps }, players: [], ...(recruit ? { recruit } : {}) });
+    add({ id: slug(t.tag), name: t.name, tag: t.tag, region: t.region, ...(t.orgless ? { orgless: true } : {}), vrsRank: t.vrsRank, vrsPts: t.vrsPts, color: t.color, maps: { ...t.maps }, players: [], ...(recruit ? { recruit } : {}) });
   }
   for (const t of CSMarket.franchiseTeams(d)) if (!has(t.name, t.tag)) add(t);
   // Conserto: equipes dos dados que já tinham voltado sem elenco e sem padrão (versão de 10/12) ganham o padrão do elenco original.

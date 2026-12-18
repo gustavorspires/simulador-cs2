@@ -3,7 +3,7 @@
 // Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
 (() => {
 const GMV = { drawer: null, msg: null, sure: null, F: { status: "livre" } };
-const GM_TABS = [["elenco", "Elenco"], ["propostas", "Propostas"], ["contratar", "Contratar"], ["historico", "Histórico"]];
+const GM_TABS = [["elenco", "Elenco"], ["tecnico", "Técnico"], ["propostas", "Propostas"], ["contratar", "Contratar"], ["historico", "Histórico"]];
 const GM_PAGE = 25;
 const gmCtx = { news: (s, w, txt, k) => { s.news.push({ y: s.year, s: s.sem, w, text: txt, kind: k || "info" }); }, provisional: (s, x, n) => { s.prov = s.prov || {}; s.prov[x] = Math.min(16, Math.max(s.prov[x] || 0, n)); } };
 // Toda ação passa por aqui: descarta a semana só preparada e usa o estado atual.
@@ -30,6 +30,20 @@ function gmMapVote(st, W, t) {
     <span class="mute small">Na virada do semestre entra ${esc(nm(cands[0]))} ou ${esc(nm(cands[1]))}. Cada equipe do circuito tem um voto; a campeã do Major tem dois${major ? " (é a sua)" : ""}. No automático, a equipe vota no mapa em que vai jogar melhor.</span></div>`;
 }
 // ---------- abas ----------
+// Técnico: o atual (demitir) e os livres que servem à equipe (contratar); procurar técnicos novos uma vez por semestre.
+function gmCoach(st, W, t) {
+  const CO = CSCoach, c = CO.of(W, t), idle = gmIdle(), dis = idle ? "" : "disabled", list = CO.candidates(st, W, t.id).slice(0, 25);
+  const notes = x => CO.ATTRS.map(k => `<td class="n">${x.attrs[k]}</td>`).join("");
+  const cur = c ? `<div class="scroll"><table class="table"><thead><tr><th>Técnico</th><th class="n">Idade</th><th class="n">Geral</th>${CO.ATTRS.map(k => `<th class="n">${esc(CO.LABEL[k].split(" ")[0])}</th>`).join("")}<th>Contrato até</th><th></th></tr></thead>
+      <tbody><tr><td>${ccChip(c.country)} <a href="#/tecnico/${encodeURIComponent(c.id)}"><b>${esc(c.nick)}</b></a></td><td class="n">${CO.ageOf(st, c)}</td><td class="n ovr">${CO.ovr(c)}</td>${notes(c)}<td>${c.ct ? MK.semLabel(c.ct.end) : "—"}</td>
+      <td><button type="button" class="btn sm" data-gm-cfire="${esc(c.id)}" ${dis}>${GMV.sure === "c:" + c.id ? "Confirmar demissão" : "Demitir"}</button></td></tr></tbody></table></div>`
+    : `<p class="warn small">A equipe está sem técnico: joga como se tivesse um de nota 50.</p>`;
+  const rows = list.map(x => `<tr><td>${ccChip(x.country)} <a href="#/tecnico/${encodeURIComponent(x.id)}"><b>${esc(x.nick)}</b></a> <span class="mute small">${x.src === "ex" ? "ex-jogador" : "nunca jogou"}</span></td><td class="n">${CO.ageOf(st, x)}</td><td class="n ovr">${CO.ovr(x)}</td>${notes(x)}<td><button type="button" class="btn sm primary" data-gm-chire="${esc(x.id)}" ${dis}>Contratar</button></td></tr>`).join("");
+  return `<h3 class="sub-h">Técnico atual</h3>${cur}
+    <h3 class="sub-h">Livres que servem à equipe</h3>${rows ? `<div class="scroll"><table class="table"><thead><tr><th>Técnico</th><th class="n">Idade</th><th class="n">Geral</th>${CO.ATTRS.map(k => `<th class="n">${esc(CO.LABEL[k].split(" ")[0])}</th>`).join("")}<th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="mute">Nenhum técnico livre serve à equipe agora.</p>'}
+    <div class="row"><button type="button" class="btn" data-gm-cscout ${dis || (t.coachScout === MK.si(st) ? "disabled" : "")}>Procurar técnicos novos</button></div>
+    ${gmHelp("Preparação e Leitura de jogo mudam a força nos mapas (o melhor técnico vale uns 2 pontos percentuais por mapa a mais que um médio). Leitura também diminui o prejuízo quando o meta não favorece o estilo da equipe; Gestão acelera o entrosamento e segura a acomodação de quem ganha muito; Formação faz os jogadores de até 23 anos evoluírem mais. A nacionalidade segue a época: com o mercado fechado, só técnicos do país da equipe. Procurar técnicos novos traz três nomes, uma vez por semestre.")}`;
+}
 function gmRoster(st, W, t) {
   const Sx = MK.si(st);
   const row = (pid, starter) => { const p = W.players[pid]; if (!p) return ""; const left = p.ct ? p.ct.end - Sx + 1 : 0;
@@ -129,7 +143,7 @@ function renderGestao(el, q) {
   }
   const t = W.teams[id], g = st.gm.teams[id], pay = MK.payroll(W, t), rank = S.rankBoard(st, W).indexOf(id) + 1, win = GM.inWindow(st), idle = gmIdle();
   const kpis = [[fmt$(t.budget || 0), "caixa"], [fmt$(MK.spendable(st, W, t)), "pode gastar na janela"], [fmt$(MK.reserveOf(st, W, t)), "reservado para salários e estrutura"], [fmt$(pay), "folha por semestre"], [`${rank}º`, "ranking"], [Math.round(CSChem.chem(W, t)), "entrosamento"], [`${t.players.length} + ${(t.bench || []).length}`, `titulares + banco (máx. ${MK.BENCH_MAX})`], [esc(t.home || t.region), "região"]];
-  const body = aba === "elenco" ? gmRoster(st, W, t) + gmMapVote(st, W, t) : aba === "propostas" ? gmOffers(st, W, id) : aba === "contratar" ? gmMarket(st, W, id, +q.p) : gmLog(st, id);
+  const body = aba === "elenco" ? gmRoster(st, W, t) + gmMapVote(st, W, t) : aba === "tecnico" ? gmCoach(st, W, t) : aba === "propostas" ? gmOffers(st, W, id) : aba === "contratar" ? gmMarket(st, W, id, +q.p) : gmLog(st, id);
   const tabs = GM_TABS.map(([k, l]) => [k, k === "propostas" && gmPend(st, id).length ? `${l} (${gmPend(st, id).length})` : l]);
   el.innerHTML = `<div class="page-h"><h1>Gestão</h1></div>${gmChips(st, id, aba)}
     <div class="gm-head"><div class="gm-title">${K.team(id, { link: true })}<span class="mute">gestor: ${esc(g.who || "—")}</span><span class="chip${win ? " major" : ""}">${win ? "Janela aberta" : "Janela fechada: só livres e banco"}</span><button type="button" class="btn sm ghost" data-gm-del="${esc(id)}" ${idle ? "" : "disabled"}>Devolver para a IA</button></div>
@@ -159,6 +173,9 @@ const GES_CLICK1 = (ev => {
   const pr = on("[data-gm-propose]"); if (pr) { GMV.drawer = { kind: "offer", pid: pr.dataset.gmPropose }; return rerender(); }
   const b = sel => { const x = on(sel); return x && !x.disabled ? x : null; };
   let x;
+  if ((x = b("[data-gm-cfire]"))) { const k = "c:" + x.dataset.gmCfire; if (GMV.sure !== k) { GMV.sure = k; return rerender(); } return gmAct((st, W) => CSCoach.gmFire(st, W, id, gmCtx)); }
+  if ((x = b("[data-gm-chire]"))) return gmAct((st, W) => CSCoach.gmHire(st, W, id, x.dataset.gmChire, gmCtx));
+  if ((x = b("[data-gm-cscout]"))) return gmAct((st, W) => CSCoach.scout(st, W, id));
   if ((x = b("[data-gm-bench]"))) return gmAct((st, W) => GM.swap(st, W, id, x.dataset.gmBench, null, gmCtx));
   if ((x = b("[data-gm-up]"))) { const out = $("#gm-swap-out") ? $("#gm-swap-out").value || null : null; return gmAct((st, W) => GM.swap(st, W, id, out, x.dataset.gmUp, gmCtx)); }
   if ((x = b("[data-gm-role]"))) { const role = $("#gm-role").value; return gmAct((st, W) => GM.setRole(st, W, id, x.dataset.gmRole, role, gmCtx)); }

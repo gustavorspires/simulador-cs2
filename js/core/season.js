@@ -13,6 +13,7 @@ const CSSeason = (() => {
   const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
   const ME = (typeof CSMeta !== "undefined") ? CSMeta : require("./meta.js");
   const SC = (typeof CSScene !== "undefined") ? CSScene : require("./scene.js");
+  const CO = (typeof CSCoach !== "undefined") ? CSCoach : require("./coach.js");
   // Regras da temporada já completas (save antigo: as padrão). Guardadas por objeto para não refazer a cada série.
   const RCACHE = new WeakMap(), RDEF = RU.normalize(null);
   const SEM = RU.SEM_WEEKS;   // semanas do semestre (a janela de transferências é a SEM + 1)
@@ -159,6 +160,7 @@ const CSSeason = (() => {
     for (const m of st.pool) if (!E.defaultPool().includes(m)) CH.newMap(st, db, m, st.pool, (year * 2) * SEM + 1);   // mapa fora da pool padrão: equipes começam do zero nele
     // Quem começa num time do top 20 já tem carreira de alto nível fora do simulador (critério da revelação).
     st.vet0 = rankList(st, db).slice(0, 20).flatMap(id => db.teams[id].players);
+    CO.ensure(st, db);   // técnicos: um por equipe no cenário atual, nenhum no do zero
     setupSemester(st, db);
     return st;
   }
@@ -302,6 +304,7 @@ const CSSeason = (() => {
     MK.applyPotential(st, st.db, D);
     MK.capPotential(st, st.db);                          // teto de 95 no potencial e na evolução
     CH.fixNewMaps(st, st.db);
+    CO.ensure(st, st.db);                                // save sem técnicos ganha os seus
     if (st.week > SEM) MK.windowOpen(st, st.db, CTX);   // salvo com a janela aberta: jovens e aposentadorias (não repete)
     return st.db;
   }
@@ -683,11 +686,12 @@ const CSSeason = (() => {
     const log = E.autoVeto([A, B], bo, rng, pool, { decider: RL.match.decider });
     const plan = E.seriesMaps(log, [A, B], rng);
     const adapt = T => -0.12 * T.players.filter(id => db.players[id] && db.players[id].roleAdapt).length;   // função nova: período de adaptação
-    const mods = [fatigueMod(st, a) + CH.chemMod(ch[0]) + adapt(T0) + LA.mod, fatigueMod(st, b) + CH.chemMod(ch[1]) + adapt(T1) + LB.mod].map(x => Math.round(x * 1000) / 1000);
+    // Técnico (CSCoach): preparação e leitura de jogo; sem técnico, nota 50.
+    const mods = [fatigueMod(st, a) + CH.chemMod(ch[0]) + adapt(T0) + LA.mod + CO.matchMod(db, T0), fatigueMod(st, b) + CH.chemMod(ch[1]) + adapt(T1) + LB.mod + CO.matchMod(db, T1)].map(x => Math.round(x * 1000) / 1000);
     const mv = MK.moraleDelta(db.players, [...A.players, ...B.players]);
     const tally = RL.world.meta && st.meta ? { awp: 0, rifle: 0, smg: 0, pistol: 0 } : undefined, mt = tally ? st.meta.id : null;
-    if (R(st).world.churn) [a, b].forEach((id, i) => { const z = MK.satOf(st, id); if (z) mods[i] = Math.round((mods[i] - 0.5 * z) * 1000) / 1000; });   // saciedade de quem ganhou demais
-    if (tally) [A, B].forEach((T, i) => mods[i] = Math.round((mods[i] + ME.styleMod(st, db, T.players)) * 1000) / 1000);   // estilo do elenco contra o meta
+    if (R(st).world.churn) [a, b].forEach((id, i) => { const z = MK.satOf(st, id); if (z) mods[i] = Math.round((mods[i] - 0.5 * z * (1 - CO.satShield(db, db.teams[id]))) * 1000) / 1000; });   // saciedade de quem ganhou demais (a gestão do técnico ameniza)
+    if (tally) [A, B].forEach((T, i) => { const sm = ME.styleMod(st, db, T.players); mods[i] = Math.round((mods[i] + (sm < 0 ? sm * (1 - CO.metaShield(db, i ? T1 : T0)) : sm)) * 1000) / 1000; });   // estilo do elenco contra o meta (a leitura do técnico ameniza)
     const res = E.simulateSeries(A, B, MK.deltaView(db.players, mv), plan, { seed, mods, lite: true, rules: defM ? undefined : mr, skill: sk, meta: tally ? ME.at(st, mt) : undefined, tally });
     const wi = res.winner, draw = wi === -1, win = draw ? null : wi === 0 ? a : b, lose = draw ? null : wi === 0 ? b : a;
     // ELO (empate de MD2 vale 0,5)
