@@ -263,6 +263,28 @@ No começo quase não havia elenco internacional, e isso foi mudando. Aqui a mud
 - **Equipe nova** procura gente do próprio país. Faltando, completa com jogadores locais de nível baixo.
 - **Jovens**: com o mercado fechado, aparecem mais nos países que têm equipes (peso de 80%, caindo a 20%).
 
+### País de origem de cada equipe
+
+Cada organização tem o país onde o primeiro elenco começou (MOUZ na Alemanha, SK na Suécia, Liquid nos EUA), no catálogo
+de `js/core/orgs.js`. Alguns casos: FaZe na Alemanha (a org é americana, mas monta elencos europeus), OG na Dinamarca,
+GamerLegion na Alemanha, Falcons na Arábia Saudita, Nemesis na Rússia, Monte na Ucrânia. A JiJieHao é chinesa, mas joga na
+Europa e fica na Espanha. GODSENT fica sem país e a 100 Thieves na Austrália, porque o país de origem é de outra região
+que a delas neste universo.
+
+- **Elenco inicial**: 99% dos jogadores gerados são do país da equipe.
+- **Equipe que entra depois**: em 97% das vezes monta o elenco com gente do próprio país, criando jogadores locais se
+  faltar livre.
+- **Org que assume um elenco sem dono**: só uma org do catálogo, do mesmo país do elenco. Sem nenhuma, a vaga fica sem
+  dono. O cenário do zero não cria organização que não esteja na base, nem para assumir elenco nem para abrir vaga.
+- **Compra de núcleo**: só entre equipes do mesmo país.
+- **Mercado fechado**: com o nível no país ou na língua, jogador de outra língua fica de fora de todos os caminhos de
+  contratação (livre, proposta, multa, venda forçada por dívida). A exceção é a estrela (OVR acima do nível de estrela
+  do cenário) indo para uma equipe do terço de cima.
+- **Elenco que não acha ninguém**: completa com um jogador local do país da equipe, perto do nível do elenco.
+
+Semente 7, 2001 a 2011: no top 15 de 2011 sobram 9 jogadores de outra língua em 75. Seis são estrelas; os outros 3 estão
+num elenco que a Anexis herdou do mTw. Antes desta regra a SK tinha jogadores de 5 países, e o mTw de 5.
+
 Medido em 4 sementes de 25 anos, com as equipes de todo o circuito:
 
 | Ano | De um país (4 ou 5 titulares) | Mesma língua ou região | Com gente de outra região |
@@ -301,6 +323,28 @@ Em 4 simulações de 25 anos, a fatia dos dois maiores campeões em títulos gra
 | 2016 a 2025 | 19% a 23% | 14% a 21% |
 
 A queda do top 10 para fora do top 30 em um ano foi de 10,1% para 13,9%.
+
+### Fim de ciclo no cenário do zero
+
+Duas mudanças na regra de fim de ciclo (`cycles`), só no cenário do zero:
+
+- **Elenco subindo**: fora do top 10, ir bem no tier 2 (a mesma conta do resultado de tier 1, `st.mkt.hot2`) ou subir 10
+  posições no ranking em um semestre tira desgaste. Antes, quem dominava o tier 2 somava desgaste por não ter título de
+  tier 1 e acabava o ciclo antes de chegar ao topo.
+- **Tempo do núcleo**: o núcleo é o elenco de quando ele se formou e acaba quando restam 2 ou menos daqueles jogadores.
+  Depois de 3 anos juntos, cada semestre soma 2,5% à chance de fim de ciclo no top 30, mesmo ganhando.
+
+Duas sementes, 2001 a 2013, fins de ciclo pela posição no ranking antes:
+
+| | 1º a 5º | 6º a 10º | 11º a 30º |
+|---|---|---|---|
+| Antes, semente 7 | 6 | 21 | 47 |
+| Depois, semente 7 | 11 | 19 | 26 |
+| Antes, semente 11 | 9 | 23 | 47 |
+| Depois, semente 11 | 8 | 14 | 25 |
+
+O núcleo mais longo no top 10 ficou em 6,5 anos (semente 7) e 5 (semente 11). O cenário atual não muda: 12,1% do top 10
+fora do top 30 um ano depois, antes e depois.
 
 ## Equipes sem organização (`CSMarket.orgLeave`, `goOrgless`)
 

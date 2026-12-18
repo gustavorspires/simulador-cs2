@@ -78,9 +78,12 @@ const CSMarket = (() => {
   // mais recente (quem perdeu a vez só volta a ter chance quando falta gente nova). Sem ninguém, a próxima é adiantada, as
   // de fundação confirmada por último.
   // org: só organizações de verdade (para comprar a vaga ou contratar um elenco; clã e mix do catálogo não compram ninguém).
-  function nextInactive(st, db, reg, org) {
+  // cc (cenário do zero, para comprar uma vaga ou contratar um elenco): só a organização do mesmo país do elenco, e que
+  // já estaria surgindo (estreia até 2 anos à frente). Organização sem país (internacional) não entra nessa conta.
+  function nextInactive(st, db, reg, org, cc) {
     const S = st.year * 2 + st.sem, soon = t => t.debut > S;   // S: o semestre que vai começar
-    return Object.values(db.teams).filter(t => t.active === false && !st.teams.includes(t.id) && !t.disbanded && t.region === reg && !(org && t.orgless))
+    return Object.values(db.teams).filter(t => t.active === false && !st.teams.includes(t.id) && !t.disbanded && t.region === reg && !(org && t.orgless)
+      && (!cc || (t.country === cc && (t.debut == null || t.debut <= S + 4))))
       .sort((a, b) => {
         const byOrder = (a.order ?? 999) - (b.order ?? 999);
         if (a.debut == null || b.debut == null) return byOrder;
@@ -260,11 +263,33 @@ const CSMarket = (() => {
   function eraHiring(st, db) { if (st.scene && st.scene.open) for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded) eraRecruit(st, db, t); } }
   // Média da abertura das regiões: com o mercado fechado, mudar de país ou de língua pesa mais para o jogador.
   const openAvg = st => { const o = st.scene && st.scene.open; return o ? Object.values(o).reduce((a, b) => a + b, 0) / 3 : 1; };
+  // Cenário do zero: com o mercado da equipe no país ou na língua, jogador de outra língua não entra (a não ser a estrela,
+  // starMove). Antes era só uma penalidade no gosto, e na falta de livres a equipe completava com gente de qualquer lugar.
+  function langWall(st, db, t, c) {
+    if (!st.scene) return false;
+    const r = recruitOf(db, t);
+    return (r.scope === "country" || r.scope === "lang") && !!r.lang && langOf(c.country) !== r.lang;
+  }
+  // Sem livre que sirva, o cenário local tem gente: surge um jogador do país da equipe, no nível dela (um pouco abaixo).
+  function localFill(st, db, t, pct) {
+    const cc = t.country || homeCountry(db, t); if (!cc) return;
+    const ps = t.players.map(id => db.players[id]).filter(Boolean), lvl = ps.length ? ps.reduce((a, p) => a + E.ovr(p), 0) / ps.length : 65;
+    const r = E.rngFrom(hash(st.seedBase, si(st), st.week, t.id, "local"));
+    for (let i = 0; t.players.length < 5 && i < 5; i++) {
+      const has = role => t.players.some(id => db.players[id] && db.players[id].role === role);
+      const role = !has("AWPer") ? "AWPer" : ["Rifler", "Entry", "Lurker", "Suporte"].find(x => !has(x)) || "Rifler", ovr = Math.round(clamp(lvl - 4 + (r() - 0.5) * 6, 50, 84)), age = 18 + Math.floor(r() * 8);
+      const p = Y.adult(st, db, COUNTRIES, t.home || t.region, cc, `${st.seedBase}|local|${si(st)}|${st.week}|${t.id}|${i}`, { ovr, age, role, igl: !hasIgl(db, t.players) && role !== "AWPer", pa: clamp(ovr + 1 + Math.floor(r() * Math.max(2, 28 - age)), ovr, 90) });
+      p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k: "surge", from: null, to: null, fee: 0 }]; scouted(st, p);
+      sign(st, db, t, p, 0, "livre", pct);
+    }
+  }
   function recruitFit(db, t, c) {
     // Grande de fora da Europa (marcada na abertura da janela): estrela de outra região entra, jogando em inglês. O
     // limite de 2 estrangeiros (regionOk) continua valendo.
     if (t.intl && bigOf(c.country) !== (t.home || t.region) && E.ovr(c) >= (typeof t.intl === "number" ? t.intl : 84)) return 0.02;
     const r = recruitOf(db, t), l = langOf(c.country);
+    // Cenário do zero com mercado fechado (era): outra língua não entra pelos caminhos normais (só a estrela, starMove).
+    if (r.era && (r.scope === "country" || r.scope === "lang") && r.lang && l !== r.lang) return -1;
     if (r.scope === "country") return c.country === r.pref[0] ? 0.04 : l === r.lang ? -0.1 : -0.35;
     if (r.scope === "lang") return r.pref.includes(c.country) ? (r.soft ? 0.03 : 0.04) : l === r.lang ? (r.soft ? 0.015 : 0.02) : (r.soft ? -0.12 : -0.3);
     if (r.scope === "region") return (r.pref || []).includes(c.country) ? 0.03 : bigOf(c.country) === (r.region || t.region) ? 0.01 : -0.08;
@@ -1037,6 +1062,7 @@ const CSMarket = (() => {
     const locked = lockedTeams(st), r = st._r || E.rngFrom(hash(st.seedBase, st.year, st.sem, st.week, t.id, "gap"));
     if (!hasIgl(db, t.players)) iglCheck(st, db, t, pct, locked);
     while (t.players.length < 5 && guard++ < 6) search(st, db, t, pct, locked, ctx, r, { role: outRole, depth, relax: guard > 2 });
+    if (st.scene && t.players.length < 5) localFill(st, db, t, pct);
     checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
   }
   // Sem IGL: se o melhor IGL que a equipe consegue trazer é bem pior que as outras opções, um titular com boa liderança
@@ -1070,7 +1096,7 @@ const CSMarket = (() => {
     if (!pick && !allowLocal) return false;
     if (!pick) {
       // Ninguém da região disponível (nem afrouxando função e IGL): surge um jogador do cenário local para ocupar a vaga.
-      const p = scouted(st, Y.replacement(st, db, COUNTRIES, t.home || t.region, null, `${st.seedBase}|${st.year}|${st.sem}|${st.week}|local|${t.id}|${t.players.length}`, { means: regionMeans(st, db) }));
+      const p = scouted(st, Y.replacement(st, db, COUNTRIES, t.home || t.region, st.scene ? t.country || homeCountry(db, t) || null : null, `${st.seedBase}|${st.year}|${st.sem}|${st.week}|local|${t.id}|${t.players.length}`, { means: regionMeans(st, db), force: !!st.scene }));
       p.born -= 3; p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k: "surge", from: null, to: null, fee: 0 }];
       sign(st, db, t, p, 0, "livre", pct);
       feed(st, "livre", `${t.name} não acha ninguém da região no mercado e traz ${p.nick} (${p.country}, ${ageOf(st, p)} anos), do cenário local, para fechar o elenco.`, { teams: [t.id], pid: p.id });
@@ -1183,6 +1209,7 @@ const CSMarket = (() => {
       if (!S0(c)) continue;                                      // acabou de sair daqui
       const afterIds = gap ? [...t.players, c.id] : [...t.players.filter(x => x !== o.outId), c.id];
       const star = starMove(st, db, t, c, pct);
+      if (!star && langWall(st, db, t, c)) continue;   // cenário do zero: mercado da equipe ainda fechado para outra língua
       if (!regionOk(db, t, afterIds) && !(star && t.maxf === 0 && foreignCount(db, t, afterIds) <= 1)) continue;   // trava de região (estrela: até 1 de fora)
       if (o.fix && foreignCount(db, t, afterIds) >= foreignCount(db, t)) continue;   // regularização: precisa tirar um estrangeiro
       let irr = null;
@@ -1244,7 +1271,7 @@ const CSMarket = (() => {
     for (let i = 0; i < Math.min(n, list.length); i++) if (tryOne(i)) return true;
     // Fora da seleção: os próximos da lista (com a vaga aberta, a lista inteira antes do plano B)
     for (let i = n; i < list.length && (gap || i < n + 3); i++) if ((gap || r() < 0.5) && tryOne(i)) return true;
-    if (gap) return gapFallback(st, db, t, pct, ctx, c => c.role !== "AWPer" || !hasRole(db, t.players, "AWPer") ? (o.relax || okGap(c)) : false, log, !!o.relax);
+    if (gap) return gapFallback(st, db, t, pct, ctx, c => langWall(st, db, t, c) ? false : c.role !== "AWPer" || !hasRole(db, t.players, "AWPer") ? (o.relax || okGap(c)) : false, log, !!o.relax);
     if (log.tries && (pct[t.id] ?? 0) > 0.6) feed(st, "busca", `${t.name} procurou alguém para a vaga de ${out.nick}: ${log.tries} ${log.tries > 1 ? "alvos" : "alvo"} na lista, nenhum acordo.`, { teams: [t.id], pids: list.slice(0, log.tries).map(x => x.c.id) });
     return false;
   }
@@ -1347,13 +1374,15 @@ const CSMarket = (() => {
   // Até 0,5 ponto não conta; com 2 pontos ou mais a proteção é cheia. Vale da janela até a próxima.
   const hotOf = (st, id) => (st.mkt && st.mkt.hot && st.mkt.hot[id]) || 0;
   function markHot(st) {
-    const pts = {};
+    const pts = {}, pts2 = {}, val = p => p === "1º" ? 1.15 : p === "2º" ? 0.65 : p === "3º-4º" ? 0.4 : 0;
     for (const e of st.events || []) {
-      if (!RU.T(e).elite || !e.place) continue;
-      for (const [id, p] of Object.entries(e.place)) pts[id] = (pts[id] || 0) + (p === "1º" ? 1.15 : p === "2º" ? 0.65 : p === "3º-4º" ? 0.4 : 0);
+      if (!e.place) continue;
+      const T = RU.T(e), to = T.elite ? pts : T.rank === 3 ? pts2 : null; if (!to) continue;
+      for (const [id, p] of Object.entries(e.place)) to[id] = (to[id] || 0) + val(p);
     }
-    st.mkt.hot = {};
-    for (const [id, x] of Object.entries(pts)) { const h = clamp((x - 0.5) / 1.5, 0, 1); if (h > 0) st.mkt.hot[id] = Math.round(h * 100) / 100; }
+    const norm = o => { const h = {}; for (const [id, x] of Object.entries(o)) { const v = clamp((x - 0.5) / 1.5, 0, 1); if (v > 0) h[id] = Math.round(v * 100) / 100; } return h; };
+    st.mkt.hot = norm(pts);
+    st.mkt.hot2 = norm(pts2);   // a mesma conta no tier 2: segura o elenco que está subindo (fim de ciclo)
   }
 
   // ---------- Renovação ----------
@@ -2375,7 +2404,7 @@ const CSMarket = (() => {
     for (const p of order.slice(0, 2)) {
       const fee = round(value(st, db, p, pct) * 0.75, 5000);
       const buyers = st.teams.map(x => db.teams[x]).filter(b => b && b !== t && !b.disbanded && !isManaged(st, b.id) && !locked.has(b.id)
-        && b.players.length >= 5 && freeCash(st, db, b) >= fee && regionOk(db, b, [...b.players, p.id]))
+        && b.players.length >= 5 && freeCash(st, db, b) >= fee && regionOk(db, b, [...b.players, p.id]) && recruitFit(db, b, p) > -1)
         .map(b => { const same = b.players.map(x => db.players[x]).filter(q => q && q.role === p.role).sort((a2, b2) => E.ovr(a2) - E.ovr(b2))[0]; return { b, out: same, gain: same ? E.ovr(p) - E.ovr(same) : -99 }; })
         .filter(x => x.out && x.gain >= 1).sort((x, y) => (pct[y.b.id] ?? 0) - (pct[x.b.id] ?? 0) || y.gain - x.gain);
       const best = buyers[0]; if (!best) continue;
@@ -2397,7 +2426,11 @@ const CSMarket = (() => {
   function sellSpot(st, db, t, pct, ctx) { if (!takeOver(st, db, t, pct, ctx, "debt")) forcedSale(st, db, t, pct, ctx); }
   // Outra organização assume o elenco e a vaga (com os pontos): por dívida (why "debt") ou porque a antiga fechou ("fold").
   function takeOver(st, db, t, pct, ctx, why) {
-    const reg = t.home || t.region, inact = nextInactive(st, db, reg, true), org = inact ? { name: inact.name, tag: inact.tag } : nextOrg(db, reg);
+    // Cenário do zero: quem fica com o elenco é uma organização do catálogo, do país dele. Sem nenhuma, ninguém compra
+    // nesta janela (o cenário do zero não cria organização que não esteja na base).
+    const reg = t.home || t.region, cc = st.scene ? homeCountry(db, t) : null, inact = nextInactive(st, db, reg, true, cc);
+    let org = inact ? { name: inact.name, tag: inact.tag } : null;
+    if (!org && !st.scene) org = nextOrg(db, reg);
     if (!org) return false;
     const old = t.name, { name, tag } = org;
     if (inact) {   // a org inativa compra a vaga: os jogadores que ela tinha na base ficam livres
@@ -2447,6 +2480,7 @@ const CSMarket = (() => {
       // primeiro o AWPer, depois o IGL, depois o resto
       search(st, db, t, pct, locked, ctx, st._r, { role: awp ? null : "AWPer", depth: o.depth || 0, relax: guard > 6, noIgl: t.players.length !== 1 });
     }
+    if (st.scene && t.players.length < 5) localFill(st, db, t, pct);
     if (!hasIgl(db, t.players)) iglCheck(st, db, t, pct, locked) || (() => { const l = t.players.map(id => db.players[id]).sort((a, b) => (b.attrs.leadership || 0) - (a.attrs.leadership || 0))[0]; if (l) { l.igl = true; l.iglSince = si(st); } })();
     t.core = []; checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
   }
@@ -2508,7 +2542,7 @@ const CSMarket = (() => {
     const c = st._sat.n[id] || 0; if (c < 2) return 0;
     return Math.round(clamp(Math.max((c - 2) / 4, (c / st._sat.all - 0.25) / 0.35), 0, 1) * 100) / 100;
   }
-  const CYC_TOP = 0.13, CYC_MID = 0.06, CYC_MAX = 0.4;
+  const CYC_TOP = 0.13, CYC_MID = 0.06, CYC_MAX = 0.4, CYC_LONG = 0.025;
   function cycles(st, db, pct, ctx, churn, r) {
     const S = si(st), N = st.teams.length;
     for (const id of [...st.teams]) {
@@ -2517,9 +2551,18 @@ const CSMarket = (() => {
       const kept = t.cycRef ? t.players.filter(x => t.cycRef.includes(x)).length : 5, hot = hotOf(st, id);
       const age = t.players.reduce((a, x) => a + ageOf(st, db.players[x]), 0) / t.players.length;
       const sat = satOf(st, id);   // ganhou demais: o título recente segura menos e o desgaste cresce
-      const c = kept <= 2 ? 0 : Math.max(0, (t.cyc || 0) + 0.25 + 0.5 * Math.min(2, pressOf(st, id)) + (hot ? -0.9 * hot * (1 - sat) : 0.35) + (age >= 28 ? 0.2 : 0) + 0.3 * sat);
-      t.cyc = Math.round(c * 100) / 100; t.cycRef = [...t.players];
-      const p = pos < Math.min(30, N / 3) ? churn * Math.min(CYC_MAX, (pos < 10 ? CYC_TOP : CYC_MID) * t.cyc) : 0;
+      // Elenco subindo (cenário do zero): fora do top 10, ir bem no tier 2 (hot2) ou subir no ranking conta como resultado; quem está
+      // construindo não sente falta de título de tier 1.
+      const climb = t.cycPos != null ? clamp((t.cycPos - pos) / 10, 0, 1) : 0, up = st.scene && pos >= 10 ? Math.max(0.7 * ((st.mkt.hot2 || {})[id] || 0), climb) : 0;
+      const res = hot ? -0.9 * hot * (1 - sat) : up ? -0.5 * up : 0.35;
+      const c = kept <= 2 ? 0 : Math.max(0, (t.cyc || 0) + 0.25 + 0.5 * Math.min(2, pressOf(st, id)) + res + (age >= 28 ? 0.2 : 0) + 0.3 * sat);
+      t.cyc = Math.round(c * 100) / 100; t.cycRef = [...t.players]; t.cycPos = pos;
+      // Tempo do núcleo (3 ou mais dos titulares juntos): depois de 3 anos, o ciclo pesa mesmo ganhando (+2,5% por
+      // semestre a mais, no top 30). Resultado não zera isso: uma hora o elenco cansa um do outro.
+      // O núcleo é quem estava no elenco quando ele se formou; acaba quando restam 2 ou menos deles.
+      if (t.coreSince == null || !t.coreIds || t.players.filter(x => t.coreIds.includes(x)).length <= 2) { t.coreSince = S; t.coreIds = [...t.players]; }
+      const long = st.scene ? Math.max(0, S - t.coreSince - 6) * CYC_LONG : 0;   // cenário do zero; o atual segue calibrado sem isso
+      const p = pos < Math.min(30, N / 3) ? churn * Math.min(CYC_MAX, (pos < 10 ? CYC_TOP : CYC_MID) * t.cyc + long) : 0;
       if (r() >= p) continue;
       if (isManaged(st, id)) askOut(st, db, t, ctx); else endCycle(st, db, t, pct, ctx, r);
     }
@@ -2540,7 +2583,7 @@ const CSMarket = (() => {
     const names = out.map(p => p.nick).join(", ");
     feed(st, "disband", `Fim de ciclo na ${t.name}: ${names} saem juntos e ficam livres. A organização se reconstrói com um elenco mais barato.`, { teams: [t.id], pids: out.map(p => p.id) });
     refill(st, db, t, pct, ctx, {});
-    t.cyc = 0; t.cycRef = [...t.players];
+    t.cyc = 0; t.cycRef = [...t.players]; t.coreSince = S; t.coreIds = [...t.players];
     st.mkt.disbanded.push({ id: t.id, y: st.year, s: st.sem, why: "fim de ciclo", kind: "line" });
     const nw = t.players.filter(id => !stay.some(p => p.id === id)).map(id => db.players[id].nick).join(", ");
     ctx.news(st, 26, `Fim de ciclo na ${t.name}: ${names} deixam a equipe juntos. ${stay.length ? `${stay.map(p => p.nick).join(" e ")} ${stay.length > 1 ? "ficam" : "fica"}, e chegam` : "Chegam"} ${nw}.`, "transfer");
@@ -2592,7 +2635,9 @@ const CSMarket = (() => {
       const sellers = home.filter(t => (pct[t.id] ?? 0) >= 0.75 && t.players.length === 5 && t.players.filter(id => tenure(st, db.players[id]) >= 2).length >= 4).sort((a, b) => (pct[b.id] ?? 0) - (pct[a.id] ?? 0));
       for (const s of sellers) {
         const fee = round(s.players.reduce((a, id) => a + value(st, db, db.players[id], pct), 0) * 0.9, 50000);
-        const b = home.filter(x => x !== s && (pct[x.id] ?? 0) <= 0.6 && (x.budget || 0) >= 2 * Math.max(1, s.budget || 0) && freeCash(st, db, x) >= fee).sort((x, y) => (y.budget || 0) - (x.budget || 0))[0];
+        // Cenário do zero: só compra o core uma organização do mesmo país do elenco.
+        const scc = st.scene ? homeCountry(db, s) : null;
+        const b = home.filter(x => x !== s && (!scc || (x.country || homeCountry(db, x)) === scc) && (pct[x.id] ?? 0) <= 0.6 && (x.budget || 0) >= 2 * Math.max(1, s.budget || 0) && freeCash(st, db, x) >= fee).sort((x, y) => (y.budget || 0) - (x.budget || 0))[0];
         if (!b) continue;
         if (r() < 0.12 * churn * clamp(1 - 2 * orglessShare(st, db, reg), 0.2, 1)) coreSale(st, db, s, b, fee, pct, ctx);   // com muitas sem organização, compra-se uma delas
         break;
@@ -2628,7 +2673,7 @@ const CSMarket = (() => {
     // Com a renovação ligada, 35% das vagas vão para quem volta; e, acabando a fila, todas.
     if (WR(st, "churn")) {
       const back = comeback(st, db, reg);
-      if (back && (hash(st.seedBase, si(st), reg, st.teams.length, "volta") % 100 < 35 || !(nextInactive(st, db, reg) || nextOrg(db, reg)))) {
+      if (back && (hash(st.seedBase, si(st), reg, st.teams.length, "volta") % 100 < 35 || !(nextInactive(st, db, reg) || (!st.scene && nextOrg(db, reg))))) {
         const old = back.disbanded; delete back.disbanded; delete back.proj;
         if (activate(st, db, back, pct, ctx)) return true;
         back.disbanded = old;
@@ -2636,7 +2681,7 @@ const CSMarket = (() => {
     }
     const inact = nextInactive(st, db, reg);
     if (inact) return activate(st, db, inact, pct, ctx);
-    const org = nextOrg(db, reg);
+    const org = st.scene ? null : nextOrg(db, reg);   // cenário do zero: só entra org que está na base
     if (!org) return false;
     const { name, tag } = org;
     const fas = Object.values(db.players).filter(p => !p.team && !p.ret && bigOf(p.country) === reg).sort((a, b) => score(st, b) - score(st, a));
@@ -2662,11 +2707,11 @@ const CSMarket = (() => {
     ctx.news(st, 26, `${name} monta uma equipe de CS com ${pick.map(p => p.nick).join(", ")}.`, "info");
     return true;
   }
-  function homegrown(st, db, t, own, fas) {
-    const k = SCOPES.indexOf((t.recruit || {}).scope), cc = homeCountry(db, t);
+  function homegrown(st, db, t, own, fas, force) {
+    const k = force ? 0 : SCOPES.indexOf((t.recruit || {}).scope), cc = force ? (t.country || homeCountry(db, t)) : homeCountry(db, t);
     const near = p => p.country === cc ? 2 : cc && langOf(p.country) === langOf(cc) ? 1 : 0, v = new Map();
     const S0 = p => { if (!v.has(p)) v.set(p, score(st, p) + recruitFit(db, t, p) + (k < 2 || k > 3 ? 0.15 : 0.06) * near(p)); return v.get(p); };
-    if (!cc || k < 0 || k > 1 || bigOf(cc) !== t.region) { fas.sort((a, b) => S0(b) - S0(a)); return; }
+    if (!cc || k < 0 || k > 1 || (!force && bigOf(cc) !== t.region)) { fas.sort((a, b) => S0(b) - S0(a)); return; }
     const ref = fas.slice(0, 12).map(p => E.ovr(p)), lvl = ref.length ? ref.reduce((a, b) => a + b, 0) / ref.length : 60, want = k === 0 ? 5 : 4;
     const mine = fas.filter(p => near(p) >= (k === 0 ? 2 : 1) && E.ovr(p) >= lvl - 8), r = E.rngFrom(hash(st.seedBase, si(st), t.id, "casa"));
     const team = [...own, ...mine.sort((a, b) => S0(b) - S0(a))].slice(0, want), made = [];
@@ -2688,7 +2733,8 @@ const CSMarket = (() => {
     const fas = Object.values(db.players).filter(p => !p.team && !p.ret && !own.includes(p) && (bigOf(p.country) === reg || recruitFit(db, t, p) > 0)).sort((a, b) => (score(st, b) + recruitFit(db, t, b)) - (score(st, a) + recruitFit(db, t, a)));
     // Cenário do zero: a organização nova segue o padrão da época. Com o mercado fechado, leva os livres do país (ou da
     // língua) dela e completa com gente do cenário local, no nível dos livres que pegaria (homegrown).
-    if (st.scene && st.scene.open) { eraRecruit(st, db, t); homegrown(st, db, t, own, fas); }
+    // Equipe nova do cenário do zero sempre nasce com gente do país dela (só 3% das vezes vai atrás do mercado da época).
+    if (st.scene && st.scene.open) { eraRecruit(st, db, t); homegrown(st, db, t, own, fas, E.rngFrom(hash(st.seedBase, si(st), t.id, "nasce"))() >= 0.03); }
     const pick = [...own];
     if (!pick.some(p => p.role === "AWPer")) { const a = fas.find(p => p.role === "AWPer"); if (a) pick.push(a); }
     if (!pick.some(p => p.igl)) { const g = fas.find(p => p.igl && !pick.includes(p)); if (g) pick.push(g); }

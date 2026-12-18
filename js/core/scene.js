@@ -44,7 +44,7 @@ const CSScene = (() => {
   function roster(st, db, countries, reg, cc, lvl, key, r) {
     const out = [];
     for (let i = 0; i < 5; i++) {
-      const pc = r() < 0.94 ? cc : pick(Y.ORIGINS[reg], r);
+      const pc = !cc || r() < 0.99 ? cc || pick(Y.ORIGINS[reg], r) : pick(Y.ORIGINS[reg], r);   // elenco do país da equipe (raríssimo: um de fora)
       const ovr = Math.round(clamp(lvl + gauss(r) * 3, 50, 80)), age = 17 + Math.floor(r() * 9);
       const p = Y.adult(st, db, countries, reg, pc, `${key}|${i}`, { role: ROLES[i], igl: i === 3, ovr, age, pa: clamp(ovr + 6 + Math.floor(r() * 12), ovr, 92) });
       out.push(p);

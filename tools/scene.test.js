@@ -285,7 +285,13 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   ok(sx.name === bn && bx.name === sn && sx.players.join() === core.join() && x.elo[sx.id] === elo, "compra do core: elenco e pontos com a compradora");
   ok(old.every(id => !bx.players.includes(id) && xdb.players[id].team !== bx.id) && bx.players.length === 5 && sx.formerly.some(f => f.name === sn), "vendedora monta elenco novo, o antigo da compradora fica livre");
   // Organização que fecha: o elenco segue junto numa organização nova, com a vaga.
-  const tf = T()[5], fn = tf.name, fp = [...tf.players]; ok(MK.takeOver(x, xdb, tf, pct, ctx, "fold") && tf.name !== fn && tf.players.join() === fp.join(), "org que fecha: elenco segue junto em outra"); }
+  // Sem org do mesmo país, a vaga pode ficar sem dono; testa a primeira que encontra uma org do país do elenco.
+  let took = null;
+  for (const tf of T().slice(5)) { const fn = tf.name, fp = [...tf.players], cc = MK.homeCountry(xdb, tf); if (MK.takeOver(x, xdb, tf, pct, ctx, "fold")) { took = { tf, fn, fp, cc }; break; } }
+  ok(took && took.tf.name !== took.fn && took.tf.players.join() === took.fp.join() && (!took.cc || took.tf.country === took.cc), "org que fecha: elenco segue junto em outra, do mesmo país"); }
+// Mercado fechado da era: outra língua fica de fora, a mesma língua entra.
+{ const t = { tag: "zz", region: "Europa", players: [], recruit: { scope: "lang", fixed: 1, era: 1, pref: ["SE"], lang: "scan" } };
+  ok(S.MK.recruitFit({ players: {} }, t, { country: "BR" }) === -1 && S.MK.recruitFit({ players: {} }, t, { country: "NO" }) > 0, "era fechada: brasileiro fora de equipe sueca, norueguês entra"); }
 // Cenário atual não muda
 const cur = S.newSeason(buildWorld(), 2027, 21);
 ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadoras do cenário do zero");
