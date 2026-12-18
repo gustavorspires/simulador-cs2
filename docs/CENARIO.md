@@ -112,8 +112,15 @@ Efeitos, todos lidos pelo mercado só quando `st.scene` existe:
 
 ## Fase 3: organizadoras (`CSScene.organizers`)
 
-`st.scene.orgs`: `{ id, name, region, tier, n, cash, rep, style, born, closed }`. Começa com ESA e CTC na Europa e MLG
-e Pulse nas Américas.
+`st.scene.orgs`: `{ id, name, region, tier, n, cash, rep, style, born, closed }`. Estrutura fixa desde o começo: duas
+organizadoras em cada tier, uma da Europa e uma das Américas, com um torneio por semestre cada (tier 1: ESA e MLG; tier 2:
+CTC e Pulse; tier 3: CORTEX e Copa Sul). O tier 4 é da Ascend.
+
+- **Mínimo**: nunca menos de 2 organizadoras nem de 2 torneios por semestre em cada tier de 1 a 3. Faltando organizadora
+  no tier 1 ou 2, a melhor do tier de baixo sobe; faltando no tier 3, nasce uma na região com menos organizadoras.
+  Faltando torneio, a de maior reputação do tier faz mais um.
+- **Subida em cadeia**: quando uma organizadora sobe do tier 2 para o 1, a melhor do tier 3 ocupa a vaga dela no tier 2,
+  e uma organizadora nova, da mesma região, entra no tier 3. Quem sobe do tier 3 também abre a vaga para uma nova.
 
 - **Conta**: cada evento terminado rende `prêmio × (0,9 + 0,04 × pub da região) × (0,85 + 0,45 × q) × ruído`, em que
   `q` é metade a fração do top 10 mundial que jogou e metade a fração das 5 melhores da região da casa (nos tiers 2 e 3,
@@ -125,7 +132,7 @@ e Pulse nas Américas.
 - Caixa acima de 1,2 prêmio de referência: faz mais um evento por semestre (até 3); com 3 e reputação acima de 0,55,
   sobe de tier. Caixa abaixo de -1 prêmio: um evento a menos; sem eventos, fecha, a não ser que seja a última da
   região (aí segura um evento por semestre).
-- **Nenhum tier fica vazio**: só sobe de tier quem deixa pelo menos outra organizadora no tier de onde sai. O tier 2
+- **Espaço nos tiers**: o tier 2
   comporta 3 + 8 × eco eventos; faltando, a de tier 3 de maior reputação sobe, se a base
   tiver pelo menos metade dos eventos do tier 2. Sem nenhuma no tier 2 ou no tier 3, nasce
   uma. Ninguém sobe nem cria mais um evento num tier que já está no limite (4 + 6 × eco no tier 1, 3 + 8 × eco no 2).
@@ -233,8 +240,9 @@ O calendário dos tiers 1 a 3 continua saindo das organizadoras, mas sem o molde
 - **Organizadoras**: até 3 eventos por semestre no tier 1 e 4 nos outros; sobem de tier com 2 eventos e reputação 0,5.
   O tier 1 comporta 4 + 6 × eco eventos; faltando, a organizadora de tier 2 de maior reputação (preferindo a região com
   menos tier 1) recebe investimento e sobe.
-- **Copa Aberta** (tier 4, o Ascend do cenário atual: grupos regionais para quem está fora dos tiers 1 a 3 no bloco):
-  a Valve abre uma a cada 8 equipes acima de 40 no circuito, até 7 por semestre.
+- **Ascend** (tier 4: grupos regionais para quem está fora dos tiers 1 a 3 no bloco): única organizadora do tier 4 desde
+  o começo. Começa com 2 etapas por semestre e vai fechando os blocos do calendário: mais uma a cada 2 anos (ou uma a cada
+  8 equipes acima de 40 no circuito, o que for maior), até as 7. Nunca diminui.
 
 Numa semente (3) de 15 anos: o tier 1 sai de 2 eventos por semestre para 9 a partir de 2017 (ESA, MLG e Pulse com 3
 cada), com 2 a 5 blocos de eventos simultâneos; tier 2 e 3 chegam a 14 cada; 4 a 8 regionais por semestre; 7 Copas
@@ -306,6 +314,16 @@ Sem organização, a equipe:
 A partir da janela seguinte, uma organização contrata o elenco com chance de 30% mais 45% vezes o percentil no ranking (de 30% para a última a 75% para a primeira), e fica com os pontos. Depois de um ano sem organização, o elenco se desfaz com 60% de chance por janela (30% na metade de cima do ranking).
 
 Nas equipes do banco de dados (cenário atual), uma equipe pode ser marcada com `"orgless": true` em `data/teams.json`. Em dezembro de 2026 nenhuma está marcada: as que pareciam mix (magic, FOKUS, DENDELE, Phantom, JiJieHao, K27, UNiTY) têm organização, e a DEPO ficou sem confirmação.
+
+No catálogo do cenário do zero (`js/core/orgs.js`), um `~` no fim da linha marca quem não tinha organização. São 64 das 149:
+
+- clãs com marca própria: Clan Z, Spirit of Amiga, M19, Ocrana, Dynamic Crew, eoLithic, GoodGame, a-Losers, Clan-IT, Begrip, spiXel, k23, hoorai, emuLate, Frag eXecutors, armaTeam; os da CAL americana (Domain of Pain, Infernum, X3, xeno, d6, darkside, eminence, eXs, Gamers-X, nerve, pinnacle, simply wicked, TSO, zEx, rival, Turmoil, PhrenetiK); Punto cL, Revoltz, semXorah; na Ásia e na Oceania, Pantheon, function zer0, iCHOR, OLO, RageFaction, XCN, MaveN Crew, EXECUTIONERS, WhiteBox, NXL, Passionate Future;
+- mix de verdade: Allstars (finlandesa, 2001 a 2003), The Titans, United 5;
+- sem confirmação: Nordic Division, DELTA, DTS, FA, The Stomping Grounds, South Alliance, X3O, Blight Gaming, 23, dk, project_kr, FvW, Sequential Gaming, CyberZen.
+
+O resto é organização: tinha estrutura e patrocínio, e a marca passou por mais de uma line (mTw, aAa, 4Kings, NoA, team9, Team 3D, compLexity, as franquias da CGS, wNv e as outras). Uma organização inativa do catálogo pode contratar um elenco sem organização; um clã ou mix inativo, não.
+
+No cenário do zero, com a região amadora, quase não há organização para contratar e o clã dura mais: as duas chances (ser contratado e se desfazer) são multiplicadas por (profissionalização - 1) / 3, com piso de 15% e 25%. Equipe sem organização que fica com menos de 4 jogadores se desfaz na janela. Numa simulação (semente 7), eram 30 das 40 equipes sem organização em 2001, 29 de 64 em 2005, 13 de 89 em 2009 e 3 de 92 em 2011.
 
 Numa simulação do cenário do zero (semente 7, 18 anos), havia de 1 a 4 equipes sem organização por vez; no cenário atual (semente 11, 8 anos), de 0 a 5.
 

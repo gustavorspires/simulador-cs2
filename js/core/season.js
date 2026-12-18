@@ -386,8 +386,8 @@ const CSSeason = (() => {
     for (let b = 0; b < 7; b++) {
       if (!blocks.t4.has(b)) continue;
       const qw = 3 * b + 1, sd = { name: "Estúdio Ascend", city: "Belgrado", cc: "RS", studio: true, cap: 300 };
-      const ak = st.scene ? "Copa Aberta" : "Ascend Series";   // cenário do zero: o circuito aberto da Valve
-      add({ name: `${ak} ${(sem - 1) * 7 + b + 1} · Belgrado ${year}`, short: st.scene ? "Copa Aberta" : "Ascend", tier: "t4", kind: "ascend", size: 0, prize: Math.round(50000 * RL.world.prize * eco), org: "Ascend",
+      const ak = "Ascend Series";   // a Ascend organiza o tier 4 nos dois cenários
+      add({ name: `${ak} ${(sem - 1) * 7 + b + 1} · Belgrado ${year}`, short: "Ascend", tier: "t4", kind: "ascend", size: 0, prize: Math.round(50000 * RL.world.prize * eco), org: "Ascend",
         city: "Belgrado", cc: "RS", venue: { g: { name: "Online", city: "Online", cc: "" }, p: sd }, a4block: b + 1, inviteWeek: -1,
         phases: [{ week: qw + 1, run: "stage", k: 0 }, { week: qw + 2, run: "po" }], src: { type: "livres" },
         fmt: { stages: [{ type: "regional" }], po: { n: RL.formats.t4.po, bo: RL.formats.t4.poBo, final: RL.formats.t4.final } } });

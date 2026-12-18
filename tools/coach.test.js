@@ -31,8 +31,8 @@ ok(Object.keys(zd.coaches).length === 0, "com cena amadora, ninguém contrata");
 for (const r of Object.values(z.scene.regions)) r.prof = 6;
 z.scene.open = z.scene.open || {};
 CO.windowStep(z, zd, null);
-const hired = z.teams.map(id => zd.teams[id]).filter(t => t.coach);
-ok(hired.length >= z.teams.length * 0.9, `cena profissional: quase todas contratam (${hired.length} de ${z.teams.length})`);
+const hired = z.teams.map(id => zd.teams[id]).filter(t => t.coach), withOrg = z.teams.filter(id => !zd.teams[id].orgless);
+ok(hired.length >= withOrg.length * 0.9 && hired.every(t => !t.orgless), `cena profissional: quase todas as que têm organização contratam (${hired.length} de ${withOrg.length}); sem organização, nenhuma`);
 const same = hired.filter(t => MK.hireScope(z, t) === 0 && MK.homeCountry(zd, t));
 ok(same.every(t => zd.coaches[t.coach].country === MK.homeCountry(zd, t)), `mercado fechado: técnico do país da equipe (${same.length} equipes)`);
 // Equipe que fecha libera o técnico.
