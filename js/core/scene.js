@@ -17,7 +17,24 @@ const CSScene = (() => {
     "Nightfall", "Inferno Squad", "Headshot", "Cyclone", "Mortal", "Storm", "Fallout", "Lockdown", "Vortex", "Sniper Elite", "Rampage", "Shadow", "Titans",
     "Rebellion", "Element", "Crimson", "Eclipse", "Outlaws", "Revolution", "Sentinels", "Avalanche", "Black Ice", "Hydra", "Lightning", "Exodus", "Requiem"];
   const ROLES = ["AWPer", "Entry", "Lurker", "Suporte", "Rifler"];
-  const POOL = ["dust2", "inferno", "nuke", "train", "mirage", "cobblestone", "vertigo"];
+  // Pool do começo: o big 5 do CS 1.6 (WCG e companhia usavam Dust2, Inferno, Nuke, Train e Aztec).
+  const POOL = ["dust2", "inferno", "nuke", "train", "aztec"];
+  // Mapas por época: quando cada um pode entrar na pool (datas reais de lançamento, ou de quando ficou pronto para o
+  // competitivo, em anos com meio ano de precisão: 2013.5 é o 2º semestre de 2013) e em que versões do jogo existe. Um
+  // punhado por época: no 1.6 e no Source, Cobblestone, Prodigy, Mirage (o cpl_strike da CPL), Tuscan (a versão livre do
+  // cpl_mill) e Forge; no CS:GO, Cache, Overpass, Season, Vertigo (a versão de 2019), Anubis e Ancient; no CS2, Thera,
+  // Mills e Grail, que passaram pelo modo Competitivo. Ver docs/CENARIO.md, Mapas por época.
+  const OLD = ["cs16", "css"], NEW = ["csgo", "cs2"], ALLV = OLD.concat(NEW);
+  const MAP_ERA = {
+    dust2: { w: [[1999, null]], v: ALLV }, inferno: { w: [[1999, null]], v: ALLV }, nuke: { w: [[1999, null]], v: ALLV }, train: { w: [[1999, null]], v: ALLV },
+    aztec: { w: [[2000, 2017.5]], v: ["cs16", "css", "csgo"] }, cobblestone: { w: [[2000, null]], v: ALLV }, prodigy: { w: [[1999, 2012.5]], v: OLD },
+    mirage: { w: [[2004, null]], v: ALLV }, tuscan: { w: [[2005, 2012.5], [2022.5, 2023.5]], v: ALLV }, forge: { w: [[2011, 2012.5]], v: OLD },
+    cache: { w: [[2013.5, 2023.5], [2026, null]], v: NEW }, overpass: { w: [[2013.5, null]], v: NEW }, season: { w: [[2013, 2015.5]], v: NEW },
+    vertigo: { w: [[2019, null]], v: NEW }, anubis: { w: [[2020, null]], v: NEW }, ancient: { w: [[2020.5, null]], v: NEW },
+    thera: { w: [[2024.5, 2024.5]], v: ["cs2"] }, mills: { w: [[2024.5, 2024.5]], v: ["cs2"] }, grail: { w: [[2025, 2025.5]], v: ["cs2"] }
+  };
+  // Mapas que podem entrar na pool no semestre t (ano + 0,5 no 2º semestre) com a versão ver.
+  const mapsAt = (t, ver) => Object.keys(MAP_ERA).filter(m => MAP_ERA[m].v.includes(ver) && MAP_ERA[m].w.some(([a, b]) => t >= a && (b == null || t <= b)));
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const gauss = r => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
   const pick = (w, r) => { const tot = Object.values(w).reduce((a, b) => a + b, 0); let x = r() * tot; for (const [k, v] of Object.entries(w)) { x -= v; if (x <= 0) return k; } return Object.keys(w)[0]; };
@@ -50,7 +67,7 @@ const CSScene = (() => {
   function buildZero(gdb, countries, seedBase, year) {
     const r = E.rngFrom(E.hashStr(`${seedBase}|cenario-zero`));
     const st = { year, sem: 1 }, db = { players: {}, teams: {} };
-    const mapsOf = name => Object.fromEntries(POOL.concat(["ancient", "cache", "anubis", "overpass"]).map(m => [m, 68 + E.hashStr(name + m) % 12]));
+    const mapsOf = name => Object.fromEntries(Object.keys(MAP_ERA).map(m => [m, 68 + E.hashStr(name + m) % 12]));
     const catalog = catalogOf(gdb, seedBase, year);
     for (const reg of REGIONS) {
       const own = catalog.filter(t => t.region === reg), S0 = year * 2;
@@ -385,13 +402,60 @@ const CSScene = (() => {
     const pc = Math.round(100 * (REGIONS.reduce((a, g) => a + S.regions[g].pub, 0) / before - 1));
     V.ver = nv.id; V.since = st.year + (st.sem - 1) / 2 + 0.5; V.recep = { ...(V.recep || {}), [nv.id]: pc };
     const how = pc <= -2 ? `parte do público não troca de jogo e o cenário encolhe ${-pc}%` : pc >= 2 ? `gente nova chega com o jogo e o cenário cresce ${pc}%` : "o público quase todo muda junto e o cenário fica do mesmo tamanho";
-    mark(st, ctx, `Sai o ${nv.name}: ${how}. ${nv.match.half === 12 ? "As partidas passam a MR12" : nv.rotate ? "A pool de mapas passa a mudar com o tempo" : "A pool de mapas continua a mesma"}.`, "valve");
+    mark(st, ctx, `Sai o ${nv.name}: ${how}. ${nv.match.half === 12 ? "As partidas passam a MR12" : nv.id === "css" ? "A Valve vai mexer na pool de mapas" : nv.id === "cs2" ? "A troca de mapas depois de cada Major passa a ser votada pelas equipes" : "A pool de mapas continua a mesma por enquanto"}.`, "valve");
+  }
+  // Pool de mapas do cenário do zero, decidida pela Valve na virada do semestre (CSSeason.endSemester chama):
+  //   CS 1.6: pool fixa, o big 5;
+  //   chegada do CS: Source: a Valve troca 1 ou 2 mapas, mantendo 5;
+  //   depois de cada Major: sai um mapa e entra um candidato. Sai por sorteio, com mais chance para o menos jogado do
+  //   semestre e para os abaixo da mediana, nunca o que acabou de entrar; entra um dos mapas que a época permite (mapsAt),
+  //   com mais chance para quem nunca esteve na pool, fora os 2 últimos que saíram;
+  //   CS:GO: nos dois primeiros Majors a pool cresce (entra um mapa e nenhum sai) até 7;
+  //   CS2: a troca depois de cada Major vira a votação das equipes do cenário atual (CSSeason.rotateMaps), com os
+  //   candidatos da época.
+  // Devolve null (nada muda), { vote: true } (CS2: votação) ou { pool, out, in, why } com a pool nova.
+  function rotatePool(st, count, py, ps, hadMajor) {
+    const V = st.scene.valve, ver = V.ver, pool = (st.pool || POOL).slice(), t = py + (ps - 1) / 2;
+    const rng = E.rngFrom(E.hashStr(`${st.seedBase}|${py}|${ps}|pool-z`));
+    const seen = V.mapsSeen = V.mapsSeen || [...new Set(pool)];
+    const cands = ex => mapsAt(t + 0.5, ver).filter(m => !pool.includes(m) && !ex.includes(m) && !(V.recentOut || []).includes(m));   // quem saiu nas 2 últimas trocas espera
+    const pickIn = ex => { const c = cands(ex); if (!c.length) return null; const w = c.map(m => seen.includes(m) ? 1 : 1.5), tot = w.reduce((a, b) => a + b, 0); let x = rng() * tot; for (let i = 0; i < c.length; i++) if ((x -= w[i]) < 0) return c[i]; return c[c.length - 1]; };
+    const pickOut = (ex) => {
+      const c = pool.filter(m => !ex.includes(m)), n = m => count[m] || 0, sorted = c.slice().sort((a, b) => n(a) - n(b)), med = n(sorted[Math.floor(sorted.length / 2)]);
+      const w = c.map(m => 1 + (m === sorted[0] ? 2 : 0) + (n(m) < med ? 0.5 : 0) + (mapsAt(t + 0.5, ver).includes(m) ? 0 : 50)), tot = w.reduce((a, b) => a + b, 0);
+      let x = rng() * tot; for (let i = 0; i < c.length; i++) if ((x -= w[i]) < 0) return c[i]; return c[c.length - 1];
+    };
+    const done = (np, outs, ins, why) => { for (const m of ins) if (!seen.includes(m)) seen.push(m); V.lastIn = ins.slice(); V.recentOut = outs.concat(V.recentOut || []).slice(0, 2); V.poolVer = ver; return { pool: np, out: outs, in: ins, why }; };
+    if (V.poolVer == null) V.poolVer = ver;   // save de antes desta regra: segue daqui
+    if (V.poolVer !== ver) {
+      // Versão nova: sai da pool o mapa que não existe nela (o Prodigy e o Forge não foram para o CS:GO). No CS: Source, a
+      // Valve ainda troca 1 ou 2 mapas; o CS:GO e o CS2 chegam com a pool que estava.
+      const outs = [], ins = [], gone = pool.filter(m => !mapsAt(t + 0.5, ver).includes(m));
+      for (const out of gone) { const inn = pickIn(ins); if (!inn) break; outs.push(out); ins.push(inn); pool[pool.indexOf(out)] = inn; }
+      if (ver !== "css") return outs.length ? done(pool, outs, ins, `chegada do ${verOf(ver).name}`) : (V.poolVer = ver, null);
+      const k = rng() < 0.5 ? 1 : 2;
+      for (let i = 0; i < k; i++) { const inn = pickIn(ins); if (!inn) break; const out = pickOut(outs.concat(ins, V.lastIn || [])); outs.push(out); ins.push(inn); pool[pool.indexOf(out)] = inn; }
+      return outs.length ? done(pool, outs, ins, "chegada do CS: Source") : (V.poolVer = ver, null);
+    }
+    if (!hadMajor || ver === "cs16") return null;
+    if (ver === "cs2") return { vote: true };
+    if (ver === "csgo" && pool.length < 7) { const inn = pickIn([]); return inn ? done(pool.concat(inn), [], [inn], "a pool cresce") : null; }
+    const out = pickOut(V.lastIn || []), inn = pickIn([out]);
+    if (!inn) return null;
+    pool[pool.indexOf(out)] = inn;
+    return done(pool, [out], [inn], "rotação depois do Major");
+  }
+  // Candidatos da votação do CS2 no cenário do zero: dois dos mapas que a época permite, fora da pool.
+  function voteCands(st, py, ps) {
+    const V = st.scene.valve, t = py + (ps - 1) / 2, pool = st.pool || POOL;
+    if (V.ver !== "cs2" || !(st.events || []).some(e => e.tier === "major")) return [];   // só no semestre com Major
+    return mapsAt(t + 0.5, "cs2").filter(m => !pool.includes(m)).sort((a, b) => E.hashStr(`${st.seedBase}|${py}|${ps}|rot-cand|${a}`) - E.hashStr(`${st.seedBase}|${py}|${ps}|rot-cand|${b}`)).slice(0, 2);
   }
   // Grava nas regras da temporada o que a Valve decidiu (objeto novo: as regras normalizadas ficam em cache por objeto).
   function applyValve(st, cnt) {
     const V = st.scene.valve, ver = verOf(V.ver), r = JSON.parse(JSON.stringify(st.rules || startRules()));
     r.match = { ...(r.match || {}), ...ver.match };
-    r.maps = { ...(r.maps || {}), rotate: ver.rotate };
+    r.maps = { ...(r.maps || {}), rotate: false };   // a pool do cenário do zero é decidida aqui (rotatePool), não pela rotação do cenário atual
     // Ranking com memória de 12 meses (com 6, um semestre ruim de um elenco do topo o jogava para fora do top 20).
     r.world = { ...(r.world || {}), rankWindow: 52 };
     if (r.world.meta == null) r.world.meta = true;   // temporada começada antes de existir o meta
@@ -505,6 +569,6 @@ const CSScene = (() => {
       series: H.map(h => ({ k: `${h.y}.${h.s}`, y: h.y, s: h.s, eco: h.eco, orgs: h.orgs, r: h.regions }))
     };
   }
-  return { metrics, mark, openOf, catalogOf, START, LEVEL, POOL, PRIZE, VERSIONS, PATHS, PATH_NAME, MAJOR_FMTS, REGIONS, buildZero, initScene, startRules, update, plan, orgFmt, economy, organizers, valve, launch, majorHost };
+  return { rotatePool, voteCands, mapsAt, MAP_ERA, metrics, mark, openOf, catalogOf, START, LEVEL, POOL, PRIZE, VERSIONS, PATHS, PATH_NAME, MAJOR_FMTS, REGIONS, buildZero, initScene, startRules, update, plan, orgFmt, economy, organizers, valve, launch, majorHost };
 })();
 if (typeof module !== "undefined") module.exports = CSScene;
