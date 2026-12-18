@@ -2004,25 +2004,27 @@ const CSMarket = (() => {
       const pc = pct[id] ?? 0.3;
       // Sem organização: uma org contrata o elenco (30% mais 45% pela posição no ranking) ou, passado um ano, ele se desfaz.
       // Cenário do zero: com a região amadora quase não há organização para contratar, e o clã dura mais (as duas chances
-      // valem de 15% e 25% com profissionalização até 1,45 e 1,75 até o valor cheio com 4).
+      // valem de 15% e 12% com profissionalização até 1,45 e 1,36 até o valor cheio com 4).
       if (t.orgless === true) t.orgless = { since: S, from: null };   // marcada nos dados (clã, mix) e recém-ativada
       if (t.orgless) {
         const ro = E.rngFrom(hash(st.seedBase, S, id, "sem-org")), age = S - t.orgless.since;
         const zr = st.scene && st.scene.regions && st.scene.regions[t.home || t.region], pf = zr ? (zr.prof - 1) / 3 : 1;
         if (t.players.length < 4) { leave(st, db, t, ctx, "sem organização, o elenco se desfez"); continue; }   // perdeu os jogadores
         if (age >= 1 && ro() < (0.3 + 0.45 * pc) * clamp(pf, 0.15, 1) && takeOver(st, db, t, pct, ctx, "orgless")) continue;
-        if (age >= 2 && ro() < (pc < 0.5 ? 0.6 : 0.3) * clamp(pf, 0.25, 1)) { leave(st, db, t, ctx, "sem organização, o elenco se desfez"); continue; }
+        if (age >= 2 && ro() < (pc < 0.5 ? 0.6 : 0.3) * clamp(pf, 0.12, 1)) { leave(st, db, t, ctx, "sem organização, o elenco se desfez"); continue; }
         continue;
       }
       // Sair do CS: só numa decisão rara da organização (sem dinheiro, ela é obrigada a vender, não fecha).
       if (r() < 0.001) { orgLeave(st, db, t, ctx, "a organização desistiu do CS"); continue; }
       // Saída conforme a posição: 0,3% por semestre no top 10% do ranking, 1,5% no terço de cima, 3% no resto.
-      if (churn && rc() < churn * (pc >= 0.89 ? 0.003 : pc >= 0.66 ? 0.015 : 0.03)) { orgLeave(st, db, t, ctx, pc >= 0.66 ? "a organização mudou de rumo e deixou o CS" : "o projeto não se pagou"); continue; }
+      if (churn && rc() < churn * (pc >= 0.89 ? 0.003 : pc >= 0.66 ? 0.015 : 0.03) * (t.big ? 0.5 : 1)) { orgLeave(st, db, t, ctx, pc >= 0.66 ? "a organização mudou de rumo e deixou o CS" : "o projeto não se pagou"); continue; }
       // Cenário do zero, sem dinheiro no CS: o patrocinador sai e a organização fecha. Metade das vezes o elenco segue
       // junto numa organização nova (com os pontos); na outra metade, cada um vai para um lado.
       const fold = st.scene && st.scene.regions && st.scene.regions[t.home || t.region] ? 0.05 * clamp((4 - st.scene.regions[t.home || t.region].prof) / 3, 0, 1) : 0;
-      if (fold && rc() < fold * (churn || 1)) {
-        if (rc() < 0.5 && takeOver(st, db, t, pct, ctx, "fold")) continue;
+      // A posição no ranking e a marca seguram o patrocinador (keepF). Metade das vezes outra organização fica com o elenco,
+      // menos quando a região tem muitas equipes sem organização para contratar.
+      if (fold && rc() < fold * (churn || 1) * keepF(t, pc)) {
+        if (rc() < 0.5 * clamp(1 - 1.5 * orglessShare(st, db, t.home || t.region), 0.2, 1) && takeOver(st, db, t, pct, ctx, "fold")) continue;
         orgLeave(st, db, t, ctx, "o patrocinador saiu e a organização fechou"); continue;
       }
       let ch = 0.004;
@@ -2446,6 +2448,15 @@ const CSMarket = (() => {
     t.core = []; checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
   }
   // Saída do circuito: raríssima (quebrou ou desistiu do CS). A organização some e os jogadores ficam livres.
+  // Fatia das equipes da região que joga sem organização. Com muitas, a organização que quer um elenco pronto contrata
+  // um delas em vez de comprar a line de outra organização (fim de patrocínio e compra do core ficam mais raros).
+  function orglessShare(st, db, reg) {
+    const L = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded && (t.home || t.region) === reg);
+    return L.length ? L.filter(t => t.orgless).length / L.length : 0;
+  }
+  // Quanto a posição e a marca protegem a organização de sair do CS: top 10% do ranking com 15% da chance, terço de cima
+  // com 50%; marca conhecida do catálogo (CSOrgs, "*") pela metade.
+  const keepF = (t, pc) => (pc >= 0.89 ? 0.15 : pc >= 0.66 ? 0.5 : 1) * (t.big ? 0.5 : 1);
   // Organização sai do CS. Com o elenco completo, metade das vezes (60% quando a região ainda é amadora, no cenário do
   // zero) os jogadores seguem juntos sem organização, como "ex-Nome", com os pontos; senão, cada um vai para um lado.
   function orgLeave(st, db, t, ctx, why) {
@@ -2580,7 +2591,7 @@ const CSMarket = (() => {
         const fee = round(s.players.reduce((a, id) => a + value(st, db, db.players[id], pct), 0) * 0.9, 50000);
         const b = home.filter(x => x !== s && (pct[x.id] ?? 0) <= 0.6 && (x.budget || 0) >= 2 * Math.max(1, s.budget || 0) && freeCash(st, db, x) >= fee).sort((x, y) => (y.budget || 0) - (x.budget || 0))[0];
         if (!b) continue;
-        if (r() < 0.12 * churn) coreSale(st, db, s, b, fee, pct, ctx);
+        if (r() < 0.12 * churn * clamp(1 - 2 * orglessShare(st, db, reg), 0.2, 1)) coreSale(st, db, s, b, fee, pct, ctx);   // com muitas sem organização, compra-se uma delas
         break;
       }
     }
