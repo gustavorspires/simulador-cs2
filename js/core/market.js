@@ -2030,7 +2030,7 @@ const CSMarket = (() => {
       let ch = 0.004;
       if (drop >= 120 && pc < 0.5) ch += 0.06;
       if (pressOf(st, id) >= 1.5) ch += 0.05;
-      if (CO().pressure(st, db, t, { feed }, pressOf(st, id))) ch *= 0.35;   // a diretoria troca o técnico antes do elenco
+      if (CO().pressure(st, db, t, { feed, news: ctx.news, pct }, pressOf(st, id))) ch *= 0.35;   // a diretoria troca o técnico antes do elenco
       if (r() < ch) disband(st, db, t, pct, ctx, drop >= 120 ? "maus resultados" : pressOf(st, id) >= 1.5 ? "elenco rendendo abaixo do esperado" : "decisão da organização");
     }
     if (churn) cycles(st, db, pct, ctx, churn, E.rngFrom(hash(st.seedBase, S, "ciclo")));
@@ -2080,7 +2080,7 @@ const CSMarket = (() => {
     }
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded && !isManaged(st, id) && r() < 0.12 + 0.1 * Math.min(pressOf(st, id), 2)) tryUpgrade(st, db, t, pct, locked, ctx, r, true); }
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded) { CH.initTeam(st, db, t, si(st)); CH.prune(t); } }
-    CO().windowStep(st, db, { feed, pct, pressOf: id => pressOf(st, id), managed: id => isManaged(st, id) });   // técnicos (sorteios próprios)
+    CO().windowStep(st, db, { feed, news: ctx.news, pct, pressOf: id => pressOf(st, id), managed: id => isManaged(st, id) });   // técnicos (sorteios próprios)
     delete st._r; delete st._pct; delete st._win;
   }
   // ---------- Finanças da janela ----------
@@ -2153,7 +2153,7 @@ const CSMarket = (() => {
       if (job && r() < job) {
         const t = p.team && db.teams[p.team], was = t && t.players.includes(p.id) ? { t, role: p.role } : null;
         feed(st, "aposenta", `${p.nick}, de ${age} anos, deixa o CS para ${age <= 22 ? "estudar" : "trabalhar"}: o salário não dá para viver${t ? `. Sai da ${t.name}` : ""}.`, { teams: t ? [t.id] : [], pid: p.id });
-        if (t && (pct[t.id] ?? 0) > 0.8) ctx.news(st, w, `${p.nick} deixa a ${t.name} e o CS para ${age <= 22 ? "estudar" : "trabalhar"}.`, "info");
+        if (t && (pct[t.id] ?? 0) > 0.5) ctx.news(st, w, `${p.nick} deixa a ${t.name} e o CS para ${age <= 22 ? "estudar" : "trabalhar"}: o salário não dá para viver.`, "info");
         release(st, db, p, "aposentou"); p.ret = { y: st.year, s: st.sem, age, job: true };
         if (was) gaps.push(was.t.id + "|" + was.role);
         retirees.push(p); continue;
@@ -2172,6 +2172,9 @@ const CSMarket = (() => {
       }
     }
     CO().retirees(st, db, retirees.filter(p => !p.ret.job));   // ex-jogadores que viram técnicos
+    // Notícia da janela: quantos largaram o CS para estudar ou trabalhar (cenário do zero, salário baixo).
+    const jobs = retirees.filter(p => p.ret.job);
+    if (jobs.length >= 3) { const ns = jobs.slice().sort((a, b) => E.ovr(b) - E.ovr(a)).map(p => p.nick); ctx.news(st, w, `${jobs.length} jogadores largam o CS nesta janela para estudar ou trabalhar, porque o salário não dá para viver: ${ns.slice(0, 4).join(", ")}${ns.length > 4 ? " e outros" : ""}.`, "decline"); }
     if (retirees.length) {
       const means = regionMeans(st, db);
       const kids = scouted(st, retirees.map(p => Y.replacement(st, db, COUNTRIES, bigOf(p.country), p.country, `${st.seedBase}|${st.year}|${st.sem}|rep|${p.id}`, { means })));
@@ -2613,7 +2616,7 @@ const CSMarket = (() => {
     ctx.news(st, 26, `Bomba no mercado: a ${bOrg.name} compra o elenco inteiro da ${sOrg.name} (${core}) por ${money(fee)}.`, "transfer");
     refill(st, db, b, pct, ctx, {});
     eraRecruit(st, db, s); eraRecruit(st, db, b);
-    CO().coreSwap(st, db, s, b, { feed });
+    CO().coreSwap(st, db, s, b, { feed, news: ctx.news, pct });
   }
   // Organização que saiu há pelo menos 2 anos e pode voltar ao CS pela mesma região (a que saiu há mais tempo).
   function comeback(st, db, reg) {

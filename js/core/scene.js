@@ -388,7 +388,9 @@ const CSScene = (() => {
       const full = REGIONS.reduce((a, g) => a + S.regions[g].pub, 0) / 3 / verOf(V.ver).cap;
       if (d3 < (age - (nv.gap - nv.win)) / (2 * nv.win) * (0.6 + 0.6 * clamp(full, 0, 1))) launch(st, ctx, nv);
     }
+    const t4b = V.t4 || 0;
     applyValve(st, cnt);
+    if ((V.t4 || 0) > t4b && t4b) say(`A Ascend abre mais uma etapa no tier 4: agora são ${V.t4} por semestre${V.t4 >= 7 ? ", uma em cada bloco do calendário" : ""}.`);
   }
   // Troca de versão: a recepção do jogo novo muda o público de cada região na hora (de -15% a +15%, com até 4 pontos de
   // diferença entre regiões) e metade disso no dinheiro. O teto maior da versão nova vale dali em diante.
@@ -487,6 +489,7 @@ const CSScene = (() => {
     if (!st.scene) return;
     const rng = E.rngFrom(E.hashStr(`${st.seedBase}|${st.year}|${st.sem}|cenario`));
     economy(st, db, ctx, rng);
+    openNews(st, ctx);
     organizers(st, db, ctx, rng);
     valve(st, db, ctx);
     const R = st.scene.regions;
@@ -494,6 +497,19 @@ const CSScene = (() => {
       ver: st.scene.valve.ver, majors: st.scene.valve.majors, path: st.scene.valve.path, fmt: st.scene.valve.fmt || 0,
       regions: Object.fromEntries(REGIONS.map(g => [g, { pub: R[g].pub, din: R[g].din, base: R[g].base, prof: R[g].prof, rel: R[g].rel, open: st.scene.open[g],
         teams: st.teams.filter(id => db.teams[id] && (db.teams[id].home || db.teams[id].region) === g).length }])) });
+  }
+  // Notícia da abertura do mercado de cada região: quando a equipe típica dela (CSMarket.hireScope, sorteio do meio)
+  // passa a poder contratar de outro país da mesma língua, da região inteira e do mundo. Só anuncia uma vez cada passo.
+  function openNews(st, ctx) {
+    const S = st.scene; if (!S.open) return;
+    const TH = [0.65, 0.9, 1.15];
+    if (!S.openNews) { S.openNews = {}; if (st.year > (S.start || st.year)) for (const g of REGIONS) S.openNews[g] = TH.filter(x => (S.open[g] || 0) >= x).length; }   // save antigo: não anuncia o passado
+    const ON = S.openNews;
+    const TXT = ["passam a contratar jogadores de outros países que falam a mesma língua", "passam a contratar de toda a região", "passam a contratar do mundo inteiro: o inglês vira a língua de muitos elencos"];
+    for (const g of REGIONS) {
+      const lv = TH.filter(x => (S.open[g] || 0) >= x).length;
+      if (lv > (ON[g] || 0)) { ON[g] = lv; mark(st, ctx, `Mercado ${({ "Europa": "na Europa", "Américas": "nas Américas", "Ásia": "na Ásia" })[g]}: as equipes ${TXT[lv - 1]}.`, "info"); }
+    }
   }
   // Calendário do semestre a partir das organizadoras: [{ org, tier }] por tier, no máximo 7 de cada (um por bloco).
   // Calendário do semestre: [{ o, reg }] por tier, até 14 (dois por bloco: eventos simultâneos). reg = região de um

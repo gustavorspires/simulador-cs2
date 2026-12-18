@@ -71,7 +71,7 @@ Equipes geridas não demitem nem perdem técnico para a IA; se ficarem sem, cont
 - Gestão, aba Técnico: o atual (com Demitir), os livres que servem à equipe (com Contratar) e Procurar técnicos novos, que traz três nomes uma vez por semestre.
 - Mundo, Técnicos (`/tecnicos`): os contratados e os livres, com as quatro notas.
 - Página do técnico (`/tecnico/:id`): notas, o efeito delas na equipe, títulos de tier 1 e Major no tempo dele, carreira (contratações, demissões com o motivo, fins de contrato).
-- Notícias do mercado: tipo "Técnico", no filtro de equipes.
+- Notícias do mercado: tipo "Técnico", no filtro de equipes. Viram também notícia: contratação, demissão e fim de contrato de técnico de equipe do terço de cima do ranking; demissão por pressão de equipe da metade de cima; técnico tirado de outra equipe; técnico que segue o core comprado; e o técnico campeão do Major (o primeiro da carreira ou o enésimo).
 
 ## Testes
 

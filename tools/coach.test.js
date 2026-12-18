@@ -72,4 +72,8 @@ CO.windowStep(st, db, null);
 ok(!og.coach, "sem organização não contrata técnico");
 const pctAll = Object.fromEntries(st.teams.map(id => [id, 0.5]));
 ok(MK.takeOver(st, db, og, pctAll, ctx, "orgless") && !og.orgless && og.name !== "ex-" + ogName && og.players.join() === ogPl.join(), "uma organização contrata o elenco sem organização");
+// Notícias: técnico de equipe grande vira notícia; de equipe pequena, só aviso no Mercado.
+{ const news = [], feed = [], top = live[10], low = live[live.length - 1], ctxN = { news: (s, w, t) => news.push(t), feed: (s, k, t) => feed.push(t), pct: { [top.id]: 0.9, [low.id]: 0.1 } };
+  CO.leave(st, db, top); CO.leave(st, db, low); CO.hire(st, db, top, ctxN); CO.hire(st, db, low, ctxN);
+  ok(feed.length === 2 && news.length === 1 && news[0].includes(top.name), `contratação: Mercado para as duas, notícia só da grande (${news.length})`); }
 console.log(fail ? `coach: ${fail} falha(s)` : "coach: ok"); process.exit(fail ? 1 : 0);

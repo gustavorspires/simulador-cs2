@@ -334,6 +334,17 @@ Em 12 anos (sementes 7 e 3), as contratações de equipes sem organização fora
 
 Numa simulação do cenário do zero (semente 7, 18 anos), havia de 1 a 4 equipes sem organização por vez; no cenário atual (semente 11, 8 anos), de 0 a 5.
 
+## Notícias do cenário do zero
+
+Além das notícias de sempre, viram notícia:
+
+- abertura do mercado de cada região, uma vez por passo: outros países da mesma língua, a região inteira, o mundo (`CSScene.openNews`, pela equipe típica da região);
+- cada etapa nova da Ascend no tier 4;
+- saída do CS para estudar ou trabalhar de jogador de equipe da metade de cima do ranking, e um resumo da janela quando 3 ou mais largam o CS;
+- organizadoras, versões do jogo, Valve e mapas (como antes, pelos marcos).
+
+Nos dois cenários: técnicos (ver TECNICOS.md) e acomodação, quando uma equipe passa de 0,5 de saciedade (`CSMarket.satOf`), no máximo uma vez a cada um ano e meio por equipe.
+
 ## Mapas por época (`CSScene.rotatePool`, `MAP_ERA`)
 
 No cenário do zero quem decide a pool é a Valve do simulador, na virada do semestre. A rotação do cenário atual (sai o menos jogado, entra o votado) fica desligada até o CS2.
