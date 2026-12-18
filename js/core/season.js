@@ -1471,6 +1471,20 @@ const CSSeason = (() => {
     const win = cands.slice().sort((a, b) => votes[b] - votes[a] || hash(st.seedBase, py, ps, "rot-tie", a) - hash(st.seedBase, py, ps, "rot-tie", b))[0];
     return { y: py, s: ps, cands, votes, by, gm, major: major || null, win };
   }
+  // Notícias do fim do semestre que não têm outro lugar: técnico campeão do Major e equipe que dá sinais de acomodação.
+  function semesterNews(st, db, major) {
+    const t = major && major.winner && db.teams[major.winner], c = t && CO.of(db, t);
+    if (c) { const n = CO.titlesOf(st, c).filter(x => x.tier === "major").length; news(st, SEM, n > 1 ? `${c.nick} conquista o ${n}º Major como técnico, com a ${t.name}.` : `${c.nick} conquista o primeiro Major da carreira como técnico, com a ${t.name}.`, "info"); }
+    // Acomodação (CSMarket.satOf): quem ganhou demais passa a render menos. Avisa uma vez quando passa de 0,5.
+    if (!R(st).world.churn || st.history.length < 2) return;   // no primeiro semestre ainda não há "tantos títulos"
+    const S = st.year * 2 + st.sem;
+    for (const id of st.teams) {
+      const T = db.teams[id], z = MK.satOf(st, id); if (!T || z < 0.5) continue;
+      if (T.satNews != null && S - T.satNews <= 2) continue;
+      T.satNews = S;
+      news(st, SEM, `Acomodação na ${T.name}: depois de tantos títulos, o elenco dá sinais de cansaço e a fome de vencer diminui${CO.of(db, T) ? `. O técnico ${CO.of(db, T).nick} tenta segurar o grupo` : ""}.`, "decline");
+    }
+  }
   function applyZeroPool(st, db, zp, py, ps) {
     st.pool = zp.pool.slice();
     for (const m of zp.in) CH.newMap(st, db, m, st.pool, (py * 2 + ps - 1) * SEM + SEM + 1);   // entra na 1ª semana do semestre seguinte
@@ -1507,6 +1521,7 @@ const CSSeason = (() => {
       ro: Object.fromEntries(rankList(st, db).slice(0, 40).map((id, i) => [id, [i + 1, ...db.teams[id].players.slice(0, 5)]]))
     };
     st.history.push(summary);
+    semesterNews(st, db, major);
     // Fim do ano: Copa das Nações, antes do mercado (elencos ainda como no fim do semestre).
     if (st.sem === 2) {
       const cup = NC.run(st, db, news);

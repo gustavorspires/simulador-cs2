@@ -15,6 +15,12 @@ const CSCoach = (() => {
   const ovr = c => Math.round(0.3 * c.attrs.prep + 0.3 * c.attrs.read + 0.25 * c.attrs.mgmt + 0.15 * c.attrs.dev);
   const ageOf = (st, c) => st.year - c.born;
   const all = db => Object.values(db.coaches || {});
+  // Aviso no Mercado (feed) e, quando envolve equipe do terço de cima do ranking (ctx.pct) ou big, também nas notícias.
+  function say(st, ctx, txt, teams, big) {
+    if (!ctx) return;
+    if (ctx.feed) ctx.feed(st, "tecnico", txt, { teams });
+    if (ctx.news && (big || (ctx.pct && teams.some(id => (ctx.pct[id] ?? 0) >= 0.66)))) ctx.news(st, 26, txt, "mercado");
+  }
 
   function add(st, db, c) {
     let id = "c-" + (c.nick.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "t"); while ((db.coaches || {})[id]) id += "-2";
@@ -60,7 +66,7 @@ const CSCoach = (() => {
     const c = free.length && ovr(free[0]) >= lvl - 8 ? free[0] : fresh(st, db, countryFor(st, db, t, r), lvl, `${si(st)}|${t.id}|${t.coachN}`);
     c.team = t.id; c.ct = { since: si(st), end: si(st) + 2 + Math.floor(r() * 3) }; c.hist.push({ y: st.year, s: st.sem, k: "contrata", team: t.id, name: t.name });
     t.coach = c.id;
-    if (ctx && ctx.feed) ctx.feed(st, "tecnico", c.src === "ex" && c.hist.length === 1 ? `${c.nick}, que se aposentou como jogador, vira técnico da ${t.name}.` : `${t.name} contrata o técnico ${c.nick}${c.src === "novo" && c.hist.length === 1 ? ", que nunca jogou no cenário" : ""}${why ? ` (${why})` : ""}.`, { teams: [t.id] });
+    say(st, ctx, c.src === "ex" && c.hist.length === 1 ? `${c.nick}, que se aposentou como jogador, vira técnico da ${t.name}.` : `${t.name} contrata o técnico ${c.nick}${c.src === "novo" && c.hist.length === 1 ? ", que nunca jogou no cenário" : ""}${why ? ` (${why})` : ""}.`, [t.id]);
     return c;
   }
   function leave(st, db, t) { const c = t.coach && db.coaches && db.coaches[t.coach]; if (c) { c.team = null; delete c.ct; c.hist.push({ y: st.year, s: st.sem, k: "sai", team: t.id, name: t.name }); } delete t.coach; }
@@ -141,7 +147,7 @@ const CSCoach = (() => {
   function sack(st, db, t, ctx, why) {
     const c = of(db, t); if (!c) return null;
     leave(st, db, t); c.hist[c.hist.length - 1].k = "demitido"; c.hist[c.hist.length - 1].why = why;
-    if (ctx && ctx.feed) ctx.feed(st, "tecnico", `${t.name} demite o técnico ${c.nick} (${why}).`, { teams: [t.id] });
+    say(st, ctx, `${t.name} demite o técnico ${c.nick} (${why}).`, [t.id], ctx && ctx.pct && (ctx.pct[t.id] ?? 0) >= 0.5);
     return c;
   }
   // Pressão (CSMarket.pressOf de 0,6 para cima): a diretoria demite o técnico antes de mexer no elenco. Só depois de um ano
@@ -160,7 +166,7 @@ const CSCoach = (() => {
       const r = rngOf(st.seedBase, S, "renova-tecnico", c.id);
       if (r() < clamp(0.75 - 0.25 * pressOf(t.id), 0.15, 0.85)) { c.ct.end = S + 2 + Math.floor(r() * 3); continue; }
       leave(st, db, t); c.hist[c.hist.length - 1].k = "fim";
-      if (ctx && ctx.feed) ctx.feed(st, "tecnico", `${c.nick} deixa a ${t.name} ao fim do contrato.`, { teams: [t.id] });
+      say(st, ctx, `${c.nick} deixa a ${t.name} ao fim do contrato.`, [t.id]);
     }
   }
   // Equipe de cima (terço superior) vai atrás de um técnico melhor: livre ou de uma equipe bem abaixo dela, com pelo
@@ -179,7 +185,7 @@ const CSCoach = (() => {
       if (cur) { leave(st, db, t); cur.hist[cur.hist.length - 1].k = "demitido"; }
       took.add(pick.id);
       pick.team = t.id; pick.ct = { since: S, end: S + 3 + Math.floor(r() * 3) }; pick.hist.push({ y: st.year, s: st.sem, k: "contrata", team: t.id, name: t.name }); t.coach = pick.id;
-      if (ctx && ctx.feed) ctx.feed(st, "tecnico", from ? `${t.name} tira o técnico ${pick.nick} da ${from.name}${cur ? ` e dispensa ${cur.nick}` : ""}.` : `${t.name} troca de técnico: sai ${cur ? cur.nick : "ninguém"}, chega ${pick.nick}.`, { teams: [t.id].concat(from ? [from.id] : []) });
+      say(st, ctx, from ? `${t.name} tira o técnico ${pick.nick} da ${from.name}${cur ? ` e dispensa ${cur.nick}` : ""}.` : `${t.name} troca de técnico: sai ${cur ? cur.nick : "ninguém"}, chega ${pick.nick}.`, [t.id].concat(from ? [from.id] : []), true);
       if (from) hire(st, db, from, ctx, "depois de perder o técnico");
     }
   }
@@ -190,7 +196,7 @@ const CSCoach = (() => {
     if (!cb || (cs && ovr(cb) < ovr(cs) + 5)) return false;
     s.coach = cb.id; cb.team = s.id; if (cs) { b.coach = cs.id; cs.team = b.id; } else delete b.coach;
     cb.hist.push({ y: st.year, s: st.sem, k: "contrata", team: s.id, name: s.name }); if (cs) cs.hist.push({ y: st.year, s: st.sem, k: "contrata", team: b.id, name: b.name });
-    if (ctx && ctx.feed) ctx.feed(st, "tecnico", `${cb.nick} segue como técnico da ${s.name} com o elenco comprado${cs ? `; ${cs.nick} fica na ${b.name}` : ""}.`, { teams: [s.id, b.id] });
+    say(st, ctx, `${cb.nick} segue como técnico da ${s.name} com o elenco comprado${cs ? `; ${cs.nick} fica na ${b.name}` : ""}.`, [s.id, b.id], true);
     return true;
   }
   // ---------- Gestão (equipes geridas por pessoas) ----------
