@@ -12,7 +12,7 @@ async def main(p, base):
     st = await pg.evaluate("()=>[SS.st.teams.length, SS.st.scene && SS.st.scene.mode, SS.st.year, SS.st.teams.some(id=>SD().teams[id].tag==='NIP')]")
     check(st == [40, "zero", 2001, True], f"temporada do zero criada {st}")
     zo = await pg.evaluate("()=>[SS.st.events.filter(e=>e.zorg).map(e=>e.org).sort().join(','), SS.st.scene.orgs.length]")
-    check(zo == ["CTC,ESA,MLG,Pulse", 4], f"calendário do começo sai das organizadoras {zo}")
+    check(zo == ["CORTEX,CTC,Copa Sul,ESA,MLG,Pulse", 6], f"calendário do começo sai das 6 organizadoras, 2 por tier {zo}")
     await timed(pg, "/regras"); await pg.click("[data-rg-tab='calendario']"); await pg.wait_for_timeout(150)
     check("saem das organizadoras" in await pg.evaluate("()=>document.querySelector('#v-page').innerText"), "regras explicam que o calendário vem das organizadoras")
     for i in range(4):

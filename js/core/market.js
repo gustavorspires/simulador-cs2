@@ -77,9 +77,10 @@ const CSMarket = (() => {
   // No cenário do zero cada uma tem a data em que surge (debut). Entra quem já surgiu: antes as marcas conhecidas, depois a
   // mais recente (quem perdeu a vez só volta a ter chance quando falta gente nova). Sem ninguém, a próxima é adiantada, as
   // de fundação confirmada por último.
-  function nextInactive(st, db, reg) {
+  // org: só organizações de verdade (para comprar a vaga ou contratar um elenco; clã e mix do catálogo não compram ninguém).
+  function nextInactive(st, db, reg, org) {
     const S = st.year * 2 + st.sem, soon = t => t.debut > S;   // S: o semestre que vai começar
-    return Object.values(db.teams).filter(t => t.active === false && !st.teams.includes(t.id) && !t.disbanded && t.region === reg)
+    return Object.values(db.teams).filter(t => t.active === false && !st.teams.includes(t.id) && !t.disbanded && t.region === reg && !(org && t.orgless))
       .sort((a, b) => {
         const byOrder = (a.order ?? 999) - (b.order ?? 999);
         if (a.debut == null || b.debut == null) return byOrder;
@@ -2002,10 +2003,15 @@ const CSMarket = (() => {
       const h = st.eloHist[id] || [], start = h[0] || st.elo[id], drop = start - st.elo[id];
       const pc = pct[id] ?? 0.3;
       // Sem organização: uma org contrata o elenco (30% mais 45% pela posição no ranking) ou, passado um ano, ele se desfaz.
+      // Cenário do zero: com a região amadora quase não há organização para contratar, e o clã dura mais (as duas chances
+      // valem de 15% e 25% com profissionalização até 1,45 e 1,75 até o valor cheio com 4).
+      if (t.orgless === true) t.orgless = { since: S, from: null };   // marcada nos dados (clã, mix) e recém-ativada
       if (t.orgless) {
         const ro = E.rngFrom(hash(st.seedBase, S, id, "sem-org")), age = S - t.orgless.since;
-        if (age >= 1 && ro() < 0.3 + 0.45 * pc && takeOver(st, db, t, pct, ctx, "orgless")) continue;
-        if (age >= 2 && ro() < (pc < 0.5 ? 0.6 : 0.3)) { leave(st, db, t, ctx, "sem organização, o elenco se desfez"); continue; }
+        const zr = st.scene && st.scene.regions && st.scene.regions[t.home || t.region], pf = zr ? (zr.prof - 1) / 3 : 1;
+        if (t.players.length < 4) { leave(st, db, t, ctx, "sem organização, o elenco se desfez"); continue; }   // perdeu os jogadores
+        if (age >= 1 && ro() < (0.3 + 0.45 * pc) * clamp(pf, 0.15, 1) && takeOver(st, db, t, pct, ctx, "orgless")) continue;
+        if (age >= 2 && ro() < (pc < 0.5 ? 0.6 : 0.3) * clamp(pf, 0.25, 1)) { leave(st, db, t, ctx, "sem organização, o elenco se desfez"); continue; }
         continue;
       }
       // Sair do CS: só numa decisão rara da organização (sem dinheiro, ela é obrigada a vender, não fecha).
@@ -2386,7 +2392,7 @@ const CSMarket = (() => {
   function sellSpot(st, db, t, pct, ctx) { if (!takeOver(st, db, t, pct, ctx, "debt")) forcedSale(st, db, t, pct, ctx); }
   // Outra organização assume o elenco e a vaga (com os pontos): por dívida (why "debt") ou porque a antiga fechou ("fold").
   function takeOver(st, db, t, pct, ctx, why) {
-    const reg = t.home || t.region, inact = nextInactive(st, db, reg), org = inact ? { name: inact.name, tag: inact.tag } : nextOrg(db, reg);
+    const reg = t.home || t.region, inact = nextInactive(st, db, reg, true), org = inact ? { name: inact.name, tag: inact.tag } : nextOrg(db, reg);
     if (!org) return false;
     const old = t.name, { name, tag } = org;
     if (inact) {   // a org inativa compra a vaga: os jogadores que ela tinha na base ficam livres

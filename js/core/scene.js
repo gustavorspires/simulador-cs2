@@ -60,7 +60,7 @@ const CSScene = (() => {
       const first = new Set([...south, ...early.filter(t => !south.includes(t))].slice(0, START[reg]).map(t => t.id));
       own.forEach((t, i) => {
         const active = first.has(t.id);
-        db.teams[t.id] = { id: t.id, name: t.name, tag: t.tag, region: reg, home: reg, color: t.color, maps: mapsOf(t.name), players: [], active, order: i, debut: t.debut, ...(t.fixed ? { fixed: 1 } : {}), ...(t.big ? { big: 1 } : {}), src: "catalogo" };
+        db.teams[t.id] = { id: t.id, name: t.name, tag: t.tag, region: reg, home: reg, color: t.color, maps: mapsOf(t.name), players: [], active, order: i, debut: t.debut, ...(t.fixed ? { fixed: 1 } : {}), ...(t.orgless ? { orgless: true } : {}), ...(t.big ? { big: 1 } : {}), src: "catalogo" };
         if (t.country || active) db.teams[t.id].country = t.country || pick(Y.ORIGINS[reg], r);
       });
       // Lista curta demais para o começo da região (base muito mexida no editor): completa com equipes fictícias.
@@ -99,7 +99,7 @@ const CSScene = (() => {
   function startRules() {
     return {
       match: { half: 15 },
-      calendar: { t4: 0, majors: 0 },   // tiers 1 a 3 saem das organizadoras (fase 3); Ascend e Major ainda não existem
+      calendar: { t4: 2, majors: 0 },   // tiers 1 a 3 saem das organizadoras (fase 3); a Ascend começa com 2 etapas; Major ainda não existe
       maps: { pool: POOL.slice(), rotate: false },
       // Imprevistos raros: com as sedes ainda concentradas na Europa, o risco normal de visto dava à Europa quase o dobro
       // de títulos de tier 1 com regiões do mesmo nível (34 a 14 em 6 sementes; com raros, 26 a 22). Sedes locais vêm
@@ -185,9 +185,13 @@ const CSScene = (() => {
   };
   const PRIZE = { t1: 1000000, t2: 300000, t3: 100000 }, LV = ["t3", "t2", "t1"];
   const newOrgz = (id, region, tier, st, style) => ({ id, name: id, region, tier, n: 1, cash: 0, rep: 0.5, style: style || "dupla", born: { y: st.year, s: st.sem } });
+  // Estrutura fixa desde o começo: duas organizadoras em cada tier (uma da Europa e uma das Américas), cada uma com um
+  // torneio por semestre. O tier 4 é da Ascend (ver applyValve).
   function initOrgs(st) {
-    return [newOrgz("ESA", "Europa", "t1", st, "dupla"), newOrgz("MLG", "Américas", "t1", st, "suico"), newOrgz("CTC", "Europa", "t2", st, "dupla"), newOrgz("Pulse", "Américas", "t2", st, "suico")];
+    return [newOrgz("ESA", "Europa", "t1", st, "dupla"), newOrgz("MLG", "Américas", "t1", st, "suico"), newOrgz("CTC", "Europa", "t2", st, "dupla"), newOrgz("Pulse", "Américas", "t2", st, "suico"),
+      newOrgz("CORTEX", "Europa", "t3", st, "dupla"), newOrgz("Copa Sul", "Américas", "t3", st, "suico")];
   }
+  const TIER_MIN = 2;   // organizadoras e torneios por semestre, no mínimo, em cada tier de 1 a 3
   function organizers(st, db, ctx, rng) {
     const S = st.scene, R = S.regions, orgs = S.orgs = S.orgs || initOrgs(st);
     const rank = ctx && ctx.rankList ? ctx.rankList(st, db) : st.teams, top = new Set(rank.slice(0, 10));
@@ -201,6 +205,18 @@ const CSScene = (() => {
     const avg = {}; for (const t of ["t2", "t3"]) { const L = st.events.filter(e => e.zorg && e.tier === t && e.status === "done"); avg[t] = L.length ? L.reduce((a, e) => a + qOf(e), 0) / L.length : 0; }
     // Só sobe de tier quem deixa pelo menos outra organizadora no tier de onde sai (senão o tier ficava sem torneios).
     const canUp = o => orgs.some(x => x !== o && !x.closed && x.tier === o.tier);
+    const liveT = t => orgs.filter(o => !o.closed && o.tier === t);
+    const regTxt = g => ({ "Europa": "na Europa", "Américas": "nas Américas", "Ásia": "na Ásia" }[g]);
+    const born = (g, t) => { const o = newOrgz(orgName(orgs, g), g, t, st, rng() < 0.5 ? "dupla" : "suico"); orgs.push(o); mark(st, ctx, `Nova organizadora ${regTxt(g)}: ${o.name} anuncia torneios de ${t.replace("t", "tier ")}.`, "org"); return o; };
+    const bestOf = t => liveT(t).sort((a, b) => b.rep - a.rep || b.cash - a.cash || a.id.localeCompare(b.id))[0];
+    // Subida em cadeia: quem sobe do tier 2 abre a vaga para a melhor do tier 3, e quem sai do tier 3 abre a vaga para uma
+    // organizadora nova, da mesma região, no tier 3.
+    function raise(o, why) {
+      const from = o.tier; o.tier = LV[LV.indexOf(from) + 1]; o.n = 1; o.cash = 0;
+      mark(st, ctx, `${o.name} ${why}: passa a organizar torneios de ${o.tier.replace("t", "tier ")}.`, "org");
+      if (from === "t2") { const nx = bestOf("t3"); if (nx) raise(nx, "sobe para o lugar dela"); else born(o.region, "t2"); }
+      else if (from === "t3") born(o.region, "t3");
+    }
     // Torneios que cada tier comporta por semestre, conforme o dinheiro do cenário (o tier 3 só tem o limite do calendário).
     const CAPS = { t1: Math.round(4 + 6 * S.eco), t2: Math.round(3 + 8 * S.eco), t3: 14 };
     const room = t => orgs.reduce((a, o) => a + (!o.closed && o.tier === t ? o.n : 0), 0) < CAPS[t];
@@ -220,7 +236,7 @@ const CSScene = (() => {
       }
       const ref = PRIZE[o.tier] * S.eco;
       if (o.cash > 1.2 * ref) {
-        if (o.n >= 2 && o.tier !== "t1" && o.rep > 0.5 && canUp(o) && room(LV[LV.indexOf(o.tier) + 1])) { o.tier = LV[LV.indexOf(o.tier) + 1]; o.n = 1; o.cash = 0; mark(st, ctx, `${o.name} sobe de nível: passa a organizar torneios de ${o.tier.replace("t", "tier ")}.`, "org"); }
+        if (o.n >= 2 && o.tier !== "t1" && o.rep > 0.5 && room(LV[LV.indexOf(o.tier) + 1])) raise(o, "sobe de nível");
         else if (o.n < (o.tier === "t1" ? 3 : 4) && room(o.tier)) { o.n++; o.cash -= 0.5 * ref; if (ctx) ctx.news(st, st.week, `${o.name} vai fazer ${o.n} torneios de ${o.tier.replace("t", "tier ")} por semestre.`, "info"); }
       } else if (o.cash < -1.0 * ref) {
         o.n--; o.cash = -0.3 * ref;
@@ -234,8 +250,8 @@ const CSScene = (() => {
     const t1n = orgs.filter(o => !o.closed && o.tier === "t1").reduce((a, o) => a + o.n, 0), cap = CAPS.t1;
     if (t1n + 1 < cap) {
       const byReg = {}; for (const o of orgs) if (!o.closed && o.tier === "t1") byReg[o.region] = (byReg[o.region] || 0) + o.n;
-      const up = orgs.filter(o => !o.closed && o.tier === "t2" && o.rep >= 0.45 && canUp(o)).sort((a, b) => (byReg[a.region] || 0) - (byReg[b.region] || 0) || b.rep - a.rep || a.id.localeCompare(b.id))[0];
-      if (up) { up.tier = "t1"; up.n = 1; up.cash = 0; mark(st, ctx, `${up.name} recebe investimento e passa a organizar torneios de tier 1.`, "org"); }
+      const up = orgs.filter(o => !o.closed && o.tier === "t2" && o.rep >= 0.45).sort((a, b) => (byReg[a.region] || 0) - (byReg[b.region] || 0) || b.rep - a.rep || a.id.localeCompare(b.id))[0];
+      if (up) raise(up, "recebe investimento");
     }
     // Espaço no meio: o tier 2 comporta 3 + 8 × eco eventos por semestre. Faltando, a organizadora de tier 3 de maior
     // reputação (preferindo a região com menos tier 2) sobe; sem nenhuma em tier 2 nem quem suba, nasce uma.
@@ -243,12 +259,8 @@ const CSScene = (() => {
     const evN = t => orgs.reduce((a, o) => a + (!o.closed && o.tier === t ? o.n : 0), 0);
     if (room("t2") && (evN("t2") < 2 || evN("t3") >= evN("t2") / 2)) {   // sem esvaziar a base
       const byReg = {}; for (const o of t2s) byReg[o.region] = (byReg[o.region] || 0) + o.n;
-      const up = orgs.filter(o => !o.closed && o.tier === "t3" && (canUp(o) || !t2s.length)).sort((a, b) => (byReg[a.region] || 0) - (byReg[b.region] || 0) || b.rep - a.rep || a.id.localeCompare(b.id))[0];
-      if (up) { up.tier = "t2"; up.n = 1; up.cash = 0; mark(st, ctx, `${up.name} recebe investimento e passa a organizar torneios de tier 2.`, "org"); }
-      else if (!t2s.length) {
-        const g = [...REGIONS].sort((a, b) => R[b].din - R[a].din)[0], o = newOrgz(orgName(orgs, g), g, "t2", st, rng() < 0.5 ? "dupla" : "suico"); orgs.push(o);
-        mark(st, ctx, `Nova organizadora ${{ "Europa": "na Europa", "Américas": "nas Américas", "Ásia": "na Ásia" }[g]}: ${o.name} anuncia torneios de tier 2.`, "org");
-      }
+      const up = orgs.filter(o => !o.closed && o.tier === "t3").sort((a, b) => (byReg[a.region] || 0) - (byReg[b.region] || 0) || b.rep - a.rep || a.id.localeCompare(b.id))[0];
+      if (up) raise(up, "recebe investimento");
     }
     // Organizadoras novas onde há dinheiro.
     for (const g of REGIONS) {
@@ -259,11 +271,16 @@ const CSScene = (() => {
       const o = newOrgz(name, g, R[g].din > 4 && ev("t3") >= ev("t2") ? "t2" : "t3", st, rng() < 0.5 ? "dupla" : "suico"); orgs.push(o);
       mark(st, ctx, `Nova organizadora ${{ "Europa": "na Europa", "Américas": "nas Américas", "Ásia": "na Ásia" }[g]}: ${name} anuncia torneios de ${o.tier.replace("t", "tier ")}.`, "org");
     }
-    // A base nunca some: sem nenhuma organizadora de tier 3, nasce uma na região com menos organizadoras.
-    if (!orgs.some(o => !o.closed && o.tier === "t3")) {
-      const cntO = g => orgs.filter(o => !o.closed && o.region === g).length, g = [...REGIONS].sort((a, b) => cntO(a) - cntO(b))[0];
-      const o = newOrgz(orgName(orgs, g), g, "t3", st, rng() < 0.5 ? "dupla" : "suico"); orgs.push(o);
-      mark(st, ctx, `Nova organizadora ${{ "Europa": "na Europa", "Américas": "nas Américas", "Ásia": "na Ásia" }[g]}: ${o.name} anuncia torneios de tier 3.`, "org");
+    // Estrutura mínima: pelo menos 2 organizadoras e 2 torneios por semestre em cada tier. Faltando no tier 1 ou 2, a melhor
+    // do tier de baixo sobe (em cadeia); faltando no tier 3, nasce uma na região com menos organizadoras.
+    const cntO = g => orgs.filter(o => !o.closed && o.region === g).length;
+    for (const t of ["t1", "t2", "t3"]) {
+      let guard = 0;
+      while (liveT(t).length < TIER_MIN && guard++ < 5) {
+        const low = t === "t3" ? null : bestOf(LV[LV.indexOf(t) - 1]);
+        if (low) raise(low, "recebe investimento"); else born([...REGIONS].sort((a, b) => cntO(a) - cntO(b) || R[b].din - R[a].din)[0], t);
+      }
+      while (liveT(t).reduce((a, o) => a + o.n, 0) < TIER_MIN) bestOf(t).n++;
     }
   }
   // ---------- Fase 4: a "Valve" ----------
@@ -378,10 +395,12 @@ const CSScene = (() => {
     // Ranking com memória de 12 meses (com 6, um semestre ruim de um elenco do topo o jogava para fora do top 20).
     r.world = { ...(r.world || {}), rankWindow: 52 };
     if (r.world.meta == null) r.world.meta = true;   // temporada começada antes de existir o meta
-    // Circuito aberto (Copa Aberta, tier 4: quem está fora dos tiers 1 a 3 no bloco) cresce com o circuito: um a cada 8
-    // equipes acima de 40, até 7.
-    const nT = REGIONS.reduce((a, g) => a + (cnt[g] || 0), 0);
-    r.calendar = { ...(r.calendar || {}), majors: V.majors, t4: Math.max(0, Math.min(7, Math.floor((nT - 40) / 8))) };
+    // Tier 4: a Ascend, única organizadora desde o começo (quem está fora dos tiers 1 a 3 no bloco). Começa com 2 etapas
+    // por semestre e vai fechando os blocos do calendário: mais uma a cada 2 anos (ou uma a cada 8 equipes acima de 40, o
+    // que for maior), até as 7. Nunca diminui.
+    const nT = REGIONS.reduce((a, g) => a + (cnt[g] || 0), 0), yrs = st.year - (st.scene.start || st.year);
+    V.t4 = Math.max(V.t4 || 0, Math.min(7, Math.max(2 + Math.floor(yrs / 2), Math.floor((nT - 40) / 8))));
+    r.calendar = { ...(r.calendar || {}), majors: V.majors, t4: V.t4 };
     r.formats = { ...(r.formats || {}) };
     const mf = MAJOR_FMTS[V.fmt || 0].fmt;
     if (mf) r.formats.major = mf; else delete r.formats.major;

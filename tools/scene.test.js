@@ -72,10 +72,14 @@ ok(!fake.scene.orgs[3].closed && fake.scene.orgs[3].n === 1, "a última organiza
 ok(st.history.every((h, i) => h.champions.some(c => c.tier === "t2") && (!i || h.champions.some(c => c.tier === "t3"))) && st.events.some(e => e.tier === "t2"), `tiers 2 e 3 em todos os semestres (${st.history.map(h => h.champions.filter(c => c.tier === "t2").length).join(",")})`);
 { const only = { ...fake, scene: { ...SC.initScene(2015), orgs: [{ id: "A", name: "A", region: "Europa", tier: "t2", n: 2, cash: 1e9, rep: 0.9 }, { id: "B", name: "B", region: "Ásia", tier: "t3", n: 1, cash: 0, rep: 0 }] } };
   SC.organizers(only, { teams: { a: { id: "a", region: "Europa", players: [] } }, players: {} }, null, () => 0.99);
-  ok(only.scene.orgs[0].tier === "t2" && only.scene.orgs[1].tier === "t3", "a última de cada tier não sobe");
+  const lv = t => only.scene.orgs.filter(o => !o.closed && o.tier === t);
+  ok(only.scene.orgs[0].tier === "t1" && only.scene.orgs[1].tier === "t2" && lv("t3").some(o => o.region === "Ásia"), "subida em cadeia: a de tier 2 sobe, a de tier 3 ocupa a vaga e uma nova entra no tier 3");
+  ok(["t1", "t2", "t3"].every(t => lv(t).length >= 2 && lv(t).reduce((a, o) => a + o.n, 0) >= 2), `pelo menos 2 organizadoras e 2 torneios em cada tier (${["t1", "t2", "t3"].map(t => lv(t).length).join("/")})`);
   only.scene.orgs[0].closed = { y: 2015, s: 1 }; SC.organizers(only, { teams: { a: { id: "a", region: "Europa", players: [] } }, players: {} }, null, () => 0.99);
   const liveT = t => only.scene.orgs.filter(o => !o.closed && o.tier === t).length;
-  ok(liveT("t2") >= 1 && liveT("t3") >= 1, "tier 2 vazio: a de tier 3 sobe e nasce outra na base"); }
+  ok(liveT("t1") >= 2 && liveT("t2") >= 2 && liveT("t3") >= 2, "organizadora de tier 1 fechou: as de baixo sobem e a estrutura continua com 2 por tier"); }
+{ const z0 = SC.initScene(2001), lv0 = t => z0.orgs.filter(o => o.tier === t);
+  ok(["t1", "t2", "t3"].every(t => lv0(t).length === 2) && SC.startRules().calendar.t4 === 2, "começo: 2 organizadoras por tier e 2 etapas da Ascend"); }
 // Fase 5: métricas
 const M = SC.metrics(st, db);
 ok(M.series.length === 6 && M.years.length === 3 && M.regions.length === 3, "métricas: série por semestre, anos e regiões");
@@ -211,9 +215,9 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   const pf = S.poolFor(c, cdb, regs[0]);
   ok(pf.list.every(id => S.regionOf(cdb.teams[id]) === regs[0].regional), "convites do regional só da região");
   c.year = 2016; c.scene.eco = 0.3; SC.valve(c, cdb, null);
-  ok(S.R(c).calendar.t4 === Math.min(7, Math.floor((c.teams.length - 40) / 8)), `circuito aberto cresce com o circuito (${S.R(c).calendar.t4} por semestre)`);
+  ok(S.R(c).calendar.t4 === Math.min(7, Math.max(2 + Math.floor((2016 - c.scene.start) / 2), Math.floor((c.teams.length - 40) / 8))), `Ascend fecha os blocos com o tempo (${S.R(c).calendar.t4} por semestre)`);
   c.events = []; S.setupSemester(c, cdb);
-  ok(c.events.filter(e => e.tier === "t4").every(e => /Copa Aberta/.test(e.name)) && c.events.some(e => e.tier === "t4"), `Copa Aberta no cenário do zero (${c.events.filter(e => e.tier === "t4").map(e => e.name).join(", ")}; calendário ${JSON.stringify(S.R(c).calendar)})`);
+  ok(c.events.filter(e => e.tier === "t4").every(e => /Ascend/.test(e.name)) && c.events.some(e => e.tier === "t4"), `Ascend no tier 4 do cenário do zero (${c.events.filter(e => e.tier === "t4").map(e => e.name).join(", ")}; calendário ${JSON.stringify(S.R(c).calendar)})`);
   let k = 0; while (c.sem === 1 && k++ < 40) S.advanceWeek(c, cdb);
   ok(c.sem === 2 && c.history.at(-1).champions.some(x => x.tier === "t1"), "semestre com calendário livre termina");
 }
