@@ -323,7 +323,14 @@ No catálogo do cenário do zero (`js/core/orgs.js`), um `~` no fim da linha mar
 
 O resto é organização: tinha estrutura e patrocínio, e a marca passou por mais de uma line (mTw, aAa, 4Kings, NoA, team9, Team 3D, compLexity, as franquias da CGS, wNv e as outras). Uma organização inativa do catálogo pode contratar um elenco sem organização; um clã ou mix inativo, não.
 
-No cenário do zero, com a região amadora, quase não há organização para contratar e o clã dura mais: as duas chances (ser contratado e se desfazer) são multiplicadas por (profissionalização - 1) / 3, com piso de 15% e 25%. Equipe sem organização que fica com menos de 4 jogadores se desfaz na janela. Numa simulação (semente 7), eram 30 das 40 equipes sem organização em 2001, 29 de 64 em 2005, 13 de 89 em 2009 e 3 de 92 em 2011.
+No cenário do zero, com a região amadora, quase não há organização para contratar e o clã dura mais: as duas chances (ser contratado e se desfazer) são multiplicadas por (profissionalização - 1) / 3, com piso de 15% e 12%.
+
+Quem tem organização também é protegido:
+
+- Fim de patrocínio (cenário do zero): o top 10% do ranking tem 15% da chance e o terço de cima, 50%; marca conhecida do catálogo (`*`), metade. A renovação do circuito também tira marca conhecida com metade da chance.
+- Com muitas equipes sem organização na região, a organização que quer um elenco pronto contrata uma delas em vez de comprar a line de outra: no fim de patrocínio, a chance de outra organização ficar com o elenco cai de 50% para 50% × (1 - 1,5 × fatia sem organização), com piso de 20% disso; a compra do core cai para (1 - 2 × fatia), também com piso de 20%.
+
+Em 12 anos (sementes 7 e 3), as contratações de equipes sem organização foram de 66 a 68, contra 7 a 10 compras de line de uma organização por outra (fim de patrocínio, dívida e compra do core). Antes do ajuste, a SK, a NiP, a Team 3D e a TitaNs tinham saído até 2003 na semente 7; depois, em 2012 seguiam NiP, Evil Geniuses, MIBR, fnatic e 4Kings (semente 7) e SK, NiP, Evil Geniuses, MIBR, Virtus.pro e 4Kings (semente 3). Equipe sem organização que fica com menos de 4 jogadores se desfaz na janela. Numa simulação (semente 7), eram 30 das 40 equipes sem organização em 2001, 29 de 64 em 2005, 13 de 89 em 2009 e 3 de 92 em 2011.
 
 Numa simulação do cenário do zero (semente 7, 18 anos), havia de 1 a 4 equipes sem organização por vez; no cenário atual (semente 11, 8 anos), de 0 a 5.
 
