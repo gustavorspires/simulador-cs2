@@ -153,7 +153,7 @@ const CSYouth = (() => {
   function replacement(st, db, countries, reg, country, seedKey, opts = {}) {
     const r = E.rngFrom(E.hashStr(seedKey));
     const used = new Set(Object.values(db.players).map(p => p.nick.toLowerCase()));
-    const cc = r() < 0.6 && countries[country] ? country : undefined;
+    const cc = (opts.force || r() < 0.6) && countries[country] ? country : undefined;
     return makeOne(st, db, countries, reg, r, seedKey, used, { ...opts, country: cc });
   }
   return { adult, replacement, cohort, golden, makeNick, ORIGINS, COHORT, PA_MEAN, GROUP };

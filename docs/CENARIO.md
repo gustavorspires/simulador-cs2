@@ -263,6 +263,25 @@ No começo quase não havia elenco internacional, e isso foi mudando. Aqui a mud
 - **Equipe nova** procura gente do próprio país. Faltando, completa com jogadores locais de nível baixo.
 - **Jovens**: com o mercado fechado, aparecem mais nos países que têm equipes (peso de 80%, caindo a 20%).
 
+### País de origem de cada equipe
+
+Cada organização tem o país onde o primeiro elenco começou (MOUZ na Alemanha, SK na Suécia, Liquid nos EUA), no catálogo
+de `js/core/orgs.js`. FaZe, OG e GODS ficam sem país: começaram como elencos internacionais.
+
+- **Elenco inicial**: 99% dos jogadores gerados são do país da equipe.
+- **Equipe que entra depois**: em 97% das vezes monta o elenco com gente do próprio país, criando jogadores locais se
+  faltar livre.
+- **Org que assume um elenco sem dono**: só uma org do mesmo país do elenco. Sem nenhuma, metade das vezes surge uma org
+  local nova; na outra metade a vaga fica sem dono.
+- **Compra de núcleo**: só entre equipes do mesmo país.
+- **Mercado fechado**: com o nível no país ou na língua, jogador de outra língua fica de fora de todos os caminhos de
+  contratação (livre, proposta, multa, venda forçada por dívida). A exceção é a estrela (OVR acima do nível de estrela
+  do cenário) indo para uma equipe do terço de cima.
+- **Elenco que não acha ninguém**: completa com um jogador local do país da equipe, perto do nível do elenco.
+
+Semente 7, 2001 a 2011: no top 15 de 2011 sobram 9 jogadores de outra língua em 75. Seis são estrelas; os outros 3 estão
+num elenco que a Anexis herdou do mTw. Antes desta regra a SK tinha jogadores de 5 países, e o mTw de 5.
+
 Medido em 4 sementes de 25 anos, com as equipes de todo o circuito:
 
 | Ano | De um país (4 ou 5 titulares) | Mesma língua ou região | Com gente de outra região |
