@@ -854,7 +854,7 @@ Ligada por padrão nos dois cenários (tela de regras, em Mundo: Realista, Moder
     | Novos no top 10 vindos de fora do top 30, por ano | 0,31 | 0,69 | 0,35 | 0,71 |
 
     Cenário atual: 4 sementes antes e 8 depois, de 10 anos. Do zero: 6 antes e 4 depois, de 25 anos, sem contar os 3 primeiros. Varia bastante entre sementes (de 6% a 13%).
-- Explosão coletiva (`breakouts`): cerca de 1,25 vez por janela num circuito de 88 equipes (menos em circuitos menores), um elenco de fora do topo com idade média de até 25 anos sobe junto. Cada titular ganha de 4 a 9 pontos nos atributos, menos liderança e agressividade, e o potencial acompanha. A mesma equipe só explode de novo depois de 3 anos. Vale também para equipes geridas.
+- Explosão coletiva (`breakouts`): cerca de 1,25 vez por janela num circuito de 88 equipes (menos em circuitos menores), um elenco de fora do topo com idade média de até 25 anos sobe junto. Cada titular ganha de 4 a 9 pontos nos atributos, menos liderança e agressividade, e o potencial acompanha. A mesma equipe só explode de novo depois de 3 anos. Vale também para equipes geridas. No cenário do zero o ganho não passa do teto da época (CENARIO.md).
 - Volta ao CS: 35% das vagas abertas numa região vão para uma organização que saiu dela há 2 anos ou mais, com os títulos antigos no histórico. Quando a fila de organizações novas acaba, todas.
 
 ### Equipes ativas e inativas
@@ -971,7 +971,7 @@ Cada jogador tem um **talento** escondido (`dev.tal`, até 95), uma **folga pess
 
 **Queda.** A partir dos 28: 0,25 por semestre aos 28, 0,6 aos 29, 0,95 aos 30, 1,3 aos 31, 1,6 aos 32, 1,9 aos 33 e 2,2 depois, menos para quem trabalha mais.
 
-**Choques.** No começo de cada semestre, cada jogador tem chance de uma explosão ou de uma queda de 2 a 5,5 pontos: 14% até 21 anos, 10% entre 22 e 26 e 11% depois. A chance de ser explosão é 68% até os 21 (80% para quem joga em bom ambiente e está longe do alvo), 50% até os 26, 35% até os 29 e 20% depois. Uma explosão de mais de 5 pontos até os 23 anos revela talento: o talento sobe 40% dela. Uma queda entre os 24 e os 29 é recuperada pela metade nos semestres seguintes (até 1,2 por semestre). Há ainda uma variação pequena por semestre. Nenhum choque passa de 95.
+**Choques.** No começo de cada semestre, cada jogador tem chance de uma explosão ou de uma queda de 2 a 5,5 pontos: 14% até 21 anos, 10% entre 22 e 26 e 11% depois. A chance de ser explosão é 68% até os 21 (80% para quem joga em bom ambiente e está longe do alvo), 50% até os 26, 35% até os 29 e 20% depois. Uma explosão de mais de 5 pontos até os 23 anos revela talento: o talento sobe 40% dela. Uma queda entre os 24 e os 29 é recuperada pela metade nos semestres seguintes (até 1,2 por semestre). Há ainda uma variação pequena por semestre. Nenhum choque passa de 95. No cenário do zero há também o teto da época de cada região, de 80 a 95 conforme a profissionalização (CENARIO.md, Teto da época).
 
 **Atributos.** A variação se divide entre mira (pontaria, reflexos, spray, headshot, AWP, entrada) e leitura de jogo (o resto). Na subida, até 21 anos a mira recebe 1,25 da parte e a leitura 0,75; de 22 a 25, partes iguais; depois, mira 0,65 e leitura 1,35. Na queda, a mira cai 1,6 vez e a leitura 0,2 vez até os 28 e 0,6 vez depois. A função treina os atributos dela: AWPer evolui a AWP; entry, abertura, pontaria e reflexos; rifler, spray, pontaria e headshot; lurker, posicionamento e clutch; suporte, utilitária e trabalho em equipe. Quem não é AWPer quase não evolui a AWP.
 

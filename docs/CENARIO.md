@@ -300,6 +300,40 @@ No top 30 a abertura vai mais longe: 48% com gente de outra região em 2025. A �
 
 O cenário atual não usa nada disso.
 
+## Teto da época (`CSMarket.eraCap`)
+
+No começo, com a cena amadora, a média era baixa, mas alguns jogadores disparavam: em dois anos já havia jogadores de 86
+a 88 e times de 80 com a mediana em 68. O potencial dos jogadores iniciais vai até o OVR + 17, os jovens têm o mesmo
+desvio e o mesmo teto (95) do cenário atual, e quem joga tier 1 evolui mais rápido. Nada ligava o nível máximo à
+maturidade da cena.
+
+Agora cada região tem um teto que sai da profissionalização dela: 80 com prof 1 (o começo), subindo em linha reta até 95
+com prof 6. Nas medições a prof chega a 3,5 por volta de 2008 (teto 87,5) e a 6 entre 2013 e 2016. O teto vale para a
+região da equipe do jogador; sem equipe, para a região do país dele.
+
+- O talento escondido não muda. O alvo da evolução usa o menor entre o talento e o teto, então o talento acima do teto
+  aparece quando a cena amadurece (ou quando o jogador vai para uma região mais profissional).
+- A 2 pontos do teto, a subida do semestre (crescimento e choques positivos) desacelera e para no teto. Quem já está
+  acima não cai por causa dele: só deixa de subir.
+- O olheiro (`p.pa`, as estrelas) estima pelo teto de hoje, para a IA não pagar por um potencial que a cena ainda não
+  deixa aparecer.
+- A explosão coletiva (`breakouts`) não passa do teto e só escolhe elencos com pelo menos 3 pontos de folga até ele, em
+  média. Era ela que criava os times de 85+ no meio de um cenário de 75: um elenco inteiro ganhava de 4 a 9 pontos.
+- Fora do cenário do zero o teto é 95, como antes.
+
+Sementes 7 e 11, 2001 a 2009, antes e depois:
+
+| | Antes | Depois |
+|---|---|---|
+| Melhor equipe em 2003 | 80 | 77 a 78 |
+| Melhor equipe em 2005 | 81 a 82 | 78 a 79 |
+| Melhor equipe em 2009 | 84 a 88 | 82 a 83 |
+| Titulares com 85+ em 2005 | 3 a 9 | 0 a 1 |
+| Titulares com 85+ em 2009 | 21 a 27 | 5 a 6 |
+
+A mediana dos titulares quase não muda (68 a 72). Sobram 0 a 2 jogadores acima do teto por semestre, de troca de função
+(o OVR é calculado pela função, e um AWPer que vira entry pode subir vários pontos de uma vez).
+
 ## Quebra do domínio no começo
 
 Com poucos times e o mercado fechado, uma equipe podia ganhar quase tudo por anos. Além da saciedade e da compra do core

@@ -1780,7 +1780,19 @@ const CSMarket = (() => {
   const trainW = (role, keys) => { const t = ROLE_TRAIN[role] || {}, w = keys.map(k => t[k] ?? 1), m = w.reduce((a, b) => a + b, 0) / w.length; return w.map(x => x / m); };
   const gauss = r => { let u = 0; for (let i = 0; i < 6; i++) u += r(); return (u - 3) / Math.sqrt(0.5); };
   // Alvo real do jogador: o talento menos a folga pessoal e menos até 3 pontos conforme o ambiente for pior.
-  const targetOf = (d, env) => d.tal - (d.sf ?? 1.8) - 3 * (1 - Math.min(1, env ?? 0.55));
+  const targetOf = (d, env, cap = CEIL_MAX) => Math.min(d.tal, cap) - (d.sf ?? 1.8) - 3 * (1 - Math.min(1, env ?? 0.55));
+  // Teto da época (cenário do zero): o nível que a cena de cada região permite, pela profissionalização dela. 80 com a
+  // cena amadora do começo (prof 1) e 95 com prof 6. O talento acima do teto fica guardado e aparece quando a cena
+  // amadurece. Vale para a região da equipe do jogador; sem equipe, a do país dele. Fora do cenário do zero, 95.
+  const ERA_LO = 80, ERA_PROF = [1, 6];
+  function eraCap(st, p) {
+    const R = st && st.scene && st.scene.mode === "zero" && st.scene.regions;
+    if (!R) return CEIL_MAX;
+    const t = p.team && st.db && st.db.teams[p.team], g = R[(t && t.region) || bigOf(p.country)];
+    if (!g) return CEIL_MAX;
+    const k = clamp((g.prof - ERA_PROF[0]) / (ERA_PROF[1] - ERA_PROF[0]), 0, 1);
+    return Math.round((ERA_LO + (CEIL_MAX - ERA_LO) * k) * 10) / 10;
+  }
   function devProfile(p) {
     if (p.dev && p.dev.tal != null && p.dev.sf != null) return p.dev;
     const h = k => (hash("dev", k, p.nick) % 10000) / 10000;
@@ -1835,12 +1847,13 @@ const CSMarket = (() => {
     return -mag;
   }
   function devStep(st, p, scale, r, noise) {
-    const d = p.dev, age = ageOf(st, p), now = E.ovr(p), gap = targetOf(d, d.env) - now;
+    const d = p.dev, age = ageOf(st, p), now = E.ovr(p), cap = eraCap(st, p), gap = targetOf(d, d.env, cap) - now;
     // abaixo do alvo: cresce; acima do alvo: cede devagar (uma explosão não dura para sempre); acima do talento: mais rápido
-    let G = gap > 0 ? gap * growRate(age) * d.env * DEV_K * d.work : now > d.tal ? (d.tal - now) * 0.5 : gap * 0.3;
+    let G = gap > 0 ? gap * growRate(age) * d.env * DEV_K * d.work : now > d.tal ? (d.tal - now) * 0.5 : now > cap ? 0 : gap * 0.3;
     const decl = -declRate(age) * (1.15 - d.work * 0.3);
     let sem = G + (d.shockS || 0) + (d.recS || 0) + noise * 0.5;                // o que é do semestre (sobe/desce)
     if (now >= CEIL_MAX && sem > 0) sem = 0;                                        // 95 é o limite
+    if (sem > 0 && cap < CEIL_MAX) sem *= clamp((cap - now) / 2, 0, 1);            // teto da época: desacelera perto dele
     // mira x leitura: na subida, o jovem ganha mais mira e o mais velho mais leitura; na queda, a mira cai primeiro
     const up = Math.max(0, sem), down = Math.min(0, sem);
     const mShare = age <= 21 ? 1.25 : age <= 25 ? 1 : 0.65;
@@ -1870,7 +1883,8 @@ const CSMarket = (() => {
     const sd = age <= 18 ? 3 : age <= 21 ? 2 : age <= 24 ? 1.2 : 0.6;
     const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, p.id, "olheiro"));
     d.scout = Math.round((d.scout * 0.5 + gauss(r) * sd * 0.85) * 10) / 10;
-    p.pa = Math.round(clamp(now + Math.max(0, d.tal - 1.8 - 3 * (1 - Math.min(1, Math.max(0.45, d.env))) - now) * real + d.scout, now, CEIL_MAX));
+    const cap = eraCap(st, p);                             // o olheiro vê o que a cena de hoje deixa ele virar
+    p.pa = Math.round(clamp(now + Math.max(0, Math.min(d.tal, cap) - 1.8 - 3 * (1 - Math.min(1, Math.max(0.45, d.env))) - now) * real + d.scout, now, Math.max(now, cap)));
     return p.pa;
   }
   // Jogador recém-criado: o potencial sorteado vira talento escondido e o visível já é a estimativa dos olheiros.
@@ -2599,17 +2613,21 @@ const CSMarket = (() => {
   }
   // Explosão coletiva (regra world.churn): um elenco jovem (média até 25 anos) de fora do topo sobe junto. Cerca de 1,25
   // por janela num circuito de 88 equipes; cada titular ganha de 4 a 9 pontos nos atributos (menos liderança e
-  // agressividade) e o talento acompanha. A mesma equipe só volta a explodir depois de 3 anos.
+  // agressividade) e o talento acompanha. A mesma equipe só volta a explodir depois de 3 anos. No cenário do zero ninguém
+  // passa do teto da época, e só explode o elenco com pelo menos 3 pontos de folga até ele, em média.
   function breakouts(st, db, pct, ctx, churn, r) {
     const S = si(st), k = churn * Math.min(1, st.teams.length / 88);
+    const room = t => t.players.reduce((a, x) => a + eraCap(st, db.players[x]) - E.ovr(db.players[x]), 0) / t.players.length;
     const n = (r() < 0.75 * k ? 1 : 0) + (r() < 0.5 * k ? 1 : 0);
     for (let i = 0; i < n; i++) {
       const cand = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded && t.players.length === 5 && (t.burst == null || S - t.burst >= 6)
-        && (pct[t.id] ?? 0) >= 0.2 && (pct[t.id] ?? 0) <= 0.72 && t.players.reduce((a, x) => a + ageOf(st, db.players[x]), 0) / 5 <= 25);
+        && (pct[t.id] ?? 0) >= 0.2 && (pct[t.id] ?? 0) <= 0.72 && t.players.reduce((a, x) => a + ageOf(st, db.players[x]), 0) / 5 <= 25 && room(t) >= 3);
       if (!cand.length) return;
       const t = cand[Math.floor(r() * cand.length)], o0 = E.teamOvr(t, db.players);
       for (const id of t.players) {
-        const p = db.players[id], up = 4 + r() * 5, d = devProfile(p);
+        const p = db.players[id], cap = eraCap(st, p), d = devProfile(p);
+        let up = 4 + r() * 5;
+        if (cap < CEIL_MAX) up = Math.min(up, Math.max(0, cap - E.ovr(p)));
         for (const a of Object.keys(p.attrs)) if (a !== "leadership" && a !== "aggression") p.attrs[a] = Math.max(p.attrs[a], Math.min(97, Math.round((p.attrs[a] + up) * 10) / 10));
         d.tal = Math.min(CEIL_MAX, Math.max(d.tal || 0, E.ovr(p) + 2));
         p.pa = Math.min(CEIL_MAX, Math.max(p.pa || 0, E.ovr(p)));
@@ -2782,6 +2800,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { eraCap, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

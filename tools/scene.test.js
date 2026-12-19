@@ -295,5 +295,16 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
 // Cenário atual não muda
 const cur = S.newSeason(buildWorld(), 2027, 21);
 ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadoras do cenário do zero");
+// Teto da época: 80 com a cena amadora, 95 com prof 6; o cenário atual fica em 95; a evolução não passa do teto.
+{ const MKm = S.MK, z = S.newSeason(buildWorld(), 2001, 5, undefined, { cenario: "zero" }), zdb = z.db;
+  const p = zdb.players[zdb.teams[z.teams[0]].players[0]], reg = zdb.teams[p.team].region;
+  ok(MKm.eraCap(z, p) === 80, `teto da época no começo: 80 (${MKm.eraCap(z, p)})`);
+  z.scene.regions[reg].prof = 3.5; ok(MKm.eraCap(z, p) === 87.5, "teto com prof 3,5: 87,5");
+  z.scene.regions[reg].prof = 9; ok(MKm.eraCap(z, p) === 95, "teto com prof 9: 95");
+  ok(MKm.eraCap(cur, cur.db.players[cur.db.teams[cur.teams[0]].players[0]]) === 95, "cenário atual: teto 95");
+  z.scene.regions[reg].prof = 1;
+  const d = MKm.devProfile(p); d.tal = 94; d.sf = 0; d.env = 1.2; d.work = 1.25; p.born = z.year - 17; d.shockS = 5;
+  for (let i = 0; i < 26 * 6; i++) MKm.devStep(z, p, 1 / 26, E.rngFrom(i + 1), 0);
+  ok(E.ovr(p) <= 81, `jovem de talento 94 fica no teto da cena amadora (${E.ovr(p).toFixed(1)})`); }
 console.log(fail ? `cenário: ${fail} falha(s)` : "cenário: ok");
 process.exit(fail ? 1 : 0);
