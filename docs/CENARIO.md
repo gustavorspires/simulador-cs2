@@ -334,6 +334,51 @@ Sementes 7 e 11, 2001 a 2009, antes e depois:
 A mediana dos titulares quase não muda (68 a 72). Sobram 0 a 2 jogadores acima do teto por semestre, de troca de função
 (o OVR é calculado pela função, e um AWPer que vira entry pode subir vários pontos de uma vez).
 
+## Dinheiro que acompanha a cena (`CSMarket.zMoney`)
+
+No cenário do zero os prêmios eram escalados pela economia, mas o patrocínio não: o líder recebia 1,45 milhão por semestre
+desde 2001, quando um tier 1 pagava uns 100 mil. Como o orçamento de contratação é uma fração do caixa, entre 2005 e 2013
+a mediana de caixa do top 10 ficou entre 3 e 10 milhões, e a das equipes do 11º ao 40º, entre 0,4 e 1,9 milhão.
+
+Agora, só no cenário do zero:
+
+- Patrocínio, estrutura da organização, caixa de referência (o do começo, o de quem nasce e o da conta do salário) e os
+  aportes (grupo de investimento e supertime) são multiplicados por `0,4 + 0,08 × dinheiro da região`, de 0,5 a 1,2.
+- O patrocínio cresce em linha com a posição no ranking (200 mil + 900 mil × percentil) em vez do quadrado. A estrutura
+  (50 mil + 450 mil × percentil², vezes o mesmo multiplicador) continua crescendo com o quadrado, então ficar no topo
+  custa caro e o meio da tabela guarda quase tanto quanto o líder.
+
+Semente 7, mediana do caixa: no top 10, de 0,5 a 3,5 milhões entre 2001 e 2012 (antes, 1,1 a 6,6); do 11º ao 40º, de
+0,3 a 1,2 milhão. O topo fica com 2 a 5 vezes o caixa do meio (antes, 5 a 13 vezes), e o que sobra de diferença vem dos
+prêmios. Com o piso de 0,3 e a estrutura antiga, metade das equipes do meio ficava no vermelho em 2005 e era obrigada a
+vender.
+
+## Desgaste da organização (`CSMarket.orgWear`)
+
+Organização que passa muito tempo no topo entra em crise uma hora, como fnatic, NiP e SK. `t.topRun` conta os semestres
+no top 10 (fora dele, perde 2). A partir de 6 (3 anos), cada semestre tem 4% de chance a mais de crise, até 35%:
+
+- metade das vezes o patrocinador principal não renova, na outra metade o dono tira dinheiro;
+- o patrocínio cai pela metade (e volta aos poucos, como sempre, para o que a posição atrai) e 60% do caixa sai;
+- a diretoria congela as contratações por um ano (`t.crisis`, orçamento de transferências zerado);
+- metade das vezes a estrela é vendida para quem puder pagar.
+
+Depois da crise a conta zera. Equipe gerida e sem organização ficam de fora.
+
+Com o dinheiro que acompanha a cena e o desgaste, em 4 sementes de 25 anos (3, 7, 11 e 21):
+
+| | Antes | Depois |
+|---|---|---|
+| Das 10 do top 10, seguem depois de 1 ano | 5,8 a 6,2 | 5,7 a 6,0 |
+| Depois de 3 anos | 3,6 a 4,4 | 2,8 a 3,5 |
+| Depois de 5 anos | 2,8 a 3,1 | 2,1 a 2,5 |
+| Depois de 10 anos | 1,1 a 1,9 | 0,9 a 1,7 |
+| Organizações diferentes no top 10 em 25 anos | 59 a 65 | 65 a 72 |
+| Sequência mais longa no top 10 | 11 a 16 anos | 7 a 10 anos |
+
+De um ano para o outro o top 10 muda quase o mesmo; o que muda é quanto tempo uma organização fica lá. A distribuição de
+força no fim (2025) não muda: melhor jogador 94 a 96, mediana dos titulares 77 a 79.
+
 ## Quebra do domínio no começo
 
 Com poucos times e o mercado fechado, uma equipe podia ganhar quase tudo por anos. Além da saciedade e da compra do core

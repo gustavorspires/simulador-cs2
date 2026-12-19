@@ -928,6 +928,8 @@ Na abertura da janela, para cada organização:
    - Projeto supertime (1,2%, só equipes da IA entre 0,3 e 0,92 de pct): entram de 6 a 10 milhões, e a equipe vai atrás de estrelas na janela.
 3. O orçamento de transferências vira uma fração do caixa livre: de 45% a 75% conforme a ambição da organização (fixa por hash), ou 95% num projeto supertime.
 
+No cenário do zero, patrocínio, estrutura, caixa de referência e aportes acompanham o dinheiro da região, e o patrocínio cresce em linha com a posição; ver CENARIO.md, Dinheiro que acompanha a cena. Lá também há o desgaste da organização que passa anos no topo.
+
 ### Sem dinheiro
 
 Uma equipe da IA com caixa livre negativo, com 35% de chance por semana:
@@ -989,6 +991,8 @@ Saltos e quedas fortes no semestre viram notícia (no máximo três por semana).
 A chance anual de parar é `2% × e^(0,55 × (idade − 30))` a partir dos 30, até 98,5%. Ela é aplicada na abertura da janela, metade por semestre. Um agente livre parado há dois semestres com 28 anos ou mais tem pelo menos 15% por semestre.
 
 Quem não acha equipe desiste, em qualquer idade: um agente livre com OVR abaixo de 70 parado há um ano tem 35% por semestre, e um jovem de até 22 anos sem contrato há dois anos tem 50%. A notícia diz que ele "desiste do CS competitivo". Quem desiste não abre vaga para um jovem novo, como faz o veterano que se aposenta. Sem essa regra, a base de jogadores crescia cerca de 65 por ano e os agentes livres passavam de 300.
+
+O aposentado fica no save, mas enxuto (`slimRetired`, no fim do semestre, inclusive em saves antigos): ficam atributos, o histórico de OVR (gráfico e recordes) e os 6 últimos torneios; saem o resto da evolução, o contrato, a moral e o desgaste. Antes cada aposentado guardava tudo, e o save crescia sem parar: com 10 anos do cenário do zero, os 442 aposentados ocupavam 660 mil caracteres, mais 327 mil das estatísticas por torneio.
 
 ### Nova geração
 
@@ -1298,7 +1302,7 @@ A temporada é salva em dois formatos:
 - `Z1:` seguido do JSON comprimido com LZ, entre semanas.
 - `Z1P<cursor>.<versão>.<assinatura>:` seguido do snapshot comprimido do começo da semana, no meio dela.
 
-A compressão roda num worker (`js/worker/lz-worker.js`) e o resultado é reaproveitado se o texto não mudou. Vários pedidos de save seguidos viram um só, fora do clique. Ao sair da página com algo pendente, o save é feito na hora. Se outra aba gravar a temporada, esta aba para de salvar e avisa, para não sobrescrever o progresso de lá com um estado mais velho.
+A compressão roda num worker (`js/worker/lz-worker.js`) e o resultado é reaproveitado se o texto não mudou. Vários pedidos de save seguidos viram um só, fora do clique. No worker vai um texto por vez: um pedido que chega com ele ocupado espera, e um mais novo toma o lugar do que esperava. Antes cada pedido ia direto para o worker, e numa simulação seguida a fila juntava várias cópias da temporada na memória da aba. O worker da simulação é descartado depois de cada semestre simulado, para não guardar a memória que usou. Ao sair da página com algo pendente, o save é feito na hora. Se outra aba gravar a temporada, esta aba para de salvar e avisa, para não sobrescrever o progresso de lá com um estado mais velho.
 
 ### Backups automáticos
 
