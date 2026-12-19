@@ -72,6 +72,9 @@ function simulate(mode, onProgress) {
         }
       }
       SS.st = nst;
+      // O worker guarda a memória que usou (uma temporada inteira montada e simulada). Depois de um semestre ele é
+      // descartado e o próximo clique cria outro: a aba não acumula a memória de todos os semestres.
+      if ((mode === "semester" || m.ended) && SIM.worker) { SIM.worker.terminate(); SIM.worker = null; }
       LIVE.gen = null; LIVE.peek = null; LIVE.snap = null; LIVE.cursor = 0;
       SS.hold = m.ended ? null : SS.st.week - 1;
       if (m.ended) { SS.tab = "hist"; const mj = m.ended.major; toast(mj && ST(mj) ? `Semestre encerrado. Campeão do Major: ${ST(mj).name}.` : "Semestre encerrado."); }

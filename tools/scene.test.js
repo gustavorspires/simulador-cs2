@@ -306,5 +306,29 @@ ok(!cur.scene && !cur.events.some(e => e.zorg), "cenário atual sem organizadora
   const d = MKm.devProfile(p); d.tal = 94; d.sf = 0; d.env = 1.2; d.work = 1.25; p.born = z.year - 17; d.shockS = 5;
   for (let i = 0; i < 26 * 6; i++) MKm.devStep(z, p, 1 / 26, E.rngFrom(i + 1), 0);
   ok(E.ovr(p) <= 81, `jovem de talento 94 fica no teto da cena amadora (${E.ovr(p).toFixed(1)})`); }
+// Dinheiro que acompanha a cena: patrocínio em linha com a posição e escalado pela região; o cenário atual não muda.
+{ const MKm = S.MK, z = S.newSeason(buildWorld(), 2001, 5, undefined, { cenario: "zero" }), t = z.db.teams[z.teams[0]];
+  const k = MKm.zMoney(z, t); ok(k >= 0.5 && k <= 0.6, `multiplicador do dinheiro no começo (${k})`);
+  ok(Math.abs(MKm.sponsorOf(1, z, t) - k * 1100000) < 1 && Math.abs(MKm.sponsorOf(0, z, t) - k * 200000) < 1, "patrocínio do zero: 200 mil + 900 mil × percentil, escalado");
+  ok(MKm.sponsorOf(1, z, t) - MKm.opsOf(1, z, t) < MKm.sponsorOf(0.5, z, t) - MKm.opsOf(0.5, z, t) + 60000, "no zero o líder não sobra muito mais que o meio antes da folha");
+  ok(MKm.sponsorOf(1, cur, cur.db.teams[cur.teams[0]]) === 1450000 && MKm.zMoney(cur, cur.db.teams[cur.teams[0]]) == null, "cenário atual: patrocínio de antes");
+  ok(z.teams.every(id => (z.db.teams[id].budget || 0) < 3000000), "caixa do começo na escala da cena"); }
+// Desgaste da organização: depois de anos no top 10 vem a crise (patrocínio pela metade, caixa cortado, contratações congeladas).
+{ const z = S.newSeason(buildWorld(), 2001, 5, undefined, { cenario: "zero" }), zdb = z.db;
+  const t = zdb.teams[z.teams.find(id => !zdb.teams[id].orgless)], pct = Object.fromEntries(z.teams.map(id => [id, id === t.id ? 1 : 0.2]));
+  const ctx = S.CTX;
+  t.topRun = 3; S.MK.orgWear(z, zdb, pct, ctx); ok(t.topRun === 4 && !t.crisis, "menos de 3 anos no top 10: sem crise");
+  let k = 0; while (!t.crisis && k++ < 60) { t.topRun = 30; t.budget = 1000000; t.spon = 400000; z.year++; S.MK.orgWear(z, zdb, pct, ctx); }
+  const S0 = S.MK.si(z);
+  const sold = (t.ledger || []).some(l => /Venda/.test(l.txt || l[1] || JSON.stringify(l)));
+  ok(t.crisis && t.crisis.until === S0 + 2 && t.spon === 200000 && (t.budget <= 400000 || sold) && !t.topRun, `crise: patrocínio pela metade, 60% do caixa sai, um ano congelado (${k} tentativas, ${JSON.stringify({ c: t.crisis, S0, spon: t.spon, b: t.budget, sold })})`);
+  const o = zdb.teams[z.teams.find(id => id !== t.id && !zdb.teams[id].orgless)]; o.topRun = 2; S.MK.orgWear(z, zdb, pct, ctx);
+  ok(o.topRun === undefined && !o.crisis, "fora do top 10 a conta cai 2"); }
+// Aposentado enxuto: fica o histórico de OVR e os 6 últimos torneios.
+{ const z = S.newSeason(buildWorld(), 2001, 5, undefined, { cenario: "zero" }), zdb = z.db, p = Object.values(zdb.players)[0];
+  S.MK.devProfile(p); p.dev.hist.push({ y: 2001, s: 1, o: 70, env: 0.5, sh: 0 }); p.ret = { y: 2001, s: 1, age: 35 };
+  z.pev[p.id] = Array.from({ length: 12 }, (_, i) => [2001, 1, "e" + i]);
+  S.MK.slimRetired(z, zdb);
+  ok(p.slim && Object.keys(p.dev).join() === "hist" && p.dev.hist.every(h => h.env === undefined) && z.pev[p.id].length === 6 && z.pev[p.id][5][2] === "e11", "aposentado enxuto"); }
 console.log(fail ? `cenário: ${fail} falha(s)` : "cenário: ok");
 process.exit(fail ? 1 : 0);

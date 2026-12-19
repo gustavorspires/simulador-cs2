@@ -1,26 +1,42 @@
 // Save da temporada: agrupa pedidos, compacta fora do clique (worker) e grava no localStorage.
 // Formato inalterado: "Z1:" + LZ(JSON) ou "Z1P<cursor>:" + LZ(snapshot do início da semana).
 const SKEY = "cssim-season-v1";
-const PERSIST = { dirty: false, timer: null, seq: 0, lastText: null, lastZ: null, worker: null, broken: false, jobs: new Map(), nextId: 1 };
+const PERSIST = { dirty: false, timer: null, seq: 0, lastText: null, lastZ: null, worker: null, broken: false, jobs: new Map(), nextId: 1, wait: null };
 
 function lzWorker() {
   if (PERSIST.worker || PERSIST.broken || window.__noWorker || typeof Worker === "undefined" || location.protocol === "file:") return PERSIST.worker;
   try {
     const w = new Worker(`js/worker/lz-worker.js?v=${window.CS_VERSION || ""}`);
-    w.onmessage = ev => { const j = PERSIST.jobs.get(ev.data.id); if (j) { PERSIST.jobs.delete(ev.data.id); j.resolve(ev.data.z); } };
-    w.onerror = () => { PERSIST.broken = true; PERSIST.worker = null; for (const [id, j] of PERSIST.jobs) { PERSIST.jobs.delete(id); j.resolve(CSLZ.pack(j.text)); } };
+    w.onmessage = ev => { const j = PERSIST.jobs.get(ev.data.id); if (j) { PERSIST.jobs.delete(ev.data.id); j.resolve(ev.data.z); } lzNext(); };
+    w.onerror = () => {
+      PERSIST.broken = true; PERSIST.worker = null;
+      const all = [...PERSIST.jobs.values()].concat(PERSIST.wait ? [PERSIST.wait] : []); PERSIST.jobs.clear(); PERSIST.wait = null;
+      for (const j of all) j.resolve(CSLZ.pack(j.text));
+    };
     PERSIST.worker = w;
   } catch (e) { PERSIST.broken = true; }
   return PERSIST.worker;
 }
 // Compacta um texto; usa o último resultado se o texto não mudou.
+// No worker vai um texto por vez. Pedido que chega com ele ocupado espera, e um pedido mais novo toma o lugar do que
+// esperava (que resolve com null: um save mais novo já foi pedido). Antes cada pedido ia direto para o worker, e numa
+// simulação seguida a fila juntava várias cópias da temporada inteira na memória da aba.
 function lzPack(text) {
   if (text === PERSIST.lastText) return Promise.resolve(PERSIST.lastZ);
-  const done = z => { PERSIST.lastText = text; PERSIST.lastZ = z; return z; };
+  const done = z => { if (z != null) { PERSIST.lastText = text; PERSIST.lastZ = z; } return z; };
   const w = lzWorker();
   if (!w) return Promise.resolve(done(CSLZ.pack(text)));
-  const id = PERSIST.nextId++;
-  return new Promise(resolve => { PERSIST.jobs.set(id, { text, resolve }); w.postMessage({ id, text }); }).then(done);
+  return new Promise(resolve => {
+    if (PERSIST.wait) PERSIST.wait.resolve(null);
+    PERSIST.wait = { text, resolve };
+    lzNext();
+  }).then(done);
+}
+function lzNext() {
+  const w = PERSIST.worker;
+  if (!w || PERSIST.jobs.size || !PERSIST.wait) return;
+  const j = PERSIST.wait, id = PERSIST.nextId++; PERSIST.wait = null;
+  PERSIST.jobs.set(id, j); w.postMessage({ id, text: j.text });
 }
 function seenSig(st) { let h = 0; for (const k of playedKeys(st)) for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 function savePayload() {
@@ -38,7 +54,7 @@ function flushSave() {
   clearTimeout(PERSIST.timer); PERSIST.timer = null; PERSIST.dirty = false;
   const pl = savePayload(); if (!pl) return Promise.resolve();
   const seq = ++PERSIST.seq;
-  return lzPack(pl.text).then(z => { if (seq === PERSIST.seq) writeSave(pl.prefix + z); });
+  return lzPack(pl.text).then(z => { if (z != null && seq === PERSIST.seq) writeSave(pl.prefix + z); });
 }
 // Pede um save; vários pedidos seguidos viram um só, fora do clique.
 function scheduleSave() {
@@ -61,7 +77,7 @@ addEventListener("storage", e => {
   cancelSaves();
   toast("A temporada foi alterada em outra aba. Esta aba parou de salvar; recarregue a página para continuar daqui.", 15000);
 });
-addEventListener("pagehide", () => { if (!PERSIST.off && (PERSIST.dirty || PERSIST.jobs.size)) saveSeasonSync(); });
+addEventListener("pagehide", () => { if (!PERSIST.off && (PERSIST.dirty || PERSIST.jobs.size || PERSIST.wait)) saveSeasonSync(); });
 function loadSeason() {
   const raw = store.getRaw(SKEY);
   if (!raw) return null;
@@ -90,11 +106,11 @@ async function backupNow(reason) {
   // semestre o simulador não espera por elas: compactar um save grande levava segundos e travava a passagem.
   if (typeof saveDb === "function") saveDb();
   const st = SS.st, id = Date.now(), label = `Temporada ${st.year} · ${st.sem}º sem · semana ${Math.min(st.week, SEMW)}`;
-  const pending = PERSIST.dirty || PERSIST.timer || PERSIST.jobs.size, pl = pending ? savePayload() : null;
+  const pending = PERSIST.dirty || PERSIST.timer || PERSIST.jobs.size || PERSIST.wait, pl = pending ? savePayload() : null;
   let seasonRaw = null;
   if (pl) {
     clearTimeout(PERSIST.timer); PERSIST.timer = null; PERSIST.dirty = false;
-    const seq = ++PERSIST.seq, z = await lzPack(pl.text);
+    const seq = ++PERSIST.seq, z = (await lzPack(pl.text)) ?? CSLZ.pack(pl.text);   // null: outro save tomou a vez na fila
     seasonRaw = pl.prefix + z;
     if (seq === PERSIST.seq) writeSave(seasonRaw);   // se já houver um save mais novo (depois da virada), ele vale
   }
