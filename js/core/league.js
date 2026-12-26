@@ -1,0 +1,446 @@
+// Cenário franquia: ligas com vagas fixas e um Ascend por liga. Aqui ficam as tabelas do cenário e a transformação
+// da base. Puro: funciona no navegador (CSLeague) e no Node (module.exports).
+const CSLeague = (() => {
+  const MK = (typeof CSMarket !== "undefined") ? CSMarket : require("./market.js");   // os países vêm de MK.setCountries
+  const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
+  // VRS e temporada carregam depois deste módulo (ver js/boot.js): a referência só é pedida na hora de usar.
+  const SS = () => (typeof CSSeason !== "undefined") ? CSSeason : require("./season.js");
+  const vrs = (st, id) => ((typeof CSVrs !== "undefined") ? CSVrs : require("./vrs.js")).pts(st, id);
+  // Ligas: região, número de vagas e residentes (lista de países; "eu" e "apac" são regras, ver leagueOfCountry).
+  const LEAGUES = {
+    eu: { name: "Liga Europeia", region: "Europa", slots: 10, res: "eu" },
+    ru: { name: "Liga Russa", region: "Europa", slots: 8, res: ["RU"] },
+    cei: { name: "Liga CEI", region: "Europa", slots: 6, res: ["UA", "KZ", "BY", "UZ", "KG", "TJ", "TM", "AM", "GE", "AZ", "MD"] },
+    nor: { name: "Liga Nórdica", region: "Europa", slots: 8, res: ["DK", "SE", "NO", "FI", "IS"] },
+    br: { name: "Liga Brasileira", region: "Américas", slots: 8, res: ["BR"] },
+    lat: { name: "Liga Latina", region: "Américas", slots: 6, res: ["AR", "CL", "UY", "MX", "PE", "CO", "VE", "EC", "BO", "PY", "GT", "CR"] },
+    na: { name: "Liga Norte-americana", region: "Américas", slots: 8, res: ["US", "CA"] },
+    apac: { name: "Liga Ásia-Pacífico", region: "Ásia", slots: 8, res: "apac" }
+  };
+  // Pools de Ascend e as ligas que cada um alimenta.
+  const POOLS = {
+    eu: { name: "Ascend Europeu", feeds: ["eu"] },
+    ruc: { name: "Ascend Russo e CEI", feeds: ["ru", "cei"] },
+    nor: { name: "Ascend Nórdico", feeds: ["nor"] },
+    brl: { name: "Ascend Brasileiro e Latino", feeds: ["br", "lat"] },
+    na: { name: "Ascend Norte-americano", feeds: ["na"] },
+    apac: { name: "Ascend Ásia-Pacífico", feeds: ["apac"] }
+  };
+  const FOUNDING = {
+    eu: ["mouz", "vit", "aur", "flc", "fut", "g2", "ef", "big", "sin", "jjh"],
+    ru: ["spr", "gmb", "nmg", "win", "f3", "hotu", "vp", "k27"],
+    cei: ["navi", "fnc", "b8", "ic", "depo", "passion-ua"],
+    nor: ["ast", "nip", "her", "100t", "north", "fks", "mtz", "eye"],
+    br: ["fur", "lgc", "mibr", "ddl", "imp", "pain", "loud", "gal"],
+    lat: ["9z", "bst", "shd", "isu", "kru-esports", "leviatan"],
+    na: ["tl", "m80", "nrg", "tsm", "eg", "faze", "complexity", "wc"],
+    apac: ["mglz", "fly", "cw", "lvg", "tyl", "prx", "secret", "huns"]
+  };
+  // Orgs do Ascend, pela liga que cada uma disputa.
+  const BY_LEAGUE = {
+    eu: ["gl", "lg", "nv", "sgl", "ill", "phn", "saw", "unt", "koi", "og"],
+    ru: ["nms", "mgc", "forze", "nt"],
+    cei: ["monte", "hellraisers", "avangar", "k23"],
+    nor: ["all", "ence", "havu", "ecs", "cphw", "apeks", "gods", "sk-gaming", "sashi", "00nation"],
+    br: ["vks", "fla", "red-canids", "flx", "oddik"],
+    lat: ["bh"],
+    na: ["nouns", "c9", "pa", "elv"],
+    apac: ["ra", "chf", "rng", "ae", "vg", "t1"]
+  };
+  const ASCEND = Object.fromEntries(Object.entries(BY_LEAGUE).flatMap(([lg, ids]) => ids.map(id => [id, lg])));
+  const RENAMES = { f3: ["PARIVISION", "PARI"], win: ["1win", "1WIN"], gods: ["BC.Game", "BCG"], gmb: ["BetBoom Team", "BB"] };
+  const MOVES = { faze: "Américas", depo: "Europa", sashi: "Europa" };
+  // Orgs novas, sem elenco: [nome, tag, país, cor].
+  const NEW_ORGS = {
+    hellraisers: ["HellRaisers", "HR", "UA", "#c8102e"],
+    avangar: ["AVANGAR", "AVG", "KZ", "#00a3c4"],
+    k23: ["K23", "K23", "KZ", "#e0a100"],
+    "00nation": ["00 Nation", "00N", "SE", "#3a3a8c"]
+  };
+  const BY_REGION = { "Europa": "eu", "Américas": "na", "Ásia": "apac" };
+
+  // Liga de um país, ou null. As listas vêm antes das regras da Europeia e da Ásia-Pacífico.
+  function leagueOfCountry(cc) {
+    if (!cc) return null;
+    const lg = Object.keys(LEAGUES).find(k => Array.isArray(LEAGUES[k].res) && LEAGUES[k].res.includes(cc));
+    if (lg) return lg;
+    const big = MK.bigOf(cc);
+    return big === "Europa" ? "eu" : big === "Ásia" ? "apac" : null;
+  }
+  // Regra geral, para org fora das tabelas: país da org, país de 3 ou mais titulares e, por fim, a região.
+  function homeLeague(db, t) {
+    const own = leagueOfCountry(t.country || (t.recruit && t.recruit.pref && t.recruit.pref[0]));
+    if (own) return own;
+    const n = {};
+    for (const id of t.players.slice(0, 5)) { const p = db.players[id]; if (p && p.country) n[p.country] = (n[p.country] || 0) + 1; }
+    const cc = Object.keys(n).find(c => n[c] >= 3);
+    return leagueOfCountry(cc) || BY_REGION[t.region] || "eu";
+  }
+  // Cópia da base com renomes, regiões, orgs de volta e orgs novas. Cada equipe ativa ganha a liga (lg) e
+  // a vaga (slot: true na liga, false no Ascend).
+  function buildFranchise(gdb) {
+    const db = JSON.parse(JSON.stringify(gdb));
+    const mapKeys = Object.keys((Object.values(db.teams)[0] || {}).maps || {});
+    for (const [id, [name, tag, cc, color]] of Object.entries(NEW_ORGS)) {
+      if (db.teams[id]) continue;
+      const maps = Object.fromEntries(mapKeys.map((m, i) => [m, 70 + (id.length + i * 5) % 12]));
+      db.teams[id] = { id, name, tag, region: "Europa", color, maps, players: [], recruit: { scope: "country", pref: [cc], fixed: 1 } };
+    }
+    for (const [id, [name, tag]] of Object.entries(RENAMES)) if (db.teams[id]) Object.assign(db.teams[id], { name, tag });
+    for (const [id, region] of Object.entries(MOVES)) if (db.teams[id]) db.teams[id].region = region;
+    const founding = {};
+    for (const [lg, ids] of Object.entries(FOUNDING)) for (const id of ids) founding[id] = lg;
+    for (const t of Object.values(db.teams)) {
+      const lg = founding[t.id] || ASCEND[t.id];
+      if (lg) t.active = true;
+      else if (t.active === false) continue;
+      t.lg = lg || homeLeague(db, t);
+      t.slot = !!founding[t.id];
+    }
+    return db;
+  }
+
+  // Estado do cenário numa temporada nova (st.fr). Fundadora que não existe na base cede a vaga para a 1ª org do
+  // Ascend daquela liga, na ordem de ASCEND. O teto (cap0) sai de capInit; a semente do coeficiente (coef.seed)
+  // sai em coefSeed, depois do VRS inicial.
+  function initState(st, db) {
+    const lg = {}, taken = new Set();
+    for (const [k, ids] of Object.entries(FOUNDING)) {
+      const slots = [];
+      for (const id of ids) {
+        let pick = db.teams[id] ? id : Object.keys(ASCEND).find(a => ASCEND[a] === k && db.teams[a] && db.teams[a].active !== false && !taken.has(a));
+        if (!pick) continue;
+        taken.add(pick); slots.push(pick); db.teams[pick].slot = true;
+      }
+      lg[k] = { slots, cap0: 0, k: 1, top2: 0 };
+    }
+    const pools = {};
+    for (const [k, p] of Object.entries(POOLS)) pools[k] = st.teams.filter(id => { const t = db.teams[id]; return t && !t.slot && p.feeds.includes(t.lg); });
+    st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {} };
+    capInit(st, db);
+  }
+
+  // Residente de uma liga: país da lista da liga (regras "eu" e "apac" inclusas) ou 4 semestres jogando nela.
+  // Nórdico é residente da nor e também da eu.
+  function resident(p, lg) {
+    if (!p || !LEAGUES[lg]) return false;
+    if (((p.res || {})[lg] || 0) >= 4) return true;
+    const res = LEAGUES[lg].res, cc = p.country;
+    if (Array.isArray(res)) return res.includes(cc);
+    const big = MK.bigOf(cc);
+    if (res === "eu") return big === "Europa" && !LEAGUES.ru.res.includes(cc) && !LEAGUES.cei.res.includes(cc);
+    if (res === "apac") return big === "Ásia" && !LEAGUES.cei.res.includes(cc);
+    return false;
+  }
+  // Imports: titulares (os 5 primeiros) não residentes na liga da equipe.
+  function importCount(db, t, ids = t.players) {
+    return ids.slice(0, 5).map(id => db.players[id]).filter(p => p && !resident(p, t.lg)).length;
+  }
+  // Limite de 2 imports entre os titulares que vão jogar (after inteiro: um 6º nome anexado também conta).
+  // Equipe acima do limite (transição) mantém os imports que já são titulares, mas não põe nenhum import novo.
+  function importsOk(db, t, after) {
+    const fora = after.map(id => db.players[id]).filter(p => p && !resident(p, t.lg));
+    if (fora.length <= 2) return true;
+    const now = new Set(t.players.slice(0, 5));
+    return fora.every(p => now.has(p.id));
+  }
+  // País de jogador gerado para uma equipe da liga: o país pedido, se for residente, ou um país da liga.
+  const HOME_CC = { eu: "DE", apac: "CN" };
+  function homeCC(lg, cc) {
+    if (!LEAGUES[lg] || (cc && resident({ country: cc }, lg))) return cc;
+    return Array.isArray(LEAGUES[lg].res) ? LEAGUES[lg].res[0] : HOME_CC[lg];
+  }
+  // Fim do semestre jogado (semana 26, antes da janela abrir): titulares e reservas de equipe com liga somam
+  // 1 semestre de residência nela. Quem chega na janela não conta esse semestre.
+  function residency(st, db) {
+    if (!st.fr) return;
+    const key = st.year + "-" + st.sem;
+    if (st.fr.resAt === key) return;
+    st.fr.resAt = key;
+    for (const t of Object.values(db.teams)) {
+      if (!t.lg || t.active === false) continue;
+      for (const id of [...t.players, ...(t.bench || [])]) {
+        const p = db.players[id]; if (!p) continue;
+        p.res = p.res || {};
+        p.res[t.lg] = (p.res[t.lg] || 0) + 1;
+      }
+    }
+  }
+
+  // ---------- Dinheiro: teto, piso e fator ----------
+  // Teto de partida (cap0) de cada liga: percentil 75 da folha das fundadoras, arredondado a 1000. Franquia que já
+  // começa acima do teto fica com capGrand: os contratos antigos valem até acabar.
+  const round1k = v => Math.round(v / 1000) * 1000;
+  function capInit(st, db) {
+    if (!st.fr) return;
+    for (const [lg, L] of Object.entries(st.fr.lg)) {
+      const v = L.slots.filter(id => db.teams[id]).map(id => MK.payroll(db, db.teams[id])).sort((a, b) => a - b);
+      L.cap0 = v.length ? round1k(v[Math.max(0, Math.ceil(0.75 * v.length) - 1)]) : 0;
+    }
+    capMark(st, db);
+  }
+  // Teto da liga: cap0 vezes o fator de dinheiro. Piso: metade do teto.
+  function capOf(st, lg) {
+    const L = st.fr && st.fr.lg[lg];
+    return L ? round1k((L.cap0 || 0) * (L.k || 1)) : 0;
+  }
+  const floorOf = (st, lg) => capOf(st, lg) / 2;
+  // Folha da equipe sem os dropIds (quem sai) mais addSal (quem chega) cabe no teto? Ascend e cenários sem franquia: sim.
+  function capOk(st, db, t, addSal, dropIds = []) {
+    if (!st.fr || !t || !t.lg || t.slot === false || !st.fr.lg[t.lg]) return true;
+    const drop = new Set(dropIds);
+    const pay = [...t.players, ...(t.bench || [])].filter(id => !drop.has(id)).reduce((s, id) => s + ((db.players[id] && db.players[id].ct && db.players[id].ct.sal) || 0), 0);
+    return pay + (addSal || 0) <= capOf(st, t.lg);
+  }
+  // Franquia com vaga: capGrand some quando a folha volta ao teto; aparece só para quem já passava dele (grand = true,
+  // no começo) ou passou porque o teto caiu (folha dentro do teto antigo, em old).
+  function capMark(st, db, old) {
+    if (!st.fr) return;
+    for (const L of Object.values(st.fr.lg)) for (const id of L.slots) {
+      const t = db.teams[id]; if (!t || !t.lg) continue;
+      const pay = MK.payroll(db, t), cap = capOf(st, t.lg);
+      if (pay <= cap) delete t.capGrand;
+      else if (!old || pay <= old[t.lg]) t.capGrand = true;
+    }
+  }
+  // Ordem das ligas para o fator de dinheiro: o coeficiente, quando existe; senão o VRS médio das 4 melhores de cada liga.
+  function moneyOrder(st) {
+    if (typeof coefTable === "function") return coefTable(st).map(x => x.lg);
+    const avg = lg => { const v = ((st.fr.lg[lg] || {}).slots || []).map(id => vrs(st, id)).sort((a, b) => b - a).slice(0, 4); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+    return Object.keys(LEAGUES).map(lg => ({ lg, v: avg(lg) })).sort((a, b) => b.v - a.v || (a.lg < b.lg ? -1 : 1)).map(x => x.lg);
+  }
+  // Virada do semestre: o fator k das 3 primeiras do coeficiente sobe 5% e o das 3 últimas cai 5%, entre 0,6 e 1,6.
+  // Uma vez por semestre. Com db, marca capGrand em quem passou do teto só porque ele caiu.
+  function money(st, db) {
+    if (!st.fr) return;
+    const key = st.year + "-" + st.sem;
+    if (st.fr.moneyAt === key) return;
+    st.fr.moneyAt = key;
+    const old = Object.fromEntries(Object.keys(st.fr.lg).map(lg => [lg, capOf(st, lg)]));
+    const ord = moneyOrder(st).filter(lg => st.fr.lg[lg]);
+    ord.forEach((lg, i) => {
+      const L = st.fr.lg[lg], d = i < 3 ? 1.05 : i >= ord.length - 3 ? 0.95 : 1;
+      L.k = Math.min(1.6, Math.max(0.6, Math.round((L.k || 1) * d * 1e6) / 1e6));
+    });
+    if (db) capMark(st, db, old);
+  }
+
+
+  // ---------- Calendário do semestre ----------
+  // Sedes do MSI e do Major, em rodízio por semestre: [cidade, país, arena, lugares].
+  const HOSTS = {
+    msi: [["Seul", "KR", "Jamsil Arena", 12000], ["Berlim", "DE", "Uber Arena", 17000], ["São Paulo", "BR", "Ginásio do Ibirapuera", 10000], ["Los Angeles", "US", "Crypto.com Arena", 19000]],
+    major: [["Colônia", "DE", "LANXESS Arena", 18500], ["Rio de Janeiro", "BR", "Farmasi Arena", 19000], ["Austin", "US", "Moody Center", 16000], ["Sydney", "AU", "Qudos Bank Arena", 21000]]
+  };
+  const ONLINE = () => ({ g: { name: "Online", city: "Online", cc: "" }, p: { name: "Estúdio da liga", city: "Online", cc: "", studio: true } });
+  // Semanas das rodadas de uma liga de n times: turno a partir da 1, returno a partir da 13. Liga menor folga no fim de
+  // cada metade; mais de 9 rodadas por turno dividem as 9 semanas (duas rodadas numa semana).
+  function ligaWeeks(n) {
+    const t = n % 2 ? n : n - 1, w = i => t <= 9 ? i + 1 : 1 + Math.floor(i * 9 / t), idx = Array.from({ length: t }, (_, i) => i);
+    return [...idx.map(w), ...idx.map(i => 12 + w(i))];
+  }
+  const alive = (db, id) => { const t = db.teams[id]; return !!t && t.active !== false && !t.disbanded; };
+  // Times do Ascend de um pool: os do começo que seguem ativos e quem entrou depois sem vaga numa das ligas dele.
+  // Até 12, pelo VRS.
+  function poolTeams(st, db, k) {
+    if (!st.fr) return [];
+    const feeds = POOLS[k].feeds, l = (st.fr.pools[k] || []).filter(id => alive(db, id) && !db.teams[id].slot);
+    for (const id of st.teams) { const t = db.teams[id]; if (alive(db, id) && !t.slot && feeds.includes(t.lg) && !l.includes(id)) l.push(id); }
+    return l.length > 12 ? [...l].sort((a, b) => vrs(st, b) - vrs(st, a)).slice(0, 12) : l;
+  }
+  // Eventos do semestre, já com id e os campos que a temporada espera (status, séries, times, colocações).
+  function plan(st, db) {
+    if (!st.fr) return [];
+    const { year, sem } = st, ev = [], wp = SS().R(st).world.prize;
+    const nSem = (year - (st.firstYear || year)) * 2 + sem - 1, tag = `${year}.${sem}`;
+    const add = o => { o.id = `${year}-${sem}-${ev.length}`; o.status = "upcoming"; o.series = []; o.declined = []; o.place = {}; o.pstats = {}; o.teams = o.teams || []; ev.push(o); return o; };
+    const money = lg => (st.fr.lg[lg] && st.fr.lg[lg].k) || 1;   // fator de dinheiro da liga
+    const ligaEv = (o, teams) => add({ ...o, kind: "liga", size: teams.length, teams: [...teams], city: "Online", cc: "", venue: ONLINE(), inviteWeek: -1,
+      fmt: { stages: [{ type: "liga", n: teams.length, bo: 3, legs: 2 }], po: { n: 0 } }, phases: ligaWeeks(teams.length).map((week, rd) => ({ week, run: "stage", k: 0, rd })) });
+    const lgs = Object.keys(LEAGUES).filter(lg => st.fr.lg[lg] && st.fr.lg[lg].slots.filter(id => alive(db, id)).length >= 4);
+    for (const lg of lgs) {
+      const name = `${LEAGUES[lg].name} ${tag}`;
+      ligaEv({ name, short: LEAGUES[lg].name, tier: "liga", lg, org: LEAGUES[lg].name, prize: Math.round(300000 * money(lg) * wp), src: { type: "liga", lg } }, st.fr.lg[lg].slots.filter(id => alive(db, id)));
+    }
+    for (const k of Object.keys(POOLS)) {
+      const teams = poolTeams(st, db, k);
+      if (teams.length < 2) continue;
+      ligaEv({ name: `${POOLS[k].name} ${tag}`, short: POOLS[k].name, tier: "asc", pool: k, org: "Ascend", prize: Math.round(50000 * wp), src: { type: "liga", pool: k } }, teams);
+    }
+    const mata = (o, lg, week, from, prize) => add({ ...o, tier: "liga", lg, org: LEAGUES[lg].name, size: 4, city: "Online", cc: "", venue: ONLINE(), inviteWeek: -1,
+      prize: Math.round(prize * money(lg) * wp), fmt: { stages: [], po: { n: 4, bo: 3, final: 5 } }, phases: [{ week, run: "po" }], src: { type: "tabela", lg, from, n: 4 } });
+    for (const lg of lgs) mata({ name: `Copa do turno · ${LEAGUES[lg].name} ${tag}`, short: `Copa do turno · ${LEAGUES[lg].name}`, kind: "copa" }, lg, 10, "turno", 100000);
+    const host = (k, label) => {
+      const h = HOSTS[k][nSem % HOSTS[k].length];
+      return { city: h[0], cc: h[1], venue: { g: { name: "Centro de eventos (fases iniciais)", city: h[0], cc: h[1], cap: 2000 }, p: { name: h[2], city: h[0], cc: h[1], cap: h[3] } }, short: `${label} ${h[0]}` };
+    };
+    add({ name: `MSI ${tag}`, ...host("msi", "MSI"), tier: "msi", kind: "msi", org: "MSI", size: 16, prize: Math.round(1000000 * wp), inviteWeek: -1,
+      fmt: { stages: [{ type: "suico", n: 16, bo: 3, inv: 0 }], po: { n: 8, bo: 3, final: 5 } }, phases: [{ week: 11, run: "stage", k: 0 }, { week: 12, run: "po" }], src: { type: "msi" } });
+    for (const lg of lgs) mata({ name: `Playoffs · ${LEAGUES[lg].name} ${tag}`, short: `Playoffs · ${LEAGUES[lg].name}`, kind: "playoffs" }, lg, 22, "total", 300000);
+    const fmt = RU.clone(RU.PRESETS.major.find(p => p.id === "duas").r);
+    add({ name: `Major ${tag}`, ...host("major", "Major"), tier: "major", kind: "major", org: "Major", size: 24, invSize: 8, keepOrder: true, prize: Math.round(2000000 * wp), inviteWeek: -1,
+      fmt, phases: [{ week: 24, run: "stage", k: 0 }, { week: 25, run: "stage", k: 1 }, { week: 26, run: "po" }], src: { type: "franquia" } });
+    return ev;
+  }
+  // ---------- Coeficiente das ligas e vagas do Major ----------
+  const MAJOR_SLOTS = [6, 4, 3, 3, 2, 2, 2, 2];
+  const semIdx = st => (st.year - (st.firstYear || st.year)) * 2 + st.sem - 1;   // índice do semestre (0 = o primeiro)
+  // Semente: VRS médio dos 4 melhores times de cada liga, na escala do coeficiente. Roda depois do VRS inicial.
+  function coefSeed(st, db) {
+    if (!st.fr) return;
+    const seed = {};
+    for (const [lg, L] of Object.entries(st.fr.lg)) {
+      const v = L.slots.filter(id => alive(db, id)).map(id => vrs(st, id)).sort((a, b) => b - a).slice(0, 4);
+      seed[lg] = v.length ? (v.reduce((a, b) => a + b, 0) / v.length - 1000) / 25 : 0;
+    }
+    st.fr.coef.seed = seed;
+  }
+  // Pontos de um evento internacional (MSI ou Major) no semestre atual: 2 por vitória, 1 por empate, +2 playoffs,
+  // +2 semifinal, +2 final, +4 título. O MSI vale 0,75. n soma os times de cada liga no evento.
+  function coefAdd(st, db, e) {
+    if (!st.fr || !e) return;
+    const C = st.fr.coef, si = semIdx(st), k = e.tier === "msi" ? 0.75 : 1;
+    while (C.hist.length <= si) C.hist.push({});
+    const H = C.hist[si] = C.hist[si] || {}, lgOf = id => db.teams[id] && db.teams[id].lg, add = (id, p) => { const lg = lgOf(id); if (H[lg]) H[lg].pts += p * k; };
+    for (const id of e.teams || []) { const lg = lgOf(id); if (!LEAGUES[lg]) continue; H[lg] = H[lg] || { pts: 0, n: 0 }; H[lg].n++; }
+    for (const c of e.series || []) {
+      if (c.w[0] === c.w[1]) { add(c.a, 1); add(c.b, 1); } else add(c.w[0] > c.w[1] ? c.a : c.b, 2);
+    }
+    const o = e.order || [], po = Math.min(8, (e.fmt && e.fmt.po && e.fmt.po.n) || 8);
+    o.slice(0, po).forEach(id => add(id, 2)); o.slice(0, Math.min(4, po)).forEach(id => add(id, 2));
+    o.slice(0, 2).forEach(id => add(id, 2)); if (o[0]) add(o[0], 4);
+  }
+  // Coeficiente: média por participante nos últimos 4 semestres, mais a semente (perde 1/4 por semestre encerrado).
+  // Do maior para o menor; empate pelo id da liga.
+  function coefTable(st) {
+    if (!st.fr) return [];
+    const C = st.fr.coef, si = semIdx(st), w = Math.max(0, 1 - si / 4);
+    return Object.keys(LEAGUES).filter(lg => st.fr.lg[lg]).map(lg => {
+      let v = ((C.seed || {})[lg] || 0) * w;
+      for (let i = Math.max(0, si - 3); i <= si; i++) { const x = (C.hist[i] || {})[lg]; if (x && x.n) v += x.pts / x.n; }
+      return { lg, v };
+    }).sort((a, b) => (b.v - a.v) || (a.lg < b.lg ? -1 : 1));
+  }
+  // Vagas de cada liga no Major pela posição no coeficiente.
+  function majorSlots(st) {
+    if (!st.fr) return {};
+    return Object.fromEntries(coefTable(st).map((x, i) => [x.lg, MAJOR_SLOTS[i] || 0]));
+  }
+  // Potes do Major: os campeões das ligas na ordem do coeficiente, depois os vices, e assim por diante. Os 8 primeiros
+  // (os campeões) vão direto à fase 2; os outros 16 jogam a fase 1.
+  function majorField(st, db, picks) {
+    if (!st.fr) return [];
+    const lgs = coefTable(st).map(x => x.lg).filter(lg => picks[lg]), out = [];
+    for (let k = 0; lgs.some(lg => picks[lg].length > k); k++) for (const lg of lgs) if (picks[lg][k]) out.push(picks[lg][k]);
+    return out;
+  }
+  // Ordem da liga para as vagas do Major: campeão dos playoffs finais, vice, os dois semifinalistas pela tabela e
+  // depois a tabela. Sem playoffs jogados, só a tabela.
+  function leagueOrder(st, db, lg) {
+    if (!st.fr) return [];
+    const L = (st.events || []).find(x => x.tier === "liga" && x.kind === "liga" && x.lg === lg);
+    const table = (L ? SS().ligaTable(L, "total") : (st.fr.lg[lg] || { slots: [] }).slots).filter(id => alive(db, id));
+    const po = (st.events || []).find(x => x.kind === "playoffs" && x.lg === lg);
+    if (!po || po.status !== "done" || !po.order || po.order.length < 2) return table;
+    const semis = po.order.slice(2, 4).sort((a, b) => table.indexOf(a) - table.indexOf(b));
+    const top = [...po.order.slice(0, 2), ...semis].filter(id => alive(db, id));
+    return [...top, ...table.filter(id => !top.includes(id))];
+  }
+  // Quem joga um evento que sai das ligas: "tabela" (top n do turno ou da tabela somada), "msi" (os dois finalistas da
+  // copa do turno de cada liga) e "franquia" (o Major, pelas vagas de cada liga).
+  function entrants(st, db, e) {
+    if (!st.fr || !e || !e.src) return [];
+    const evs = st.events || [], src = e.src;
+    const byV = l => [...l].sort((a, b) => vrs(st, b) - vrs(st, a));
+    const table = (lg, from) => {
+      const L = evs.find(x => x.tier === "liga" && x.kind === "liga" && x.lg === lg);
+      return (L ? SS().ligaTable(L, from) : ((st.fr.lg[lg] || {}).slots || [])).filter(id => alive(db, id));
+    };
+    if (src.type === "tabela") return table(src.lg, src.from).slice(0, src.n);
+    if (src.type === "msi") return byV(Object.keys(LEAGUES).flatMap(lg => {
+      const c = evs.find(x => x.kind === "copa" && x.lg === lg);
+      return (c && c.status === "done" && c.order && c.order.length >= 2 ? c.order.slice(0, 2) : table(lg, "turno").slice(0, 2)).filter(id => alive(db, id));
+    }));
+    if (src.type === "franquia") {
+      const n = majorSlots(st), picks = {};
+      for (const lg of Object.keys(LEAGUES)) picks[lg] = leagueOrder(st, db, lg).slice(0, n[lg] || 0);
+      return majorField(st, db, picks);
+    }
+    return [];
+  }
+
+  // ---------- Vagas mudam de dono ----------
+  const poolOf = lg => Object.keys(POOLS).find(k => POOLS[k].feeds.includes(lg));
+  // Fila de compra de vagas de uma liga: orgs do Ascend dela (elenco sem organização fica fora), na ordem da tabela final do pool no semestre. Quem ficou
+  // fora do Ascend (pool com mais de 12) vem depois, pelo VRS.
+  function queue(st, lg) {
+    if (!st.fr || !LEAGUES[lg]) return [];
+    const db = st.db || { teams: {} }, k = poolOf(lg), mine = id => { const t = db.teams[id]; return !!t && t.lg === lg && !t.slot && !t.orgless && t.active !== false && !t.disbanded; };   // elenco sem organização não compra vaga
+    const e = (st.events || []).find(x => x.tier === "asc" && x.pool === k);
+    const out = e ? SS().ligaTable(e, "total").filter(mine) : [];
+    const rest = [...new Set([...(st.fr.pools[k] || []), ...(st.teams || [])])].filter(id => mine(id) && !out.includes(id)).sort((a, b) => vrs(st, b) - vrs(st, a));
+    return [...out, ...rest];
+  }
+  // Org entra na liga: ganha a vaga e sai do pool do Ascend.
+  function enter(st, db, lg, id, at) {
+    const L = st.fr.lg[lg], k = poolOf(lg), t = db.teams[id];
+    if (at >= 0) L.slots[at] = id; else L.slots.push(id);
+    t.slot = true; t.lg = lg;
+    st.fr.pools[k] = (st.fr.pools[k] || []).filter(x => x !== id);
+  }
+  // Virada do semestre, depois do mercado e antes do calendário novo: residência, fator de dinheiro, vendas e expansão.
+  // Uma vez por semestre.
+  function semesterEnd(st, db, ctx) {
+    if (!st.fr) return;
+    residency(st, db);
+    money(st, db);
+    const key = st.year + "-" + st.sem;
+    if (st.fr.endAt === key) return;
+    st.fr.endAt = key;
+    const S = MK.si(st), say = txt => ctx && ctx.news && ctx.news(st, 27, txt, "mercado");
+    const log = st.fr.sale[key] = [], used = new Set();
+    const next = lg => queue(st, lg).filter(id => !used.has(id));
+    // Vendas: a vaga é da org. Franquia em crise nova ou com caixa negativo vende; org que fechou ou saiu do CS (elenco
+    // sem organização) libera a vaga sem receber nada. A 1ª da fila com caixa paga; sem ninguém, entra um investidor.
+    for (const lg of Object.keys(LEAGUES)) {
+      const L = st.fr.lg[lg]; if (!L) continue;
+      for (const id of [...L.slots]) {
+        const t = db.teams[id], gone = !t || t.disbanded || t.active === false, orgless = !gone && !!t.orgless;
+        if (!gone && !orgless && !((t.crisis && t.crisis.si === S) || (t.budget || 0) < 0)) continue;
+        const q = next(lg), at = L.slots.indexOf(id), name = t ? (t.orgless && t.orgless.from) || t.name : id, liga = LEAGUES[lg].name;
+        if (gone || orgless) {
+          if (t) { t.slot = false; delete t.capGrand; }
+          if (orgless) { const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id); }
+          if (!q.length) { L.slots.splice(at, 1); say(`A vaga da ${name} na ${liga} fica vazia: ninguém no Ascend para assumir.`); continue; }
+        } else if (!q.length) continue;
+        const price = Math.round(1.5 * capOf(st, lg)), buyer = q.find(b => MK.freeCash(st, db, db.teams[b]) >= price), inv = !buyer, b = db.teams[buyer || q[0]];
+        if (buyer) MK.ledger(st, b, -price, `Compra da vaga na ${liga}`);
+        if (!gone && !orgless) { MK.ledger(st, t, price, `Venda da vaga na ${liga}`); t.slot = false; delete t.capGrand; const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id); }
+        enter(st, db, lg, b.id, at);
+        used.add(b.id);
+        log.push({ lg, from: id, to: b.id, fee: buyer ? price : 0, inv, gone: !!(gone || orgless) });
+        const how = inv ? `Um investidor assume e entrega a vaga para a ${b.name}.` : `A ${b.name} compra a vaga por $${price.toLocaleString("pt-BR")}.`;
+        say(gone ? `A ${name} fechou e deixa a vaga na ${liga}. ${how}`
+          : orgless ? `A ${name} saiu do CS e perde a vaga na ${liga}. ${how} O elenco, como ${t.name}, vai para o Ascend.`
+          : inv ? `A ${name} vende a vaga na ${liga}. ${how} A ${name} vai para o Ascend.`
+          : `A ${b.name} compra a vaga da ${name} na ${liga} por $${price.toLocaleString("pt-BR")}. A ${name} vai para o Ascend.`);
+      }
+    }
+    // Expansão: 4 semestres seguidos no top 2 do coeficiente dão 2 vagas, até 12, para as 2 primeiras da fila.
+    const top = coefTable(st).slice(0, 2).map(x => x.lg);
+    for (const lg of Object.keys(LEAGUES)) {
+      const L = st.fr.lg[lg]; if (!L) continue;
+      L.top2 = top.includes(lg) ? (L.top2 || 0) + 1 : 0;
+      if (L.top2 < 4) continue;
+      L.top2 = 0;
+      const add = next(lg).slice(0, Math.max(0, Math.min(2, 12 - L.slots.length)));
+      for (const id of add) { enter(st, db, lg, id, -1); used.add(id); log.push({ lg, to: id, fee: 0, exp: true }); }
+      if (add.length) say(`A ${LEAGUES[lg].name} cresce para ${L.slots.length} vagas: ${add.map(id => db.teams[id].name).join(" e ")} ${add.length > 1 ? "entram" : "entra"} na liga.`);
+    }
+    capMark(st, db);
+  }
+
+  return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
+    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, capOf, floorOf, capOk, capMark, money, queue, semesterEnd };
+})();
+if (typeof module !== "undefined") module.exports = CSLeague;

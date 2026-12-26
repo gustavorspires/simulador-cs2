@@ -14,6 +14,7 @@ const CSSeason = (() => {
   const ME = (typeof CSMeta !== "undefined") ? CSMeta : require("./meta.js");
   const SC = (typeof CSScene !== "undefined") ? CSScene : require("./scene.js");
   const CO = (typeof CSCoach !== "undefined") ? CSCoach : require("./coach.js");
+  const LG = (typeof CSLeague !== "undefined") ? CSLeague : require("./league.js");
   // Regras da temporada já completas (save antigo: as padrão). Guardadas por objeto para não refazer a cada série.
   const RCACHE = new WeakMap(), RDEF = RU.normalize(null);
   const SEM = RU.SEM_WEEKS;   // semanas do semestre (a janela de transferências é a SEM + 1)
@@ -129,12 +130,14 @@ const CSSeason = (() => {
   // ---------- Estado ----------
   // A temporada tem um mundo próprio (elencos, contratos, dinheiro): o mercado mexe nele, nunca na base global.
   const cloneWorld = db => JSON.parse(JSON.stringify({ players: db.players, teams: db.teams }));
-  // opts.cenario: "atual" (a base de dados como está) ou "zero" (cenário fictício do começo; ver docs/CENARIO.md).
+  // opts.cenario: "atual" (a base de dados como está), "zero" (cenário fictício do começo; ver docs/CENARIO.md) ou
+  // "franquia" (ligas com vagas fixas e Ascend; ver js/core/league.js).
   function newSeason(gdb, year = 2027, seedBase, rules, opts = {}) {
-    const zero = opts.cenario === "zero";
+    const zero = opts.cenario === "zero", fran = opts.cenario === "franquia";
     seedBase = seedBase ?? Math.floor(Math.random() * 1e9);
     const auto = zero && !rules;   // sem regras escolhidas, a "Valve" do cenário do zero muda as regras com o tempo
     if (zero) { gdb = SC.buildZero(gdb, D.countries || {}, seedBase, year); if (!rules) rules = SC.startRules(); }
+    if (fran) gdb = LG.buildFranchise(gdb);
     const db = cloneWorld(gdb);
     const teams = Object.values(db.teams).filter(t => t.active !== false).map(t => t.id);   // inativas ficam de fora (reservas)
     const st = {
@@ -155,8 +158,10 @@ const CSSeason = (() => {
       MK.eraHiring(st, db);
       // Sem histórico, o ranking inicial sai da força dos elencos (senão todos empatam e a ordem do catálogo decide os convites).
       for (const id of teams) { const t = db.teams[id], o = t.players.slice(0, 5).map(p => E.ovr(db.players[p])); st.elo[id] = st.eloHist[id][0] = Math.round(1400 + 15 * (o.reduce((a, b) => a + b, 0) / (o.length || 1) - 67)); }
-    } else MK.addFranchise(st, db, CTX);
+    } else if (fran) LG.initState(st, db);   // as orgs são as das tabelas: nenhuma org nova do mercado
+    else MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
+    if (fran) LG.coefSeed(st, db);   // semente do coeficiente das ligas: precisa do VRS inicial
     st.pool = startPool(st);
     MK.ensureStyles(db);
     for (const m of st.pool) if (!E.defaultPool().includes(m)) CH.newMap(st, db, m, st.pool, (year * 2) * SEM + 1);   // mapa fora da pool padrão: equipes começam do zero nele
@@ -322,6 +327,12 @@ const CSSeason = (() => {
   // ---------- Calendário ----------
   function setupSemester(st, db) {
     const { year, sem } = st;
+    // Franquia: o calendário é o das ligas (ver CSLeague.plan); sem organizadoras, classificatórios nem RMR.
+    if (st.fr) {
+      st.events = LG.plan(st, db);
+      news(st, 1, `Começa o ${sem}º semestre de ${year}: ligas em turno e returno, copa do turno, MSI, playoffs finais e o Major no fim.`);
+      return;
+    }
     const r = E.rngFrom(hash(st.seedBase, year, sem, "cal"));
     const ev = [];
     const add = (o) => { o.id = `${year}-${sem}-${ev.length}`; o.status = "upcoming"; o.series = []; o.teams = []; o.declined = []; o.place = {}; o.pstats = {}; ev.push(o); return o; };
@@ -714,7 +725,8 @@ const CSSeason = (() => {
     const wElo = wi === 0 ? ra : rb, lElo = wi === 0 ? rb : ra;
     const upset = draw ? 0 : Math.max(0, lElo - wElo);
     // Zebra vira nota só quando é grande (em classificatório, surpresa é rotina) e no máximo uma por torneio na semana.
-    if (upset > TP(e).upset && e.zw !== st.week && (e.zw = st.week)) news(st, st.week, `Zebra em ${e.name}: ${db.teams[win].name} (ELO ${wi === 0 ? ra : rb}) venceu ${db.teams[lose].name} (ELO ${wi === 0 ? rb : ra}) por ${Math.max(...res.wins)}-${Math.min(...res.wins)}.`, "upset");
+    // Ascend da franquia (tier quiet): roda em segundo plano, sem nota.
+    if (!TP(e).quiet && upset > TP(e).upset && e.zw !== st.week && (e.zw = st.week)) news(st, st.week, `Zebra em ${e.name}: ${db.teams[win].name} (ELO ${wi === 0 ? ra : rb}) venceu ${db.teams[lose].name} (ELO ${wi === 0 ? rb : ra}) por ${Math.max(...res.wins)}-${Math.min(...res.wins)}.`, "upset");
     // Mapas de cada jogador pela equipe atual (para o núcleo do CSTV: quem tem 20 mapas faz parte dele).
     for (const [tid, L] of [[a, A.players], [b, B.players]]) for (const pid of L.slice(0, 5)) {
       const x = st.tmaps[pid]; if (!x || x.t !== tid) st.tmaps[pid] = { t: tid, n: res.maps.length }; else x.n += res.maps.length;
@@ -763,7 +775,7 @@ const CSSeason = (() => {
     if (A.focus || B.focus) c.fo = [A.focus || null, B.focus || null];
     if (A.worn || B.worn) c.wn = [A.worn || null, B.worn || null];
     e.series.push(c);
-    ST.series(st, db, e, { a, b, win, lose, draw, res, stage, tp, fin, ra, rb }, news);
+    ST.series(st, db, e, { a, b, win, lose, draw, res, stage, tp, fin, ra, rb }, TP(e).quiet ? () => {} : news);
     return { win, lose, draw, c };
   }
 
@@ -1239,6 +1251,40 @@ const CSSeason = (() => {
     }
     X.rrg.forEach((G, gi) => { const T = X.table; G.order = [...G.teams].sort((x, y) => T[y].pts - T[x].pts || T[y].rd - T[x].rd || rv(st, y) - rv(st, x)); });
   }
+  // ---------- Liga em turno e returno (franquia): uma rodada por semana ----------
+  // Estado em e.liga (e.lg é o id da liga, como "br").
+  // Ordem da tabela: pontos, saldo de mapas e VRS (o da última rodada jogada, guardado no evento).
+  // from: "turno" (só o primeiro turno) ou "total".
+  function ligaTable(e, from = "total") {
+    const L = e.liga; if (!L) return [...(e.teams || [])];
+    const v = L.vrs || {}, row = id => from === "turno" ? L.table[id].t : L.table[id];
+    return Object.keys(L.table).sort((x, y) => row(y).pts - row(x).pts || row(y).rd - row(x).rd || (v[y] || 0) - (v[x] || 0) || e.teams.indexOf(x) - e.teams.indexOf(y));
+  }
+  function* ligaRound(st, db, e, k, rd) {
+    if (!e.liga) {
+      const first = circle(e.teams), table = {};
+      for (const id of e.teams) table[id] = { j: 0, w: 0, l: 0, pts: 0, rd: 0, t: { j: 0, w: 0, pts: 0, rd: 0 } };
+      e.liga = { sched: [...first, ...first.map(r => r.map(([a, b]) => [b, a]))], turn: first.length, table, vrs: {} };
+    }
+    const L = e.liga, pairs = L.sched[rd];
+    if (!pairs) return;
+    if (e.status === "upcoming" || e.status === "invited") e.status = "live";
+    const s = (e.fmt && e.fmt.stages[k]) || {}, bo = s.bo || 3, quiet = TP(e).quiet, name = `Rodada ${rd + 1}`;
+    const R0 = openRound(e, name, pairs.map(([a, b]) => ({ a, b, bo })), "pontos", name); R0.wk = st.week;
+    for (const slot of R0.list) {
+      const res = yield* match(st, db, e, slot.a, slot.b, bo, name, slot);
+      const c = res.c, wa = c.w[0] > c.w[1], W = wa ? slot.a : slot.b, Lo = wa ? slot.b : slot.a, d = c.w[0] - c.w[1];
+      const T = L.table;   // vitória vale 3; saldo de mapas; no turno soma também em t
+      T[W].w++; T[W].pts += 3; T[Lo].l++; T[slot.a].j++; T[slot.b].j++; T[slot.a].rd += d; T[slot.b].rd -= d;
+      if (rd < L.turn) { T[W].t.w++; T[W].t.pts += 3; T[slot.a].t.j++; T[slot.b].t.j++; T[slot.a].t.rd += d; T[slot.b].t.rd -= d; }
+    }
+    for (const id of e.teams) L.vrs[id] = rv(st, id);
+    if (!quiet) yield { type: "round", ev: e.id, label: `${e.name}: rodada ${rd + 1} concluída` };
+    if (rd === L.sched.length - 1) {
+      const o = ligaTable(e, "total");
+      finish(st, db, e, [[o[0]], [o[1]]], o.slice(2), o.slice(2).map((_, i) => `${i + 3}º`), { table: true, quiet });
+    }
+  }
   // Playoffs da receita (ou a tabela, sem playoffs). Eliminados: da última fase para a primeira.
   function* runPo(st, db, e) {
     const F = e.fmt, p = F.po, S = F.stages;
@@ -1312,6 +1358,18 @@ const CSSeason = (() => {
   // Todo evento tem uma receita (e.fmt): as fases ("stage", uma por fase da receita) e o fechamento ("po": playoffs,
   // chave do classificatório ou vagas do RMR).
   function* runPhase(st, db, e, ph) {
+    if (st.fr) {
+      // Franquia: copa, playoffs, MSI e Major descobrem os times na primeira fase, pelo que as ligas já jogaram.
+      if (ph === e.phases[0] && !e.teams.length && e.src && ["tabela", "msi", "franquia"].includes(e.src.type)) {
+        e.teams = LG.entrants(st, db, e);
+        if (e.teams.length < 2) { e.status = "done"; e.cancelled = true; e.prize = 0; e.phases = []; return; }
+        if (e.status === "upcoming") e.status = "live";
+      }
+      // Time com menos de 5 (venda, aposentadoria, org vazia): completa o elenco antes do jogo.
+      for (const id of e.teams) if (db.teams[id] && db.teams[id].players.length < 5) MK.fillTeam(st, db, id, CTX);
+    }
+    // Liga (franquia): cada fase é uma rodada.
+    if (ph.rd != null) { yield* ligaRound(st, db, e, ph.k || 0, ph.rd); return; }
     // Torneio de organizadora que não juntou nem 4 equipes (cenário do zero): cancelado, sem prêmio.
     if (ph === e.phases[0] && canShrink(e) && e.teams.length < 4 && TP(e).fill) {
       for (const id of rankList(st, db)) { if (e.teams.length >= e.size) break; if (okFor(db, e, id) && !e.teams.includes(id) && !st.events.some(x => x !== e && TP(x).busy && x.teams.includes(id) && x.phases.some(p => p.week === st.week))) e.teams.push(id); }
@@ -1346,10 +1404,11 @@ const CSSeason = (() => {
     order.forEach((id, i) => { const amt = Math.round(e.prize * (i < 8 ? SHARE[i] : restShare)); st.earnings[id] = (st.earnings[id] || 0) + amt; MK.prize(st, db, id, amt, e.name); VR.logPrize(st, db, id, amt); });
     if (RU.isMajor(e)) { e.order = order; MK.stickers(st, db, e); }
     e.place = labels; e.order = order; e.winner = champ[0]; e.status = "done";
+    if (st.fr && (e.tier === "msi" || e.tier === "major")) LG.coefAdd(st, db, e);   // coeficiente das ligas
     st.titles[champ[0]] = st.titles[champ[0]] || []; st.titles[champ[0]].push({ y: st.year, s: st.sem, name: e.name, tier: e.tier });
     const { mvp: best, evps } = AW.eventAwards(st, db, e, res);
     ST.champion(st, db, e, champ[0], best);
-    news(st, st.week, `${db.teams[champ[0]].name} é campeã de ${e.name}, ${opt.table ? `terminando à frente de ${db.teams[vice[0]].name} na tabela` : `vencendo ${db.teams[vice[0]].name} na final`}.${best ? ` MVP: ${best.nick} (rating ${best.rating.toFixed(2).replace(".", ",")}).` : ""}${evps.length ? ` EVPs: ${evps.map(x => x.nick).join(", ")}.` : ""}`, e.tier === "major" ? "major" : "title");
+    if (!opt.quiet) news(st, st.week, `${db.teams[champ[0]].name} é campeã de ${e.name}, ${opt.table ? `terminando à frente de ${db.teams[vice[0]].name} na tabela` : `vencendo ${db.teams[vice[0]].name} na final`}.${best ? ` MVP: ${best.nick} (rating ${best.rating.toFixed(2).replace(".", ",")}).` : ""}${evps.length ? ` EVPs: ${evps.map(x => x.nick).join(", ")}.` : ""}`, e.tier === "major" ? "major" : "title");
   }
 
   // ---------- Semana ----------
@@ -1560,7 +1619,8 @@ const CSSeason = (() => {
     const sh = ME.applyShock(st, db, 95);
     if (sh && (sh.up.length || sh.down.length)) { const L = l => l.map(p => p.nick).join(", "); news(st, SEM, `Adaptação: com ${sh.why}, ${[sh.up.length ? `${L(sh.up)} ${sh.up.length > 1 ? "crescem" : "cresce"}` : "", sh.down.length ? `${L(sh.down)} ${sh.down.length > 1 ? "sentem" : "sente"} a mudança` : ""].filter(Boolean).join(" e ")}.`, "info"); }
     MK.semesterEnd(st, db, CTX);
-    if (!st.scene) MK.addFranchise(st, db, CTX);   // temporadas antigas recebem as organizações novas na virada (no cenário do zero, elas vêm do catálogo)
+    if (st.fr) LG.semesterEnd(st, db, CTX);   // franquia: vendas de vaga e expansão, antes do calendário novo
+    if (!st.scene && !st.fr) MK.addFranchise(st, db, CTX);   // temporadas antigas recebem as organizações novas na virada (no cenário do zero, elas vêm do catálogo; na franquia, das tabelas)
     const newYear = st.sem === 2;
     // Regressão à média entre semestres: o ranking não carrega todo o passado.
     const k = newYear ? 0.2 : 0.1;
@@ -1627,6 +1687,6 @@ const CSSeason = (() => {
   }
 
   const CTX = { rankList, rv, news, regionOf, provisional: (st, id, n) => { st.prov[id] = Math.min(16, Math.max(st.prov[id] || 0, n)); } };
-  return { R, setupSemester, blocksOf, majorInvited, poolFor, gridFmt, scaleQ, rmrSlots, CTX, visaRisk, absencesFor, mapCandidates, mapVote, setMapVote, myVote, autoVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, RMR, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays };
+  return { R, setupSemester, blocksOf, majorInvited, poolFor, gridFmt, scaleQ, rmrSlots, CTX, visaRisk, absencesFor, mapCandidates, mapVote, setMapVote, myVote, autoVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, RMR, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays, ligaTable };
 })();
 if (typeof module !== "undefined") module.exports = CSSeason;

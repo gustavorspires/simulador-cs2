@@ -78,8 +78,9 @@ const CSRules = (() => {
   //   travel: custo de viagem pago pela equipe (0: o organizador paga)
   //   hl: peso dos lances do evento na seleção da semana
   //   aw, evps, mvp: peso no prêmio do ano, EVPs entregues e pontos do MVP; koLabel: nome da chave na tela
+  //   quiet: roda em segundo plano, sem notícia (Ascend da franquia)
   const base = { elite: false, spotlight: false, inPerson: true, busy: true, feeder: false, minor: false, fill: false, invites: true, lock: false, skippable: false,
-    listed: true, group: "Outros", upset: 150, finalBo: 5, firstPhase: "estudio", evps: 0, mvp: 0, koLabel: "Playoffs", travel: 0, hl: 1 };
+    listed: true, group: "Outros", upset: 150, finalBo: 5, firstPhase: "estudio", evps: 0, mvp: 0, koLabel: "Playoffs", travel: 0, hl: 1, quiet: false };
   const tier = x => ({ ...base, ...x });
   const TIERS = {
     major: tier({ label: "Major", k: 40, w: 10, color: "#eab448", rank: 5, elite: true, spotlight: true, lock: true, hl: 1.6, group: "RMR e Major", aw: 1, evps: 5, mvp: 12 }),
@@ -90,20 +91,24 @@ const CSRules = (() => {
     t4: tier({ label: "Tier 4", k: 12, w: 0.25, color: "#8f8a7a", rank: 1, inPerson: "playoffs", travel: 8000, hl: 0.45, aw: 0.05, evps: 1, mvp: 0.3 }),
     qual: tier({ label: "Classificatório", k: 16, w: 1, color: "#d08a5c", rank: 0, inPerson: false, busy: false, feeder: true, minor: true, invites: false, listed: false, upset: 230, aw: 0.08, hl: 0.4, koLabel: "Chave" })
   };
+  // Cenário franquia: liga fechada (online, uma rodada por semana), MSI no meio do ano e Ascend em segundo plano.
+  TIERS.liga = { ...TIERS.t1, label: "Liga", k: 28, w: 6, rank: 4, fill: false, lock: false, invites: false, inPerson: false, travel: 0, group: "liga" };
+  TIERS.msi = { ...TIERS.major, label: "MSI", k: 36, w: 8, rank: 4.5, invites: false };
+  TIERS.asc = { ...TIERS.t4, label: "Ascend", rank: 1, invites: false, inPerson: false, travel: 0, quiet: true };
   // Evento a que um classificatório ou RMR dá vaga.
   const parentOf = (st, e) => e && e.parent ? ((st && st.events) || []).find(x => x.id === e.parent) || null : null;
   const isMajor = e => !!e && (e.tier || e) === "major";
   const isRmr = e => !!e && (e.tier || e) === "rmr";
   const T = e => TIERS[e && e.tier ? e.tier : e] || TIERS.qual;
 
-  const TYPE_NAME = { suico: "suíço", gsl: "grupos GSL de 4", dupla: "grupos de 8 em dupla eliminação", pontos: "pontos corridos" };
+  const TYPE_NAME = { suico: "suíço", gsl: "grupos GSL de 4", dupla: "grupos de 8 em dupla eliminação", pontos: "pontos corridos", liga: "liga em turno e returno" };
 
   // Quantas equipes saem de uma fase.
   function advOf(s) {
     if (s.type === "suico" || s.type === "gsl") return s.n / 2;
     if (s.type === "dupla") return 2 * (s.adv || 3);
     if (s.type === "pontos") return (s.n / (s.g || s.n)) * (s.adv || 1);
-    return 0;
+    return 0;   // liga: ninguém avança, a tabela decide
   }
   // Tamanho do evento: a primeira fase inteira mais quem entra direto nas seguintes (sem fases: os playoffs).
   const sizeOf = r => r.stages.length ? r.stages[0].n + r.stages.slice(1).reduce((a, s) => a + (s.inv || 0), 0) : r.po.n;
@@ -125,6 +130,7 @@ const CSRules = (() => {
       if (s.type === "gsl" && (n % 4 || n < 4 || n > 32)) err.push(`${L}: GSL precisa de múltiplo de 4 equipes, até 32.`);
       if (s.type === "dupla" && n !== 16) err.push(`${L}: dupla eliminação usa dois grupos de 8 (16 equipes).`);
       if (s.type === "dupla" && ![2, 3, 4].includes(s.adv)) err.push(`${L}: na dupla eliminação avançam 2, 3 ou 4 por grupo.`);
+      if (s.type === "liga" && !(n >= 4 && n <= 12)) err.push(`${L}: liga com 4 a 12 equipes.`);
       if (s.type === "pontos") {
         if (n < 4 || n > 32) err.push(`${L}: pontos corridos com 4 a 32 equipes.`);
         if (!(s.g >= 3 && s.g <= 10) || n % s.g) err.push(`${L}: o número de equipes precisa dividir em grupos de 3 a 10.`);
@@ -135,9 +141,11 @@ const CSRules = (() => {
       prevAdv = advOf(s);
     });
     const p = r.po, last = r.stages[r.stages.length - 1];
-    if (![1, 3, 5].includes(p.bo) || ![1, 3, 5].includes(p.final)) err.push("Playoffs: melhor de 1, 3 ou 5.");
+    const liga = !!last && last.type === "liga" && p.n === 0;   // liga sem playoffs: não pede formato de série
+    if (!liga && (![1, 3, 5].includes(p.bo) || ![1, 3, 5].includes(p.final))) err.push("Playoffs: melhor de 1, 3 ou 5.");
     if (!r.stages.length) { if (![4, 8, 16].includes(p.n)) err.push("Mata-mata direto com 4, 8 ou 16 equipes."); }
-    else if (p.n === 0) { if (!(last.type === "pontos" && last.g === last.n)) err.push("Sem playoffs só depois de pontos corridos em grupo único."); }
+    else if (p.n === 0) { if (!liga && !(last.type === "pontos" && last.g === last.n)) err.push("Sem playoffs só depois de pontos corridos em grupo único."); }
+    else if (last.type === "liga") err.push("Depois da liga não há playoffs.");
     else if (p.n === 6) { if (!(last.type === "dupla" && last.adv === 3)) err.push("Playoffs de 6 só depois de dupla eliminação com 3 por grupo."); }
     else if (!isPow2(p.n) || p.n < 2 || p.n > 16) err.push("Playoffs de 2, 4, 8 ou 16 equipes.");
     else if (p.n !== prevAdv) err.push(`Playoffs de ${p.n}, mas avançam ${prevAdv} da última fase.`);
@@ -200,6 +208,7 @@ const CSRules = (() => {
       const a = advOf(s);
       if (s.type === "suico") return `${pre}suíço de ${s.n}${inv} em ${boTxt(s.bo)}; avançam ${a}, com ${Math.log2(s.n) - 1} vitórias.`;
       if (s.type === "gsl") return `${pre}${s.n / 4} grupo${s.n > 4 ? "s" : ""} GSL de 4${inv} em ${boTxt(s.bo)}; avançam 2 por grupo.`;
+      if (s.type === "liga") return `${pre}liga de ${s.n} em turno e returno, ${boTxt(s.bo)}.`;
       if (s.type === "dupla") return `${pre}dois grupos de 8 em dupla eliminação${inv}, ${boTxt(s.bo)}; avançam ${s.adv} por grupo.`;
       return `${pre}${s.n === s.g ? `todos contra todos com ${s.n}` : `${s.n / s.g} grupos de ${s.g} em pontos corridos`}${inv}, ${boTxt(s.bo)}; ${s.n === s.g ? `avançam ${s.adv}` : `avançam ${s.adv} por grupo`}.`;
     });

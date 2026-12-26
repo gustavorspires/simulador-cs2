@@ -2,13 +2,15 @@
 // Sem temporada: boas-vindas.
 // Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
 (() => {
-// Cenário da temporada nova: "atual" (a base como está) ou "zero" (cenário fictício do começo, ver docs/CENARIO.md).
+// Cenário da temporada nova: "atual" (a base como está), "zero" (cenário fictício do começo, ver docs/CENARIO.md) ou
+// "franquia" (ligas com vagas fixas e Ascend, ver js/core/league.js).
 const WEL = { cen: "atual" };
 function welcome(el) {
   const zero = WEL.cen === "zero";
   el.innerHTML = `<div class="welcome"><h1>Comece uma temporada</h1>
-    <div class="seg" id="t-cen" style="margin-bottom:12px">${[["atual", "Cenário atual"], ["zero", "Do zero"]].map(([k, l]) => `<button type="button" data-cen="${k}" aria-pressed="${WEL.cen === k}">${l}</button>`).join("")}</div>
+    <div class="seg" id="t-cen" style="margin-bottom:12px">${[["atual", "Cenário atual"], ["zero", "Do zero"], ["franquia", "Franquia"]].map(([k, l]) => `<button type="button" data-cen="${k}" aria-pressed="${WEL.cen === k}">${l}</button>`).join("")}</div>
     ${zero ? `<p>O cenário começa pequeno: 40 organizações reais da época (NiP, M19, mTw, X3, g3nerationX...) com jogadores fictícios, Europa e Américas de igual para igual. As outras surgem perto do ano real: fnatic por volta de 2005, Natus Vincere em 2010, Astralis em 2016. O público e o dinheiro de cada região crescem com os resultados dela, as organizadoras de campeonatos nascem, crescem ou fecham conforme a conta fecha, e o tamanho do circuito acompanha. O jogo começa no CS 1.6 e passa por CS: Source, CS:GO e CS2 perto dos anos reais; o primeiro Major pode surgir do Source em diante.</p>`
+    : WEL.cen === "franquia" ? `<p>O circuito vira franquia: 62 organizações com vaga fixa em 8 ligas regionais e mais 44 no Ascend, que disputam a entrada nas ligas.</p>`
     : `<p>Você acompanha um circuito de 88 equipes por semestres de 26 semanas, com torneios de três tiers, RMRs e um Major no fim.</p>`}
     <p>Simule jogo a jogo ou semanas inteiras, veja as chaves de cada torneio e, se quiser, gerencie equipes no mercado.</p>
     <p>Tudo fica salvo neste navegador, e você leva o save para outro lugar com um arquivo.</p>
@@ -34,6 +36,7 @@ function startSeason() {
 function weekGames(st, w) {
   const out = [];
   for (const e of st.events) {
+    if (CSRules.T(e).quiet) continue;   // Ascend da franquia: em segundo plano, só na aba de torneios
     const phases = [];
     for (const r of e.rounds || []) {
       if (r.wk !== w) continue;
@@ -80,7 +83,7 @@ function eventBlock({ e, phases }) {
 // Próxima semana: torneios principais que jogam na semana seguinte, com participantes e desfalques anunciados.
 function nextWeek(st, w) {
   if (w >= SEMW) return "";
-  const evs = st.events.filter(e => CSRules.T(e).listed && (e.phases || []).some(p => p.week === w + 1));
+  const evs = st.events.filter(e => CSRules.T(e).listed && !CSRules.T(e).quiet && (e.phases || []).some(p => p.week === w + 1));
   if (!evs.length) return "";
   const rank = { major: 0, rmr: 1, t1: 2, t2: 3, t3: 4, t4: 4.5, league: 5 };
   evs.sort((a, b) => (rank[a.tier] ?? 6) - (rank[b.tier] ?? 6));
@@ -110,7 +113,7 @@ function renderInicio(el) {
   if (!SS.busy && !isSimBusy()) autoStartWeek(st);   // abre a semana para mostrar os jogos a jogar
   const held = SS.hold != null && !LIVE.gen, w = held ? SS.hold : Math.min(st.week, SEMW), ended = st.week > SEMW && !LIVE.gen;
   const pre = st.week === 0 && !LIVE.gen && !held;   // semana 0: pré-temporada
-  const first = pre ? st.events.filter(e => CSRules.T(e).listed && e.phases.some(p => p.week === 1)).map(e => e.name) : [];
+  const first = pre ? st.events.filter(e => CSRules.T(e).listed && !CSRules.T(e).quiet && e.phases.some(p => p.week === 1)).map(e => e.name) : [];
   const [d0, d1] = S.weekDates(st.year, st.sem, w);
   const groups = weekGames(st, w), main = groups.filter(x => CSRules.T(x.e).listed), quals = groups.filter(x => !CSRules.T(x.e).listed);
   const nq = quals.reduce((a, x) => a + x.phases.reduce((b, p) => b + p.games.length, 0), 0);
