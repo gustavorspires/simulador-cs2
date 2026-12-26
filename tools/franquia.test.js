@@ -254,6 +254,15 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     ok(t.capGrand === true, "renovação acima do teto marca capGrand");
     const fa = Object.values(hb.players).find(x => !x.team && !x.ret);
     ok(!S.MK.renewOk(h, hb, t, fa, 1000), "contratação nova não usa a exceção");
+    // IA: franquia acima do teto renova um titular com até +20% (antes, sem espaço no teto, o contrato acabava)
+    const q = hb.players[t.players[2]];
+    q.ct.sal = Math.round(S.MK.salaryFor(h, hb, q, t, {}) / 1.3 / 500) * 500;   // pede mais de 20% de aumento
+    const qOld = q.ct.sal;
+    q.wantsOut = false; q.mor = 90; q.ct.end = Sx; delete q.ct.talk;
+    h.fr.lg.eu.cap0 = S.MK.payroll(hb, t) - 2 * qOld;   // teto bem abaixo da folha
+    ok(!LG.capOk(h, hb, t, Math.round(qOld * 0.8), [q.id]), "IA: sem espaço no teto nem para 80% do salário");
+    S.MK.renewalTalk(h, hb, t, q, {}, S.CTX, () => 0);
+    ok(q.ct.end > Sx && q.ct.talk !== "out" && q.ct.sal === Math.floor(qOld * 1.2 / 500) * 500, `IA: titular renovado acima do teto com +20% (${qOld} > ${q.ct.sal}, fim ${q.ct.end}, ${q.ct.talk})`);
     delete h.gm;
   }
   // Review Focus 4 (teto)
@@ -290,10 +299,16 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     const pay = t => S.MK.payroll(sb, t) - [...t.players, ...(t.bench || [])].reduce((a, id) => { const p = sb.players[id]; return a + (p && p.capFill && p.ct ? p.ct.sal : 0); }, 0);
     const asc = t => t.lg && t.slot === false && t.active !== false && !t.disbanded;
     const acima0 = new Set(Object.values(sb.teams).filter(t => asc(t) && pay(t) > LG.capOf(s, t.lg)).map(t => t.id));
-    while (s.year < 2029) S.advanceWeek(s, sb);
+    // titulares de franquia que saem no fim do contrato por falta de espaço no teto (aviso "fim" do mercado)
+    const visto = new Set(), semTeto = new Set();
+    while (s.year < 2029) {
+      S.advanceWeek(s, sb);
+      for (const x of s.mkt.feed) if (!visto.has(x)) { visto.add(x); if (x.k === "fim" && /teto salarial/.test(x.txt) && x.teams && sb.teams[x.teams[0]] && sb.teams[x.teams[0]].slot) semTeto.add(x.pid); }
+    }
+    ok(!semTeto.size, `seed ${seed}: ${semTeto.size} jogadores de franquia perdidos no fim do contrato por falta de espaço no teto`);
     const OV = require("./world.js").E.ovr, top = Object.values(sb.players).filter(p => !p.ret).sort((a, b) => OV(b) - OV(a)).slice(0, 60);
     const nv = top.filter(p => p.team && sb.teams[p.team] && sb.teams[p.team].slot).length;
-    ok(nv >= 50, `seed ${seed}: ${nv} dos 60 melhores em vagas depois de 2 anos`);
+    ok(nv >= 50, `seed ${seed}: ${nv} dos 60 melhores em vagas depois de 2 anos`);   // guarda: o código antigo também passava (55 e 50)
     const bad = Object.values(sb.teams).filter(t => asc(t) && !acima0.has(t.id) && !t.capGrand && pay(t) > LG.capOf(s, t.lg));
     const fill = Object.values(sb.players).filter(p => p.capFill && p.team && !p.ret).length;
     ok(fill <= 5, `seed ${seed}: ${fill} jogadores locais no salário mínimo (capFill) depois de 2 anos`);
