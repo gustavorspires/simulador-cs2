@@ -120,12 +120,14 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const g4 = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" }), lt = g4.db.teams[g4.fr.lg.br.slots[0]];
   const out = lt.players.pop(); g4.db.players[out].team = null; S.advanceWeek(g4, g4.db);
   ok(lt.players.length === 5 && g4.events.find(e => e.lg === "br" && e.kind === "liga").series.some(c => c.a === lt.id || c.b === lt.id), "time com 4 completa e joga");
+  while (f.week <= 23) S.advanceWeek(f, f.db);
+  const slotsMj = LG.majorSlots(f);   // vagas na hora de montar o Major (o resultado dele mexe no coeficiente)
   while (f.week <= 26) S.advanceWeek(f, f.db);
   ok(of("major")[0].teams.length === 24 && of("major")[0].status === "done", "Major de 24 jogado");
   ok(of("msi")[0].fmt.po.n === 8 && of("major")[0].fmt.po.n === 8, "playoffs de 8 no MSI e no Major");
   ok(ev.filter(e => e.kind === "playoffs").every(e => e.status === "done" && e.teams.length === 4), "playoffs finais com 4");
   const mj = of("major")[0], picks = lg => mj.teams.filter(id => f.db.teams[id].lg === lg);
-  ok(Object.keys(LG.LEAGUES).every(lg => picks(lg).length === LG.majorSlots(f)[lg]), "Major: vagas por liga");
+  ok(Object.keys(LG.LEAGUES).every(lg => picks(lg).length === slotsMj[lg]), "Major: vagas por liga");
   ok(Object.keys(LG.LEAGUES).every(lg => picks(lg).includes(ev.find(e => e.kind === "playoffs" && e.lg === lg).winner)), "Major: campeões dos playoffs dentro");
   ok(!f.news.some(n => /Ascend/.test(n.text)), "nenhuma notícia cita o Ascend");
   // Virada: o semestre 2 também usa o calendário da franquia.
@@ -133,6 +135,52 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(f.events.filter(e => e.tier === "liga").length === 24 && f.events.some(e => e.name === "Major 2027.2"), "2º semestre com o calendário da franquia");
   // Sem st.fr, plan e entrants não fazem nada.
   ok(!LG.plan({ teams: [] }, f.db).length && !LG.entrants({ teams: [], events: [] }, f.db, { src: { type: "msi" } }).length, "sem st.fr, plan e entrants vazios");
+}
+// Coeficiente das ligas e vagas do Major.
+{
+  const { S } = require("./world.js");
+  const f2 = S.newSeason(base, 2027, 8, undefined, { cenario: "franquia" });
+  const slots = LG.majorSlots(f2);
+  ok(Object.values(slots).reduce((a, b) => a + b, 0) === 24 && Object.values(slots).every(n => n >= 2), "24 vagas, pelo menos 2 por liga");
+  ok(JSON.stringify(Object.values(slots).sort((a, b) => b - a)) === "[6,4,3,3,2,2,2,2]", "tabela de vagas");
+  const seed = f2.fr.coef.seed;
+  ok(Object.keys(LG.LEAGUES).every(lg => typeof seed[lg] === "number" && isFinite(seed[lg])), "semente de cada liga");
+  const top4 = lg => { const v = f2.fr.lg[lg].slots.map(id => f2.vrs.pts[id]).sort((a, b) => b - a).slice(0, 4); return (v.reduce((a, b) => a + b, 0) / 4 - 1000) / 25; };
+  ok(Math.abs(seed.eu - top4("eu")) < 1e-9, "semente = média do VRS dos 4 melhores, na escala do coeficiente");
+  const t0 = LG.coefTable(f2);
+  ok(t0.length === 8 && t0.every((x, i) => !i || t0[i - 1].v >= x.v), "tabela do coeficiente em ordem");
+  ok(slots[t0[0].lg] === 6 && slots[t0[1].lg] === 4 && slots[t0[7].lg] === 2, "vagas pela posição no coeficiente");
+  // Semestre jogado até o corte do Major: o MSI soma pontos no semestre atual.
+  while (f2.week <= 24) S.advanceWeek(f2, f2.db);
+  const h0 = f2.fr.coef.hist[0], msi = f2.events.find(e => e.tier === "msi");
+  ok(h0 && Object.keys(LG.LEAGUES).every(lg => h0[lg] && h0[lg].n === 2 && h0[lg].pts >= 0), "MSI: pontos e participantes por liga no semestre 0");
+  const wins = msi.series.filter(c => c.w[0] !== c.w[1]).length, draws = msi.series.length - wins;
+  const total = Object.values(h0).reduce((a, x) => a + x.pts, 0);
+  ok(Math.abs(total - 0.75 * (2 * wins + 2 * draws + 8 * 2 + 4 * 2 + 2 * 2 + 4)) < 1e-9, "MSI: vitórias, bônus de fase e peso 0,75");
+  // Potes: a ordem dos inscritos segue o coeficiente
+  const order = LG.entrants(f2, f2.db, { src: { type: "franquia" } });
+  ok(order.length === 24, "24 inscritos no Major");
+  ok(order.slice(0, 8).every(id => order.indexOf(id) < 8) && new Set(order.slice(0, 8).map(id => f2.db.teams[id].lg)).size === 8, "os 8 primeiros são um campeão de cada liga");
+  const ct = LG.coefTable(f2).map(x => x.lg);
+  ok(order.slice(0, 8).map(id => f2.db.teams[id].lg).join() === ct.join(), "campeões na ordem do coeficiente");
+  ok(order.slice(0, 8).every(id => LG.leagueOrder(f2, f2.db, f2.db.teams[id].lg)[0] === id), "os 8 primeiros são os campeões das ligas");
+  ok(order[8] === LG.leagueOrder(f2, f2.db, ct[0])[1], "o 9º é o vice da liga mais bem colocada");
+  const mj = f2.events.find(e => e.tier === "major");
+  ok(JSON.stringify(mj.teams) === JSON.stringify(order), "Major usa os potes do coeficiente");
+  // média por participante: 2 times com 4 pontos valem o mesmo que 1 time com 2
+  f2.fr.coef.seed = {}; f2.fr.coef.hist = [{ eu: { pts: 4, n: 2 }, br: { pts: 2, n: 1 } }];
+  const v = lg => LG.coefTable(f2).find(x => x.lg === lg).v;
+  ok(v("eu") === 2 && v("br") === 2, "média por participante");
+  // semente: inteira no 1º semestre, zerada depois de 4 encerrados
+  f2.fr.coef.hist = []; f2.fr.coef.seed = { eu: 8 };
+  ok(v("eu") === 8, "semente inteira no começo");
+  f2.sem = 2; ok(v("eu") === 6, "semente perde 1/4 por semestre");
+  f2.sem = 1; f2.year += 2; ok(v("eu") === 0, "semente zerada no 5º semestre");
+  // só os últimos 4 semestres contam
+  f2.fr.coef.seed = {}; f2.fr.coef.hist = [{ eu: { pts: 9, n: 1 } }, null, {}, { eu: { pts: 1, n: 1 } }, { eu: { pts: 0, n: 0 } }];
+  ok(v("eu") === 1, "semestre de fora da janela não conta; n = 0 vale 0");
+  ok(!LG.coefTable({ teams: [] }).length && !Object.keys(LG.majorSlots({ teams: [] })).length, "sem st.fr, coeficiente vazio");
+  const s0 = { teams: [], events: [] }; LG.coefAdd(s0, f2.db, msi); ok(!s0.fr, "sem st.fr, coefAdd não faz nada");
 }
 console.log(fail ? `franquia: ${fail} falha(s)` : "franquia: ok");
 process.exit(fail ? 1 : 0);

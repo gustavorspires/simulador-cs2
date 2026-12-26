@@ -161,6 +161,7 @@ const CSSeason = (() => {
     } else if (fran) LG.initState(st, db);   // as orgs são as das tabelas: nenhuma org nova do mercado
     else MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
+    if (fran) LG.coefSeed(st, db);   // semente do coeficiente das ligas: precisa do VRS inicial
     st.pool = startPool(st);
     MK.ensureStyles(db);
     for (const m of st.pool) if (!E.defaultPool().includes(m)) CH.newMap(st, db, m, st.pool, (year * 2) * SEM + 1);   // mapa fora da pool padrão: equipes começam do zero nele
@@ -1403,6 +1404,7 @@ const CSSeason = (() => {
     order.forEach((id, i) => { const amt = Math.round(e.prize * (i < 8 ? SHARE[i] : restShare)); st.earnings[id] = (st.earnings[id] || 0) + amt; MK.prize(st, db, id, amt, e.name); VR.logPrize(st, db, id, amt); });
     if (RU.isMajor(e)) { e.order = order; MK.stickers(st, db, e); }
     e.place = labels; e.order = order; e.winner = champ[0]; e.status = "done";
+    if (st.fr && (e.tier === "msi" || e.tier === "major")) LG.coefAdd(st, db, e);   // coeficiente das ligas
     st.titles[champ[0]] = st.titles[champ[0]] || []; st.titles[champ[0]].push({ y: st.year, s: st.sem, name: e.name, tier: e.tier });
     const { mvp: best, evps } = AW.eventAwards(st, db, e, res);
     ST.champion(st, db, e, champ[0], best);

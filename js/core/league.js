@@ -101,7 +101,8 @@ const CSLeague = (() => {
   }
 
   // Estado do cenário numa temporada nova (st.fr). Fundadora que não existe na base cede a vaga para a 1ª org do
-  // Ascend daquela liga, na ordem de ASCEND. O teto (cap0) e o coeficiente inicial (coef.seed) vêm em tarefas próprias.
+  // Ascend daquela liga, na ordem de ASCEND. O teto (cap0) vem em tarefa própria; a semente do
+  // coeficiente (coef.seed) sai em coefSeed, depois do VRS inicial.
   function initState(st, db) {
     const lg = {}, taken = new Set();
     for (const [k, ids] of Object.entries(FOUNDING)) {
@@ -221,10 +222,57 @@ const CSLeague = (() => {
       fmt, phases: [{ week: 24, run: "stage", k: 0 }, { week: 25, run: "stage", k: 1 }, { week: 26, run: "po" }], src: { type: "franquia" } });
     return ev;
   }
-  // Vagas de cada liga no Major. Provisório: 3 por liga (a tarefa do coeficiente troca esta função).
+  // ---------- Coeficiente das ligas e vagas do Major ----------
+  const MAJOR_SLOTS = [6, 4, 3, 3, 2, 2, 2, 2];
+  const semIdx = st => (st.year - (st.firstYear || st.year)) * 2 + st.sem - 1;   // índice do semestre (0 = o primeiro)
+  // Semente: VRS médio dos 4 melhores times de cada liga, na escala do coeficiente. Roda depois do VRS inicial.
+  function coefSeed(st, db) {
+    if (!st.fr) return;
+    const seed = {};
+    for (const [lg, L] of Object.entries(st.fr.lg)) {
+      const v = L.slots.filter(id => alive(db, id)).map(id => vrs(st, id)).sort((a, b) => b - a).slice(0, 4);
+      seed[lg] = v.length ? (v.reduce((a, b) => a + b, 0) / v.length - 1000) / 25 : 0;
+    }
+    st.fr.coef.seed = seed;
+  }
+  // Pontos de um evento internacional (MSI ou Major) no semestre atual: 2 por vitória, 1 por empate, +2 playoffs,
+  // +2 semifinal, +2 final, +4 título. O MSI vale 0,75. n soma os times de cada liga no evento.
+  function coefAdd(st, db, e) {
+    if (!st.fr || !e) return;
+    const C = st.fr.coef, si = semIdx(st), k = e.tier === "msi" ? 0.75 : 1;
+    while (C.hist.length <= si) C.hist.push({});
+    const H = C.hist[si] = C.hist[si] || {}, lgOf = id => db.teams[id] && db.teams[id].lg, add = (id, p) => { const lg = lgOf(id); if (H[lg]) H[lg].pts += p * k; };
+    for (const id of e.teams || []) { const lg = lgOf(id); if (!LEAGUES[lg]) continue; H[lg] = H[lg] || { pts: 0, n: 0 }; H[lg].n++; }
+    for (const c of e.series || []) {
+      if (c.w[0] === c.w[1]) { add(c.a, 1); add(c.b, 1); } else add(c.w[0] > c.w[1] ? c.a : c.b, 2);
+    }
+    const o = e.order || [], po = Math.min(8, (e.fmt && e.fmt.po && e.fmt.po.n) || 8);
+    o.slice(0, po).forEach(id => add(id, 2)); o.slice(0, Math.min(4, po)).forEach(id => add(id, 2));
+    o.slice(0, 2).forEach(id => add(id, 2)); if (o[0]) add(o[0], 4);
+  }
+  // Coeficiente: média por participante nos últimos 4 semestres, mais a semente (perde 1/4 por semestre encerrado).
+  // Do maior para o menor; empate pelo id da liga.
+  function coefTable(st) {
+    if (!st.fr) return [];
+    const C = st.fr.coef, si = semIdx(st), w = Math.max(0, 1 - si / 4);
+    return Object.keys(LEAGUES).filter(lg => st.fr.lg[lg]).map(lg => {
+      let v = ((C.seed || {})[lg] || 0) * w;
+      for (let i = Math.max(0, si - 3); i <= si; i++) { const x = (C.hist[i] || {})[lg]; if (x && x.n) v += x.pts / x.n; }
+      return { lg, v };
+    }).sort((a, b) => (b.v - a.v) || (a.lg < b.lg ? -1 : 1));
+  }
+  // Vagas de cada liga no Major pela posição no coeficiente.
   function majorSlots(st) {
     if (!st.fr) return {};
-    return Object.fromEntries(Object.keys(LEAGUES).map(lg => [lg, 3]));
+    return Object.fromEntries(coefTable(st).map((x, i) => [x.lg, MAJOR_SLOTS[i] || 0]));
+  }
+  // Potes do Major: os campeões das ligas na ordem do coeficiente, depois os vices, e assim por diante. Os 8 primeiros
+  // (os campeões) vão direto à fase 2; os outros 16 jogam a fase 1.
+  function majorField(st, db, picks) {
+    if (!st.fr) return [];
+    const lgs = coefTable(st).map(x => x.lg).filter(lg => picks[lg]), out = [];
+    for (let k = 0; lgs.some(lg => picks[lg].length > k); k++) for (const lg of lgs) if (picks[lg][k]) out.push(picks[lg][k]);
+    return out;
   }
   // Ordem da liga para as vagas do Major: campeão dos playoffs finais, vice, os dois semifinalistas pela tabela e
   // depois a tabela. Sem playoffs jogados, só a tabela.
@@ -236,12 +284,6 @@ const CSLeague = (() => {
     const semis = po.order.slice(2, 4).sort((a, b) => table.indexOf(a) - table.indexOf(b));
     const top = [...po.order.slice(0, 2), ...semis].filter(id => alive(db, id));
     return [...top, ...table.filter(id => !top.includes(id))];
-  }
-  // Potes do Major. Provisório: os campeões das ligas (pelo VRS) vão direto à fase 2; os outros jogam a fase 1, pelo VRS.
-  function majorField(st, db, picks) {
-    const byV = l => [...l].sort((a, b) => vrs(st, b) - vrs(st, a));
-    const direct = byV(Object.values(picks).map(l => l[0]).filter(Boolean));
-    return [...direct, ...byV(Object.values(picks).flat().filter(id => !direct.includes(id)))];
   }
   // Quem joga um evento que sai das ligas: "tabela" (top n do turno ou da tabela somada), "msi" (os dois finalistas da
   // copa do turno de cada liga) e "franquia" (o Major, pelas vagas de cada liga).
@@ -267,6 +309,6 @@ const CSLeague = (() => {
   }
 
   return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
-    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks };
+    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;
