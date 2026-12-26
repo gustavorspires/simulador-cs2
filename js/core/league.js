@@ -100,9 +100,9 @@ const CSLeague = (() => {
     return db;
   }
 
+  // Estado do cenário numa temporada nova (st.fr). Fundadora que não existe na base cede a vaga para a 1ª org do
   // Ascend daquela liga, na ordem de ASCEND. O teto (cap0) sai de capInit; a semente do coeficiente (coef.seed)
   // sai em coefSeed, depois do VRS inicial.
-  // Estado do cenário numa temporada nova (st.fr). Fundadora que não existe na base cede a vaga para a 1ª org do
   function initState(st, db) {
     const lg = {}, taken = new Set();
     for (const [k, ids] of Object.entries(FOUNDING)) {
