@@ -173,7 +173,7 @@ git commit -m "Cenário franquia: temporada nova e escolha na tela inicial"
   - `TIERS.asc`: como `t4`, mas `{ label: "Ascend", rank: 1, invites: false, inPerson: false, travel: 0, quiet: true }`.
   - Fase `{ type: "liga", n, bo: 3, legs: 2 }`: `validate` aceita `n` de 4 a 12 e `po: { n: 0 }` depois dela. `TYPE_NAME.liga = "liga em turno e returno"`.
   - Cada fase do evento leva a rodada: `{ week, run: "stage", k: 0, rd }`. `runPhase` com `ph.rd != null` chama `yield* ligaRound(st, db, e, ph.k, ph.rd)`.
-  - `function* ligaRound(st, db, e, k, rd)`: na rodada 0 monta `e.lg = { sched, table }`, com `sched` igual a `circle(e.teams)` seguido do mesmo com mandos trocados (turno tem `n - 1` rodadas, ou `n` com número ímpar de times). Joga só a rodada `rd`; sem rodada `rd` no `sched`, não faz nada. `table[id] = { j, w, l, pts, rd, t: { j, w, pts, rd } }`, onde `t` é só o turno. Vitória vale 3, saldo de mapas em `rd`. Depois da última rodada, chama `finish` com a ordem da tabela somada (pontos, saldo, VRS).
+  - `function* ligaRound(st, db, e, k, rd)`: na rodada 0 monta `e.liga = { sched, table }` (o nome `e.lg` fica para o id da liga, usado na tarefa 4), com `sched` igual a `circle(e.teams)` seguido do mesmo com mandos trocados (turno tem `n - 1` rodadas, ou `n` com número ímpar de times). Joga só a rodada `rd`; sem rodada `rd` no `sched`, não faz nada. `table[id] = { j, w, l, pts, rd, t: { j, w, pts, rd } }`, onde `t` é só o turno. Vitória vale 3, saldo de mapas em `rd`. Depois da última rodada, chama `finish` com a ordem da tabela somada (pontos, saldo, VRS).
   - `CSSeason.ligaTable(e, from)` exportado: `from` é `"turno"` ou `"total"` e devolve os ids em ordem.
 
 - [ ] **Step 1: Write the failing test** em `tools/formats.test.js`: um evento de liga montado à mão com 6 times de `buildWorld()`, `phases` com `rd` de 0 a 9 nas semanas 1 a 10 e `po: { n: 0 }`. Avança `S.advanceWeek` semana a semana:
@@ -181,9 +181,9 @@ git commit -m "Cenário franquia: temporada nova e escolha na tela inicial"
 ```js
 ok(e.series.length === 3, "semana 1: 3 séries (6 times)");
 // depois da semana 5
-ok(Object.values(e.lg.table).every(x => x.t.j === 5 && x.j === 5), "turno completo: 5 jogos cada");
+ok(Object.values(e.liga.table).every(x => x.t.j === 5 && x.j === 5), "turno completo: 5 jogos cada");
 // depois da semana 10
-ok(Object.values(e.lg.table).every(x => x.j === 10), "returno completo");
+ok(Object.values(e.liga.table).every(x => x.j === 10), "returno completo");
 ok(e.status === "done" && Object.keys(e.place).length === 6, "liga encerrada com colocações");
 ok(JSON.stringify(S.ligaTable(e, "total")) === JSON.stringify(Object.keys(e.place).sort((a, b) => e.place[a] - e.place[b])), "ordem da tabela = colocações");
 const pairs = e.series.map(c => [c.a, c.b].sort().join()); ok(new Set(pairs).size === 15 && pairs.length === 30, "cada dupla se enfrenta duas vezes");
@@ -192,7 +192,7 @@ const pairs = e.series.map(c => [c.a, c.b].sort().join()); ok(new Set(pairs).siz
 - [ ] **Step 2: Run to verify it fails**
 
 Run: `node tools/formats.test.js`
-Expected: FAIL (`validate` recusa a fase `liga`, ou `e.lg` indefinido)
+Expected: FAIL (`validate` recusa a fase `liga`, ou `e.liga` indefinido)
 
 - [ ] **Step 3: Implement** `TIERS`, `validate` e `ligaRound`. Use `openRound(e, \`Rodada ${rd + 1}\`, list, "pontos", \`Rodada ${rd + 1}\`)` e `match(...)` como em `rrStage`. Evento com `tier === "asc"` não chama `news` e não faz `yield { type: "round" }`.
 
@@ -233,7 +233,7 @@ const msi = of("msi")[0];
 ok(msi.teams.length === 16 && Object.keys(LG.LEAGUES).every(lg => msi.teams.filter(id => f.db.teams[id].lg === lg).length === 2), "MSI: 2 por liga");
 // Review Focus 1: salvar e carregar no meio
 const mid = JSON.parse(JSON.stringify(f)); while (mid.week <= 21) S.advanceWeek(mid, mid.db);
-ok(mid.events.filter(e => e.kind === "liga" && e.lg).every(e => Object.values(e.lg.table).every(x => x.j === 2 * (e.teams.length - 1))), "carregado no meio: returno completo, sem rodada repetida");
+ok(mid.events.filter(e => e.kind === "liga" && e.lg).every(e => Object.values(e.liga.table).every(x => x.j === 2 * (e.teams.length - 1))), "carregado no meio: returno completo, sem rodada repetida");
 // Review Focus 3: time com 4 na semana de rodada
 const g4 = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" }), lt = g4.db.teams[g4.fr.lg.br.slots[0]];
 const out = lt.players.pop(); g4.db.players[out].team = null; S.advanceWeek(g4, g4.db);
