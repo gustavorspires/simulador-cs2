@@ -1,5 +1,6 @@
 # Cenário franquia: tela das ligas com 8 tabelas, coeficiente e filas do Ascend. O Ascend roda em segundo plano:
 # não aparece na tela inicial, só na aba de torneios.
+import os
 from _lib import run, page, fresh, check, timed
 COEF = """()=>{const t=document.querySelector('#v-page table.coef'); if(!t) return null; const rows=[...t.querySelectorAll('tbody tr')], tb=CSLeague.coefTable(SS.st);
   return {n:rows.length, order:rows.map(r=>r.dataset.lg).join(), want:tb.map(x=>x.lg).join(), head:[...t.querySelectorAll('thead th')].map(h=>h.textContent),
@@ -134,6 +135,12 @@ async def main(p, base):
     check(r["vg"] == r["slots"] == 24, f"vagas no Major somam o total {r['vg']}")
     check("Semente" in r["head"] and all(c == [""] for c in r["sems"]), f"semestre sem dado fica vazio, com a semente {r['head']}")
     check(r["mine"] == [], "sem equipe gerida: nenhuma linha em destaque")
+    # Celular (390px): liga, coeficiente e vagas continuam visíveis; o resto some.
+    await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(150)
+    m = await pg.evaluate("""()=>[...document.querySelectorAll('#v-page table.coef thead th')].map(h=>{const r=h.getBoundingClientRect(); return [h.textContent, r.width>0 && r.left>=0 && r.right<=innerWidth]})""")
+    check([x for x, v in m if v] == ["#", "Liga", "Coeficiente", "Vagas no Major"], f"390px: colunas visíveis {m}")
+    if os.environ.get("COEF_SHOT"): await pg.screenshot(path=os.environ["COEF_SHOT"])
+    await pg.set_viewport_size({"width": 1360, "height": 1000})
     # Semana da copa do turno: a chave da copa no lugar da tabela.
     while await pg.evaluate("()=>SS.st.week<10"):
         await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)

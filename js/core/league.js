@@ -332,16 +332,22 @@ const CSLeague = (() => {
     o.slice(0, 2).forEach(id => add(id, 2)); if (o[0]) add(o[0], 4);
   }
   // Coeficiente: média por participante nos últimos 4 semestres, mais a semente (perde 1/4 por semestre encerrado).
-  // Do maior para o menor; empate pelo id da liga.
-  function coefTable(st) {
+  // Do maior para o menor; empate pelo id da liga. coefBreak dá as parcelas: seed (null quando já não conta) e sems
+  // (um por semestre da janela, key "2027.1", v null sem dado); v é a soma delas.
+  function coefBreak(st) {
     if (!st.fr) return [];
-    const C = st.fr.coef, si = semIdx(st), w = Math.max(0, 1 - si / 4);
+    const C = st.fr.coef, si = semIdx(st), w = Math.max(0, 1 - si / 4), base = st.firstYear || st.year;
     return Object.keys(LEAGUES).filter(lg => st.fr.lg[lg]).map(lg => {
-      let v = ((C.seed || {})[lg] || 0) * w;
-      for (let i = Math.max(0, si - 3); i <= si; i++) { const x = (C.hist[i] || {})[lg]; if (x && x.n) v += x.pts / x.n; }
-      return { lg, v };
+      const seed = w > 0 ? ((C.seed || {})[lg] || 0) * w : null, sems = [];
+      let v = seed || 0;
+      for (let i = Math.max(0, si - 3); i <= si; i++) {
+        const x = (C.hist[i] || {})[lg], m = x && x.n ? x.pts / x.n : null;
+        v += m || 0; sems.push({ key: `${base + Math.floor(i / 2)}.${i % 2 + 1}`, v: m });
+      }
+      return { lg, v, seed, sems };
     }).sort((a, b) => (b.v - a.v) || (a.lg < b.lg ? -1 : 1));
   }
+  function coefTable(st) { return coefBreak(st).map(({ lg, v }) => ({ lg, v })); }
   // Vagas de cada liga no Major pela posição no coeficiente.
   function majorSlots(st) {
     if (!st.fr) return {};
@@ -504,6 +510,6 @@ const CSLeague = (() => {
   }
 
   return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
-    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, capOf, floorOf, capOk, capMark, money, RES_AGE, RES_SEM, ASC_CAP, queue, semesterEnd, adopt, stateErrors, stateError };
+    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, capMark, money, RES_AGE, RES_SEM, ASC_CAP, queue, semesterEnd, adopt, stateErrors, stateError };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;
