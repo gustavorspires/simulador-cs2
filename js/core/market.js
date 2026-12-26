@@ -350,16 +350,19 @@ const CSMarket = (() => {
     const fas = Object.values(db.players).filter(c => !c.team && !c.ret && fits(c) && ageOf(st, c) >= 18).sort((a, b) => score(st, b) + recruitFit(db, t, b) - score(st, a) - recruitFit(db, t, a));
     const have = t.players.map(id => db.players[id]).filter(Boolean), pick = [];
     const hasAwp = () => [...have, ...pick].some(c => c.role === "AWPer"), hasIgl2 = () => [...have, ...pick].some(c => c.igl);
-    if (!hasAwp()) { const a = fas.find(c => c.role === "AWPer"); if (a) pick.push(a); }
-    if (!hasIgl2()) { const g = fas.find(c => c.igl && !pick.includes(c)); if (g) pick.push(g); }
-    for (const c of fas) { if (have.length + pick.length >= 5) break; if (!pick.includes(c) && !(c.role === "AWPer" && hasAwp()) && !(c.igl && hasIgl2())) pick.push(c); }
+    // Franquia: nenhum livre escolhido pode estourar o limite de imports da liga entre os titulares.
+    const can = c => !t.lg || regionOk(db, t, [...have, ...pick, c].map(x => x.id));
+    if (!hasAwp()) { const a = fas.find(c => c.role === "AWPer" && can(c)); if (a) pick.push(a); }
+    if (!hasIgl2()) { const g = fas.find(c => c.igl && !pick.includes(c) && can(c)); if (g) pick.push(g); }
+    for (const c of fas) { if (have.length + pick.length >= 5) break; if (!pick.includes(c) && !(c.role === "AWPer" && hasAwp()) && !(c.igl && hasIgl2()) && can(c)) pick.push(c); }
     const r = E.rngFrom(hash(st.seedBase, "franchise", t.tag)), pool = [...(rec.pref || []), ...(rec.ok || [])];
     let k = 0;
     while (have.length + pick.length < 5) {
       const needAwp = !hasAwp(), needIgl = !hasIgl2();
       const role = needAwp ? "AWPer" : ["Rifler", "Entry", "Lurker", "Suporte"][Math.floor(r() * 4)];
       const age = 19 + Math.floor(r() * 11), ovr = Math.round((lv[reg] || 80) - 10 - r() * 8);
-      const cc = pool.length ? pool[Math.min(pool.length - 1, Math.floor(r() * r() * pool.length))] : null;
+      const cc0 = pool.length ? pool[Math.min(pool.length - 1, Math.floor(r() * r() * pool.length))] : null;
+      const cc = t.lg ? LGm().homeCC(t.lg, cc0) : cc0;   // franquia: o jogador gerado é residente da liga
       const p = Y.adult(st, db, COUNTRIES, reg, cc, `${st.seedBase}|fr|${t.tag}|${k++}`, { ovr, age, role, igl: needIgl && !needAwp, pa: ovr + Math.max(0, Math.round((26 - age) * 0.8 + r() * 3)) });
       p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k: "surge", from: null, to: null, fee: 0 }];
       pick.push(p);
@@ -529,6 +532,8 @@ const CSMarket = (() => {
     if (seller && !p.bench && seller.players.length < 5) fillGap(st, db, seller, pct, CTXX, p.role, 1);
     return place;
   }
+  // Regras de liga do cenário franquia. league.js exige market.js no topo, então a busca é preguiçosa.
+  const LGm = () => typeof CSLeague !== "undefined" ? CSLeague : require("./league.js");
   let CTXX = null;   // contexto da temporada (news/provisional), preenchido por quem chama as ações
   // Negociação de transferência com a IA. O clube abre com o preço pedido (A) e tem um mínimo que não revela (F),
   // mais baixo quando o jogador quer sair, está no banco, o contrato acaba ou o caixa aperta, e mais alto quando o
@@ -560,25 +565,22 @@ const CSMarket = (() => {
     ng.A = Math.max(ng.F, round(ng.A - (ng.A - offer) * 0.45));
     return offer >= ng.A * 0.97 ? "deal" : "counter";
   }
-  // Cenário franquia: mensagem do limite de imports e a regra do gestor. Um import não residente só entra se a
-  // equipe ainda tiver menos de 2 imports entre os titulares.
-  function importMsg(t, p) {
-    const LG = typeof CSLeague !== "undefined" ? CSLeague : require("./league.js");
-    return `Limite de imports: com ${p.nick} a ${t.name} teria 3 titulares de fora da ${LG.LEAGUES[t.lg].name}.`;
-  }
-  function importBlocked(db, t, p) {
-    const LG = typeof CSLeague !== "undefined" ? CSLeague : require("./league.js");
-    return !LG.resident(p, t.lg) && LG.importCount(db, t) >= 2;
+  // Cenário franquia: mensagem do limite de imports para a escalação after (titulares que jogariam com p).
+  function importMsg(db, t, p, after) {
+    const LG = LGm(), liga = LG.LEAGUES[t.lg].name, n = after.filter(id => db.players[id] && !LG.resident(db.players[id], t.lg)).length;
+    const cur = LG.importCount(db, t);
+    if (cur > 2) return `Limite de imports: a ${t.name} já tem ${cur} titulares de fora da ${liga} e não pode pôr outro import entre os titulares (${p.nick}).`;
+    return `Limite de imports: com ${p.nick} a ${t.name} teria ${n} titulares de fora da ${liga}.`;
   }
   function gmOffer(st, db, tid, pid, o, ctx) {
     CTXX = ctx;
     const t = db.teams[tid], p = db.players[pid];
     if (!t || !p || p.ret) return { ok: false, msg: "Jogador ou equipe não encontrado." };
     if (!isManaged(st, tid)) return { ok: false, msg: "Essa equipe não é gerida." };
-    if (t.lg && importBlocked(db, t, p)) return { ok: false, msg: importMsg(t, p) };
     const pct = gmPct(st, db), S = si(st);
     const sal = Math.max(1000, Math.round(o.sal || salaryFor(st, db, p, t, pct)));
     const len = clamp(Math.round(o.len || prefLen(st, p)[0]), 1, 10);
+    if (!gmPlace(st, db, t, p) && t.lg && t.players.length < 5) return { ok: false, msg: `${importMsg(db, t, p, [...t.players, p.id])} O banco já está cheio.` };
     if (!gmPlace(st, db, t, p)) return { ok: false, msg: `Sem lugar: ${t.name} já tem 5 titulares e ${benchMax(st)} no banco. Dispense alguém antes.` };
     const salNow = Math.round(sal * weeksLeft(st) / SEM), room = freeCash(st, db, t);
     if (salNow > room) return { ok: false, msg: `Sem dinheiro para o salário: até o fim do semestre ${p.nick} custaria ${money(salNow)} e sobram ${money(Math.max(0, room))} depois de reservar a folha atual e a estrutura.` };
@@ -665,6 +667,7 @@ const CSMarket = (() => {
     if (isManaged(st, seller.id)) return { ok: false, msg: `${seller.name} também é gerida: combinem entre os gestores.` };
     if (p.loan) return { ok: false, msg: `${p.nick} já está emprestado.` };
     if (p.ct && p.ct.end < si(st) + 1) return { ok: false, msg: `O contrato de ${p.nick} acaba antes do fim do empréstimo: contrate-o como livre na virada.` };
+    if (!gmPlace(st, db, t, p) && t.lg && t.players.length < 5) return { ok: false, msg: `${importMsg(db, t, p, [...t.players, p.id])} O banco já está cheio.` };
     if (!gmPlace(st, db, t, p)) return { ok: false, msg: `Sem lugar: ${t.name} já tem 5 titulares e ${benchMax(st)} no banco.` };
     const pct = gmPct(st, db), S = si(st);
     st.gm.block = st.gm.block || {};
@@ -746,7 +749,8 @@ const CSMarket = (() => {
     if (out && !t.players.includes(outPid)) return { ok: false, msg: "Esse jogador não é titular." };
     if (out && !inn && (t.bench || []).length >= benchMax(st)) return { ok: false, msg: `O banco já tem ${benchMax(st)}.` };
     const after = [...t.players.filter(x => x !== outPid), ...(inn ? [inPid] : [])];
-    if (inn && !regionOk(db, t, after)) return { ok: false, msg: t.lg ? importMsg(t, inn) : `Trava de região: com ${inn.nick} a equipe teria 3 ou mais titulares de fora de ${t.home || t.region}.` };
+    if (inn && t.lg && after.length > 5) return { ok: false, msg: "Já são 5 titulares: escolha quem desce." };
+    if (inn && !regionOk(db, t, after)) return { ok: false, msg: t.lg ? importMsg(db, t, inn, after) : `Trava de região: com ${inn.nick} a equipe teria 3 ou mais titulares de fora de ${t.home || t.region}.` };
     if (inn && after.length > 5) return { ok: false, msg: "Já são 5 titulares: escolha quem desce." };
     if (out) { t.players = t.players.filter(x => x !== outPid); t.bench = [...(t.bench || []), outPid]; out.bench = true; out.benchSince = si(st); hist(st, out, "banco", tid, tid, 0); }
     if (inn) { t.bench = t.bench.filter(x => x !== inPid); t.players.push(inPid); inn.bench = false; delete inn.benchSince; hist(st, inn, "promovido", tid, tid, 0); }
@@ -976,7 +980,7 @@ const CSMarket = (() => {
   // nem aumentar o número de quem já estiver acima disso.
   // No cenário franquia (equipe com t.lg), vale o limite de imports da liga.
   const regionOk = (db, t, after) => {
-    if (t.lg) { const LG = typeof CSLeague !== "undefined" ? CSLeague : require("./league.js"); return LG.importsOk(db, t, after); }
+    if (t.lg) return LGm().importsOk(db, t, after);
     const f = foreignCount(db, t, after); return f <= (t.maxf != null && !t.intl ? t.maxf : 2) || f < foreignCount(db, t); };
   function release(st, db, p, why, ctxNote) {
     if (p.loan && why !== "fim") { loanBack(st, db, p); return; }
@@ -1013,7 +1017,9 @@ const CSMarket = (() => {
     // Na janela de fim de semestre o contrato começa a contar no semestre seguinte.
     const base = forNext(st) ? si(st) + 1 : si(st);
     p.ct = { team: t.id, sal: salaryFor(st, db, p, t, pct), end: base + len - 1, since: base };
-    t.players.push(p.id);
+    // Franquia: quem estouraria o limite de imports entre os titulares assina para o banco.
+    if (t.lg && t.players.length < 5 && !regionOk(db, t, [...t.players, p.id])) { t.bench = [...(t.bench || []).filter(x => x !== p.id), p.id]; p.bench = true; p.benchSince = si(st); }
+    else t.players.push(p.id);
     if (fee > 0) { ledger(st, t, -fee, `Compra de ${p.nick}`); if (t.tb != null) t.tb = Math.max(0, t.tb - fee); if (old) { ledger(st, old, fee, `Venda de ${p.nick}`); if (old.tb != null) old.tb += Math.round(fee * 0.5); } }
     t.signed = t.signed || {}; t.signed[si(st)] = (t.signed[si(st)] || 0) + 1;
     const rum = old && st.mkt && (st.mkt.rum || []).find(x => x.t === t.id && x.pid === p.id && !x.done);
@@ -1119,7 +1125,9 @@ const CSMarket = (() => {
     if (!pick && !allowLocal) return false;
     if (!pick) {
       // Ninguém da região disponível (nem afrouxando função e IGL): surge um jogador do cenário local para ocupar a vaga.
-      const p = scouted(st, Y.replacement(st, db, COUNTRIES, t.home || t.region, st.scene ? t.country || homeCountry(db, t) || null : null, `${st.seedBase}|${st.year}|${st.sem}|${st.week}|local|${t.id}|${t.players.length}`, { means: regionMeans(st, db), force: !!st.scene }));
+      // Franquia: o jogador do cenário local é residente da liga da equipe.
+      const lcc = t.lg ? LGm().homeCC(t.lg, t.country || homeCountry(db, t) || null) : st.scene ? t.country || homeCountry(db, t) || null : null;
+      const p = scouted(st, Y.replacement(st, db, COUNTRIES, t.home || t.region, lcc, `${st.seedBase}|${st.year}|${st.sem}|${st.week}|local|${t.id}|${t.players.length}`, { means: regionMeans(st, db), force: !!st.scene || !!t.lg }));
       p.born -= 3; p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k: "surge", from: null, to: null, fee: 0 }];
       sign(st, db, t, p, 0, "livre", pct);
       feed(st, "livre", `${t.name} não acha ninguém da região no mercado e traz ${p.nick} (${p.country}, ${ageOf(st, p)} anos), do cenário local, para fechar o elenco.`, { teams: [t.id], pid: p.id });
@@ -2049,7 +2057,6 @@ const CSMarket = (() => {
     if (ctx) CTXX = ctx;
     const r = st._r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "mkt-end"));
     st._win = true;
-    if (st.fr) (typeof CSLeague !== "undefined" ? CSLeague : require("./league.js")).residency(st, db);   // franquia: 1 semestre de residência
     const pct = st._pct = rankPct(st, db, ctx);
     const S = si(st), w = 26;
     const touched = new Set();
@@ -2210,6 +2217,7 @@ const CSMarket = (() => {
     const S = si(st), w = 26;
     if (st.mkt.opened === S) return;
     st.mkt.opened = S;
+    if (st.fr) LGm().residency(st, db);   // franquia: o semestre jogado vira residência antes das contratações da janela
     const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "mkt-open"));
     const pct = rankPct(st, db, ctx);
     markHot(st);                                        // fase vencedora do semestre que acaba
@@ -2369,7 +2377,8 @@ const CSMarket = (() => {
     feed(st, "geracao", `Geração de ouro em ${cn}: ${names}.`, { pids: five.map(p => p.id) });
     startBoom(st, cc, `a geração de ouro de ${names} enche os cybercafés de garotos querendo jogar CS`, ctx);
     // Uma org fraca da região troca a line pelos cinco (se tiver dinheiro para a folha).
-    const cand = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded && !isManaged(st, t.id) && (t.home || t.region) === reg && (pct[t.id] ?? 0) < 0.45)
+    const cand = st.teams.map(id => db.teams[id]).filter(t => t && !t.disbanded && !isManaged(st, t.id) && (t.home || t.region) === reg && (pct[t.id] ?? 0) < 0.45
+      && (!t.lg || five.filter(p => !LGm().resident(p, t.lg)).length <= 2))   // franquia: os cinco cabem no limite de imports
       .sort((a, b) => (pct[a.id] ?? 0) - (pct[b.id] ?? 0));
     if (!cand.length || r() > 0.7) return;
     const t = cand[Math.floor(r() * Math.min(5, cand.length))];
@@ -2459,9 +2468,9 @@ const CSMarket = (() => {
     for (const p of order.slice(0, 2)) {
       const fee = round(value(st, db, p, pct) * 0.75, 5000);
       const buyers = st.teams.map(x => db.teams[x]).filter(b => b && b !== t && !b.disbanded && !isManaged(st, b.id) && !locked.has(b.id)
-        && b.players.length >= 5 && freeCash(st, db, b) >= fee && regionOk(db, b, [...b.players, p.id]) && recruitFit(db, b, p) > -1)
+        && b.players.length >= 5 && freeCash(st, db, b) >= fee && (b.lg || regionOk(db, b, [...b.players, p.id])) && recruitFit(db, b, p) > -1)
         .map(b => { const same = b.players.map(x => db.players[x]).filter(q => q && q.role === p.role).sort((a2, b2) => E.ovr(a2) - E.ovr(b2))[0]; return { b, out: same, gain: same ? E.ovr(p) - E.ovr(same) : -99 }; })
-        .filter(x => x.out && x.gain >= 1).sort((x, y) => (pct[y.b.id] ?? 0) - (pct[x.b.id] ?? 0) || y.gain - x.gain);
+        .filter(x => x.out && x.gain >= 1 && (!x.b.lg || regionOk(db, x.b, [...x.b.players.filter(y => y !== x.out.id), p.id]))).sort((x, y) => (pct[y.b.id] ?? 0) - (pct[x.b.id] ?? 0) || y.gain - x.gain);
       const best = buyers[0]; if (!best) continue;
       const { b, out } = best, role = p.role;
       // o comprador manda o pior da função para o banco (ou dispensa, se o banco estiver cheio)

@@ -130,12 +130,22 @@ const CSLeague = (() => {
   function importCount(db, t, ids = t.players) {
     return ids.slice(0, 5).map(id => db.players[id]).filter(p => p && !resident(p, t.lg)).length;
   }
-  // Limite de 2 imports. Equipe que já passa do limite pode manter o elenco, mas não aumentar.
+  // Limite de 2 imports entre os titulares que vão jogar (after inteiro: um 6º nome anexado também conta).
+  // Equipe acima do limite (transição) mantém os imports que já são titulares, mas não põe nenhum import novo.
   function importsOk(db, t, after) {
-    const n = importCount(db, t, after);
-    return n <= 2 || n <= importCount(db, t, t.players);
+    const fora = after.map(id => db.players[id]).filter(p => p && !resident(p, t.lg));
+    if (fora.length <= 2) return true;
+    const now = new Set(t.players.slice(0, 5));
+    return fora.every(p => now.has(p.id));
   }
-  // Fim de semestre: titulares e reservas de equipe com liga somam 1 semestre de residência nela.
+  // País de jogador gerado para uma equipe da liga: o país pedido, se for residente, ou um país da liga.
+  const HOME_CC = { eu: "DE", apac: "CN" };
+  function homeCC(lg, cc) {
+    if (!LEAGUES[lg] || (cc && resident({ country: cc }, lg))) return cc;
+    return Array.isArray(LEAGUES[lg].res) ? LEAGUES[lg].res[0] : HOME_CC[lg];
+  }
+  // Fim do semestre jogado (semana 26, antes da janela abrir): titulares e reservas de equipe com liga somam
+  // 1 semestre de residência nela. Quem chega na janela não conta esse semestre.
   function residency(st, db) {
     if (!st.fr) return;
     const key = st.year + "-" + st.sem;
@@ -151,6 +161,6 @@ const CSLeague = (() => {
     }
   }
 
-  return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, residency };
+  return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

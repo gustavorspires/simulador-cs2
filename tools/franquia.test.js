@@ -45,19 +45,54 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const pl = hb.players[fur.players.find(id => hb.players[id].country === "KZ")]; pl.res = { br: 4 }; ok(LG.resident(pl, "br"), "4 semestres viram residência");
   ok(LG.resident({ country: "DK" }, "nor") && LG.resident({ country: "DK" }, "eu") && !LG.resident({ country: "RU" }, "eu") && !LG.resident({ country: "UA" }, "eu"), "nórdico é residente da nor e da eu; russo e ucraniano não são da eu");
   ok(LG.resident({ country: "MN" }, "apac") && !LG.resident({ country: "KZ" }, "apac") && !LG.resident({ country: "BR" }, "na"), "regra da apac e listas");
-  // Review Focus 4 (imports): gestor tentando o 3º import
   pl.res = {};
-  const antes = JSON.stringify(fur);
-  h.gm = { teams: { fur: {} } }; const r = S.MK.GM.offer(h, hb, "fur", ru.id, { fee: 0, sal: 10000, len: 2 }, S.CTX);
-  ok(r && r.ok === false && /import/i.test(r.msg), "gestor: 3º import recusado com mensagem");
-  ok(JSON.stringify(fur) === antes && !ru.team, "gestor: recusa não muda nada");
-  // Residência: um semestre por titular ou reserva de equipe com liga.
+  // Transição: equipe acima do limite mantém os imports, mas não troca um import por outro.
+  const navi = hb.teams.navi, ro = Object.values(hb.players).find(p => !p.team && p.country === "RO");
+  const nImp = navi.players.find(id => !LG.resident(hb.players[id], "cei"));
+  ok(!LG.importsOk(hb, navi, [...navi.players.filter(x => x !== nImp), ro.id]), "NaVi não troca um import por um romeno livre");
+  ok(!LG.importsOk(hb, fur, [...fur.players, ru.id]), "6º nome anexado também conta no limite");
+  // Review Focus 4 (imports): o gestor contrata o import para o banco, mas não o põe entre os titulares.
+  h.gm = { teams: { fur: {} } };
+  const T = S.MK.GM.renewTerms(h, hb, "fur", ru.id);
+  const r = S.MK.GM.offer(h, hb, "fur", ru.id, { fee: 0, sal: Math.round(T.sal * 1.3), len: 2 }, S.CTX);
+  ok(r && r.ok && ru.team === "fur" && fur.bench.includes(ru.id) && !fur.players.includes(ru.id), "gestor: import contratado vai para o banco");
+  const antes = JSON.stringify(fur.players), brOut = fur.players.find(id => hb.players[id].country === "BR");
+  const r2 = S.MK.GM.swap(h, hb, "fur", brOut, ru.id, S.CTX);
+  ok(r2 && r2.ok === false && /Limite de imports: com .+ a FURIA teria 3 titulares de fora da Liga Brasileira/.test(r2.msg), "gestor: subir o 3º import é recusado com mensagem");
+  ok(JSON.stringify(fur.players) === antes && fur.bench.includes(ru.id), "gestor: recusa não muda nada");
+  // Residência: credita na abertura da janela (semana 26), titulares e reservas; quem chega na janela não conta.
   const k = hb.players[fur.players[0]], n0 = (k.res || {}).br || 0;
-  LG.residency(h, hb);
-  ok(k.res.br === n0 + 1 && !ru.res, "residência soma 1 semestre na liga da equipe");
-  LG.residency(h, hb);
+  h.week = 26; S.MK.windowOpen(h, hb, S.CTX);
+  ok(k.res.br === n0 + 1 && ru.res && ru.res.br === 1, "residência soma 1 semestre para titular e reserva");
+  const ru2 = Object.values(hb.players).find(p => !p.team && !p.ret && p.country === "RU");
+  h.week = 27; const T2 = S.MK.GM.renewTerms(h, hb, "fur", ru2.id);
+  S.MK.GM.offer(h, hb, "fur", ru2.id, { fee: 0, sal: Math.round(T2.sal * 1.3), len: 2 }, S.CTX);
+  S.MK.semesterEnd(h, hb, S.CTX);
+  ok(ru2.team === "fur" && !(ru2.res && ru2.res.br), "contratado na janela não ganha o semestre");
   ok(k.res.br === n0 + 1, "residência só uma vez por semestre");
   const s0 = { teams: [] }; LG.residency(s0, hb); ok(k.res.br === n0 + 1, "sem st.fr, residência não roda");
+}
+// C1: a venda forçada respeita o limite de imports do comprador.
+{
+  const { S } = require("./world.js");
+  for (const cc of ["BR", "PT"]) {
+    const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), hb = h.db, fur = hb.teams.fur, sel = hb.teams.navi, p = hb.players[sel.players[0]];
+    p.country = cc; for (const a of Object.keys(p.attrs)) p.attrs[a] = 99; p.born = 2002;
+    fur.players.forEach((id, i) => { hb.players[id].role = i === 0 ? p.role : p.role === "Lurker" ? "Entry" : "Lurker"; });
+    for (const t of Object.values(hb.teams)) if (t !== fur) t.budget = 0;
+    fur.budget = 5e7; sel.budget = -1e6; sel.debt = 1; sel.debtSi = -1;
+    h.week = 26; S.MK.windowOpen(h, hb, S.CTX);
+    if (cc === "BR") ok(p.team === "fur", "venda forçada: residente vai para a FURIA (controle)");
+    else ok(p.team !== "fur" && LG.importCount(hb, fur) <= 2, "venda forçada: a FURIA não compra o 3º import");
+  }
+}
+// fillStart e stock: nenhuma equipe começa com import novo acima do limite (só quem já vinha assim na base).
+{
+  const { S } = require("./world.js");
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = st.db;
+  const bad = st.teams.map(id => db.teams[id]).filter(t => t.lg && LG.importCount(db, t) > 2
+    && t.players.slice(0, 5).some(id => !LG.resident(db.players[id], t.lg) && !(base.teams[t.id] && base.teams[t.id].players.includes(id))));
+  ok(!bad.length, `elenco montado no começo respeita o limite de imports (${bad.map(t => t.id).join(", ")})`);
 }
 console.log(fail ? `franquia: ${fail} falha(s)` : "franquia: ok");
 process.exit(fail ? 1 : 0);
