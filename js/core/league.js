@@ -120,11 +120,14 @@ const CSLeague = (() => {
     capInit(st, db);
   }
 
-  // Residente de uma liga: país da lista da liga (regras "eu" e "apac" inclusas) ou 4 semestres jogando nela.
-  // Nórdico é residente da nor e também da eu.
+  // Residente de uma liga: país da lista da liga (regras "eu" e "apac" inclusas) ou "formado em casa": chegou na liga
+  // com até RES_AGE anos (p.resAge, idade no 1º semestre creditado) e tem RES_SEM semestres nela. Quem chegou mais velho
+  // é import para sempre naquela liga. Nórdico é residente da nor e também da eu.
+  const RES_AGE = 20, RES_SEM = 6;
+  const ageOf = (st, p) => p.born ? st.year - p.born : 25;   // a mesma idade do mercado (market.js)
   function resident(p, lg) {
     if (!p || !LEAGUES[lg]) return false;
-    if (((p.res || {})[lg] || 0) >= 4) return true;
+    if (((p.res || {})[lg] || 0) >= RES_SEM && ((p.resAge || {})[lg] ?? 99) <= RES_AGE) return true;
     const res = LEAGUES[lg].res, cc = p.country;
     if (Array.isArray(res)) return res.includes(cc);
     const big = MK.bigOf(cc);
@@ -151,9 +154,14 @@ const CSLeague = (() => {
     return Array.isArray(LEAGUES[lg].res) ? LEAGUES[lg].res[0] : HOME_CC[lg];
   }
   // Fim do semestre jogado (semana 26, antes da janela abrir): titulares e reservas de equipe com liga somam
-  // 1 semestre de residência nela. Quem chega na janela não conta esse semestre.
+  // 1 semestre de residência nela, e o 1º semestre grava a idade de chegada (p.resAge). Quem chega na janela não conta
+  // esse semestre. Save antigo (p.res sem resAge): a idade de chegada é estimada como a idade atual menos metade dos semestres.
   function residency(st, db) {
     if (!st.fr) return;
+    for (const p of Object.values(db.players)) {
+      if (!p || !p.res) continue;
+      for (const lg of Object.keys(p.res)) if (((p.resAge = p.resAge || {})[lg]) == null) p.resAge[lg] = ageOf(st, p) - Math.floor(p.res[lg] / 2);
+    }
     const key = st.year + "-" + st.sem;
     if (st.fr.resAt === key) return;
     st.fr.resAt = key;
@@ -161,7 +169,8 @@ const CSLeague = (() => {
       if (!t.lg || t.active === false) continue;
       for (const id of [...t.players, ...(t.bench || [])]) {
         const p = db.players[id]; if (!p) continue;
-        p.res = p.res || {};
+        p.res = p.res || {}; p.resAge = p.resAge || {};
+        if (!p.res[t.lg]) p.resAge[t.lg] = ageOf(st, p);
         p.res[t.lg] = (p.res[t.lg] || 0) + 1;
       }
     }
@@ -181,35 +190,38 @@ const CSLeague = (() => {
     }
     capMark(st, db);
   }
-  // Teto da liga: cap0 vezes o fator de dinheiro. Piso: metade da mediana de partida vezes o fator (save sem med0: metade do teto).
-  function capOf(st, lg) {
+  // Teto da liga: cap0 vezes o fator de dinheiro. Com a equipe (team), o teto dela: org do Ascend (sem vaga) tem ASC_CAP
+  // do teto da liga. Piso: metade da mediana de partida vezes o fator (save sem med0: metade do teto).
+  const ASC_CAP = 0.6;
+  function capOf(st, lg, team) {
     const L = st.fr && st.fr.lg[lg];
-    return L ? round1k((L.cap0 || 0) * (L.k || 1)) : 0;
+    return L ? round1k((L.cap0 || 0) * (L.k || 1) * (team && !team.slot ? ASC_CAP : 1)) : 0;
   }
   function floorOf(st, lg) {
     const L = st.fr && st.fr.lg[lg];
     if (!L) return 0;
     return L.med0 != null ? Math.round(L.med0 * (L.k || 1) / 2) : capOf(st, lg) / 2;
   }
-  // Folha da equipe sem os dropIds (quem sai) mais addSal (quem chega) cabe no teto? Franquias e orgs do Ascend seguem o
-  // teto da liga (t.lg); cenários sem franquia: sim.
+  // Folha da equipe sem os dropIds (quem sai) mais addSal (quem chega) cabe no teto? Franquias seguem o teto da liga (t.lg),
+  // orgs do Ascend 60% dele (capOf com a equipe); cenários sem franquia: sim.
   function capOk(st, db, t, addSal, dropIds = []) {
     if (st.fr && t && !t.lg) stateError(t);
     if (!st.fr || !t || !t.lg || !st.fr.lg[t.lg]) return true;
     const drop = new Set(dropIds);
     const pay = [...t.players, ...(t.bench || [])].filter(id => !drop.has(id)).reduce((s, id) => s + ((db.players[id] && db.players[id].ct && db.players[id].ct.sal) || 0), 0);
-    return pay + (addSal || 0) <= capOf(st, t.lg);
+    return pay + (addSal || 0) <= capOf(st, t.lg, t);
   }
   // capGrand: folha acima do teto por exceção. Some quando a folha volta ao teto. Aparece para a franquia que já passava
   // dele no começo (sem old) e para quem passou só porque o teto caiu (folha dentro do teto antigo, em old); vale também
-  // para o Ascend, mas só com old. A renovação do jogador da casa acima do teto marca na hora (market.js).
+  // para o Ascend, mas só com old (old: teto de cada liga antes; o do Ascend é ASC_CAP dele). A renovação do jogador da casa
+  // acima do teto marca na hora (market.js); a org que vende ou perde a vaga marca em semesterEnd.
   function capMark(st, db, old) {
     if (!st.fr) return;
     for (const t of Object.values(db.teams)) {
       if (!t || !t.lg || !st.fr.lg[t.lg] || t.active === false || t.disbanded) continue;
-      const pay = MK.payroll(db, t), cap = capOf(st, t.lg);
+      const pay = MK.payroll(db, t), cap = capOf(st, t.lg, t);
       if (pay <= cap) delete t.capGrand;
-      else if (old ? pay <= old[t.lg] : t.slot) t.capGrand = true;
+      else if (old ? pay <= round1k(old[t.lg] * (t.slot ? 1 : ASC_CAP)) : t.slot) t.capGrand = true;
     }
   }
   // Ordem das ligas para o fator de dinheiro: o coeficiente, quando existe; senão o VRS médio das 4 melhores de cada liga.
@@ -423,6 +435,8 @@ const CSLeague = (() => {
     st.fr.endAt = key;
     const S = MK.si(st), say = txt => ctx && ctx.news && ctx.news(st, 27, txt, "mercado");
     const log = st.fr.sale[key] = [], used = new Set();
+    // Org que perde a vaga vai ao teto do Ascend: acima dele, capGrand (não é forçada a dispensar ninguém).
+    const fall = t => { if (MK.payroll(db, t) > capOf(st, t.lg, t)) t.capGrand = true; else delete t.capGrand; };
     // Quem não pode herdar vaga: quem já ganhou uma nesta virada, quem vendeu a sua nesta virada, org em crise e org com
     // caixa negativo.
     const sold = new Set(), crisis = t => !!t.crisis && typeof t.crisis === "object" && t.crisis.until >= S;
@@ -455,7 +469,7 @@ const CSLeague = (() => {
         if (!gone && !orgless && !((t.crisis && t.crisis.si === S) || (t.budget || 0) < 0)) continue;
         const sp = gone || orgless ? spare(lg) : { q: next(lg), fb: false }, q = sp.q, at = L.slots.indexOf(id), name = t ? (t.orgless && t.orgless.from) || t.name : id, liga = LEAGUES[lg].name;
         if (gone || orgless) {
-          if (t) { t.slot = false; delete t.capGrand; }
+          if (t) { t.slot = false; delete t.capGrand; if (orgless) fall(t); }
           if (orgless) { const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id); }
           if (!q.length) { L.slots.splice(at, 1); L.open = (L.open || 0) + 1; say(`A vaga da ${name} na ${liga} fica aberta: ninguém da região para assumir agora.`); continue; }   // a liga não encolhe: a vaga espera a próxima virada
         } else if (!q.length) continue;
@@ -464,7 +478,7 @@ const CSLeague = (() => {
         const buyer = sp.fb ? (pays(q[0]) ? q[0] : null) : q.find(pays), inv = !buyer, b = db.teams[buyer || q[0]];
         if (buyer) MK.ledger(st, b, -price, `Compra da vaga na ${liga}`);
         if (sp.fb && inv) say(`A ${b.name} é a mais bem ranqueada da região sem vaga, mas não tem caixa para os $${price.toLocaleString("pt-BR")} da vaga na ${liga}.`);
-        if (!gone && !orgless) { sold.add(id); MK.ledger(st, t, price, `Venda da vaga na ${liga}`); t.slot = false; delete t.capGrand; const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id); }
+        if (!gone && !orgless) { sold.add(id); MK.ledger(st, t, price, `Venda da vaga na ${liga}`); t.slot = false; fall(t); const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id); }
         enter(st, db, lg, b.id, at);
         used.add(b.id);
         log.push({ lg, from: id, to: b.id, fee: buyer ? price : 0, inv, gone: !!(gone || orgless) });
@@ -490,6 +504,6 @@ const CSLeague = (() => {
   }
 
   return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
-    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, capOf, floorOf, capOk, capMark, money, queue, semesterEnd, adopt, stateErrors, stateError };
+    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, capOf, floorOf, capOk, capMark, money, RES_AGE, RES_SEM, ASC_CAP, queue, semesterEnd, adopt, stateErrors, stateError };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

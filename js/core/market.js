@@ -1016,7 +1016,7 @@ const CSMarket = (() => {
   const renewOk = (st, db, t, p, sal) => capFits(st, db, t, p, null, [p.id], sal) || (p.team === t.id && !p.loan && !!p.ct && sal <= p.ct.sal * RENEW_UP + 1e-6);
   // Folha acima do teto depois da renovação pela exceção: marca capGrand (ver CSLeague.capMark).
   const renewMark = (st, db, t) => { if (st.fr && !t.lg) LGm().stateError(t); if (st.fr && t.lg && !LGm().capOk(st, db, t, 0)) t.capGrand = true; };
-  const capMsg = (st, t, p) => { const LG = LGm(); return `Teto salarial: com ${p.nick} a folha da ${t.name} passaria do teto da ${LG.LEAGUES[t.lg].name} (${money(LG.capOf(st, t.lg))}).`; };
+  const capMsg = (st, t, p) => { const LG = LGm(); return `Teto salarial: com ${p.nick} a folha da ${t.name} passaria do teto ${t.slot ? "da" : "do Ascend da"} ${LG.LEAGUES[t.lg].name} (${money(LG.capOf(st, t.lg, t))}).`; };   // Ascend: 60% do teto da liga
   function release(st, db, p, why, ctxNote) {
     if (p.loan && why !== "fim") { loanBack(st, db, p); return; }
     const t = p.team && db.teams[p.team];
@@ -1498,7 +1498,7 @@ const CSMarket = (() => {
     // renewP e o desconto para ficar (+0,15 com o time entre os 2 primeiros da liga ou em fase vencedora, +0,1 com 28
     // anos ou mais). Se recusar, vale a exceção.
     if (st.fr && t.lg && !renewOk(st, db, t, p, sal)) {
-      const room = Math.floor((LGm().capOf(st, t.lg) - payroll(db, t) + p.ct.sal) / 500) * 500, up = Math.floor(p.ct.sal * RENEW_UP / 500) * 500;
+      const room = Math.floor((LGm().capOf(st, t.lg, t) - payroll(db, t) + p.ct.sal) / 500) * 500, up = Math.floor(p.ct.sal * RENEW_UP / 500) * 500;
       if (room >= p.ct.sal * 0.5 && room < up) {
         const stay = (lgTop(st, t) || hotOf(st, t.id) >= 0.5 ? 0.15 : 0) + (age >= 28 ? 0.1 : 0);
         if (r() < renewP(st, db, p, t, pct, room) + stay) { sign(room, room < p.ct.sal); return; }

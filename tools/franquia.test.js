@@ -72,7 +72,11 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const br = fur.players.filter(id => hb.players[id].country === "BR"), fora = fur.players.filter(id => hb.players[id].country !== "BR");
   ok(!LG.importsOk(hb, fur, [...br.slice(0, 2), ru.id, ...fora]), "trocar um brasileiro por um russo gera o 3º import e é recusado");
   ok(LG.importCount(hb, hb.teams.navi) === 3 && LG.importsOk(hb, hb.teams.navi, hb.teams.navi.players), "NaVi em transição mantém o elenco");
-  const pl = hb.players[fur.players.find(id => hb.players[id].country === "KZ")]; pl.res = { br: 4 }; ok(LG.resident(pl, "br"), "4 semestres viram residência");
+  const pl = hb.players[fur.players.find(id => hb.players[id].country === "KZ")];
+  pl.res = { br: 4 }; pl.resAge = { br: 19 }; ok(!LG.resident(pl, "br"), "formado em casa: 4 semestres não bastam");
+  pl.res = { br: 6 }; ok(LG.resident(pl, "br"), "formado em casa: 6 semestres chegando com 19 viram residência");
+  pl.resAge = { br: 21 }; ok(!LG.resident(pl, "br"), "chegou com 21: import");
+  delete pl.resAge;
   ok(LG.resident({ country: "DK" }, "nor") && LG.resident({ country: "DK" }, "eu") && !LG.resident({ country: "RU" }, "eu") && !LG.resident({ country: "UA" }, "eu"), "nórdico é residente da nor e da eu; russo e ucraniano não são da eu");
   ok(LG.resident({ country: "MN" }, "apac") && !LG.resident({ country: "KZ" }, "apac") && !LG.resident({ country: "BR" }, "na"), "regra da apac e listas");
   pl.res = {};
@@ -101,6 +105,63 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(ru2.team === "fur" && !(ru2.res && ru2.res.br), "contratado na janela não ganha o semestre");
   ok(k.res.br === n0 + 1, "residência só uma vez por semestre");
   const s0 = { teams: [] }; LG.residency(s0, hb); ok(k.res.br === n0 + 1, "sem st.fr, residência não roda");
+}
+// Task 15: residência só para o "formado em casa" (chegou na liga com até 20 anos e tem 6 semestres nela).
+{
+  const { S } = require("./world.js");
+  const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), hb = h.db, fur = hb.teams.fur;
+  const pl = id => hb.players[id], kz = pl(fur.players.find(id => pl(id).country === "KZ")), lv = pl(fur.players.find(id => !["BR", "KZ"].includes(pl(id).country)));
+  delete kz.res; delete kz.resAge; delete lv.res; delete lv.resAge;
+  kz.born = h.year - 19; lv.born = h.year - 22;
+  const sems = (n, f) => { for (let i = 0; i < n; i++) { LG.residency(h, hb); if (f) f(i + 1); h.sem = h.sem === 1 ? 2 : 1; if (h.sem === 1) h.year++; } };
+  let at4 = null, at6 = null, lvEver = false;
+  sems(10, i => { if (i === 4) at4 = LG.resident(kz, "br"); if (i === 6) at6 = LG.resident(kz, "br"); lvEver = lvEver || LG.resident(lv, "br"); });
+  ok(kz.resAge && kz.resAge.br === 19 && lv.resAge && lv.resAge.br === 22, `idade de chegada gravada no 1º semestre (${JSON.stringify(kz.resAge)}, ${JSON.stringify(lv.resAge)})`);
+  ok(at4 === false && at6 === true, `chegou com 19: residente com 6 semestres, não com 4 (${at4}, ${at6})`);
+  ok(!lvEver && lv.res.br === 10, `chegou com 22: import mesmo com 10 semestres (${lv.res.br})`);
+  ok(LG.resident({ country: "DK" }, "eu") && LG.resident({ country: "BR" }, "br"), "regra por país não muda");
+  // save antigo (p.res sem resAge): idade de chegada = idade atual menos floor(res / 2), gravada na 1ª residency
+  const h2 = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), hb2 = h2.db, f2 = hb2.teams.fur;
+  const [a, b] = f2.players.filter(id => hb2.players[id].country !== "BR").map(id => hb2.players[id]);
+  a.res = { br: 6 }; delete a.resAge; a.born = h2.year - 22;   // 22 - 3 = 19: formado em casa
+  b.res = { br: 6 }; delete b.resAge; b.born = h2.year - 25;   // 25 - 3 = 22: import
+  h2.week = 26; S.MK.windowOpen(h2, hb2, S.CTX);
+  ok((a.resAge || {}).br === 19 && (b.resAge || {}).br === 22 && a.res.br === 7, `save antigo: estimativa da idade de chegada (${JSON.stringify(a.resAge)}, ${JSON.stringify(b.resAge)})`);
+  ok(LG.resident(a, "br") && !LG.resident(b, "br"), "save antigo: chegou com 19 é residente, com 22 não");
+  ok(LG.importsOk(hb2, f2, f2.players), "quem perde a residência vira import existente: o elenco segue válido");
+}
+// Task 15: teto do Ascend = 60% do teto da liga; quem sobe usa o teto cheio, quem cai ganha capGrand.
+{
+  const { S } = require("./world.js");
+  const c = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), cb = c.db, L = c.fr.lg.eu, ag = cb.teams.gl, vit = cb.teams.vit;
+  const pay = t => S.MK.payroll(cb, t), full = LG.capOf(c, "eu"), asc = LG.capOf(c, "eu", ag);
+  ok(asc === Math.round(L.cap0 * L.k * 0.6 / 1000) * 1000 && asc < full, `teto do Ascend: 60% do teto da liga (${asc}/${full})`);
+  ok(LG.capOf(c, "eu", vit) === full, "franquia com vaga: teto cheio");
+  ok(pay(ag) > asc || (LG.capOk(c, cb, ag, asc - pay(ag)) && !LG.capOk(c, cb, ag, asc - pay(ag) + 1000)), `capOk do Ascend usa 60% (${pay(ag)}/${asc})`);
+  ag.slot = true; ok(LG.capOf(c, "eu", ag) === full, "org que sobe: teto cheio na hora"); ag.slot = false;
+  const fa = Object.values(cb.players).find(p => !p.team && !p.ret);
+  ok(!S.MK.renewOk(c, cb, ag, fa, asc - pay(ag) + 1000) || pay(ag) > asc, "market: capFits do Ascend usa o teto de 60%");
+  c.gm = { teams: { gl: {} } };
+  const star = Object.values(cb.players).find(p => !p.team && !p.ret && LG.resident(p, "eu"));
+  const r = S.MK.GM.offer(c, cb, "gl", star.id, { fee: 0, sal: asc, len: 2 }, S.CTX);
+  ok(r && r.ok === false && r.msg.includes(`$${asc.toLocaleString("pt-BR")}`), `mensagem do teto do Ascend mostra 60% (${r && r.msg})`);
+  delete c.gm;
+  // venda da vaga: quem cai fica com capGrand (sem dispensa); o comprador usa o teto cheio
+  const v = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia" }), vb = v.db;
+  while (v.week <= 26) S.advanceWeek(v, vb);
+  const gal = vb.teams.gal; gal.budget = -1e6;
+  const q0 = LG.queue(v, "br")[0];
+  S.endSemester(v, vb);
+  const gPay = S.MK.payroll(vb, gal), gCap = LG.capOf(v, "br", gal);
+  ok(!gal.slot && gCap === Math.round(v.fr.lg.br.cap0 * v.fr.lg.br.k * 0.6 / 1000) * 1000, `quem vende vai ao teto de 60% (${gCap})`);
+  ok(gPay <= gCap || gal.capGrand === true, `quem cai acima do teto de 60% ganha capGrand (${gPay}/${gCap})`);
+  ok(LG.capOf(v, "br", vb.teams[q0]) === LG.capOf(v, "br"), "comprador: teto cheio");
+  const ids = [...gal.players, ...(gal.bench || [])], Sx = S.MK.si(v);
+  for (const id of ids) vb.players[id].ct.end = Sx + 6;
+  while (v.week <= 26) S.advanceWeek(v, vb);
+  S.endSemester(v, vb);
+  const solto = ids.map(id => vb.players[id]).filter(p => p.team !== "gal" && !p.ret && !p.team);
+  ok(!solto.length, `quem cai não dispensa ninguém por causa do teto (${solto.map(p => p.nick).join(", ")})`);
 }
 // C1: a venda forçada respeita o limite de imports do comprador.
 {
@@ -250,8 +311,8 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(Object.keys(LG.LEAGUES).every(lg => LG.capOf(c, lg) % 1000 === 0), "teto arredondado a 1000");
   const vit = cb.teams.vit; ok(!LG.capOk(c, cb, vit, LG.capOf(c, "eu")), "contratar uma folha inteira passa do teto");
   ok(LG.capOk(c, cb, vit, LG.capOf(c, "eu"), [...vit.players, ...(vit.bench || [])]), "sem a folha atual, cabe");
-  // Ascend: segue o teto da liga que alimenta
-  const ag = cb.teams.gl, glPay = S.MK.payroll(cb, ag), glCap = LG.capOf(c, ag.lg);
+  // Ascend: 60% do teto da liga que alimenta (task 15)
+  const ag = cb.teams.gl, glPay = S.MK.payroll(cb, ag), glCap = LG.capOf(c, ag.lg, ag);
   ok(!LG.capOk(c, cb, ag, 1e9), "Ascend com teto");
   ok(glPay > glCap || (LG.capOk(c, cb, ag, glCap - glPay) && !LG.capOk(c, cb, ag, glCap - glPay + 1000)), `Ascend: teto da liga ${ag.lg} (${glPay}/${glCap})`);
   ok(!Object.values(cb.teams).some(t => t.slot === false && t.capGrand), "Ascend sem capGrand na entrada");
@@ -361,21 +422,23 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     const s = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia" }), sb = s.db;
     const pay = t => S.MK.payroll(sb, t) - [...t.players, ...(t.bench || [])].reduce((a, id) => { const p = sb.players[id]; return a + (p && p.capFill && p.ct ? p.ct.sal : 0); }, 0);
     const asc = t => t.lg && t.slot === false && t.active !== false && !t.disbanded;
-    const acima0 = new Set(Object.values(sb.teams).filter(t => asc(t) && pay(t) > LG.capOf(s, t.lg)).map(t => t.id));
+    const acima0 = new Set(Object.values(sb.teams).filter(t => asc(t) && pay(t) > LG.capOf(s, t.lg, t)).map(t => t.id));
     // titulares de franquia que saem no fim do contrato por falta de espaço no teto (aviso "fim" do mercado)
     const visto = new Set(), semTeto = new Set();
     while (s.year < 2029) {
       S.advanceWeek(s, sb);
       for (const x of s.mkt.feed) if (!visto.has(x)) { visto.add(x); if (x.k === "fim" && /teto salarial/.test(x.txt) && x.teams && sb.teams[x.teams[0]] && sb.teams[x.teams[0]].slot) semTeto.add(x.pid); }
     }
+    ok(s.teams.every(id => !sb.teams[id].players.length || sb.teams[id].lg), `seed ${seed}: 2 anos sem time sem liga`);
     ok(!semTeto.size, `seed ${seed}: ${semTeto.size} jogadores de franquia perdidos no fim do contrato por falta de espaço no teto`);
     const OV = require("./world.js").E.ovr, top = Object.values(sb.players).filter(p => !p.ret).sort((a, b) => OV(b) - OV(a)).slice(0, 60);
     const nv = top.filter(p => p.team && sb.teams[p.team] && sb.teams[p.team].slot).length;
     ok(nv >= 50, `seed ${seed}: ${nv} dos 60 melhores em vagas depois de 2 anos`);   // guarda: o código antigo também passava (55 e 50)
-    const bad = Object.values(sb.teams).filter(t => asc(t) && !acima0.has(t.id) && !t.capGrand && pay(t) > LG.capOf(s, t.lg));
+    const bad = Object.values(sb.teams).filter(t => asc(t) && !acima0.has(t.id) && !t.capGrand && pay(t) > LG.capOf(s, t.lg, t));
     const fill = Object.values(sb.players).filter(p => p.capFill && p.team && !p.ret).length;
-    ok(fill <= 5, `seed ${seed}: ${fill} jogadores locais no salário mínimo (capFill) depois de 2 anos`);
-    ok(!bad.length, `seed ${seed}: Ascend dentro do teto da liga (${bad.map(t => `${t.id} ${pay(t)}/${LG.capOf(s, t.lg)}`).join(", ")})`);
+    // task 15: o teto de 60% no Ascend leva a seed 3 de 0 para 6 (seed 7: 4 para 2); a guarda sobe de 5 para 8
+    ok(fill <= 8, `seed ${seed}: ${fill} jogadores locais no salário mínimo (capFill) depois de 2 anos`);
+    ok(!bad.length, `seed ${seed}: Ascend dentro do teto da liga (${bad.map(t => `${t.id} ${pay(t)}/${LG.capOf(s, t.lg, t)}`).join(", ")})`);
   }
   // equipe acima do teto (capGrand) não é obrigada a dispensar ninguém: só não soma salário
   {

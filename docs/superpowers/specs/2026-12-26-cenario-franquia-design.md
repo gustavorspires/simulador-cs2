@@ -136,7 +136,10 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 ## Imports e residência
 
 - Até 2 não residentes entre os titulares, por liga.
-- Residente é quem tem nacionalidade de um país da liga, ou quem jogou 4 semestres por times daquela liga.
+- Residente é quem tem nacionalidade de um país da liga, ou o "formado em casa": chegou na liga com até 20 anos (idade no
+  1º semestre creditado, `p.resAge`) e jogou 6 semestres por times dela (`RES_AGE = 20`, `RES_SEM = 6`). Quem chegou com
+  21 ou mais é import para sempre naquela liga. Save antigo sem `resAge`: idade atual menos metade dos semestres, gravada
+  na 1ª residência. Quem perde a residência com a regra nova vira import existente (a transição de `importsOk` vale).
 - Regra de transição: elenco que já passa de 2 no começo mantém os contratos, mas não pode contratar outro import. É a
   mesma regra de `regionOk` hoje: a mudança nunca aumenta a contagem de quem está acima do limite.
 - Sem liga (org do Ascend), vale o limite da liga para a qual o pool dela dá vaga.
@@ -159,11 +162,10 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 - Piso: metade da mediana da folha das fundadoras, vezes o mesmo fator de dinheiro. A franquia abaixo do piso paga a
   diferença como multa da liga no fim do semestre.
 - Cota da liga: cada franquia recebe 40% do teto da liga por semestre, na janela.
-- Org do Ascend segue o teto da liga que alimenta (`t.lg`), sem piso, sem cota e sem `capGrand` na entrada: quem já
-  começa acima do teto só contrata depois de voltar para baixo dele. Assim o Ascend não paga mais que as franquias.
-
-## Vagas mudam de dono
-
+- Org do Ascend (sem vaga) tem teto de 60% do teto da liga do seu `t.lg` (`ASC_CAP = 0.6`, arredondado a 1000; `capOf(st, lg, t)`),
+  sem piso, sem cota e sem `capGrand` na entrada: quem já começa acima do teto só contrata depois de voltar para baixo dele.
+  Org que ganha vaga usa o teto cheio na hora; org que perde a vaga vai ao teto de 60% e ganha `capGrand` se estiver acima
+  (não dispensa ninguém).
 - Venda: uma franquia em crise (`orgWear`) ou com caixa negativo na janela coloca a vaga à venda. O preço é 1,5 vez o
   teto da liga. O desgaste da organização (`orgWear`), que hoje só roda no cenário do zero,
   passa a rodar também neste cenário. Aqui o semestre conta para o desgaste quando o time termina entre os 2 primeiros
