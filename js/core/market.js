@@ -1485,33 +1485,38 @@ const CSMarket = (() => {
       return;
     }
     let sal = salaryFor(st, db, p, t, pct);
-    const sign = (sal, cut) => {
+    const refuse = () => {
+      p.ct.talk = "refused";
+      feed(st, "fim", `${p.nick} recusa a renovação com a ${t.name} e sai ao fim do contrato.`, { teams: [t.id], pid: p.id });
+    };
+    const sign = (sal, cap) => {   // cap: renovação acima do teto (o feed avisa quando o salário cai)
       const len = age >= 32 ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * (age >= 29 ? 3 : 5));
       const old = p.ct.sal;
       p.ct = { team: t.id, sal: prospect ? round(sal * 0.7, 500) : sal, end: S + len, since: p.ct.since }; delete p.capFill; renewMark(st, db, t);
       hist(st, p, "renova", t.id, t.id, 0);
-      if (cut) feed(st, "renova", `${p.nick} aceita reduzir o salário para ficar na ${t.name}: renova por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
+      if (cap && p.ct.sal < old) feed(st, "renova", `${p.nick} aceita reduzir o salário para ficar na ${t.name}: renova por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
       else feed(st, "renova", `${t.name} renova com ${p.nick} por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
     };
     // Franquia: a renovação cabe no teto da liga ou usa a exceção do jogador da casa (até 20% acima do salário atual).
-    // Com folga de pelo menos metade do salário atual, a IA oferece antes a folga (pode ser corte); o jogador aceita com
-    // renewP e o desconto para ficar (+0,15 com o time entre os 2 primeiros da liga ou em fase vencedora, +0,1 com 28
-    // anos ou mais). Se recusar, vale a exceção.
+    // Com folga de pelo menos metade do salário atual, a IA oferece antes a folga (pode ser corte); se o jogador recusar
+    // e a folga for menor que a exceção, vale a exceção. Sem essa folga, só a exceção. Chance de aceitar (stayP): renewP
+    // mais o desconto para ficar (+0,15 com o time entre os 2 primeiros da liga ou em fase vencedora, +0,1 com 28 anos
+    // ou mais) até o salário atual; acima dele, nunca menos que a chance no salário atual (oferta maior nunca tem chance
+    // menor). Teto de 0,97. Sem desconto, a chance da exceção é a de antes (renewP).
     if (st.fr && t.lg && !renewOk(st, db, t, p, sal)) {
-      const room = Math.floor((LGm().capOf(st, t.lg, t) - payroll(db, t) + p.ct.sal) / 500) * 500, up = Math.floor(p.ct.sal * RENEW_UP / 500) * 500;
-      if (room >= p.ct.sal * 0.5 && room < up) {
-        const stay = (lgTop(st, t) || hotOf(st, t.id) >= 0.5 ? 0.15 : 0) + (age >= 28 ? 0.1 : 0);
-        if (r() < renewP(st, db, p, t, pct, room) + stay) { sign(room, room < p.ct.sal); return; }
+      const cur = p.ct.sal, room = Math.floor((LGm().capOf(st, t.lg, t) - payroll(db, t) + cur) / 500) * 500, up = Math.floor(cur * RENEW_UP / 500) * 500;
+      const stay = (lgTop(st, t) || hotOf(st, t.id) >= 0.5 ? 0.15 : 0) + (age >= 28 ? 0.1 : 0);
+      const stayP = off => Math.min(0.97, off <= cur ? renewP(st, db, p, t, pct, off) + stay : Math.max(renewP(st, db, p, t, pct, off), renewP(st, db, p, t, pct, cur) + stay));
+      if (room >= cur * 0.5) {
+        if (r() < stayP(room)) { sign(room, true); return; }
+        if (room >= up) { refuse(); return; }   // a exceção seria uma oferta pior que a recusada
       }
-      sal = Math.max(room, up);
+      if (r() < stayP(up)) sign(up, true); else refuse();
+      return;
     }
     // O jogador topa mais fácil quando a equipe é boa ou o salário sobe; jogador valorizado em equipe fraca quer testar o mercado.
-    if (r() < renewP(st, db, p, t, pct, sal)) {
-      sign(sal, false);
-    } else {
-      p.ct.talk = "refused";
-      feed(st, "fim", `${p.nick} recusa a renovação com a ${t.name} e sai ao fim do contrato.`, { teams: [t.id], pid: p.id });
-    }
+    if (r() < renewP(st, db, p, t, pct, sal)) sign(sal, false);
+    else refuse();
   }
 
   // ---------- Semana ----------

@@ -156,7 +156,9 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 - Renovação da IA acima do teto: se a folga (teto menos a folha sem o jogador) for de pelo menos metade do salário
   atual, a IA oferece primeiro a folga, que pode ser um corte. O jogador aceita com a chance normal de renovar mais um
   desconto para ficar: +0,15 com o time entre os 2 primeiros da tabela da liga ou em fase vencedora, +0,1 com 28 anos
-  ou mais. Se recusar, ou com folga menor, vale a exceção de até 20%. O feed registra quem aceita reduzir o salário.
+  ou mais. Se recusar e a folga for menor que a exceção, ou com folga abaixo de metade, vale a exceção de até 20%. O
+  desconto vale para oferta até o salário atual; acima dele, a chance nunca é menor que a do salário atual com o
+  desconto (oferta maior nunca tem chance menor). Teto de 0,97. O feed registra quem aceita reduzir o salário.
 - O teto acompanha a receita da liga: a cada semestre, as 3 ligas mais bem colocadas no coeficiente ganham 5% e as 3
   piores perdem 5%, entre 0,6 e 1,6 vez o valor de partida.
 - Piso: metade da mediana da folha das fundadoras, vezes o mesmo fator de dinheiro. A franquia abaixo do piso paga a

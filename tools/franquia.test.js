@@ -376,6 +376,41 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     S.MK.renewalTalk(h, hb, t, q2, {}, S.CTX, () => 0);
     ok(q2.ct.end > Sx && q2.ct.sal === Math.floor(b.old * 1.2 / 500) * 500, `exceção: renova com +20% (${b.old} -> ${q2.ct.sal})`);
   }
+  // Task 16 (revisão): o desconto para ficar decide o resultado. A rng cai entre renewP e renewP + desconto; o primeiro
+  // sorteio é o da oferta (melhor jogador do elenco, menos de 33 anos: nenhum sorteio antes).
+  {
+    const { E } = require("./world.js");
+    const mk = (age, hot, frac) => {
+      const h = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), hb = h.db, t = hb.teams.vit, L = h.fr.lg.eu;
+      const q = t.players.map(id => hb.players[id]).sort((a, b) => E.ovr(b) - E.ovr(a))[0];
+      q.born = h.year - age; if (hot) h.mkt.hot = { vit: 1 }; else h.mkt.hot = {};
+      q.ct.sal = Math.round(S.MK.salaryFor(h, hb, q, t, {}) / 1.3 / 500) * 500;
+      q.wantsOut = false; q.mor = 90; q.ct.end = S.MK.si(h); delete q.ct.talk;
+      L.k = 1; L.cap0 = Math.round((S.MK.payroll(hb, t) - (1 - frac) * q.ct.sal) / 1000) * 1000;
+      const old = q.ct.sal, room = Math.floor((LG.capOf(h, "eu") - S.MK.payroll(hb, t) + old) / 500) * 500, up = Math.floor(old * 1.2 / 500) * 500;
+      const P = sal => S.MK.renewP(h, hb, q, t, {}, sal);
+      const talk = seq => { let i = 0; S.MK.renewalTalk(h, hb, t, q, {}, S.CTX, () => i < seq.length ? seq[i++] : 0); return q.ct; };
+      ok(!S.MK.renewOk(h, hb, t, q, S.MK.salaryFor(h, hb, q, t, {})), `desconto: renovação acima do teto (${age}, ${hot})`);
+      return { h, q, old, room, up, P, talk, Sx: S.MK.si(h) };
+    };
+    // fase vencedora: +0,15 no corte
+    let c = mk(26, true, 0.7), x = c.P(c.room) + 0.07;
+    ok(c.room < c.old && x < 0.97, `desconto: corte com folga (${c.room}/${c.old}, x ${x.toFixed(2)})`);
+    let ct = c.talk([x]); ok(ct.end > c.Sx && ct.sal === c.room, `desconto: fase vencedora faz aceitar o corte (${c.old} -> ${ct.sal})`);
+    c = mk(26, false, 0.7); x = c.P(c.room) + 0.07;
+    ct = c.talk([x, 0.999]); ok(ct.talk === "refused" && ct.end === c.Sx, "sem desconto: a mesma rng recusa o corte e a exceção");
+    c = mk(26, false, 0.7); x = c.P(c.room) + 0.07;
+    ct = c.talk([x, 0]); ok(ct.end > c.Sx && ct.sal === c.up, `recusa o corte e aceita a exceção de +20% (${c.old} -> ${ct.sal})`);
+    // 28 anos ou mais: +0,1 no corte
+    c = mk(29, false, 0.7); x = c.P(c.room) + 0.05;
+    ct = c.talk([x]); ok(ct.end > c.Sx && ct.sal === c.room, `desconto: 29 anos aceita o corte (${c.old} -> ${ct.sal})`);
+    c = mk(27, false, 0.7); x = c.P(c.room) + 0.05;
+    ct = c.talk([x, 0.999]); ok(ct.talk === "refused", "sem desconto: 27 anos recusa com a mesma rng");
+    // oferta acima do atual (folga acima da exceção): nunca menos chance que o atual com desconto
+    c = mk(29, true, 1.25); x = c.P(c.old) + 0.2;
+    ok(c.room >= c.up && c.P(c.room) < x && x < 0.97, `monotonia: folga acima da exceção (${c.room}/${c.up}, ${c.P(c.room).toFixed(2)} < ${x.toFixed(2)})`);
+    ct = c.talk([x]); ok(ct.end > c.Sx && ct.sal === c.room, `monotonia: oferta maior aceita com a chance do atual com desconto (${c.old} -> ${ct.sal})`);
+  }
   // Task 16: desgaste pela liga. Time em 1º ou 2º da tabela da sua liga, fora do top 10 mundial, acumula topRun; o 3º não.
   {
     const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), hb = h.db;
