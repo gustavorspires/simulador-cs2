@@ -212,7 +212,7 @@ const CSStories = (() => {
     const add = (key, kind, text) => out.push({ key, kind, text });
     const live = st.teams.filter(id => db.teams[id] && !db.teams[id].disbanded && db.teams[id].players.length);
     const series = st.events.flatMap(e => e.series.map(c => ({ e, c })));
-    const thisWeek = series.filter(x => x.c.wk === w);
+    const thisWeek = series.filter(x => x.c.wk === w && !(RU.TIERS[x.e.tier] || {}).quiet);   // Ascend (quiet) não vira notícia
     // Mapas: quem mais vence em cada mapa no semestre e sequência num mapa
     const mw = {};
     for (const { c } of series) for (const m of c.maps || []) {

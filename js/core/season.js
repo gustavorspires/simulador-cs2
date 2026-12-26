@@ -326,6 +326,12 @@ const CSSeason = (() => {
   // ---------- Calendário ----------
   function setupSemester(st, db) {
     const { year, sem } = st;
+    // Franquia: o calendário é o das ligas (ver CSLeague.plan); sem organizadoras, classificatórios nem RMR.
+    if (st.fr) {
+      st.events = LG.plan(st, db);
+      news(st, 1, `Começa o ${sem}º semestre de ${year}: ligas em turno e returno, copa do turno, MSI, playoffs finais e o Major no fim.`);
+      return;
+    }
     const r = E.rngFrom(hash(st.seedBase, year, sem, "cal"));
     const ev = [];
     const add = (o) => { o.id = `${year}-${sem}-${ev.length}`; o.status = "upcoming"; o.series = []; o.teams = []; o.declined = []; o.place = {}; o.pstats = {}; ev.push(o); return o; };
@@ -1351,6 +1357,16 @@ const CSSeason = (() => {
   // Todo evento tem uma receita (e.fmt): as fases ("stage", uma por fase da receita) e o fechamento ("po": playoffs,
   // chave do classificatório ou vagas do RMR).
   function* runPhase(st, db, e, ph) {
+    if (st.fr) {
+      // Franquia: copa, playoffs, MSI e Major descobrem os times na primeira fase, pelo que as ligas já jogaram.
+      if (ph === e.phases[0] && !e.teams.length && e.src && ["tabela", "msi", "franquia"].includes(e.src.type)) {
+        e.teams = LG.entrants(st, db, e);
+        if (e.teams.length < 2) { e.status = "done"; e.cancelled = true; e.prize = 0; e.phases = []; return; }
+        if (e.status === "upcoming") e.status = "live";
+      }
+      // Time com menos de 5 (venda, aposentadoria, org vazia): completa o elenco antes do jogo.
+      if (e.teams.some(id => db.teams[id] && db.teams[id].players.length < 5)) MK.fillStart(st, db, CTX);
+    }
     // Liga (franquia): cada fase é uma rodada.
     if (ph.rd != null) { yield* ligaRound(st, db, e, ph.k || 0, ph.rd); return; }
     // Torneio de organizadora que não juntou nem 4 equipes (cenário do zero): cancelado, sem prêmio.

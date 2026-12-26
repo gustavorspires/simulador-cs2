@@ -1803,7 +1803,7 @@ const CSMarket = (() => {
   const DEV_K = 1.5;                                                              // escala do ambiente no crescimento
   const growRate = a => a < 16 ? 0.2 : GROW[a] || 0;
   const declRate = a => a < 28 ? 0 : a >= 34 ? 2.2 : DECL[a];
-  const TIER_W = { major: 1.2, t1: 1, rmr: 1, t2: 0.8, t3: 0.6, t4: 0.45, qual: 0.5, league: 0.5 };
+  const TIER_W = { major: 1.2, t1: 1, rmr: 1, t2: 0.8, t3: 0.6, t4: 0.45, qual: 0.5, league: 0.5, liga: 1, msi: 1.2, asc: 0.45 };   // franquia: liga, MSI e Ascend
   const FULL_MAPS = 34;                                                           // mapas de um titular cheio no semestre
   // Treino da função: o atributo que a função usa evolui mais (e a AWP quase não evolui em quem não é AWPer).
   const ROLE_TRAIN = { AWPer: { awp: 1.8 }, Entry: { entry: 1.6, aim: 1.2, reflexes: 1.2, awp: 0.4 }, Rifler: { aim: 1.2, spray: 1.3, hs: 1.2, awp: 0.4 },

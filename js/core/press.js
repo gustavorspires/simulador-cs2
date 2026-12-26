@@ -9,7 +9,7 @@ const CSPress = (() => {
   const T = id => `[[t:${id}]]`, P = id => `[[p:${id}]]`;
   const mapName = id => { const m = (D.maps || []).find(x => x.id === id); return m ? m.name : id; };
   const money = v => { if (v < 995000) return `US$ ${Math.round(v / 1000)} mil`; const m = Math.round(v / 1e5) / 10; return `US$ ${String(m).replace(".", ",")} ${m >= 2 ? "milhões" : "milhão"}`; };
-  const TIER = { t1: "tier 1", t2: "tier 2", t3: "tier 3", t4: "tier 4", major: "Major", rmr: "RMR" };
+  const TIER = { t1: "tier 1", t2: "tier 2", t3: "tier 3", t4: "tier 4", major: "Major", rmr: "RMR", liga: "campeonato da liga", msi: "MSI", asc: "Ascend" };
   const SHARE0 = 0.40;
   const list = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1];
   const rf = r => r.toFixed(2).replace(".", ",");
@@ -400,7 +400,7 @@ const CSPress = (() => {
   }
   // Imprevisto antes de um evento presencial (visto negado, doença, voo): matéria só em tier 1, RMR e Major.
   function incident(st, db, e, tid, it) {
-    if (!["t1", "major", "rmr"].includes(e.tier)) return;
+    if (!["t1", "major", "rmr", "msi"].includes(e.tier)) return;
     const who = it.out.map(P).join(" e "), sub = it.in.map(P).join(" e ");
     const where = `${e.city}${e.venue && e.venue.p ? ` (${e.venue.p.name})` : ""}`;
     const W = st.week, k = it.why;
@@ -437,8 +437,8 @@ const CSPress = (() => {
     return pick;
   }
   // ---------- fim de semestre: balanço e panorama ----------
-  // Tier 1 junta tier 1, RMR e Major. Mínimo de mapas para o destaque de rating em cada nível.
-  const SEM_TIERS = [["t1", "tier 1", ["t1", "rmr", "major"], 18], ["t2", "tier 2", ["t2"], 14], ["t3", "tier 3", ["t3"], 10], ["t4", "tier 4", ["t4"], 10]];
+  // Tier 1 junta tier 1, RMR e Major (na franquia, também as ligas e o MSI). Mínimo de mapas para o destaque de rating em cada nível.
+  const SEM_TIERS = [["t1", "tier 1", ["t1", "rmr", "major", "liga", "msi"], 18], ["t2", "tier 2", ["t2"], 14], ["t3", "tier 3", ["t3"], 10], ["t4", "tier 4", ["t4"], 10]];
   // Fotografia do semestre que termina, tirada antes de os eventos e as estatísticas serem trocados.
   function semesterSnapshot(st, db) {
     const done = (st.events || []).filter(e => e.status === "done" && e.winner && RU0.T(e).listed);

@@ -94,5 +94,45 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     && t.players.slice(0, 5).some(id => !LG.resident(db.players[id], t.lg) && !(base.teams[t.id] && base.teams[t.id].players.includes(id))));
   ok(!bad.length, `elenco montado no começo respeita o limite de imports (${bad.map(t => t.id).join(", ")})`);
 }
+// Calendário da franquia: ligas, copa do turno, MSI, playoffs e Major.
+{
+  const { S } = require("./world.js");
+  const f = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" });
+  const ev = f.events, of = t => ev.filter(e => e.tier === t);
+  ok(of("liga").length === 24 && of("asc").length === 6 && of("msi").length === 1 && of("major").length === 1, "eventos do semestre");
+  ok(!ev.some(e => ["t1", "t2", "t3", "t4", "qual", "rmr"].includes(e.tier)), "sem organizadoras nem RMR");
+  ok(ev.filter(e => e.kind === "liga" && e.lg).every(e => JSON.stringify(e.teams) === JSON.stringify(f.fr.lg[e.lg].slots)), "times da liga = vagas");
+  const br = ev.find(e => e.lg === "br" && e.kind === "liga"), eu = ev.find(e => e.lg === "eu" && e.kind === "liga");
+  ok(eu.phases.map(p => p.week).join() === "1,2,3,4,5,6,7,8,9,13,14,15,16,17,18,19,20,21", "liga de 10: semanas 1 a 9 e 13 a 21");
+  ok(br.phases.map(p => p.week).join() === "1,2,3,4,5,6,7,13,14,15,16,17,18,19", "liga de 8: folga no fim de cada metade");
+  ok(ev.find(e => e.kind === "copa" && e.lg === "br").name === "Copa do turno · Liga Brasileira 2027.1" && br.name === "Liga Brasileira 2027.1", "nomes");
+  ok(of("major")[0].phases.map(p => p.week).join() === "24,25,26" && of("msi")[0].phases.map(p => p.week).join() === "11,12", "semanas do MSI e do Major");
+  while (f.week <= 12) S.advanceWeek(f, f.db);
+  const msi = of("msi")[0];
+  ok(msi.teams.length === 16 && Object.keys(LG.LEAGUES).every(lg => msi.teams.filter(id => f.db.teams[id].lg === lg).length === 2), "MSI: 2 por liga");
+  ok(Object.keys(LG.LEAGUES).every(lg => { const c = ev.find(e => e.kind === "copa" && e.lg === lg); return c.status === "done" && msi.teams.includes(c.order[0]) && msi.teams.includes(c.order[1]); }), "MSI: finalistas das copas");
+  ok(msi.status === "done", "MSI jogado");
+  // Review Focus 1: salvar e carregar no meio
+  const mid = JSON.parse(JSON.stringify(f)); while (mid.week <= 21) S.advanceWeek(mid, mid.db);
+  ok(mid.events.filter(e => e.kind === "liga" && e.lg).every(e => Object.values(e.liga.table).every(x => x.j === 2 * (e.teams.length - 1))), "carregado no meio: returno completo, sem rodada repetida");
+  ok(mid.events.filter(e => e.kind === "liga").every(e => e.status === "done"), "carregado no meio: ligas e Ascend encerrados");
+  // Review Focus 3: time com 4 na semana de rodada
+  const g4 = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" }), lt = g4.db.teams[g4.fr.lg.br.slots[0]];
+  const out = lt.players.pop(); g4.db.players[out].team = null; S.advanceWeek(g4, g4.db);
+  ok(lt.players.length === 5 && g4.events.find(e => e.lg === "br" && e.kind === "liga").series.some(c => c.a === lt.id || c.b === lt.id), "time com 4 completa e joga");
+  while (f.week <= 26) S.advanceWeek(f, f.db);
+  ok(of("major")[0].teams.length === 24 && of("major")[0].status === "done", "Major de 24 jogado");
+  ok(of("msi")[0].fmt.po.n === 8 && of("major")[0].fmt.po.n === 8, "playoffs de 8 no MSI e no Major");
+  ok(ev.filter(e => e.kind === "playoffs").every(e => e.status === "done" && e.teams.length === 4), "playoffs finais com 4");
+  const mj = of("major")[0], picks = lg => mj.teams.filter(id => f.db.teams[id].lg === lg);
+  ok(Object.keys(LG.LEAGUES).every(lg => picks(lg).length === LG.majorSlots(f)[lg]), "Major: vagas por liga");
+  ok(Object.keys(LG.LEAGUES).every(lg => picks(lg).includes(ev.find(e => e.kind === "playoffs" && e.lg === lg).winner)), "Major: campeões dos playoffs dentro");
+  ok(!f.news.some(n => /Ascend/.test(n.text)), "nenhuma notícia cita o Ascend");
+  // Virada: o semestre 2 também usa o calendário da franquia.
+  while (f.sem === 1) S.advanceWeek(f, f.db);
+  ok(f.events.filter(e => e.tier === "liga").length === 24 && f.events.some(e => e.name === "Major 2027.2"), "2º semestre com o calendário da franquia");
+  // Sem st.fr, plan e entrants não fazem nada.
+  ok(!LG.plan({ teams: [] }, f.db).length && !LG.entrants({ teams: [], events: [] }, f.db, { src: { type: "msi" } }).length, "sem st.fr, plan e entrants vazios");
+}
 console.log(fail ? `franquia: ${fail} falha(s)` : "franquia: ok");
 process.exit(fail ? 1 : 0);
