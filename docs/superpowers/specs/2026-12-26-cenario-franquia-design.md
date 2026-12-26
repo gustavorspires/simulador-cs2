@@ -69,8 +69,8 @@ semestre é a fila de compra de vagas da liga.
 | 11 e 12 | MSI: 16 equipes, os dois finalistas da copa do turno de cada liga. Suíço na 11, playoffs de 8 na 12 |
 | 13 a 21 | Returno, uma rodada por semana |
 | 22 | Playoffs finais: top 4 da tabela somada, semifinais MD3 e final MD5 |
-| 23 e 24 | Sem jogos (viagem e preparação para o Major) |
-| 25 e 26 | Major: 16 equipes. Suíço na 25, playoffs de 8 na 26 |
+| 23 | Sem jogos (viagem e preparação para o Major) |
+| 24 a 26 | Major: 24 equipes. Fase 1 na 24 (suíço de 16), fase 2 na 25 (suíço de 16: as 8 da fase 1 e 8 convidadas direto), playoffs de 8 na 26 |
 | 27 | Janela de transferências |
 
 Liga com menos de 10 times joga as rodadas que tem nas primeiras semanas de cada metade e folga nas outras. Não há
@@ -107,10 +107,13 @@ Vagas no Major pela posição no coeficiente:
 
 | Posição | 1º | 2º | 3º | 4º | 5º | 6º | 7º | 8º |
 |---|---|---|---|---|---|---|---|---|
-| Vagas | 4 | 3 | 2 | 2 | 2 | 1 | 1 | 1 |
+| Vagas | 6 | 4 | 3 | 3 | 2 | 2 | 2 | 2 |
 
 Dentro da liga, as vagas vão nesta ordem: campeão dos playoffs finais, vice, os dois semifinalistas pela tabela e
-depois a tabela. O coeficiente também monta os potes do Major.
+depois a tabela. O coeficiente também monta os potes do Major: os 8 primeiros dos potes (os campeões das 8 ligas, na
+ordem do coeficiente) entram direto na fase 2, e os outros 16 jogam a fase 1.
+
+No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs finais), 4.
 
 ## Imports e residência
 

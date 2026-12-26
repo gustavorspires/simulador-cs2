@@ -17,7 +17,7 @@
 - Toda função de `CSLeague` que recebe `st` retorna sem efeito quando `!st.fr`.
 - Textos de interface, notícias, comentários e docs em português, frases curtas, sem travessão, títulos com só a primeira letra maiúscula.
 - Ids das ligas: `eu, ru, cei, nor, br, lat, na, apac`. Ids dos pools de Ascend: `eu, ruc, nor, brl, na, apac`.
-- Valores do spec: 2 imports; residência em 4 semestres; teto = percentil 75 da folha das fundadoras; piso 50%; cota 40% do teto por semestre; fator de dinheiro ±5% por semestre entre 0,6 e 1,6; preço da vaga 1,5 vez o teto; expansão de 2 vagas após 4 semestres seguidos no top 2, até 12; vagas do Major `[4, 3, 2, 2, 2, 1, 1, 1]`; MSI com 2 por liga; MSI vale 0,75.
+- Valores do spec: 2 imports; residência em 4 semestres; teto = percentil 75 da folha das fundadoras; piso 50%; cota 40% do teto por semestre; fator de dinheiro ±5% por semestre entre 0,6 e 1,6; preço da vaga 1,5 vez o teto; expansão de 2 vagas após 4 semestres seguidos no top 2, até 12; vagas do Major (24) `[6, 4, 3, 3, 2, 2, 2, 2]`; MSI com 2 por liga; MSI vale 0,75.
 - Novo módulo carregado em `js/boot.js` (`SCRIPTS`, depois de `js/core/market.js`) e em `js/worker/sim-worker.js` (`importScripts`, mesma posição). `tools/build-single.js` lê a lista do boot e não precisa mudar.
 - Cada tarefa termina com `npm test` passando e um commit no branch `claude/beautiful-tesla-1qtw9d`.
 
@@ -218,8 +218,8 @@ git commit -m "Liga em turno e returno, uma rodada por semana"
 **Interfaces:**
 - Consumes: `ligaRound`, `ligaTable`, os tiers da tarefa 3, `st.fr` da tarefa 2.
 - Produces:
-  - `CSLeague.plan(st, db) -> [evento]`, nesta ordem: as 8 ligas (`tier: "liga", kind: "liga", lg`, `src: { type: "liga", lg }`, times = `st.fr.lg[lg].slots`, rodadas do turno nas semanas 1 a 9 e do returno de 13 a 21), as 6 do Ascend (`tier: "asc", pool`, mesmo calendário, times = `st.fr.pools[pool]`), 8 copas do turno (`kind: "copa"`, semana 10, `po: { n: 4, bo: 3, final: 5 }`, `src: { type: "tabela", lg, from: "turno", n: 4 }`), o MSI (`tier: "msi"`, suíço de 16 na 11, playoffs de 8 na 12, `src: { type: "msi" }`), 8 playoffs finais (`kind: "playoffs"`, semana 22, `src: { type: "tabela", lg, from: "total", n: 4 }`) e o Major (`tier: "major"`, suíço de 16 na 25, playoffs de 8 na 26, `src: { type: "franquia" }`, `inviteWeek: -1`). Prêmios do spec. Nomes: `${LEAGUES[lg].name} ${year}.${sem}`, `Copa do turno · ${nome}`, `Playoffs · ${nome}`, `MSI ${year}.${sem}`, `Major ${year}.${sem}`, `${POOLS[pool].name} ${year}.${sem}`.
-  - `CSLeague.entrants(st, db, e) -> [ids]`: `tabela` lê `ligaTable` do evento de liga `lg`; `msi` pega os 2 finalistas de cada copa do turno; `franquia` usa `CSLeague.majorSlots(st)` (tarefa 5; até lá, 2 por liga) e a ordem do spec (campeão, vice, semifinalistas pela tabela, tabela).
+  - `CSLeague.plan(st, db) -> [evento]`, nesta ordem: as 8 ligas (`tier: "liga", kind: "liga", lg`, `src: { type: "liga", lg }`, times = `st.fr.lg[lg].slots`, rodadas do turno nas semanas 1 a 9 e do returno de 13 a 21), as 6 do Ascend (`tier: "asc", pool`, mesmo calendário, times = `st.fr.pools[pool]`), 8 copas do turno (`kind: "copa"`, semana 10, `po: { n: 4, bo: 3, final: 5 }`, `src: { type: "tabela", lg, from: "turno", n: 4 }`), o MSI (`tier: "msi"`, suíço de 16 na 11, playoffs de 8 na 12, `src: { type: "msi" }`), 8 playoffs finais (`kind: "playoffs"`, semana 22, `src: { type: "tabela", lg, from: "total", n: 4 }`) e o Major (`tier: "major"`, 24 equipes, receita do preset `duas` de `RU.PRESETS.major`: fase 1 `{ type: "suico", n: 16, bo: 3, inv: 0 }` na semana 24, fase 2 `{ type: "suico", n: 16, bo: 3, inv: 8 }` na 25, playoffs `{ n: 8, bo: 3, final: 5 }` na 26; `invSize: 8`, `keepOrder: true`, `src: { type: "franquia" }`, `inviteWeek: -1`). Prêmios do spec. Nomes: `${LEAGUES[lg].name} ${year}.${sem}`, `Copa do turno · ${nome}`, `Playoffs · ${nome}`, `MSI ${year}.${sem}`, `Major ${year}.${sem}`, `${POOLS[pool].name} ${year}.${sem}`.
+  - `CSLeague.entrants(st, db, e) -> [ids]`: `tabela` lê `ligaTable` do evento de liga `lg`; `msi` pega os 2 finalistas de cada copa do turno; `franquia` usa `CSLeague.majorSlots(st)` (tarefa 5; até lá, 3 por liga) e a ordem do spec (campeão, vice, semifinalistas pela tabela, tabela).
 
 - [ ] **Step 1: Write the failing tests:**
 
@@ -239,7 +239,8 @@ const g4 = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" }), lt = 
 const out = lt.players.pop(); g4.db.players[out].team = null; S.advanceWeek(g4, g4.db);
 ok(lt.players.length === 5 && g4.events.find(e => e.lg === "br" && e.kind === "liga").series.some(c => c.a === lt.id || c.b === lt.id), "time com 4 completa e joga");
 while (f.week <= 26) S.advanceWeek(f, f.db);
-ok(of("major")[0].teams.length === 16 && of("major")[0].status === "done", "Major jogado");
+ok(of("major")[0].teams.length === 24 && of("major")[0].status === "done", "Major de 24 jogado");
+ok(of("msi")[0].fmt.po.n === 8 && of("major")[0].fmt.po.n === 8, "playoffs de 8 no MSI e no Major");
 ```
 
 - [ ] **Step 2: Run to verify it fails**
@@ -273,16 +274,16 @@ git commit -m "Cenário franquia: calendário com ligas, copa do turno, MSI, pla
   - `CSLeague.coefAdd(st, db, e)`: soma pontos por liga no semestre atual (`st.fr.coef.hist[si] = { [lg]: { pts, n } }`, com `si = (year - firstYear) * 2 + sem - 1`): 2 por vitória, 1 por empate, +2 playoffs, +2 semifinal, +2 final, +4 título; tudo vezes 0,75 no MSI. `n` = times da liga no evento (o MSI e o Major somam os seus `n`).
   - `CSLeague.coefTable(st) -> [{ lg, v }]`, do maior para o menor: `v` = soma, nos últimos 4 semestres, de `pts / n` (0 se `n = 0`), mais `seed[lg] * max(0, 1 - s / 4)`, onde `s` é o número de semestres já encerrados. Empate pelo id da liga.
   - `seed[lg]` em `initState`: `(média do VRS dos 4 melhores times da liga − 1000) / 25`.
-  - `CSLeague.majorSlots(st) -> { [lg]: n }`, com `[4, 3, 2, 2, 2, 1, 1, 1]` na ordem de `coefTable`.
-  - Potes do Major: `entrants` com `franquia` devolve os inscritos em ordem de pote, que vira a seed do suíço. Primeiro os campeões de cada liga na ordem do coeficiente, depois os vices, e assim por diante.
+  - `CSLeague.majorSlots(st) -> { [lg]: n }`, com `[6, 4, 3, 3, 2, 2, 2, 2]` na ordem de `coefTable`.
+  - Potes do Major: `entrants` com `franquia` devolve os inscritos em ordem de pote, Primeiro os campeões de cada liga na ordem do coeficiente, depois os vices, e assim por diante. Os 8 primeiros (os campeões) são as convidadas diretas da fase 2; os outros 16 jogam a fase 1.
 
 - [ ] **Step 1: Write the failing tests:**
 
 ```js
 const f2 = S.newSeason(base, 2027, 8, undefined, { cenario: "franquia" });
 const slots = LG.majorSlots(f2);
-ok(Object.values(slots).reduce((a, b) => a + b, 0) === 16 && Object.values(slots).every(n => n >= 1), "16 vagas, pelo menos 1 por liga");
-ok(JSON.stringify(Object.values(slots).sort((a, b) => b - a)) === "[4,3,2,2,2,1,1,1]", "tabela de vagas");
+ok(Object.values(slots).reduce((a, b) => a + b, 0) === 24 && Object.values(slots).every(n => n >= 2), "24 vagas, pelo menos 2 por liga");
+ok(JSON.stringify(Object.values(slots).sort((a, b) => b - a)) === "[6,4,3,3,2,2,2,2]", "tabela de vagas");
 // média por participante: 2 times com 4 pontos valem o mesmo que 1 time com 2
 f2.fr.coef.seed = {}; f2.fr.coef.hist = [{ eu: { pts: 4, n: 2 }, br: { pts: 2, n: 1 } }];
 const v = lg => LG.coefTable(f2).find(x => x.lg === lg).v;
@@ -293,7 +294,8 @@ ok(v("eu") === 8, "semente inteira no começo");
 f2.year += 2; ok(v("eu") === 0, "semente zerada no 5º semestre");
 // potes: a ordem dos inscritos segue o coeficiente
 const order = LG.entrants(f2, f2.db, { src: { type: "franquia" } });
-ok(order.length === 16, "16 inscritos no Major");
+ok(order.length === 24, "24 inscritos no Major");
+ok(order.slice(0, 8).every(id => order.indexOf(id) < 8) && new Set(order.slice(0, 8).map(id => f2.db.teams[id].lg)).size === 8, "os 8 primeiros são um campeão de cada liga");
 ```
 
 (O teste dos potes roda depois de um semestre simulado até a semana 24, no mesmo arquivo, para as tabelas existirem.)
