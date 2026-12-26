@@ -37,6 +37,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 {
   const { S } = require("./world.js");
   const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), hb = h.db, fur = hb.teams.fur;
+  h.fr.lg.br.cap0 = 1.5e6;   // teto folgado (a FURIA começa acima do teto real): aqui o teste é dos imports
   ok(LG.importCount(hb, fur) === 2, "FURIA: 2 imports (KZ e LV)");
   const ru = Object.values(hb.players).find(p => !p.team && p.country === "RU");
   const br = fur.players.filter(id => hb.players[id].country === "BR"), fora = fur.players.filter(id => hb.players[id].country !== "BR");
@@ -80,6 +81,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     p.country = cc; for (const a of Object.keys(p.attrs)) p.attrs[a] = 99; p.born = 2002;
     fur.players.forEach((id, i) => { hb.players[id].role = i === 0 ? p.role : p.role === "Lurker" ? "Entry" : "Lurker"; });
     for (const t of Object.values(hb.teams)) if (t !== fur) t.budget = 0;
+    h.fr.lg.br.cap0 = 1.5e6;   // teto folgado (a FURIA começa acima do teto real): aqui o teste é dos imports
     fur.budget = 5e7; sel.budget = -1e6; sel.debt = 1; sel.debtSi = -1;
     h.week = 26; S.MK.windowOpen(h, hb, S.CTX);
     if (cc === "BR") ok(p.team === "fur", "venda forçada: residente vai para a FURIA (controle)");
@@ -202,6 +204,46 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(v("eu") === 1, "semestre de fora da janela não conta; n = 0 vale 0");
   ok(!LG.coefTable({ teams: [] }).length && !Object.keys(LG.majorSlots({ teams: [] })).length, "sem st.fr, coeficiente vazio");
   const s0 = { teams: [], events: [] }; LG.coefAdd(s0, f2.db, msi); ok(!s0.fr, "sem st.fr, coefAdd não faz nada");
+}
+// Teto, piso e cota da liga.
+{
+  const { S } = require("./world.js");
+  const c = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), cb = c.db;
+  ok(Object.keys(LG.LEAGUES).every(lg => LG.capOf(c, lg) > 0 && LG.floorOf(c, lg) === LG.capOf(c, lg) / 2), "teto e piso de cada liga");
+  ok(Object.keys(LG.LEAGUES).every(lg => LG.capOf(c, lg) % 1000 === 0), "teto arredondado a 1000");
+  const vit = cb.teams.vit; ok(!LG.capOk(c, cb, vit, LG.capOf(c, "eu")), "contratar uma folha inteira passa do teto");
+  ok(LG.capOk(c, cb, vit, LG.capOf(c, "eu"), [...vit.players, ...(vit.bench || [])]), "sem a folha atual, cabe");
+  ok(LG.capOk(c, cb, cb.teams.gl, 1e9), "Ascend sem teto");
+  ok(LG.capOk({ teams: [] }, cb, vit, 1e9), "sem st.fr, sem teto");
+  // fator de dinheiro: 3 sobem 5%, 3 caem 5%, entre 0,6 e 1,6, uma vez por semestre
+  const m = JSON.parse(JSON.stringify(c)), ks = () => Object.keys(LG.LEAGUES).map(lg => m.fr.lg[lg].k);
+  LG.money(m); const k1 = ks();
+  ok(k1.filter(k => Math.abs(k - 1.05) < 1e-9).length === 3 && k1.filter(k => Math.abs(k - 0.95) < 1e-9).length === 3 && k1.filter(k => k === 1).length === 2, "fator: 3 sobem e 3 caem");
+  LG.money(m); ok(JSON.stringify(ks()) === JSON.stringify(k1), "fator: uma vez por semestre");
+  for (const lg of Object.keys(LG.LEAGUES)) m.fr.lg[lg].k = 1.6;
+  m.year++; LG.money(m); ok(ks().every(k => k <= 1.6 && k >= 0.6) && ks().filter(k => k === 1.6).length === 5, "fator: limite de 1,6");
+  ok(LG.capOf(m, "eu") === Math.round(m.fr.lg.eu.cap0 * m.fr.lg.eu.k / 1000) * 1000, "teto acompanha o fator");
+  const s0 = { teams: [] }; LG.money(s0); ok(!s0.fr, "sem st.fr, fator não roda");
+  // Review Focus 4 (teto)
+  c.gm = { teams: { vit: {} } }; const star = Object.values(cb.players).find(p => !p.team && !p.ret && LG.resident(p, "eu"));   // livre residente da eu (nenhum francês livre nesta base)
+  const antes = JSON.stringify(vit.players) + JSON.stringify(vit.bench || []);
+  const r = S.MK.GM.offer(c, cb, "vit", star.id, { fee: 0, sal: LG.capOf(c, "eu"), len: 2 }, S.CTX);
+  ok(r && r.ok === false && /teto/i.test(r.msg), "gestor: acima do teto recusado com mensagem");
+  ok(r && r.msg === `Teto salarial: com ${star.nick} a folha da ${vit.name} passaria do teto da Liga Europeia ($${LG.capOf(c, "eu").toLocaleString("pt-BR")}).`, "gestor: texto da mensagem do teto");
+  ok(!star.team && JSON.stringify(vit.players) + JSON.stringify(vit.bench || []) === antes, "gestor: recusa do teto não muda nada");
+  delete c.gm;
+  // um semestre inteiro: nenhuma franquia termina acima do teto por contratação nova
+  while (c.week <= 26) S.advanceWeek(c, cb);
+  ok(c.teams.filter(id => cb.teams[id].slot).every(id => S.MK.payroll(cb, cb.teams[id]) <= LG.capOf(c, cb.teams[id].lg) || cb.teams[id].capGrand), "folhas dentro do teto");
+  // cota da liga e multa do piso na janela
+  const f = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), fb = f.db, fur = fb.teams.fur;
+  for (const id of [...fur.players, ...(fur.bench || [])]) fb.players[id].ct.sal = 1000;
+  f.week = 26; S.MK.windowOpen(f, fb, S.CTX);
+  const cota = (fur.ledger || []).find(x => x.txt === "Cota da liga"), multa = (fur.ledger || []).find(x => x.txt === "Multa do piso salarial");
+  ok(cota && cota.amt === Math.round(0.4 * LG.capOf(f, "br")), "cota da liga: 40% do teto");
+  ok(multa && multa.amt < 0 && multa.amt > -LG.floorOf(f, "br"), "multa do piso: paga a diferença");
+  const gl = fb.teams.gl;
+  ok(!(gl.ledger || []).some(x => x.txt === "Cota da liga" || x.txt === "Multa do piso salarial"), "Ascend sem cota nem piso");
 }
 console.log(fail ? `franquia: ${fail} falha(s)` : "franquia: ok");
 process.exit(fail ? 1 : 0);

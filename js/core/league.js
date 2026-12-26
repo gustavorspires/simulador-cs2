@@ -100,9 +100,9 @@ const CSLeague = (() => {
     return db;
   }
 
+  // Ascend daquela liga, na ordem de ASCEND. O teto (cap0) sai de capInit; a semente do coeficiente (coef.seed)
+  // sai em coefSeed, depois do VRS inicial.
   // Estado do cenário numa temporada nova (st.fr). Fundadora que não existe na base cede a vaga para a 1ª org do
-  // Ascend daquela liga, na ordem de ASCEND. O teto (cap0) vem em tarefa própria; a semente do
-  // coeficiente (coef.seed) sai em coefSeed, depois do VRS inicial.
   function initState(st, db) {
     const lg = {}, taken = new Set();
     for (const [k, ids] of Object.entries(FOUNDING)) {
@@ -117,6 +117,7 @@ const CSLeague = (() => {
     const pools = {};
     for (const [k, p] of Object.entries(POOLS)) pools[k] = st.teams.filter(id => { const t = db.teams[id]; return t && !t.slot && p.feeds.includes(t.lg); });
     st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {} };
+    capInit(st, db);
   }
 
   // Residente de uma liga: país da lista da liga (regras "eu" e "apac" inclusas) ou 4 semestres jogando nela.
@@ -164,6 +165,64 @@ const CSLeague = (() => {
         p.res[t.lg] = (p.res[t.lg] || 0) + 1;
       }
     }
+  }
+
+  // ---------- Dinheiro: teto, piso e fator ----------
+  // Teto de partida (cap0) de cada liga: percentil 75 da folha das fundadoras, arredondado a 1000. Franquia que já
+  // começa acima do teto fica com capGrand: os contratos antigos valem até acabar.
+  const round1k = v => Math.round(v / 1000) * 1000;
+  function capInit(st, db) {
+    if (!st.fr) return;
+    for (const [lg, L] of Object.entries(st.fr.lg)) {
+      const v = L.slots.filter(id => db.teams[id]).map(id => MK.payroll(db, db.teams[id])).sort((a, b) => a - b);
+      L.cap0 = v.length ? round1k(v[Math.max(0, Math.ceil(0.75 * v.length) - 1)]) : 0;
+    }
+    capMark(st, db);
+  }
+  // Teto da liga: cap0 vezes o fator de dinheiro. Piso: metade do teto.
+  function capOf(st, lg) {
+    const L = st.fr && st.fr.lg[lg];
+    return L ? round1k((L.cap0 || 0) * (L.k || 1)) : 0;
+  }
+  const floorOf = (st, lg) => capOf(st, lg) / 2;
+  // Folha da equipe sem os dropIds (quem sai) mais addSal (quem chega) cabe no teto? Ascend e cenários sem franquia: sim.
+  function capOk(st, db, t, addSal, dropIds = []) {
+    if (!st.fr || !t || !t.lg || t.slot === false || !st.fr.lg[t.lg]) return true;
+    const drop = new Set(dropIds);
+    const pay = [...t.players, ...(t.bench || [])].filter(id => !drop.has(id)).reduce((s, id) => s + ((db.players[id] && db.players[id].ct && db.players[id].ct.sal) || 0), 0);
+    return pay + (addSal || 0) <= capOf(st, t.lg);
+  }
+  // Franquia com vaga: capGrand some quando a folha volta ao teto; aparece só para quem já passava dele (grand = true,
+  // no começo) ou passou porque o teto caiu (folha dentro do teto antigo, em old).
+  function capMark(st, db, old) {
+    if (!st.fr) return;
+    for (const L of Object.values(st.fr.lg)) for (const id of L.slots) {
+      const t = db.teams[id]; if (!t || !t.lg) continue;
+      const pay = MK.payroll(db, t), cap = capOf(st, t.lg);
+      if (pay <= cap) delete t.capGrand;
+      else if (!old || pay <= old[t.lg]) t.capGrand = true;
+    }
+  }
+  // Ordem das ligas para o fator de dinheiro: o coeficiente, quando existe; senão o VRS médio das 4 melhores de cada liga.
+  function moneyOrder(st) {
+    if (typeof coefTable === "function") return coefTable(st).map(x => x.lg);
+    const avg = lg => { const v = ((st.fr.lg[lg] || {}).slots || []).map(id => vrs(st, id)).sort((a, b) => b - a).slice(0, 4); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+    return Object.keys(LEAGUES).map(lg => ({ lg, v: avg(lg) })).sort((a, b) => b.v - a.v || (a.lg < b.lg ? -1 : 1)).map(x => x.lg);
+  }
+  // Virada do semestre: o fator k das 3 primeiras do coeficiente sobe 5% e o das 3 últimas cai 5%, entre 0,6 e 1,6.
+  // Uma vez por semestre. Com db, marca capGrand em quem passou do teto só porque ele caiu.
+  function money(st, db) {
+    if (!st.fr) return;
+    const key = st.year + "-" + st.sem;
+    if (st.fr.moneyAt === key) return;
+    st.fr.moneyAt = key;
+    const old = Object.fromEntries(Object.keys(st.fr.lg).map(lg => [lg, capOf(st, lg)]));
+    const ord = moneyOrder(st).filter(lg => st.fr.lg[lg]);
+    ord.forEach((lg, i) => {
+      const L = st.fr.lg[lg], d = i < 3 ? 1.05 : i >= ord.length - 3 ? 0.95 : 1;
+      L.k = Math.min(1.6, Math.max(0.6, Math.round((L.k || 1) * d * 1e6) / 1e6));
+    });
+    if (db) capMark(st, db, old);
   }
 
 
@@ -311,6 +370,6 @@ const CSLeague = (() => {
   }
 
   return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
-    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable };
+    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, capOf, floorOf, capOk, capMark, money };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;
