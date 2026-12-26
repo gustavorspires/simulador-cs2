@@ -1,0 +1,155 @@
+# Cenário franquia: design
+
+Terceiro cenário de temporada, ao lado de "atual" e "do zero". O circuito aberto de organizadoras dá lugar a ligas
+nacionais e regionais com vagas fixas, no molde do LoL, e a um Ascend por liga que roda em segundo plano.
+
+## Base de partida
+
+O cenário parte da base do usuário (a base salva do editor, ou a padrão). A referência dos números abaixo é a base
+que o usuário montou com movimentos reais noticiados, guardada em `tests/fixtures/franquia-db.json` (versão 10 do
+editor, 618 jogadores e 133 equipes).
+
+Antes de criar a temporada, `buildFranchise` transforma uma cópia da base:
+
+| Mudança | Orgs |
+|---|---|
+| Nome novo, mesmo elenco | FlipSid3 Tactics vira PARIVISION, Winstrike vira 1win, GODSENT vira BC.Game, Gambit vira BetBoom Team |
+| Região nova (a da liga) | FaZe Clan vai para as Américas, DEPO para a Europa, Sashi para a Europa |
+| Org inativa que volta | Isurus, OG, Monte, ENCE, HAVU, ECSTATIC, Copenhagen Wolves, Apeks, Fluxo, ODDIK, Bounty Hunters, Cloud9, Party Astronauts, ELV |
+| Org nova, sem elenco | HellRaisers (UA), AVANGAR (KZ), K23 (KZ), 00 Nation (SE) |
+
+Org sem elenco monta o time com livres e, se faltar gente, com jogadores do cenário local (o fluxo de `fillStart` e
+`addFranchise` que já existe).
+
+## Ligas
+
+A liga de uma org sai da origem da org, quando conhecida, e só depois da maioria do elenco. O VRS segue o elenco: org
+sem elenco não tem VRS e só ganha vaga fundadora quando a liga não tem times com elenco suficientes. As vagas
+fundadoras estão fixadas por nome.
+
+| Liga | Região | Residentes | Vagas | Orgs fundadoras |
+|---|---|---|---|---|
+| Europeia | Europa | Europa fora de Rússia e CEI | 10 | MOUZ, Team Vitality, Aurora, Falcons, FUT Esports, G2 Esports, Eternal Fire, BIG, SINNERS, JiJieHao |
+| Russa | Europa | RU | 8 | Team Spirit, BetBoom Team, Nemiga, 1win, PARIVISION, HOTU, Virtus.pro, K27 |
+| CEI | Europa | UA, KZ, BY, UZ, KG, TJ, TM, AM, GE, AZ, MD | 6 | Natus Vincere, fnatic, B8, Inner Circle, DEPO, Passion UA |
+| Nórdica | Europa | DK, SE, NO, FI, IS | 8 | Astralis, Ninjas in Pyjamas, HEROIC, 100 Thieves, North, FOKUS, Metizport, EYEBALLERS |
+| Brasileira | Américas | BR | 8 | FURIA, Legacy, MIBR, DENDELE, Imperial Esports, paiN Gaming, LOUD, Galorys |
+| Latina | Américas | América hispânica (AR, CL, UY, MX, PE, CO, VE, EC, BO, PY, GT, CR) | 6 | 9z Team, BESTIA, ShindeN, Isurus, KRÜ Esports, Leviatán |
+| Norte-americana | Américas | US, CA | 8 | Team Liquid, M80, NRG, TSM, Evil Geniuses, FaZe Clan, Complexity, Wildcard |
+| Ásia-Pacífico | Ásia | resto da Ásia e Oceania | 8 | The MongolZ, FlyQuest, Chinggis Warriors, Lynn Vision, TYLOO, Paper Rex, Team Secret, The Huns |
+
+São 62 vagas. Uma org da base que não aparece em nenhuma lista (criada pelo usuário no editor, por exemplo) cai pela
+regra geral e vai para o Ascend da liga dela.
+
+## Ascend
+
+Cada pool de Ascend alimenta as ligas indicadas. Ele roda em segundo plano: não entra no feed, nas notícias nem na
+tela inicial, e só aparece na aba de torneios.
+
+| Ascend | Ligas que alimenta | Orgs |
+|---|---|---|
+| Europeia | Europeia | GamerLegion, Luminosity, Envy, Sangal, Illuminar Gaming, Phantom, SAW, UNiTY, KOI, OG |
+| Russa e CEI | Russa, CEI | Nemesis, magic, forZe, Nuclear TigeRES, Monte, HellRaisers, AVANGAR, K23 |
+| Nórdica | Nórdica | Alliance, ENCE, HAVU, ECSTATIC, Copenhagen Wolves, Apeks, BC.Game, SK Gaming, Sashi, 00 Nation |
+| Brasileira e Latina | Brasileira, Latina | Vivo Keyd Stars, Flamengo Esports, RED Canids, Fluxo, ODDIK, Bounty Hunters |
+| Norte-americana | Norte-americana | Nouns Esports, Cloud9, Party Astronauts, ELV |
+| Ásia-Pacífico | Ásia-Pacífico | Rare Atom, Chiefs Esports Club, Renegades, Alter Ego, Vici Gaming, T1 |
+
+São 44 orgs. Num pool que alimenta duas ligas, cada org disputa as vagas da própria liga.
+
+O Ascend é uma liga em pontos corridos com o mesmo calendário das ligas (turno e returno, MD3). A tabela final do
+semestre é a fila de compra de vagas da liga.
+
+## Calendário do semestre
+
+| Semanas | Evento |
+|---|---|
+| 1 a 9 | Turno da liga e do Ascend, uma rodada MD3 por semana |
+| 10 | Copa do turno: top 4 do turno, semifinais MD3 e final MD5 |
+| 11 e 12 | MSI: 16 equipes, os dois finalistas da copa do turno de cada liga. Suíço na 11, playoffs de 8 na 12 |
+| 13 a 21 | Returno, uma rodada por semana |
+| 22 | Playoffs finais: top 4 da tabela somada, semifinais MD3 e final MD5 |
+| 23 e 24 | Sem jogos (viagem e preparação para o Major) |
+| 25 e 26 | Major: 16 equipes. Suíço na 25, playoffs de 8 na 26 |
+| 27 | Janela de transferências |
+
+Liga com menos de 10 times joga as rodadas que tem nas primeiras semanas de cada metade e folga nas outras. Não há
+torneios de organizadora, classificatórios nem RMR neste cenário. A Copa das Nações continua como está.
+
+Os playoffs finais têm 4 times, não 6: o motor já faz chave de 4, e a de 6 só existe depois de dupla eliminação.
+Do 5º lugar em diante, vale a tabela.
+
+## Prêmios
+
+| Evento | Prêmio por semestre |
+|---|---|
+| Liga (tabela somada) | 300 mil, vezes o fator de dinheiro da liga |
+| Copa do turno | 100 mil, vezes o fator |
+| Playoffs finais | 300 mil, vezes o fator |
+| MSI | 1 milhão |
+| Major | 2 milhões |
+| Ascend | 50 mil |
+
+O fator de dinheiro da liga é o mesmo que move o teto (seção Dinheiro). Os prêmios entram no VRS como hoje. A liga é
+online, em estúdio: não tem viagem nem visto. MSI e Major são presenciais.
+
+## Coeficiente das ligas
+
+- Pontos por série no MSI e no Major: vitória 2, empate 1. Bônus por fase: chegar aos playoffs +2, semifinal +2,
+  final +2, título +4. O MSI vale 0,75 do Major.
+- Coeficiente do semestre de uma liga: soma dos pontos dos times dela dividida pelo número de times dela que jogaram
+  o evento.
+- Coeficiente da liga: soma dos últimos 4 semestres, sem decaimento.
+- Semente: no começo, cada liga recebe o VRS médio dos 4 melhores times dela, convertido para a escala do coeficiente.
+  A semente vale inteira no 1º semestre e perde 1/4 por semestre até sumir no 5º.
+
+Vagas no Major pela posição no coeficiente:
+
+| Posição | 1º | 2º | 3º | 4º | 5º | 6º | 7º | 8º |
+|---|---|---|---|---|---|---|---|---|
+| Vagas | 4 | 3 | 2 | 2 | 2 | 1 | 1 | 1 |
+
+Dentro da liga, as vagas vão nesta ordem: campeão dos playoffs finais, vice, os dois semifinalistas pela tabela e
+depois a tabela. O coeficiente também monta os potes do Major.
+
+## Imports e residência
+
+- Até 2 não residentes entre os titulares, por liga.
+- Residente é quem tem nacionalidade de um país da liga, ou quem jogou 4 semestres por times daquela liga.
+- Regra de transição: elenco que já passa de 2 no começo mantém os contratos, mas não pode contratar outro import. É a
+  mesma regra de `regionOk` hoje: a mudança nunca aumenta a contagem de quem está acima do limite.
+- Sem liga (org do Ascend), vale o limite da liga para a qual o pool dela dá vaga.
+
+## Dinheiro
+
+- Teto salarial rígido por liga sobre a folha de titulares e reservas (`payroll`). Valor de partida: o percentil 75 da
+  folha das fundadoras daquela liga. Contratação que passa do teto é recusada, para a IA e para o modo gestor.
+  Contratos que já existem no começo continuam valendo até acabar.
+- O teto acompanha a receita da liga: a cada semestre, as 3 ligas mais bem colocadas no coeficiente ganham 5% e as 3
+  piores perdem 5%, entre 0,6 e 1,6 vez o valor de partida.
+- Piso de 50% do teto. A franquia abaixo do piso paga a diferença como multa da liga no fim do semestre.
+- Cota da liga: cada franquia recebe 40% do teto da liga por semestre, na janela.
+- Org do Ascend não recebe cota e não tem teto nem piso.
+
+## Vagas mudam de dono
+
+- Venda: uma franquia em crise (`orgWear`) ou com caixa negativo na janela coloca a vaga à venda. O preço é 1,5 vez o
+  teto da liga. O desgaste da organização (`orgWear`), que hoje só roda no cenário do zero,
+  passa a rodar também neste cenário.
+- Compra: a primeira da fila do Ascend da liga que tem caixa para o preço fica com a vaga e paga. Se ninguém puder,
+  entra um investidor: a vaga vai para a 1ª da fila sem custo para ela.
+- Quem vende vai para o Ascend da própria liga, com o elenco.
+- A troca acontece na virada do semestre. A liga em andamento não muda.
+- Expansão: uma liga que fica 4 semestres seguidos no top 2 do coeficiente ganha 2 vagas, até 12. As vagas vão para
+  as duas primeiras da fila.
+- Não há rebaixamento.
+
+## Rankings
+
+O VRS continua global e calculado como hoje, para seeds e para a tela de ranking. O CSTV continua só de exibição. O
+ELO interno não muda.
+
+## Fora do escopo desta versão
+
+Academias, fusão e extinção de ligas, ligas que nascem sozinhas no cenário do zero e a liga ser criada no meio de uma
+temporada já começada.
