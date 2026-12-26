@@ -146,22 +146,26 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const r = S.MK.GM.offer(c, cb, "gl", star.id, { fee: 0, sal: asc, len: 2 }, S.CTX);
   ok(r && r.ok === false && r.msg.includes(`$${asc.toLocaleString("pt-BR")}`), `mensagem do teto do Ascend mostra 60% (${r && r.msg})`);
   delete c.gm;
-  // venda da vaga: quem cai fica com capGrand (sem dispensa); o comprador usa o teto cheio
+  // venda da vaga: quem cai com a folha entre 60% e 100% do teto da liga ganha capGrand, não dispensa ninguém e não soma salário
   const v = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia" }), vb = v.db;
   while (v.week <= 26) S.advanceWeek(v, vb);
   const gal = vb.teams.gal; gal.budget = -1e6;
+  const ids = [...gal.players, ...(gal.bench || [])], Sx = S.MK.si(v), full0 = LG.capOf(v, "br");
+  const each = Math.floor(0.8 * full0 / ids.length / 500) * 500;   // folha em 80% do teto da liga
+  for (const id of ids) Object.assign(vb.players[id].ct, { sal: each, end: Sx + 6 });
   const q0 = LG.queue(v, "br")[0];
   S.endSemester(v, vb);
-  const gPay = S.MK.payroll(vb, gal), gCap = LG.capOf(v, "br", gal);
+  const gPay = S.MK.payroll(vb, gal), gCap = LG.capOf(v, "br", gal), gFull = LG.capOf(v, "br");
   ok(!gal.slot && gCap === Math.round(v.fr.lg.br.cap0 * v.fr.lg.br.k * 0.6 / 1000) * 1000, `quem vende vai ao teto de 60% (${gCap})`);
-  ok(gPay <= gCap || gal.capGrand === true, `quem cai acima do teto de 60% ganha capGrand (${gPay}/${gCap})`);
+  ok(gPay > gCap && gPay <= gFull, `quem cai: folha entre 60% e 100% do teto da liga (${gPay}, ${gCap}, ${gFull})`);
+  ok(gal.capGrand === true, `quem cai acima do teto de 60% ganha capGrand (${gPay}/${gCap})`);
   ok(LG.capOf(v, "br", vb.teams[q0]) === LG.capOf(v, "br"), "comprador: teto cheio");
-  const ids = [...gal.players, ...(gal.bench || [])], Sx = S.MK.si(v);
-  for (const id of ids) vb.players[id].ct.end = Sx + 6;
+  const xi = JSON.stringify(gal.players), xb = JSON.stringify(gal.bench || []);
   while (v.week <= 26) S.advanceWeek(v, vb);
   S.endSemester(v, vb);
-  const solto = ids.map(id => vb.players[id]).filter(p => p.team !== "gal" && !p.ret && !p.team);
-  ok(!solto.length, `quem cai não dispensa ninguém por causa do teto (${solto.map(p => p.nick).join(", ")})`);
+  const solto = ids.map(id => vb.players[id]).filter(p => p.team !== "gal");
+  ok(!solto.length && JSON.stringify(gal.players) === xi && JSON.stringify(gal.bench || []) === xb, `quem cai não dispensa ninguém: mesmos titulares e banco (${solto.map(p => `${p.nick}->${p.team}`).join(", ")})`);
+  ok(gal.capGrand === true && !LG.capOk(v, vb, gal, 1000), "quem cai acima do teto de 60%: contratação que soma salário recusada");
 }
 // C1: a venda forçada respeita o limite de imports do comprador.
 {
