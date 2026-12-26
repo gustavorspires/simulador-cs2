@@ -299,5 +299,25 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(n12 === 11 && v.fr.lg.nor.slots.length === 12, `expansão: até 12 vagas (${n12} > ${v.fr.lg.nor.slots.length})`);
   const s0 = { teams: [] }; LG.semesterEnd(s0, { teams: {}, players: {} }, S.CTX); ok(!s0.fr, "sem st.fr, semesterEnd não roda");
 }
+// Vaga é da org: franquia que fechou ou saiu do CS libera a vaga; elenco sem organização não entra na fila
+{
+  const { S } = require("./world.js");
+  const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia" }), wb = w.db;
+  while (w.week <= 26) S.advanceWeek(w, wb);
+  const ql = LG.queue(w, "br"), ex = ql[0];
+  S.MK.goOrgless(w, wb, wb.teams[ex], S.CTX, "teste");
+  ok(wb.teams[ex].orgless && !LG.queue(w, "br").includes(ex), "fila: elenco sem organização fica fora");
+  const nEu = w.fr.lg.eu.slots.length, nNa = w.fr.lg.na.slots.length, qEu = LG.queue(w, "eu")[0], qNa = LG.queue(w, "na")[0];
+  const dead = w.fr.lg.eu.slots[3], ol = w.fr.lg.na.slots[2], budOl = wb.teams[ol].budget;
+  S.MK.leaveCS(w, wb, wb.teams[dead], S.CTX, "teste");
+  S.MK.goOrgless(w, wb, wb.teams[ol], S.CTX, "teste");
+  const budOl2 = wb.teams[ol].budget;
+  S.endSemester(w, wb);
+  ok(!w.fr.lg.eu.slots.includes(dead) && w.fr.lg.eu.slots[3] === qEu && w.fr.lg.eu.slots.length === nEu, "franquia que fechou: vaga para a 1ª da fila, liga do mesmo tamanho");
+  ok(!wb.teams[dead].slot && !w.fr.pools.eu.includes(dead), "franquia que fechou: não vai para o Ascend");
+  ok(!w.fr.lg.na.slots.includes(ol) && w.fr.lg.na.slots.includes(qNa) && w.fr.lg.na.slots.length === nNa, "sem organização: perde a vaga");
+  ok(wb.teams[ol].slot === false && w.fr.pools.na.includes(ol) && !(wb.teams[ol].ledger || []).some(x => /Venda da vaga/.test(x.txt)) && budOl >= 0 && wb.teams[ol].budget <= budOl2 + 1, "sem organização: elenco no Ascend, ninguém recebe");
+  ok(Object.values(w.fr.lg).every(L => L.slots.every(id => wb.teams[id] && !wb.teams[id].disbanded && !wb.teams[id].orgless)), "nenhuma vaga com org fechada ou sem organização");
+}
 console.log(fail ? `franquia: ${fail} falha(s)` : "franquia: ok");
 process.exit(fail ? 1 : 0);

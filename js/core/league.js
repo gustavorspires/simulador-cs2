@@ -371,11 +371,11 @@ const CSLeague = (() => {
 
   // ---------- Vagas mudam de dono ----------
   const poolOf = lg => Object.keys(POOLS).find(k => POOLS[k].feeds.includes(lg));
-  // Fila de compra de vagas de uma liga: orgs do Ascend dela, na ordem da tabela final do pool no semestre. Quem ficou
+  // Fila de compra de vagas de uma liga: orgs do Ascend dela (elenco sem organização fica fora), na ordem da tabela final do pool no semestre. Quem ficou
   // fora do Ascend (pool com mais de 12) vem depois, pelo VRS.
   function queue(st, lg) {
     if (!st.fr || !LEAGUES[lg]) return [];
-    const db = st.db || { teams: {} }, k = poolOf(lg), mine = id => { const t = db.teams[id]; return !!t && t.lg === lg && !t.slot && t.active !== false && !t.disbanded; };
+    const db = st.db || { teams: {} }, k = poolOf(lg), mine = id => { const t = db.teams[id]; return !!t && t.lg === lg && !t.slot && !t.orgless && t.active !== false && !t.disbanded; };   // elenco sem organização não compra vaga
     const e = (st.events || []).find(x => x.tier === "asc" && x.pool === k);
     const out = e ? SS().ligaTable(e, "total").filter(mine) : [];
     const rest = [...new Set([...(st.fr.pools[k] || []), ...(st.teams || [])])].filter(id => mine(id) && !out.includes(id)).sort((a, b) => vrs(st, b) - vrs(st, a));
@@ -400,23 +400,30 @@ const CSLeague = (() => {
     const S = MK.si(st), say = txt => ctx && ctx.news && ctx.news(st, 27, txt, "mercado");
     const log = st.fr.sale[key] = [], used = new Set();
     const next = lg => queue(st, lg).filter(id => !used.has(id));
-    // Vendas: franquia em crise nova ou com caixa negativo. A 1ª da fila com caixa paga; sem ninguém, entra um investidor.
+    // Vendas: a vaga é da org. Franquia em crise nova ou com caixa negativo vende; org que fechou ou saiu do CS (elenco
+    // sem organização) libera a vaga sem receber nada. A 1ª da fila com caixa paga; sem ninguém, entra um investidor.
     for (const lg of Object.keys(LEAGUES)) {
       const L = st.fr.lg[lg]; if (!L) continue;
       for (const id of [...L.slots]) {
-        const t = db.teams[id]; if (!t || !alive(db, id)) continue;
-        if (!((t.crisis && t.crisis.si === S) || (t.budget || 0) < 0)) continue;
-        const q = next(lg); if (!q.length) continue;
+        const t = db.teams[id], gone = !t || t.disbanded || t.active === false, orgless = !gone && !!t.orgless;
+        if (!gone && !orgless && !((t.crisis && t.crisis.si === S) || (t.budget || 0) < 0)) continue;
+        const q = next(lg), at = L.slots.indexOf(id), name = t ? (t.orgless && t.orgless.from) || t.name : id, liga = LEAGUES[lg].name;
+        if (gone || orgless) {
+          if (t) { t.slot = false; delete t.capGrand; }
+          if (orgless) { const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id); }
+          if (!q.length) { L.slots.splice(at, 1); say(`A vaga da ${name} na ${liga} fica vazia: ninguém no Ascend para assumir.`); continue; }
+        } else if (!q.length) continue;
         const price = Math.round(1.5 * capOf(st, lg)), buyer = q.find(b => MK.freeCash(st, db, db.teams[b]) >= price), inv = !buyer, b = db.teams[buyer || q[0]];
-        if (buyer) MK.ledger(st, b, -price, `Compra da vaga na ${LEAGUES[lg].name}`);
-        MK.ledger(st, t, price, `Venda da vaga na ${LEAGUES[lg].name}`);
-        enter(st, db, lg, b.id, L.slots.indexOf(id));
+        if (buyer) MK.ledger(st, b, -price, `Compra da vaga na ${liga}`);
+        if (!gone && !orgless) { MK.ledger(st, t, price, `Venda da vaga na ${liga}`); t.slot = false; delete t.capGrand; const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id); }
+        enter(st, db, lg, b.id, at);
         used.add(b.id);
-        t.slot = false; delete t.capGrand;
-        const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id);
-        log.push({ lg, from: id, to: b.id, fee: price, inv });
-        say(inv ? `A ${t.name} vende a vaga na ${LEAGUES[lg].name}. Um investidor compra a vaga e entrega para a ${b.name}. A ${t.name} vai para o Ascend.`
-          : `A ${b.name} compra a vaga da ${t.name} na ${LEAGUES[lg].name} por $${price.toLocaleString("pt-BR")}. A ${t.name} vai para o Ascend.`);
+        log.push({ lg, from: id, to: b.id, fee: buyer ? price : 0, inv, gone: !!(gone || orgless) });
+        const how = inv ? `Um investidor assume e entrega a vaga para a ${b.name}.` : `A ${b.name} compra a vaga por $${price.toLocaleString("pt-BR")}.`;
+        say(gone ? `A ${name} fechou e deixa a vaga na ${liga}. ${how}`
+          : orgless ? `A ${name} saiu do CS e perde a vaga na ${liga}. ${how} O elenco, como ${t.name}, vai para o Ascend.`
+          : inv ? `A ${name} vende a vaga na ${liga}. ${how} A ${name} vai para o Ascend.`
+          : `A ${b.name} compra a vaga da ${name} na ${liga} por $${price.toLocaleString("pt-BR")}. A ${name} vai para o Ascend.`);
       }
     }
     // Expansão: 4 semestres seguidos no top 2 do coeficiente dão 2 vagas, até 12, para as 2 primeiras da fila.
