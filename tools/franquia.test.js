@@ -13,5 +13,19 @@ ok(["hellraisers", "avangar", "k23", "00nation"].every(id => g.teams[id] && g.te
 ok(g.teams.bh.lg === "lat" && g.teams.monte.lg === "cei" && g.teams.nms.lg === "ru", "liga de cada org do Ascend");
 ok(base.teams.f3.name === "FlipSid3 Tactics", "a base original não muda");
 ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.leagueOfCountry("UA") === "cei" && LG.leagueOfCountry("DE") === "eu" && LG.leagueOfCountry("MN") === "apac", "liga por país");
+// Temporada nova no cenário franquia.
+{
+  const { buildWorld, S } = require("./world.js");
+  const st = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia" }), db = st.db;
+  ok(st.fr && Object.keys(st.fr.lg).length === 8, "estado da franquia");
+  ok(st.teams.length === 106, `106 equipes ativas (${st.teams.length})`);
+  ok(st.teams.every(id => db.teams[id].players.length === 5), "todas com 5 jogadores");
+  ok(!st.scene, "sem estado do cenário do zero");
+  const b2 = JSON.parse(JSON.stringify(base)); delete b2.teams.big;
+  const s2 = S.newSeason(b2, 2027, 5, undefined, { cenario: "franquia" });
+  ok(s2.fr.lg.eu.slots.length === 10 && s2.fr.lg.eu.slots.includes("gl") && !s2.fr.lg.eu.slots.includes("big"), "fundadora excluída: vaga para a 1ª do Ascend");
+  const s3 = S.newSeason(buildWorld(), 2027, 5);
+  ok(!s3.fr, "cenário atual sem franquia");
+}
 console.log(fail ? `franquia: ${fail} falha(s)` : "franquia: ok");
 process.exit(fail ? 1 : 0);

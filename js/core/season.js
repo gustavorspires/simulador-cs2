@@ -14,6 +14,7 @@ const CSSeason = (() => {
   const ME = (typeof CSMeta !== "undefined") ? CSMeta : require("./meta.js");
   const SC = (typeof CSScene !== "undefined") ? CSScene : require("./scene.js");
   const CO = (typeof CSCoach !== "undefined") ? CSCoach : require("./coach.js");
+  const LG = (typeof CSLeague !== "undefined") ? CSLeague : require("./league.js");
   // Regras da temporada já completas (save antigo: as padrão). Guardadas por objeto para não refazer a cada série.
   const RCACHE = new WeakMap(), RDEF = RU.normalize(null);
   const SEM = RU.SEM_WEEKS;   // semanas do semestre (a janela de transferências é a SEM + 1)
@@ -129,12 +130,14 @@ const CSSeason = (() => {
   // ---------- Estado ----------
   // A temporada tem um mundo próprio (elencos, contratos, dinheiro): o mercado mexe nele, nunca na base global.
   const cloneWorld = db => JSON.parse(JSON.stringify({ players: db.players, teams: db.teams }));
-  // opts.cenario: "atual" (a base de dados como está) ou "zero" (cenário fictício do começo; ver docs/CENARIO.md).
+  // opts.cenario: "atual" (a base de dados como está), "zero" (cenário fictício do começo; ver docs/CENARIO.md) ou
+  // "franquia" (ligas com vagas fixas e Ascend; ver js/core/league.js).
   function newSeason(gdb, year = 2027, seedBase, rules, opts = {}) {
-    const zero = opts.cenario === "zero";
+    const zero = opts.cenario === "zero", fran = opts.cenario === "franquia";
     seedBase = seedBase ?? Math.floor(Math.random() * 1e9);
     const auto = zero && !rules;   // sem regras escolhidas, a "Valve" do cenário do zero muda as regras com o tempo
     if (zero) { gdb = SC.buildZero(gdb, D.countries || {}, seedBase, year); if (!rules) rules = SC.startRules(); }
+    if (fran) gdb = LG.buildFranchise(gdb);
     const db = cloneWorld(gdb);
     const teams = Object.values(db.teams).filter(t => t.active !== false).map(t => t.id);   // inativas ficam de fora (reservas)
     const st = {
@@ -155,7 +158,8 @@ const CSSeason = (() => {
       MK.eraHiring(st, db);
       // Sem histórico, o ranking inicial sai da força dos elencos (senão todos empatam e a ordem do catálogo decide os convites).
       for (const id of teams) { const t = db.teams[id], o = t.players.slice(0, 5).map(p => E.ovr(db.players[p])); st.elo[id] = st.eloHist[id][0] = Math.round(1400 + 15 * (o.reduce((a, b) => a + b, 0) / (o.length || 1) - 67)); }
-    } else MK.addFranchise(st, db, CTX);
+    } else if (fran) LG.initState(st, db);   // as orgs são as das tabelas: nenhuma org nova do mercado
+    else MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
     st.pool = startPool(st);
     MK.ensureStyles(db);

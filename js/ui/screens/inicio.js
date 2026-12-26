@@ -2,13 +2,15 @@
 // Sem temporada: boas-vindas.
 // Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
 (() => {
-// Cenário da temporada nova: "atual" (a base como está) ou "zero" (cenário fictício do começo, ver docs/CENARIO.md).
+// Cenário da temporada nova: "atual" (a base como está), "zero" (cenário fictício do começo, ver docs/CENARIO.md) ou
+// "franquia" (ligas com vagas fixas e Ascend, ver js/core/league.js).
 const WEL = { cen: "atual" };
 function welcome(el) {
   const zero = WEL.cen === "zero";
   el.innerHTML = `<div class="welcome"><h1>Comece uma temporada</h1>
-    <div class="seg" id="t-cen" style="margin-bottom:12px">${[["atual", "Cenário atual"], ["zero", "Do zero"]].map(([k, l]) => `<button type="button" data-cen="${k}" aria-pressed="${WEL.cen === k}">${l}</button>`).join("")}</div>
+    <div class="seg" id="t-cen" style="margin-bottom:12px">${[["atual", "Cenário atual"], ["zero", "Do zero"], ["franquia", "Franquia"]].map(([k, l]) => `<button type="button" data-cen="${k}" aria-pressed="${WEL.cen === k}">${l}</button>`).join("")}</div>
     ${zero ? `<p>O cenário começa pequeno: 40 organizações reais da época (NiP, M19, mTw, X3, g3nerationX...) com jogadores fictícios, Europa e Américas de igual para igual. As outras surgem perto do ano real: fnatic por volta de 2005, Natus Vincere em 2010, Astralis em 2016. O público e o dinheiro de cada região crescem com os resultados dela, as organizadoras de campeonatos nascem, crescem ou fecham conforme a conta fecha, e o tamanho do circuito acompanha. O jogo começa no CS 1.6 e passa por CS: Source, CS:GO e CS2 perto dos anos reais; o primeiro Major pode surgir do Source em diante.</p>`
+    : WEL.cen === "franquia" ? `<p>O circuito vira franquia: 62 organizações com vaga fixa em 8 ligas regionais e mais 44 no Ascend, que disputam a entrada nas ligas.</p>`
     : `<p>Você acompanha um circuito de 88 equipes por semestres de 26 semanas, com torneios de três tiers, RMRs e um Major no fim.</p>`}
     <p>Simule jogo a jogo ou semanas inteiras, veja as chaves de cada torneio e, se quiser, gerencie equipes no mercado.</p>
     <p>Tudo fica salvo neste navegador, e você leva o save para outro lugar com um arquivo.</p>

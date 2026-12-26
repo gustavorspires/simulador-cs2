@@ -96,6 +96,24 @@ const CSLeague = (() => {
     return db;
   }
 
-  return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry };
+  // Estado do cenário numa temporada nova (st.fr). Fundadora que não existe na base cede a vaga para a 1ª org do
+  // Ascend daquela liga, na ordem de ASCEND. O teto (cap0) e o coeficiente inicial (coef.seed) vêm em tarefas próprias.
+  function initState(st, db) {
+    const lg = {}, taken = new Set();
+    for (const [k, ids] of Object.entries(FOUNDING)) {
+      const slots = [];
+      for (const id of ids) {
+        let pick = db.teams[id] ? id : Object.keys(ASCEND).find(a => ASCEND[a] === k && db.teams[a] && db.teams[a].active !== false && !taken.has(a));
+        if (!pick) continue;
+        taken.add(pick); slots.push(pick); db.teams[pick].slot = true;
+      }
+      lg[k] = { slots, cap0: 0, k: 1, top2: 0 };
+    }
+    const pools = {};
+    for (const [k, p] of Object.entries(POOLS)) pools[k] = st.teams.filter(id => { const t = db.teams[id]; return t && !t.slot && p.feeds.includes(t.lg); });
+    st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {} };
+  }
+
+  return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;
