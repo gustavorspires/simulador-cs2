@@ -231,10 +231,27 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(r && r.ok === false && /teto/i.test(r.msg), "gestor: acima do teto recusado com mensagem");
   ok(r && r.msg === `Teto salarial: com ${star.nick} a folha da ${vit.name} passaria do teto da Liga Europeia ($${LG.capOf(c, "eu").toLocaleString("pt-BR")}).`, "gestor: texto da mensagem do teto");
   ok(!star.team && JSON.stringify(vit.players) + JSON.stringify(vit.bench || []) === antes, "gestor: recusa do teto não muda nada");
-  delete c.gm;
-  // um semestre inteiro: nenhuma franquia termina acima do teto por contratação nova
-  while (c.week <= 26) S.advanceWeek(c, cb);
-  ok(c.teams.filter(id => cb.teams[id].slot).every(id => S.MK.payroll(cb, cb.teams[id]) <= LG.capOf(c, cb.teams[id].lg) || cb.teams[id].capGrand), "folhas dentro do teto");
+  // busca do gestor: quem passaria do teto aparece bloqueado com a mensagem
+  const busca = S.MK.GM.filter(c, cb, "vit", { status: "livre" });
+  ok(busca.length && busca.every(x => /^Teto salarial: /.test(x.blocked)), "gestor: busca marca quem passa do teto");
+  const sub = S.MK.GM.filter(c, cb, "vit", { replace: vit.players[0] });
+  ok(!sub.length, "gestor: substituto que passa do teto não aparece");
+  // empréstimo: quem pega emprestado paga o salário, então vale o teto
+  const wk = c.week; c.week = 0;
+  const lp = Object.values(cb.players).find(p => p.team && p.team !== "vit" && !p.loan && p.ct && p.ct.end >= S.MK.si(c) + 1);
+  const rl = S.MK.GM.loan(c, cb, "vit", lp.id, { fee: 1e7 }, S.CTX);
+  ok(rl && rl.ok === false && /^Teto salarial: /.test(rl.msg) && lp.team !== "vit", "gestor: empréstimo acima do teto recusado");
+  c.week = wk; delete c.gm;
+  // semestre inteiro, com a virada e a janela: nenhuma franquia passa do teto. Exceções: capGrand (contratos antigos) e
+  // o jogador local no salário mínimo para a equipe ter 5 (capFill).
+  for (const seed of [3, 4, 7]) {
+    const s = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia" }), sb = s.db;
+    const pay = t => S.MK.payroll(sb, t) - [...t.players, ...(t.bench || [])].reduce((a, id) => { const p = sb.players[id]; return a + (p && p.capFill && p.ct ? p.ct.sal : 0); }, 0);
+    while (s.sem === 1) S.advanceWeek(s, sb);
+    const bad = s.teams.filter(id => sb.teams[id].slot && pay(sb.teams[id]) > LG.capOf(s, sb.teams[id].lg) && !sb.teams[id].capGrand);
+    ok(!bad.length, `folhas dentro do teto depois da janela, seed ${seed} (${bad.map(id => `${id} ${S.MK.payroll(sb, sb.teams[id])}/${LG.capOf(s, sb.teams[id].lg)}`).join(", ")})`);
+    ok(Object.values(sb.players).every(p => !p.capFill || !p.ct || p.ct.sal === 1000), `seed ${seed}: jogador local acima do teto no salário mínimo`);
+  }
   // cota da liga e multa do piso na janela
   const f = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), fb = f.db, fur = fb.teams.fur;
   for (const id of [...fur.players, ...(fur.bench || [])]) fb.players[id].ct.sal = 1000;
