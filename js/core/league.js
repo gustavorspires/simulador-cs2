@@ -168,39 +168,47 @@ const CSLeague = (() => {
   }
 
   // ---------- Dinheiro: teto, piso e fator ----------
-  // Teto de partida (cap0) de cada liga: percentil 75 da folha das fundadoras, arredondado a 1000. Franquia que já
-  // começa acima do teto fica com capGrand: os contratos antigos valem até acabar.
+  // Teto de partida (cap0) de cada liga: 1,1 vez o percentil 90 da folha das fundadoras, arredondado para cima a 1000
+  // (o p90 de 8 times é a 2ª maior folha; de 6, a maior). Base do piso (med0): a mediana dessas folhas. Franquia que já
+  // começa acima do teto fica com capGrand: os contratos antigos valem até acabar. Org do Ascend não ganha capGrand na entrada.
   const round1k = v => Math.round(v / 1000) * 1000;
   function capInit(st, db) {
     if (!st.fr) return;
     for (const [lg, L] of Object.entries(st.fr.lg)) {
-      const v = L.slots.filter(id => db.teams[id]).map(id => MK.payroll(db, db.teams[id])).sort((a, b) => a - b);
-      L.cap0 = v.length ? round1k(v[Math.max(0, Math.ceil(0.75 * v.length) - 1)]) : 0;
+      const v = L.slots.filter(id => db.teams[id]).map(id => MK.payroll(db, db.teams[id])).sort((a, b) => a - b), n = v.length;
+      L.cap0 = n ? Math.ceil(1.1 * v[Math.round(0.9 * (n - 1))] / 1000) * 1000 : 0;
+      L.med0 = n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : 0;
     }
     capMark(st, db);
   }
-  // Teto da liga: cap0 vezes o fator de dinheiro. Piso: metade do teto.
+  // Teto da liga: cap0 vezes o fator de dinheiro. Piso: metade da mediana de partida vezes o fator (save sem med0: metade do teto).
   function capOf(st, lg) {
     const L = st.fr && st.fr.lg[lg];
     return L ? round1k((L.cap0 || 0) * (L.k || 1)) : 0;
   }
-  const floorOf = (st, lg) => capOf(st, lg) / 2;
-  // Folha da equipe sem os dropIds (quem sai) mais addSal (quem chega) cabe no teto? Ascend e cenários sem franquia: sim.
+  function floorOf(st, lg) {
+    const L = st.fr && st.fr.lg[lg];
+    if (!L) return 0;
+    return L.med0 != null ? Math.round(L.med0 * (L.k || 1) / 2) : capOf(st, lg) / 2;
+  }
+  // Folha da equipe sem os dropIds (quem sai) mais addSal (quem chega) cabe no teto? Franquias e orgs do Ascend seguem o
+  // teto da liga (t.lg); cenários sem franquia: sim.
   function capOk(st, db, t, addSal, dropIds = []) {
-    if (!st.fr || !t || !t.lg || t.slot === false || !st.fr.lg[t.lg]) return true;
+    if (!st.fr || !t || !t.lg || !st.fr.lg[t.lg]) return true;
     const drop = new Set(dropIds);
     const pay = [...t.players, ...(t.bench || [])].filter(id => !drop.has(id)).reduce((s, id) => s + ((db.players[id] && db.players[id].ct && db.players[id].ct.sal) || 0), 0);
     return pay + (addSal || 0) <= capOf(st, t.lg);
   }
-  // Franquia com vaga: capGrand some quando a folha volta ao teto; aparece só para quem já passava dele (grand = true,
-  // no começo) ou passou porque o teto caiu (folha dentro do teto antigo, em old).
+  // capGrand: folha acima do teto por exceção. Some quando a folha volta ao teto. Aparece para a franquia que já passava
+  // dele no começo (sem old) e para quem passou só porque o teto caiu (folha dentro do teto antigo, em old); vale também
+  // para o Ascend, mas só com old. A renovação do jogador da casa acima do teto marca na hora (market.js).
   function capMark(st, db, old) {
     if (!st.fr) return;
-    for (const L of Object.values(st.fr.lg)) for (const id of L.slots) {
-      const t = db.teams[id]; if (!t || !t.lg) continue;
+    for (const t of Object.values(db.teams)) {
+      if (!t || !t.lg || !st.fr.lg[t.lg] || t.active === false || t.disbanded) continue;
       const pay = MK.payroll(db, t), cap = capOf(st, t.lg);
       if (pay <= cap) delete t.capGrand;
-      else if (!old || pay <= old[t.lg]) t.capGrand = true;
+      else if (old ? pay <= old[t.lg] : t.slot) t.capGrand = true;
     }
   }
   // Ordem das ligas para o fator de dinheiro: o coeficiente, quando existe; senão o VRS médio das 4 melhores de cada liga.
