@@ -152,6 +152,11 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 - Expansão: uma liga que fica 4 semestres seguidos no top 2 do coeficiente ganha 2 vagas, até 12. As vagas vão para
   as duas primeiras da fila.
 - Não há rebaixamento.
+- Org que fecha ou sai do CS com a fila do Ascend vazia: a vaga vai para a org sem vaga mais bem ranqueada (VRS) da
+  mesma região. Sem ninguém, a vaga fica aberta (`L.open`) e entra na virada seguinte. A liga não encolhe.
+- Org que o mercado cria ou reativa no meio da corrida ganha liga pela regra geral (`homeLeague`), fica sem vaga e
+  vai para o fim do pool do Ascend dela. Monta o elenco dentro do teto e do limite de imports da liga.
+- Antes da 1ª rodada do semestre, time de liga ou do Ascend com menos de 5 completa o elenco (`MK.fillTeam`).
 
 ## Rankings
 

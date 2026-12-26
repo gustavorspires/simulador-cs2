@@ -330,6 +330,8 @@ const CSSeason = (() => {
     // Franquia: o calendário é o das ligas (ver CSLeague.plan); sem organizadoras, classificatórios nem RMR.
     if (st.fr) {
       st.events = LG.plan(st, db);
+      // Ligas e Ascend: quem tem menos de 5 completa o elenco antes da 1ª rodada (o mesmo caminho do runPhase).
+      for (const e of st.events) if (e.kind === "liga") for (const id of e.teams) if (db.teams[id] && db.teams[id].players.length < 5) MK.fillTeam(st, db, id, CTX);
       news(st, 1, `Começa o ${sem}º semestre de ${year}: ligas em turno e returno, copa do turno, MSI, playoffs finais e o Major no fim.`);
       return;
     }

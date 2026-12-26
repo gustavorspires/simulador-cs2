@@ -194,6 +194,7 @@ const CSLeague = (() => {
   // Folha da equipe sem os dropIds (quem sai) mais addSal (quem chega) cabe no teto? Franquias e orgs do Ascend seguem o
   // teto da liga (t.lg); cenários sem franquia: sim.
   function capOk(st, db, t, addSal, dropIds = []) {
+    if (st.fr && t && !t.lg) stateError(t);
     if (!st.fr || !t || !t.lg || !st.fr.lg[t.lg]) return true;
     const drop = new Set(dropIds);
     const pay = [...t.players, ...(t.bench || [])].filter(id => !drop.has(id)).reduce((s, id) => s + ((db.players[id] && db.players[id].ct && db.players[id].ct.sal) || 0), 0);
@@ -377,6 +378,20 @@ const CSLeague = (() => {
     return [];
   }
 
+  // Erro de estado: checagem de teto ou import numa equipe sem liga com o cenário franquia ligado (toda equipe ativa tem
+  // t.lg, ver adopt). Não muda a resposta da checagem; os testes leem stateErrors e falham.
+  const stateErrors = [];
+  function stateError(t) { if (!stateErrors.includes(t.id)) stateErrors.push(t.id); return true; }
+  // Org que o mercado cria ou reativa no meio da corrida: ganha a liga pela regra geral (homeLeague), fica sem vaga e
+  // vai para o fim do pool do Ascend da liga. Joga o Ascend a partir do próximo calendário (CSLeague.plan).
+  function adopt(st, db, t) {
+    if (!st.fr || !t) return;
+    if (!LEAGUES[t.lg]) t.lg = homeLeague(db, t);
+    t.slot = false; delete t.capGrand;
+    const k = poolOf(t.lg), P = st.fr.pools[k] = st.fr.pools[k] || [];
+    if (!P.includes(t.id)) P.push(t.id);
+  }
+
   // ---------- Vagas mudam de dono ----------
   const poolOf = lg => Object.keys(POOLS).find(k => POOLS[k].feeds.includes(lg));
   // Fila de compra de vagas de uma liga: orgs do Ascend dela (elenco sem organização fica fora), na ordem da tabela final do pool no semestre. Quem ficou
@@ -394,7 +409,8 @@ const CSLeague = (() => {
     const L = st.fr.lg[lg], k = poolOf(lg), t = db.teams[id];
     if (at >= 0) L.slots[at] = id; else L.slots.push(id);
     t.slot = true; t.lg = lg;
-    st.fr.pools[k] = (st.fr.pools[k] || []).filter(x => x !== id);
+    for (const j of Object.keys(st.fr.pools)) st.fr.pools[j] = st.fr.pools[j].filter(x => x !== id);   // quem vem de outra região sai do pool dela
+    if (!st.fr.pools[k]) st.fr.pools[k] = [];
   }
   // Virada do semestre, depois do mercado e antes do calendário novo: residência, fator de dinheiro, vendas e expansão.
   // Uma vez por semestre.
@@ -408,6 +424,23 @@ const CSLeague = (() => {
     const S = MK.si(st), say = txt => ctx && ctx.news && ctx.news(st, 27, txt, "mercado");
     const log = st.fr.sale[key] = [], used = new Set();
     const next = lg => queue(st, lg).filter(id => !used.has(id));
+    // Vaga que reabre sem fila no Ascend: a org sem vaga mais bem ranqueada (VRS) da mesma região.
+    const spare = lg => {
+      const q = next(lg); if (q.length) return q;
+      const reg = LEAGUES[lg].region, ok = id => { const t = db.teams[id]; return !!t && !used.has(id) && !t.slot && !t.orgless && t.active !== false && !t.disbanded && t.players.length > 0 && t.region === reg; };
+      return (st.teams || []).filter(ok).sort((a, b) => vrs(st, b) - vrs(st, a) || (a < b ? -1 : 1));
+    };
+    // Vagas que ficaram abertas na virada anterior: entram agora, sem custo.
+    for (const lg of Object.keys(LEAGUES)) {
+      const L = st.fr.lg[lg]; if (!L || !L.open) continue;
+      while (L.open > 0) {
+        const b = spare(lg)[0]; if (!b) break;
+        L.open--; enter(st, db, lg, b, -1); used.add(b);
+        log.push({ lg, to: b, fee: 0, inv: true, open: true });
+        say(`A vaga aberta da ${LEAGUES[lg].name} fica com a ${db.teams[b].name}.`);
+      }
+      if (!L.open) delete L.open;
+    }
     // Vendas: a vaga é da org. Franquia em crise nova ou com caixa negativo vende; org que fechou ou saiu do CS (elenco
     // sem organização) libera a vaga sem receber nada. A 1ª da fila com caixa paga; sem ninguém, entra um investidor.
     for (const lg of Object.keys(LEAGUES)) {
@@ -415,11 +448,11 @@ const CSLeague = (() => {
       for (const id of [...L.slots]) {
         const t = db.teams[id], gone = !t || t.disbanded || t.active === false, orgless = !gone && !!t.orgless;
         if (!gone && !orgless && !((t.crisis && t.crisis.si === S) || (t.budget || 0) < 0)) continue;
-        const q = next(lg), at = L.slots.indexOf(id), name = t ? (t.orgless && t.orgless.from) || t.name : id, liga = LEAGUES[lg].name;
+        const q = gone || orgless ? spare(lg) : next(lg), at = L.slots.indexOf(id), name = t ? (t.orgless && t.orgless.from) || t.name : id, liga = LEAGUES[lg].name;
         if (gone || orgless) {
           if (t) { t.slot = false; delete t.capGrand; }
           if (orgless) { const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id); }
-          if (!q.length) { L.slots.splice(at, 1); say(`A vaga da ${name} na ${liga} fica vazia: ninguém no Ascend para assumir.`); continue; }
+          if (!q.length) { L.slots.splice(at, 1); L.open = (L.open || 0) + 1; say(`A vaga da ${name} na ${liga} fica aberta: ninguém da região para assumir agora.`); continue; }   // a liga não encolhe: a vaga espera a próxima virada
         } else if (!q.length) continue;
         const price = Math.round(1.5 * capOf(st, lg)), buyer = q.find(b => MK.freeCash(st, db, db.teams[b]) >= price), inv = !buyer, b = db.teams[buyer || q[0]];
         if (buyer) MK.ledger(st, b, -price, `Compra da vaga na ${liga}`);
@@ -449,6 +482,6 @@ const CSLeague = (() => {
   }
 
   return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
-    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, capOf, floorOf, capOk, capMark, money, queue, semesterEnd };
+    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, capOf, floorOf, capOk, capMark, money, queue, semesterEnd, adopt, stateErrors };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;
