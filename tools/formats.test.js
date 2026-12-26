@@ -47,7 +47,7 @@ const Lu = F.layoutEvent(unk, st); ok(Lu.sections.length === 1 && Lu.sections[0]
   ok(RU.TIERS.asc && RU.TIERS.asc.rank === 1 && RU.TIERS.asc.quiet && RU.TIERS.asc.inPerson === false, "tier asc como t4");
   const st2 = S.newSeason(buildWorld(), 2027, 1);
   const teams = st2.teams.slice(0, 6);
-  const e = { id: "liga-teste", name: "Liga teste", short: "Liga", tier: "liga", kind: "liga", size: 6, prize: 600000, city: "Online", cc: "", venue: { g: { name: "Online", city: "Online", cc: "" }, p: { name: "Online", city: "Online", cc: "" } },
+  const e = { id: "liga-teste", name: "Liga teste", short: "Liga", tier: "liga", kind: "liga", lg: "br", size: 6, prize: 600000, city: "Online", cc: "", venue: { g: { name: "Online", city: "Online", cc: "" }, p: { name: "Online", city: "Online", cc: "" } },
     status: "upcoming", series: [], teams: [...teams], declined: [], place: {}, pstats: {}, fmt,
     phases: Array.from({ length: 10 }, (_, rd) => ({ week: rd + 1, run: "stage", k: 0, rd })) };
   st2.events.push(e);
@@ -55,16 +55,36 @@ const Lu = F.layoutEvent(unk, st); ok(Lu.sections.length === 1 && Lu.sections[0]
   S.advanceWeek(st2, st2.db);   // semana 1
   ok(e.series.length === 3, "semana 1: 3 séries (6 times), veio " + e.series.length);
   for (let w = 2; w <= 5; w++) S.advanceWeek(st2, st2.db);
-  ok(!!e.lg && Object.values(e.lg.table).every(x => x.t.j === 5 && x.j === 5), "turno completo: 5 jogos cada");
+  ok(!!e.liga && Object.values(e.liga.table).every(x => x.t.j === 5 && x.j === 5), "turno completo: 5 jogos cada");
   ok(e.status !== "done", "liga segue depois do turno");
   for (let w = 6; w <= 10; w++) S.advanceWeek(st2, st2.db);
-  ok(!!e.lg && Object.values(e.lg.table).every(x => x.j === 10), "returno completo");
+  ok(!!e.liga && Object.values(e.liga.table).every(x => x.j === 10), "returno completo");
   ok(e.status === "done" && Object.keys(e.place).length === 6, "liga encerrada com colocações");
   ok(JSON.stringify(S.ligaTable(e, "total")) === JSON.stringify(Object.keys(e.place).sort((a, b) => parseInt(e.place[a]) - parseInt(e.place[b]))), "ordem da tabela = colocações");
   ok(S.ligaTable(e, "turno").length === 6, "tabela do turno com 6");
   const pairs = e.series.map(c => [c.a, c.b].sort().join()); ok(new Set(pairs).size === 15 && pairs.length === 30, "cada dupla se enfrenta duas vezes");
   const home = e.series.map(c => c.a + ">" + c.b); ok(new Set(home).size === 30, "no returno os mandos se invertem");
   ok(e.rounds.filter(r => r.label.startsWith("Rodada ")).length === 10 && e.rounds.every(r => r.wk >= 1 && r.wk <= 10), "uma rodada por semana");
+  ok(e.lg === "br", "e.lg segue sendo o id da liga");
+}
+// Ascend (tier asc): roda em segundo plano, sem notícia nenhuma do evento.
+{
+  const ST = require("../js/core/stories.js"), orig = ST.series;
+  let added = 0;
+  ST.series = (st, db, ev, x, news) => { const n0 = st.news.length; orig(st, db, ev, x, news); if (ev.tier === "asc") added += st.news.length - n0; };
+  const st3 = S.newSeason(buildWorld(), 2027, 1), vn = { name: "Online", city: "Online", cc: "" };
+  const a = { id: "asc-teste", name: "Ascend teste", short: "Ascend teste", tier: "asc", kind: "liga", lg: "eu", size: 5, prize: 50000, city: "Online", cc: "", venue: { g: vn, p: vn },
+    status: "upcoming", series: [], teams: st3.teams.slice(0, 5), declined: [], place: {}, pstats: {}, fmt: { stages: [{ type: "liga", n: 5, bo: 3, legs: 2 }], po: { n: 0 } },
+    phases: Array.from({ length: 10 }, (_, rd) => ({ week: rd + 1, run: "stage", k: 0, rd })) };
+  st3.events = [a];   // só o Ascend: toda série da semana é dele
+  const yields = [];
+  for (let w = 1; w <= 10; w++) { const g = S.weekGen(st3, st3.db); let r; do { r = g.next(); if (r.value && r.value.type === "round") yields.push(r.value); } while (!r.done); }
+  ST.series = orig;
+  ok(a.status === "done" && a.series.length === 20, "Ascend de 5 encerrado com 20 séries");
+  ok(!yields.length, "Ascend não anuncia rodada");
+  ok(added === 0, "Ascend sem notas de sequência ou desempenho (vieram " + added + ")");
+  ok(!st3.news.some(n => n.kind === "upset"), "Ascend sem zebra no noticiário");
+  ok(!st3.news.some(n => n.text.includes("Ascend teste")), "nenhuma notícia cita o Ascend: " + (st3.news.find(n => n.text.includes("Ascend teste")) || {}).text);
 }
 console.log(fail ? `formats: ${fail} falhas` : "formats: ok");
 process.exit(fail ? 1 : 0);

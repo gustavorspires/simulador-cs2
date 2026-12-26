@@ -718,7 +718,8 @@ const CSSeason = (() => {
     const wElo = wi === 0 ? ra : rb, lElo = wi === 0 ? rb : ra;
     const upset = draw ? 0 : Math.max(0, lElo - wElo);
     // Zebra vira nota só quando é grande (em classificatório, surpresa é rotina) e no máximo uma por torneio na semana.
-    if (upset > TP(e).upset && e.zw !== st.week && (e.zw = st.week)) news(st, st.week, `Zebra em ${e.name}: ${db.teams[win].name} (ELO ${wi === 0 ? ra : rb}) venceu ${db.teams[lose].name} (ELO ${wi === 0 ? rb : ra}) por ${Math.max(...res.wins)}-${Math.min(...res.wins)}.`, "upset");
+    // Ascend da franquia (tier quiet): roda em segundo plano, sem nota.
+    if (!TP(e).quiet && upset > TP(e).upset && e.zw !== st.week && (e.zw = st.week)) news(st, st.week, `Zebra em ${e.name}: ${db.teams[win].name} (ELO ${wi === 0 ? ra : rb}) venceu ${db.teams[lose].name} (ELO ${wi === 0 ? rb : ra}) por ${Math.max(...res.wins)}-${Math.min(...res.wins)}.`, "upset");
     // Mapas de cada jogador pela equipe atual (para o núcleo do CSTV: quem tem 20 mapas faz parte dele).
     for (const [tid, L] of [[a, A.players], [b, B.players]]) for (const pid of L.slice(0, 5)) {
       const x = st.tmaps[pid]; if (!x || x.t !== tid) st.tmaps[pid] = { t: tid, n: res.maps.length }; else x.n += res.maps.length;
@@ -767,7 +768,7 @@ const CSSeason = (() => {
     if (A.focus || B.focus) c.fo = [A.focus || null, B.focus || null];
     if (A.worn || B.worn) c.wn = [A.worn || null, B.worn || null];
     e.series.push(c);
-    ST.series(st, db, e, { a, b, win, lose, draw, res, stage, tp, fin, ra, rb }, news);
+    ST.series(st, db, e, { a, b, win, lose, draw, res, stage, tp, fin, ra, rb }, TP(e).quiet ? () => {} : news);
     return { win, lose, draw, c };
   }
 
@@ -1244,20 +1245,21 @@ const CSSeason = (() => {
     X.rrg.forEach((G, gi) => { const T = X.table; G.order = [...G.teams].sort((x, y) => T[y].pts - T[x].pts || T[y].rd - T[x].rd || rv(st, y) - rv(st, x)); });
   }
   // ---------- Liga em turno e returno (franquia): uma rodada por semana ----------
+  // Estado em e.liga (e.lg é o id da liga, como "br").
   // Ordem da tabela: pontos, saldo de mapas e VRS (o da última rodada jogada, guardado no evento).
   // from: "turno" (só o primeiro turno) ou "total".
   function ligaTable(e, from = "total") {
-    const L = e.lg; if (!L) return [...(e.teams || [])];
+    const L = e.liga; if (!L) return [...(e.teams || [])];
     const v = L.vrs || {}, row = id => from === "turno" ? L.table[id].t : L.table[id];
     return Object.keys(L.table).sort((x, y) => row(y).pts - row(x).pts || row(y).rd - row(x).rd || (v[y] || 0) - (v[x] || 0) || e.teams.indexOf(x) - e.teams.indexOf(y));
   }
   function* ligaRound(st, db, e, k, rd) {
-    if (!e.lg) {
+    if (!e.liga) {
       const first = circle(e.teams), table = {};
       for (const id of e.teams) table[id] = { j: 0, w: 0, l: 0, pts: 0, rd: 0, t: { j: 0, w: 0, pts: 0, rd: 0 } };
-      e.lg = { sched: [...first, ...first.map(r => r.map(([a, b]) => [b, a]))], turn: first.length, table, vrs: {} };
+      e.liga = { sched: [...first, ...first.map(r => r.map(([a, b]) => [b, a]))], turn: first.length, table, vrs: {} };
     }
-    const L = e.lg, pairs = L.sched[rd];
+    const L = e.liga, pairs = L.sched[rd];
     if (!pairs) return;
     if (e.status === "upcoming" || e.status === "invited") e.status = "live";
     const s = (e.fmt && e.fmt.stages[k]) || {}, bo = s.bo || 3, quiet = TP(e).quiet, name = `Rodada ${rd + 1}`;
