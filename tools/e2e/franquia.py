@@ -1,6 +1,14 @@
 # Cenário franquia: tela das ligas com 8 tabelas, coeficiente e filas do Ascend. O Ascend roda em segundo plano:
 # não aparece na tela inicial, só na aba de torneios.
 from _lib import run, page, fresh, check, timed
+COEF = """()=>{const t=document.querySelector('#v-page table.coef'); if(!t) return null; const rows=[...t.querySelectorAll('tbody tr')], tb=CSLeague.coefTable(SS.st);
+  return {n:rows.length, order:rows.map(r=>r.dataset.lg).join(), want:tb.map(x=>x.lg).join(), head:[...t.querySelectorAll('thead th')].map(h=>h.textContent),
+    vg:rows.reduce((a,r)=>a+(+r.querySelector('td.vg').textContent),0), slots:Object.values(CSLeague.majorSlots(SS.st)).reduce((a,b)=>a+b,0),
+    sems:rows.map(r=>[...r.querySelectorAll('td.sem')].map(c=>c.textContent)), mine:[...t.querySelectorAll('tbody tr.mine')].map(r=>r.dataset.lg)}}"""
+async def coef(pg):
+    await timed(pg, "/ranking"); await pg.wait_for_timeout(100)
+    await pg.click("#t-rkmode [data-v='coef']"); await pg.wait_for_timeout(150)
+    return await pg.evaluate(COEF)
 async def main(p, base):
     pg = await page(p)
     await fresh(pg, base, "#/ligas")
@@ -120,6 +128,12 @@ async def main(p, base):
     check(na == 6, f"aba de torneios lista os 6 Ascends ({na})")
     for path in ["/calendario", "/noticias", "/ligas"]:
         await timed(pg, path); await pg.wait_for_timeout(100)
+    # Ranking > Coeficiente, antes do primeiro MSI e Major.
+    r = await coef(pg)
+    check(r and r["n"] == 8 and r["order"] == r["want"], f"ranking: coeficiente com 8 ligas na ordem de coefTable {r and r['order']}")
+    check(r["vg"] == r["slots"] == 24, f"vagas no Major somam o total {r['vg']}")
+    check("Semente" in r["head"] and all(c == [""] for c in r["sems"]), f"semestre sem dado fica vazio, com a semente {r['head']}")
+    check(r["mine"] == [], "sem equipe gerida: nenhuma linha em destaque")
     # Semana da copa do turno: a chave da copa no lugar da tabela.
     while await pg.evaluate("()=>SS.st.week<10"):
         await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
@@ -131,6 +145,13 @@ async def main(p, base):
     for i in range(3):
         if await pg.evaluate("()=>SS.st.year*2+SS.st.sem") > s0: break
         await pg.evaluate("()=>simulate('semester')"); await pg.wait_for_function("()=>!SIM.busy", timeout=180000)
+    r = await coef(pg)
+    check(r["order"] == r["want"] and r["vg"] == r["slots"] == 24, "coeficiente depois do semestre: ordem e vagas")
+    check(all(len(c) == 2 and c[0] != "" for c in r["sems"]), f"o semestre com MSI e Major tem valor {r['sems']}")
+    await pg.evaluate("()=>{SS.st.gm=SS.st.gm||{}; window.__gm=SS.st.gm.teams; const e=SS.st.events.find(x=>x.kind==='liga'&&x.tier==='liga'&&x.lg==='br'); SS.st.gm.teams={[e.teams[0]]:{who:'Teste'}}}")
+    r = await coef(pg)
+    check(r["mine"] == ["br"], f"liga da equipe gerida em destaque {r['mine']}")
+    await pg.evaluate("()=>{SS.st.gm.teams=window.__gm}")
     await timed(pg, "/historico"); await pg.wait_for_timeout(150)
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
     check("Campeões" in t and "Liga Europeia" in t, "Histórico lista os campeões do semestre")
@@ -149,5 +170,8 @@ async def main(p, base):
     check(await pg.evaluate("()=>!document.querySelector('#app-nav a[href=\"#/ligas\"]')"), "cenário atual: menu sem Ligas")
     await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(150)
     check(await pg.evaluate("()=>!document.querySelector('#v-page .home-lg')"), "cenário atual: tela inicial sem tabela de liga")
+    await timed(pg, "/ranking"); await pg.evaluate("()=>{SS.rkMode='coef'; route()}"); await pg.wait_for_timeout(150)
+    v = await pg.evaluate("()=>[[...document.querySelectorAll('#t-rkmode [data-v]')].map(b=>b.dataset.v), !!document.querySelector('#v-page table.coef'), document.querySelector('#v-page table.rk thead').innerText]")
+    check(v[0] == ["elo", "hltv"] and not v[1] and "VRS" in v[2], f"cenário atual: sem o modo Coeficiente, cai no VRS {v[0]}")
     await pg.browser_.close()
 run(main)

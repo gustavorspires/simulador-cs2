@@ -201,10 +201,24 @@ function seasonRankingHltv(st, reg) {
 // VRS (ranking oficial): pontos e histórico semanal; saves sem VRS caem no ELO.
 const vrsPts = (st, id) => st.vrs && st.vrs.pts[id] != null ? st.vrs.pts[id] : st.elo[id];
 const vrsHist = (st, id) => (st.vrs && st.vrs.hist[id]) || st.eloHist[id] || [];
+// Coeficiente das ligas (franquia): só exibição do que CSLeague.coefTable soma, semestre a semestre.
+function seasonRankingCoef(st) {
+  const L = CSLeague, C = st.fr.coef, base = st.firstYear || st.year, si = (st.year - base) * 2 + st.sem - 1;
+  const w = Math.max(0, 1 - si / 4);   // peso da semente, como em coefTable
+  const sems = []; for (let i = Math.max(0, si - 3); i <= si; i++) sems.push(i);
+  const dec = (v, d = 1) => v.toFixed(d).replace(".", ",");
+  const table = L.coefTable(st), slots = L.majorSlots(st);
+  const mine = new Set(Object.keys((st.gm && st.gm.teams) || {}).map(id => (SD().teams[id] || {}).lg));
+  return `<div class="panel scroll"><table class="tb rk coef"><thead><tr><th class="n">#</th><th>Liga</th><th class="n">Coeficiente</th>${sems.map(i => `<th class="n sem">${base + Math.floor(i / 2)}.${i % 2 + 1}</th>`).join("")}${w > 0 ? '<th class="n" title="Parte da semente que ainda conta">Semente</th>' : ""}<th class="n">Vagas no Major</th><th class="n">Fator de dinheiro</th><th class="n">Teto salarial</th></tr></thead><tbody>${table.map((x, i) => `<tr data-lg="${esc(x.lg)}"${mine.has(x.lg) ? ' class="mine"' : ""}><td class="pos">${i + 1}</td><td>${esc(L.LEAGUES[x.lg].name)}</td><td class="n"><b>${dec(x.v)}</b></td>${sems.map(s => { const h = (C.hist[s] || {})[x.lg]; return `<td class="n sem">${h && h.n ? dec(h.pts / h.n) : ""}</td>`; }).join("")}${w > 0 ? `<td class="n seed">${dec(((C.seed || {})[x.lg] || 0) * w)}</td>` : ""}<td class="n vg">${slots[x.lg] || 0}</td><td class="n">${dec(st.fr.lg[x.lg].k || 1, 2)}</td><td class="n">${fmt$(L.capOf(st, x.lg))}</td></tr>`).join("")}</tbody></table>
+  <p class="note coef-leg" style="margin-top:12px">Em cada semestre, os pontos das equipes da liga no MSI e no Major são divididos pelo número de participações (quem joga os dois conta duas vezes). Vale 2 por série vencida, mais 2 por chegar aos playoffs, 2 pela semifinal, 2 pela final e 4 pelo título; no MSI, os pontos valem 75%. O coeficiente soma essas médias dos últimos 4 semestres, contando o atual, com a semente: o VRS médio das 4 melhores equipes da liga no começo, menos 1.000, dividido por 25. A semente perde um quarto a cada semestre e some depois de 4.</p>
+  <p class="note">A posição define as vagas no Major, do 1º ao último: ${table.map(x => slots[x.lg] || 0).join(", ")}. Na virada do semestre, o fator de dinheiro das 3 primeiras sobe 5% e o das 3 últimas cai 5%, sempre entre 0,60 e 1,60. Ele multiplica o teto, o piso salarial e os prêmios dos torneios da liga.</p></div>`;
+}
 function seasonRanking(st) {
   const reg = SS.region === "Todas" ? null : SS.region;
-  const modeSeg = `<label>Ranking${seg("t-rkmode", SS.rkMode, [["elo", "VRS (convites)"], ["hltv", "CSTV"]])}</label>`;
-  if (SS.rkMode === "hltv") return `<div class="panel row" style="margin-bottom:12px">${modeSeg}<label>Região${seg("t-region", SS.region, [["Todas", "Global"], ["Américas", "Américas"], ["Ásia", "Ásia e Oceania"], ["Europa", "Europa"]])}</label>
+  const mode = SS.rkMode === "coef" && !st.fr ? "elo" : SS.rkMode;   // o coeficiente só existe na franquia
+  const modeSeg = `<label>Ranking${seg("t-rkmode", mode, [["elo", "VRS (convites)"], ["hltv", "CSTV"], ...(st.fr ? [["coef", "Coeficiente"]] : [])])}</label>`;
+  if (mode === "coef") return `<div class="panel row" style="margin-bottom:12px">${modeSeg}<p class="note" style="margin:0;flex:1;min-width:220px">Coeficiente das ligas da franquia: define as vagas no Major e o dinheiro de cada liga.</p></div>${seasonRankingCoef(st)}`;
+  if (mode === "hltv") return `<div class="panel row" style="margin-bottom:12px">${modeSeg}<label>Região${seg("t-region", SS.region, [["Todas", "Global"], ["Américas", "Américas"], ["Ásia", "Ásia e Oceania"], ["Europa", "Europa"]])}</label>
     <p class="note" style="margin:0;flex:1;min-width:220px">Ranking da CSTV, como o da HLTV: conquistas valem até 500 pontos, forma até 200 e LAN até 300. O líder de cada parte fica com o máximo dela e os outros recebem a fração proporcional, então o 1º só chega a 1.000 se liderar as três.</p></div>${seasonRankingHltv(st, reg)}`;
   const list = S.rankBoard(st, SD(), reg);
   const LC = { "Europa": S.RMR["Europa"].size, "Américas": S.RMR["Américas"].size, "Ásia": S.RMR["Ásia"].size };
