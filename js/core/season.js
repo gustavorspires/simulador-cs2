@@ -1366,7 +1366,7 @@ const CSSeason = (() => {
         if (e.status === "upcoming") e.status = "live";
       }
       // Time com menos de 5 (venda, aposentadoria, org vazia): completa o elenco antes do jogo.
-      if (e.teams.some(id => db.teams[id] && db.teams[id].players.length < 5)) MK.fillStart(st, db, CTX);
+      for (const id of e.teams) if (db.teams[id] && db.teams[id].players.length < 5) MK.fillTeam(st, db, id, CTX);
     }
     // Liga (franquia): cada fase é uma rodada.
     if (ph.rd != null) { yield* ligaRound(st, db, e, ph.k || 0, ph.rd); return; }

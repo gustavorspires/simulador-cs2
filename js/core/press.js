@@ -220,7 +220,15 @@ const CSPress = (() => {
   // não saiu com o mesmo assunto no semestre, evitando repetir o tipo da semana anterior.
   const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
   const ovrOf = p => E.ovr(p);
-  function seriesSem(st) { return st.events.flatMap(e => e.series.filter(c => c.maps && c.maps.length).map(c => ({ e, c }))); }
+  // Franquia: o Ascend (tier quiet) não entra nas pautas nem nos lances; equipes que só jogam ele ficam fora das pautas.
+  const quietEv = e => !!RU0.T(e).quiet;
+  function quietTeams(st) {
+    const q = new Set(), loud = new Set();
+    for (const e of st.events || []) for (const id of e.teams || []) (quietEv(e) ? q : loud).add(id);
+    for (const id of loud) q.delete(id);
+    return q;
+  }
+  function seriesSem(st) { return st.events.filter(e => !quietEv(e)).flatMap(e => e.series.filter(c => c.maps && c.maps.length).map(c => ({ e, c }))); }
   // Ranking oficial (VRS): pontos e histórico semanal.
   const VP = (st, id) => st.vrs && st.vrs.pts[id] != null ? st.vrs.pts[id] : st.elo[id];
   const VH = st => (st.vrs && st.vrs.hist) || st.eloHist;
@@ -231,7 +239,7 @@ const CSPress = (() => {
   function worstOf(st, db, id) { let b = null; for (const pid of (db.teams[id] || {}).players || []) { const y = yearRating(st, pid); if (y && y.maps >= 8 && (!b || y.r < b.r)) b = { pid, ...y }; } return b; }
   const PAUTAS = {
     subida(st, db, w, S) {
-      const d = st.teams.filter(id => db.teams[id] && (VH(st)[id] || []).length > 4).map(id => { const h = VH(st)[id]; return { id, d: h[h.length - 1] - h[h.length - 5] }; }).sort((a, b) => b.d - a.d)[0];
+      const qt = quietTeams(st), d = st.teams.filter(id => db.teams[id] && !qt.has(id) && (VH(st)[id] || []).length > 4).map(id => { const h = VH(st)[id]; return { id, d: h[h.length - 1] - h[h.length - 5] }; }).sort((a, b) => b.d - a.d)[0];
       if (!d || d.d < 50) return null;
       const [vw, vl] = recordOf(S, d.id, w - 3), b = bestOf(st, db, d.id), pos = rankPos(st, db)[d.id];
       return { subj: d.id, tag: "Ranking", crest: d.id, teams: [d.id],
@@ -240,7 +248,7 @@ const CSPress = (() => {
         body: [`No período, a equipe venceu ${vw} ${vw === 1 ? "série" : "séries"} e perdeu ${vl}.`, b ? `O destaque é ${P(b.pid)}, com ${rf(b.r)} de rating em ${b.maps} mapas no ano.` : `O rendimento veio do coletivo, sem um jogador muito acima dos outros.`] };
     },
     crise(st, db, w, S) {
-      const d = st.teams.filter(id => db.teams[id] && db.teams[id].players.length === 5 && (VH(st)[id] || []).length > 4).map(id => { const h = VH(st)[id]; return { id, d: h[h.length - 1] - h[h.length - 5] }; }).sort((a, b) => a.d - b.d)[0];
+      const qt = quietTeams(st), d = st.teams.filter(id => db.teams[id] && !qt.has(id) && db.teams[id].players.length === 5 && (VH(st)[id] || []).length > 4).map(id => { const h = VH(st)[id]; return { id, d: h[h.length - 1] - h[h.length - 5] }; }).sort((a, b) => a.d - b.d)[0];
       if (!d || d.d > -50) return null;
       const [vw, vl] = recordOf(S, d.id, w - 3), b = worstOf(st, db, d.id), pos = rankPos(st, db)[d.id];
       return { subj: d.id, tag: "Bastidores", crest: d.id, teams: [d.id],
@@ -262,7 +270,7 @@ const CSPress = (() => {
     },
     revelacao(st, db, w) {
       const age = p => st.year - (p.born || st.year - 25);
-      const c = Object.entries(st.pstats || {}).map(([pid, x]) => ({ pid, p: db.players[pid], x })).filter(o => o.p && o.p.team && o.x.maps >= 12 && age(o.p) <= 21 && ovrOf(o.p) < 88 && !(st.pressRev || {})[o.pid]).map(o => ({ ...o, r: E.derive(o.x.s).rating })).sort((a, b) => b.r - a.r)[0];
+      const c = Object.entries(st.pstats || {}).map(([pid, x]) => ({ pid, p: db.players[pid], x })).filter(o => o.p && o.p.team && !quietTeams(st).has(o.p.team) && o.x.maps >= 12 && age(o.p) <= 21 && ovrOf(o.p) < 88 && !(st.pressRev || {})[o.pid]).map(o => ({ ...o, r: E.derive(o.x.s).rating })).sort((a, b) => b.r - a.r)[0];
       if (!c || c.r < 1.05) return null;
       const st5 = c.p.pa >= 95 ? "5 estrelas" : c.p.pa >= 90 ? "4 estrelas ou mais" : null;
       return { subj: c.pid, tag: "Revelação", crest: c.p.team, teams: [c.p.team],
@@ -271,7 +279,7 @@ const CSPress = (() => {
         body: [`Hoje ele tem OVR ${ovrOf(c.p)}${c.p.pa ? ` e potencial ${c.p.pa}${st5 ? ` (${st5})` : ""}` : ""}, como ${String(c.p.role || "rifler").toLowerCase()}.`, `É o melhor rating entre os jogadores de até 21 anos com pelo menos 12 mapas no ano.`] };
     },
     lider(st, db, w) {
-      const L = Object.entries(st.pstats || {}).filter(([, x]) => x.maps >= 20).map(([pid, x]) => ({ pid, x, r: E.derive(x.s).rating })).sort((a, b) => b.r - a.r);
+      const qt = quietTeams(st), L = Object.entries(st.pstats || {}).filter(([, x]) => x.maps >= 20 && !qt.has(x.team)).map(([pid, x]) => ({ pid, x, r: E.derive(x.s).rating })).sort((a, b) => b.r - a.r);
       if (L.length < 3) return null;
       const [a, b, c] = L;
       return { subj: a.pid + "|" + w, tag: "Estatísticas", crest: a.x.team, teams: [a.x.team],
@@ -301,7 +309,7 @@ const CSPress = (() => {
     },
     caixa(st, db, w) {
       if (w < 8) return null;
-      const L = Object.entries(st.earnings || {}).filter(([id]) => db.teams[id]).sort((a, b) => b[1] - a[1]);
+      const qt = quietTeams(st), L = Object.entries(st.earnings || {}).filter(([id]) => db.teams[id] && !qt.has(id)).sort((a, b) => b[1] - a[1]);
       if (L.length < 3 || L[0][1] < 200000) return null;
       const [a, b, c] = L;
       return { subj: a[0] + "|caixa", tag: "Mercado", crest: a[0], teams: [a[0]],
@@ -311,7 +319,7 @@ const CSPress = (() => {
     },
     veterano(st, db, w) {
       const age = p => st.year - (p.born || st.year - 25);
-      const c = Object.entries(st.pstats || {}).map(([pid, x]) => ({ pid, p: db.players[pid], x })).filter(o => o.p && o.p.team && o.x.maps >= 15 && age(o.p) >= 30)
+      const c = Object.entries(st.pstats || {}).map(([pid, x]) => ({ pid, p: db.players[pid], x })).filter(o => o.p && o.p.team && !quietTeams(st).has(o.p.team) && o.x.maps >= 15 && age(o.p) >= 30)
         .map(o => ({ ...o, r: E.derive(o.x.s).rating })).sort((a, b) => b.r - a.r)[0];
       if (!c || c.r < 1.05) return null;
       return { subj: c.pid, tag: "Perfil", crest: c.p.team, teams: [c.p.team],
@@ -321,7 +329,7 @@ const CSPress = (() => {
     },
     sequencia(st, db, w) {
       const z = st.story && st.story.streak; if (!z) return null;
-      const x = Object.entries(z).filter(([id, n]) => db.teams[id] && n >= 6).sort((a, b) => b[1] - a[1])[0];
+      const qt = quietTeams(st), x = Object.entries(z).filter(([id, n]) => db.teams[id] && !qt.has(id) && n >= 6).sort((a, b) => b[1] - a[1])[0];
       if (!x) return null;
       const [id, n] = x, pos = rankPos(st, db)[id];
       return { subj: id + "|" + Math.floor(n / 4), tag: "Ranking", crest: id, teams: [id],
@@ -420,7 +428,7 @@ const CSPress = (() => {
   function highlights(st, week, n = 6) {
     const out = [];
     for (const e of st.events) e.series.forEach((c, idx) => {
-      if (c.wk !== week || !c.hl) return;
+      if (c.wk !== week || !c.hl || quietEv(e)) return;
       const ko = c.tp === "playoffs", fin = !!c.fin;
       for (const [mi, k, who, x, sc] of c.hl) {
         let v = k === "clutch" ? (x >= 5 ? 10 : x === 4 ? 7 : 3) : k === "virada" ? (x >= 9 ? 9 : 6) : 2.5;

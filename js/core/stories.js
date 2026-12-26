@@ -8,6 +8,15 @@ const CSStories = (() => {
   const rf = r => r.toFixed(2).replace(".", ",");
   const si = st => st.year * 2 + st.sem - 1;
   const list = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1];
+  // Franquia: eventos em segundo plano (tier quiet, o Ascend) não viram notícia. Equipes que só jogam esses eventos
+  // ficam fora das notas que saem de resultados, VRS e estatísticas.
+  const quiet = e => !!RU.T(e).quiet;
+  function quietTeams(st) {
+    const q = new Set(), loud = new Set();
+    for (const e of st.events || []) for (const id of e.teams || []) (quiet(e) ? q : loud).add(id);
+    for (const id of loud) q.delete(id);
+    return q;
+  }
   function S(st) {
     const k = si(st);
     if (!st.story || st.story.si !== k) st.story = { si: k, streak: (st.story && st.story.streak) || {}, blk: {}, done: {}, best: null };
@@ -36,6 +45,7 @@ const CSStories = (() => {
 
   // ---------- depois de cada série ----------
   function series(st, db, e, x, news) {
+    if (quiet(e)) return;   // sem sequência, recorde ou destaque a partir do Ascend
     const z = S(st), big = RU.T(e).spotlight;
     // Sequências de séries (todas as competições)
     if (!x.draw) {
@@ -194,7 +204,8 @@ const CSStories = (() => {
     weekStories(st, db, w, news, MK);
     // Bastidores: pressão no meio do semestre e no fim dos blocos (antes da reta final)
     if ((w === SEM / 2 - 1 || w === (C.lastBlockEnd || SEM - 5)) && MK) {
-      const hot = st.teams.filter(id => db.teams[id] && db.teams[id].players.length === 5 && MK.pressOf(st, id) >= 1.5).sort((a, b) => MK.pressOf(st, b) - MK.pressOf(st, a)).slice(0, 2);
+      const qt = quietTeams(st);
+      const hot = st.teams.filter(id => db.teams[id] && !qt.has(id) && db.teams[id].players.length === 5 && MK.pressOf(st, id) >= 1.5).sort((a, b) => MK.pressOf(st, b) - MK.pressOf(st, a)).slice(0, 2);
       for (const id of hot) {
         if (!once(st, "press|" + w + "|" + id)) continue;
         const t = db.teams[id], igl = t.players.map(x => db.players[x]).find(p => p.igl);
@@ -211,8 +222,9 @@ const CSStories = (() => {
     const Sx = si(st), out = [];
     const add = (key, kind, text) => out.push({ key, kind, text });
     const live = st.teams.filter(id => db.teams[id] && !db.teams[id].disbanded && db.teams[id].players.length);
-    const series = st.events.flatMap(e => e.series.map(c => ({ e, c })));
-    const thisWeek = series.filter(x => x.c.wk === w && !(RU.TIERS[x.e.tier] || {}).quiet);   // Ascend (quiet) não vira notícia
+    const qt = quietTeams(st), loud = id => !qt.has(id);
+    const series = st.events.filter(e => !quiet(e)).flatMap(e => e.series.map(c => ({ e, c })));
+    const thisWeek = series.filter(x => x.c.wk === w);
     // Mapas: quem mais vence em cada mapa no semestre e sequência num mapa
     const mw = {};
     for (const { c } of series) for (const m of c.maps || []) {
@@ -230,7 +242,7 @@ const CSStories = (() => {
     }
     // VRS: quem mais subiu e quem mais caiu nas últimas 4 semanas
     const VH = (st.vrs && st.vrs.hist) || {}, VP = id => st.vrs && st.vrs.pts[id] != null ? st.vrs.pts[id] : st.elo[id];
-    const d4 = live.map(id => { const h = VH[id] || []; return { id, d: h.length > 4 ? h[h.length - 1] - h[h.length - 5] : 0 }; }).sort((a, b) => b.d - a.d);
+    const d4 = live.filter(loud).map(id => { const h = VH[id] || []; return { id, d: h.length > 4 ? h[h.length - 1] - h[h.length - 5] : 0 }; }).sort((a, b) => b.d - a.d);
     if (d4[0] && d4[0].d >= 80) add(`sobe|${d4[0].id}|${Math.floor(w / 4)}`, "marca", `${tname(db, d4[0].id)} ganha ${d4[0].d} pontos no VRS em quatro semanas e chega a ${VP(d4[0].id)}.`);
     const dn = d4[d4.length - 1];
     if (dn && dn.d <= -80) add(`cai|${dn.id}|${Math.floor(w / 4)}`, "bastidores", `${tname(db, dn.id)} perde ${-dn.d} pontos no VRS em quatro semanas e liga o alerta.`);
@@ -250,13 +262,13 @@ const CSStories = (() => {
     // Jovens: até 20 anos com rating alto no ano
     const age = p => st.year - (p.born || st.year - 25);
     for (const [pid, x] of Object.entries(st.pstats || {})) {
-      const p = db.players[pid]; if (!p || !p.team || x.maps < 15 || age(p) > 20 || E.ovr(p) >= 88) continue;   // estrela já não é "jovem promessa"
+      const p = db.players[pid]; if (!p || !p.team || qt.has(p.team) || x.maps < 15 || age(p) > 20 || E.ovr(p) >= 88) continue;   // estrela já não é "jovem promessa"
       const r = E.derive(x.s).rating;
       if (r >= 1.12) add(`jovem|${pid}|${Sx}`, "jovens", `Com ${age(p)} anos, ${p.nick} (${tname(db, p.team)}) tem ${rf(r)} de rating em ${x.maps} mapas no ano.`);
     }
     // Líder de rating do ano (a cada 4 semanas)
     if (w % 4 === 2) {
-      const top = Object.entries(st.pstats || {}).filter(([, x]) => x.maps >= 25).map(([pid, x]) => ({ pid, x, r: E.derive(x.s).rating })).sort((a, b) => b.r - a.r)[0];
+      const top = Object.entries(st.pstats || {}).filter(([, x]) => x.maps >= 25 && loud(x.team)).map(([pid, x]) => ({ pid, x, r: E.derive(x.s).rating })).sort((a, b) => b.r - a.r)[0];
       if (top && st.story.lider !== top.pid) { st.story.lider = top.pid; add(`lider|${top.pid}|${w}`, "marca", `${top.x.nick} assume a liderança do rating do ano: ${rf(top.r)} em ${top.x.maps} mapas pela ${tname(db, top.x.team)}.`); }
     }
     // Funções e moral

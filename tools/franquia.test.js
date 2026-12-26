@@ -118,8 +118,17 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(mid.events.filter(e => e.kind === "liga").every(e => e.status === "done"), "carregado no meio: ligas e Ascend encerrados");
   // Review Focus 3: time com 4 na semana de rodada
   const g4 = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" }), lt = g4.db.teams[g4.fr.lg.br.slots[0]];
-  const out = lt.players.pop(); g4.db.players[out].team = null; S.advanceWeek(g4, g4.db);
-  ok(lt.players.length === 5 && g4.events.find(e => e.lg === "br" && e.kind === "liga").series.some(c => c.a === lt.id || c.b === lt.id), "time com 4 completa e joga");
+  const out = lt.players.pop(); g4.db.players[out].team = null;
+  // Marcas para ver que completar o elenco no meio do semestre não refaz o núcleo nem o tamanho das regiões.
+  g4.mkt.regionCount = { ...g4.mkt.regionCount, marca: 7 };
+  const cores = JSON.stringify(g4.teams.map(id => g4.db.teams[id].core)), lcore = JSON.stringify(lt.core);
+  const fillStart0 = S.MK.fillStart; let starts = 0; S.MK.fillStart = (...a) => { starts++; return fillStart0(...a); };
+  const g = S.weekGen(g4, g4.db); let r; do { r = g.next(); } while (!r.done && !g4.events.find(e => e.lg === "br" && e.kind === "liga").series.length);
+  ok(lt.players.length === 5 && g4.events.find(e => e.lg === "br" && e.kind === "liga").series.length, "time com 4 completado antes da 1ª série da liga");
+  ok(!starts && g4.mkt.regionCount.marca === 7 && JSON.stringify(g4.teams.map(id => g4.db.teams[id].core)) === cores && JSON.stringify(lt.core) === lcore, "meio do semestre: núcleo e tamanho das regiões intactos");
+  do { r = g.next(); } while (!r.done);
+  S.MK.fillStart = fillStart0;
+  ok(g4.events.find(e => e.lg === "br" && e.kind === "liga").series.some(c => c.a === lt.id || c.b === lt.id), "time com 4 completa e joga");
   while (f.week <= 23) S.advanceWeek(f, f.db);
   const slotsMj = LG.majorSlots(f);   // vagas na hora de montar o Major (o resultado dele mexe no coeficiente)
   while (f.week <= 26) S.advanceWeek(f, f.db);
@@ -129,12 +138,24 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const mj = of("major")[0], picks = lg => mj.teams.filter(id => f.db.teams[id].lg === lg);
   ok(Object.keys(LG.LEAGUES).every(lg => picks(lg).length === slotsMj[lg]), "Major: vagas por liga");
   ok(Object.keys(LG.LEAGUES).every(lg => picks(lg).includes(ev.find(e => e.kind === "playoffs" && e.lg === lg).winner)), "Major: campeões dos playoffs dentro");
-  ok(!f.news.some(n => /Ascend/.test(n.text)), "nenhuma notícia cita o Ascend");
+  // Ascend em segundo plano: nada do evento nem das séries dele no noticiário, nas pautas ou nos lances da semana.
+  {
+    const PR = require("../js/core/press.js"), asc = of("asc"), ascIds = new Set(asc.map(e => e.id));
+    const qt = new Set(asc.flatMap(e => e.teams)), qn = [...qt].map(id => f.db.teams[id].name);
+    const texts = [...f.news.map(n => n.text), ...f.press.map(a => [a.title, a.lead, ...(a.body || [])].join(" "))];
+    ok(!texts.some(t => asc.some(e => t.includes(e.name) || t.includes(e.short) || t.includes(e.id))), "nenhum texto cita um evento do Ascend");
+    ok(!f.news.some(n => ["marca", "upset", "title"].includes(n.kind) && qn.some(x => n.text.includes(x))), "resultados, marcas e títulos sem equipes do Ascend: " + (f.news.find(n => ["marca", "upset", "title"].includes(n.kind) && qn.some(x => n.text.includes(x))) || {}).text);
+    ok(!f.press.some(a => a.kind === "pauta" && a.tag !== "Mercado" && (a.teams || []).some(id => qt.has(id))), "pautas sem equipes do Ascend");
+    ok(Array.from({ length: 26 }, (_, i) => PR.highlights(f, i + 1, 50)).flat().every(h => !ascIds.has(h.ev)), "lances da semana sem séries do Ascend");
+    ok(asc.every(e => e.series.length > 0), "o Ascend jogou as séries dele");
+  }
   // Virada: o semestre 2 também usa o calendário da franquia.
   while (f.sem === 1) S.advanceWeek(f, f.db);
   ok(f.events.filter(e => e.tier === "liga").length === 24 && f.events.some(e => e.name === "Major 2027.2"), "2º semestre com o calendário da franquia");
   // Sem st.fr, plan e entrants não fazem nada.
-  ok(!LG.plan({ teams: [] }, f.db).length && !LG.entrants({ teams: [], events: [] }, f.db, { src: { type: "msi" } }).length, "sem st.fr, plan e entrants vazios");
+  const s0 = { teams: [], events: [] };
+  ok(!LG.plan(s0, f.db).length && !LG.entrants(s0, f.db, { src: { type: "msi" } }).length, "sem st.fr, plan e entrants vazios");
+  ok(!LG.leagueOrder(s0, f.db, "br").length && !LG.majorField(s0, f.db, { br: ["fur"] }).length && !Object.keys(LG.majorSlots(s0)).length, "sem st.fr, leagueOrder, majorField e majorSlots vazios");
 }
 // Coeficiente das ligas e vagas do Major.
 {

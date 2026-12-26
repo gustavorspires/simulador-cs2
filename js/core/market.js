@@ -2861,6 +2861,17 @@ const CSMarket = (() => {
     return Math.round(clamp(my + (sxx ? sxy / sxx : 0) * (E.teamOvr(t, db.players) - mx), 1250, 1500));
   }
   // Começo da temporada: equipe ativa com menos de 5 completa com agentes livres.
+  // Meio do semestre (franquia): completa só uma equipe com menos de 5, com a mesma rotina do começo (fillGap e
+  // stock). Não mexe no núcleo (t.core) nem no tamanho das regiões (st.mkt.regionCount).
+  function fillTeam(st, db, id, ctx) {
+    if (ctx) CTXX = ctx;
+    const t = db.teams[id]; if (!t || t.players.length >= 5) return;
+    const pct = rankPct(st, db, ctx), own = !st._r;
+    if (own) st._r = E.rngFrom(hash(st.seedBase, st.year, st.sem, st.week, id, "completa-elenco"));
+    if (t.players.length) fillGap(st, db, t, pct, ctx, null);
+    if (t.players.length < 5) stock(st, db, t, pct);
+    if (own) delete st._r;
+  }
   function fillStart(st, db, ctx) {
     if (ctx) CTXX = ctx;
     const pct = rankPct(st, db, ctx); st._r = E.rngFrom(hash(st.seedBase, "inicio-elenco"));
@@ -2883,6 +2894,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

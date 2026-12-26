@@ -184,6 +184,7 @@ const CSLeague = (() => {
   // Times do Ascend de um pool: os do começo que seguem ativos e quem entrou depois sem vaga numa das ligas dele.
   // Até 12, pelo VRS.
   function poolTeams(st, db, k) {
+    if (!st.fr) return [];
     const feeds = POOLS[k].feeds, l = (st.fr.pools[k] || []).filter(id => alive(db, id) && !db.teams[id].slot);
     for (const id of st.teams) { const t = db.teams[id]; if (alive(db, id) && !t.slot && feeds.includes(t.lg) && !l.includes(id)) l.push(id); }
     return l.length > 12 ? [...l].sort((a, b) => vrs(st, b) - vrs(st, a)).slice(0, 12) : l;
@@ -277,6 +278,7 @@ const CSLeague = (() => {
   // Ordem da liga para as vagas do Major: campeão dos playoffs finais, vice, os dois semifinalistas pela tabela e
   // depois a tabela. Sem playoffs jogados, só a tabela.
   function leagueOrder(st, db, lg) {
+    if (!st.fr) return [];
     const L = (st.events || []).find(x => x.tier === "liga" && x.kind === "liga" && x.lg === lg);
     const table = (L ? SS().ligaTable(L, "total") : (st.fr.lg[lg] || { slots: [] }).slots).filter(id => alive(db, id));
     const po = (st.events || []).find(x => x.kind === "playoffs" && x.lg === lg);
