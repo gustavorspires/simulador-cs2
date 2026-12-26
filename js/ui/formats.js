@@ -69,11 +69,36 @@ const CSFormats = (() => {
     return { title, kind: "bracket", lanes: [{ title: "", cols: link(cols) }], standing: null };
   }
 
+  // ---------- liga (pontos corridos, turno e returno; cenário franquia) ----------
+  const SEA = () => (typeof CSSeason !== "undefined") ? CSSeason : require("../core/season.js");
+  const ZERO = () => ({ j: 0, w: 0, l: 0, pts: 0, rd: 0, t: { j: 0, w: 0, pts: 0, rd: 0 } });
+  // Linhas da tabela na ordem de CSSeason.ligaTable: { id, r (linha de e.liga.table), po, cup, msi }.
+  // Antes da 1ª rodada, ids (ou e.teams) na ordem das vagas, tudo zerado. Só nas ligas (não no Ascend):
+  // po = top 4 da tabela (playoffs), cup = top 4 do turno (copa do turno), msi = finalistas da copa (vagas do MSI).
+  function ligaRows(e, ids, st) {
+    if (!e || !e.liga) return (ids || (e && e.teams) || []).map(id => ({ id, r: ZERO() }));
+    const zone = e.tier === "liga", order = SEA().ligaTable(e, "total"), cup = zone ? SEA().ligaTable(e, "turno").slice(0, 4) : [];
+    const copa = zone && st && (st.events || []).find(x => x.kind === "copa" && x.lg === e.lg), msi = copa && copa.status === "done" && copa.order ? copa.order.slice(0, 2) : [];
+    return order.map((id, i) => ({ id, r: e.liga.table[id] || ZERO(), po: zone && i < 4, cup: cup.includes(id), msi: msi.includes(id) }));
+  }
+  // Tabela e rodadas (as já abertas com as séries; as seguintes, do calendário da liga, a jogar).
+  function ligaSections(e, rs, used, st) {
+    const out = [{ title: "Classificação", kind: "liga", liga: { rows: ligaRows(e, null, st), zones: e.tier === "liga" } }];
+    const sched = (e.liga && e.liga.sched) || [];
+    for (let rd = 0; rd < Math.max(sched.length, rs.length); rd++) {
+      const title = `Rodada ${rd + 1}`, r = rs.find(x => x.label === title);
+      const list = r ? r.list.map((x, k) => { if (x.idx != null) used.add(x.idx); return mk(e, x.a, x.b, x.idx, `lg-${rd}-${k}`); })
+        : sched[rd].map(([a, b], k) => mk(e, a, b, null, `lg-${rd}-${k}`));
+      out.push({ title, kind: "list", list });
+    }
+    return out;
+  }
+
   // Seções de um torneio, lidas da receita (e.fmt) e do tipo de cada rodada (rd.tipo, rd.stg), sem olhar o texto.
   // tab: "grupos" (as fases da receita) ou "playoffs" (mata-mata, chaves regionais, chave do classificatório, desempate).
   const KO = { playoffs: "Playoffs", chave: "Chave", desempate: "Desempate" };
   const REGN = { "Europa": "Europa", "Américas": "Américas", "Ásia": "Ásia-Pacífico" };
-  function layoutEvent(e) {
+  function layoutEvent(e, st) {
     const sections = [], used = new Set(), R = e.rounds || [], F = e.fmt || { stages: [], po: {} }, multi = F.stages.length > 1;
     const push = (tab, ...secs) => secs.forEach(x => { x.tab = tab; sections.push(x); });
     const list = rs => rs.flatMap(r => r.list.filter(x => x.idx != null).map(x => { used.add(x.idx); return mk(e, x.a, x.b, x.idx, x.idx); }));
@@ -82,7 +107,8 @@ const CSFormats = (() => {
       const rs = R.filter(r => (r.stg ?? 0) === k && !KO[r.tipo]);
       if (!rs.length) return;
       const last = k === F.stages.length - 1;
-      if (s.type === "suico") push("grupos", swissSection(e, multi ? `Fase ${k + 1}` : "Suíço", rs, used, Math.log2(s.n) - 1));
+      if (s.type === "liga") push("grupos", ...ligaSections(e, rs, used, st));
+      else if (s.type === "suico") push("grupos", swissSection(e, multi ? `Fase ${k + 1}` : "Suíço", rs, used, Math.log2(s.n) - 1));
       else if (s.type === "gsl" || s.type === "dupla") {
         const G = sg.groups || e.groups; if (!G) return;
         const per = s.type === "gsl" ? 2 : s.adv, rmr = F.po.type === "vagas";
@@ -113,6 +139,6 @@ const CSFormats = (() => {
     if (rd && (rd.tipo === "chave" || rd.tipo === "regional") && rd.col) return rd.col;
     return String(roundLabel || "");
   }
-  return { layoutEvent, winnerOf, phaseLabel };
+  return { layoutEvent, winnerOf, phaseLabel, ligaRows };
 })();
 if (typeof module !== "undefined") module.exports = CSFormats;

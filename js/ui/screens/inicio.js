@@ -96,6 +96,31 @@ function nextWeek(st, w) {
         ${starts ? `${e.teams && e.teams.length ? teamChips(e.teams) : `<p class="mute small wk-wait">${esc(waitText(e))}</p>`}${visaNotes(e)}` : ""}</div>`;
     }).join("")}</section>`;
 }
+// Franquia: tabela da liga ao lado dos jogos. Liga escolhida no seletor; senão a da equipe gerida; senão a do próximo
+// jogo visível ou a do primeiro jogo de liga da semana. O Ascend (quiet) fica de fora.
+const HLG = { lg: null };
+const ligaEvOf = (st, lg) => st.events.find(e => e.tier === "liga" && e.kind === "liga" && e.lg === lg);
+function homeLg(st, groups) {
+  const L = CSLeague.LEAGUES, ok = lg => !!(lg && L[lg] && st.fr.lg[lg]);
+  if (ok(HLG.lg)) return HLG.lg;
+  const mine = Object.keys((st.gm && st.gm.teams) || {}).map(id => st.events.find(e => e.tier === "liga" && e.kind === "liga" && e.teams.includes(id))).find(Boolean);
+  if (mine) return mine.lg;
+  const pk = LIVE.peek && st.events.find(e => e.id === LIVE.peek.ev);
+  if (pk && pk.tier === "liga" && ok(pk.lg)) return pk.lg;
+  const g = groups.find(x => x.e.tier === "liga" && ok(x.e.lg));
+  return g ? g.e.lg : Object.keys(L).find(ok);
+}
+// Na semana da copa, dos playoffs, do MSI ou do Major, a chave do evento no lugar da tabela (quando a chave já existe).
+function ligaSide(st, w, groups) {
+  const L = CSLeague.LEAGUES, lg = homeLg(st, groups); if (!lg) return "";
+  const ev = ligaEvOf(st, lg), plays = e => (e.phases || []).some(p => p.week === w);
+  const cand = ev && plays(ev) ? [] : st.events.filter(e => plays(e) && ((e.tier === "liga" && e.lg === lg && e.kind !== "liga") || e.tier === "msi" || e.tier === "major"));
+  const ko = cand.map(e => ({ e, secs: CSFormats.layoutEvent(e, st).sections.filter(s => s.tab === "playoffs") })).find(x => x.secs.length);
+  const link = (e, t) => e ? `<a href="#/torneios/${esc(e.id)}">${esc(t)}</a>` : esc(t);
+  const sel = `<select id="home-lg" aria-label="Liga da tabela">${Object.keys(L).filter(k => st.fr.lg[k]).map(k => `<option value="${esc(k)}"${k === lg ? " selected" : ""}>${esc(L[k].name)}</option>`).join("")}</select>`;
+  const body = ko ? renderLayout({ sections: ko.secs }, ko.e.id) : ligaTableHtml(CSFormats.ligaRows(ev, st.fr.lg[lg].slots, st), { compact: true, legend: true });
+  return `<div class="home-lg" data-lg="${esc(lg)}"><div class="row sp"><h2>${ko ? link(ko.e, ko.e.short || ko.e.name) : link(ev, L[lg].name)}</h2>${sel}</div>${body}</div>`;
+}
 function rankSide(st) {
   const ids = S.rankBoard(st, SD()).slice(0, 20);
   return `<div class="rank-side"><div class="row sp"><h2>Ranking</h2><a href="#/ranking">Ranking completo</a></div>
@@ -126,7 +151,7 @@ function renderInicio(el) {
         ${nxt}
         ${quals.length ? `<details class="wk-quals"${main.length || nxt ? "" : " open"}><summary>Classificatórios desta semana <span class="mute">${quals.length} chaves · ${nq} jogos</span></summary>${quals.map(eventBlock).join("")}</details>` : ""}
       </div>
-      <aside class="home-side">${rankSide(st)}${newsSide(st)}</aside>
+      <aside class="home-side">${st.fr ? ligaSide(st, w, main) : ""}${rankSide(st)}${newsSide(st)}</aside>
     </div>
     <div class="row home-foot"><button type="button" class="btn sm" id="t-save">Baixar save</button><button type="button" class="btn sm" id="t-reset">Apagar temporada e começar outra</button></div>`;
 }
@@ -143,9 +168,10 @@ const INI_KEYDOWN2 = (ev => { if (ev.key !== "Enter" || !ev.target.matches || !e
 // Linha de série (gameRow): clicar abre o box score. Usada aqui e na aba de jogos do torneio.
 const seriesRowClick = ev => { const t = ev.target, g = t.closest && t.closest("#v-page [data-ser]"); if (g && !t.closest("a")) openSeries(g.dataset.ev, +g.dataset.ser); };
 const INI_CHANGE3 = (async ev => {
+  if (ev.target.id === "home-lg") { HLG.lg = ev.target.value; return rerender(); }
   if (ev.target.id !== "home-load") return; const f = ev.target.files && ev.target.files[0]; if (!f) return;
   try { const x = await readSaveFile(f); importSave(x); } catch (e) { const m = $("#home-msg"); if (m) m.textContent = e.message; }
 });
 defineView("/inicio", renderInicio, { title: "Início", section: "inicio", on: { click: [INI_CLICK1, seriesRowClick], change: INI_CHANGE3, keydown: INI_KEYDOWN2 } });
-  Object.assign(window, { gameRow, WEL, SERIES_ROW_ON: { click: seriesRowClick, keydown: INI_KEYDOWN2 } });   // usados por outras telas
+  Object.assign(window, { gameRow, WEL, HLG, SERIES_ROW_ON: { click: seriesRowClick, keydown: INI_KEYDOWN2 } });   // usados por outras telas
 })();

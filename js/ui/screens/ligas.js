@@ -4,20 +4,11 @@
 (() => {
 const LG = () => CSLeague;
 const num = v => (+v).toFixed(1).replace(".", ",");
-const sgn = v => v > 0 ? `+${v}` : `${v}`;
 // Evento de liga (kind "liga") ou de Ascend do semestre.
 const ligaEv = (st, lg) => st.events.find(e => e.tier === "liga" && e.kind === "liga" && e.lg === lg);
 const ascEv = (st, k) => st.events.find(e => e.tier === "asc" && e.pool === k);
-// Ordem da tabela e linha de cada time. Antes da 1ª rodada, as vagas na ordem do sorteio, tudo zerado.
-function rows(st, e, ids) {
-  const z = { j: 0, w: 0, l: 0, pts: 0, rd: 0, t: { pts: 0 } };
-  if (!e || !e.liga) return ids.map(id => ({ id, r: z }));
-  return S.ligaTable(e, "total").map(id => ({ id, r: e.liga.table[id] || z }));
-}
-function tableHtml(list, opts = {}) {
-  return `<div class="scroll"><table class="table compact"><thead><tr><th class="n">#</th><th>Equipe</th><th class="n">J</th><th class="n">V</th><th class="n">D</th><th class="n">Pts</th><th class="n">Saldo</th>${opts.turno ? `<th class="n" title="Pontos no turno">Turno</th>` : ""}</tr></thead>
-    <tbody>${list.map(({ id, r }, i) => `<tr><td class="n">${i + 1}</td><td>${K.team(id)}</td><td class="n j">${r.j}</td><td class="n">${r.w}</td><td class="n">${r.l}</td><td class="n"><b>${r.pts}</b></td><td class="n">${sgn(r.rd)}</td>${opts.turno ? `<td class="n">${r.t.pts}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
-}
+// Linhas da tabela (CSFormats.ligaRows): antes da 1ª rodada, as vagas na ordem do sorteio, tudo zerado.
+const rows = (st, e, ids) => CSFormats.ligaRows(e, ids, st);
 // Teto e piso só quando o teto salarial existe em CSLeague.
 function capLine(st, lg) {
   if (typeof LG().capOf !== "function") return "";
@@ -35,7 +26,7 @@ function renderLigas(el) {
     const e = ligaEv(st, lg), ids = st.fr.lg[lg].slots.filter(alive);
     const rd = e && e.liga ? Math.max(0, ...Object.values(e.liga.table).map(r => r.j)) : 0;
     return `<section class="cen-sec lg-liga" data-lg="${esc(lg)}"><h2>${e ? `<a href="#/torneios/${esc(e.id)}">${esc(L.LEAGUES[lg].name)}</a>` : esc(L.LEAGUES[lg].name)}</h2>
-      <p class="mute small">${ids.length} vagas · ${rd ? `${rd} ${rd > 1 ? "rodadas jogadas" : "rodada jogada"}` : "nenhuma rodada jogada"}</p>${capLine(st, lg)}${tableHtml(rows(st, e, ids), { turno: true })}</section>`;
+      <p class="mute small">${ids.length} vagas · ${rd ? `${rd} ${rd > 1 ? "rodadas jogadas" : "rodada jogada"}` : "nenhuma rodada jogada"}</p>${capLine(st, lg)}${ligaTableHtml(rows(st, e, ids), { legend: true })}</section>`;
   }).join("");
   const slots = L.majorSlots(st);
   const coef = `<section class="cen-sec lg-coef"><h2>Coeficiente das ligas</h2><p class="mute small">Pontos por participante no MSI e no Major dos últimos 4 semestres. A posição define as vagas de cada liga no Major.</p>
@@ -47,7 +38,7 @@ function renderLigas(el) {
     const q = p.feeds.length > 1 ? p.feeds.map(lg => { const l = list.filter(x => db.teams[x.id] && db.teams[x.id].lg === lg); return l.length ? `<p class="mute small">Fila da ${esc(L.LEAGUES[lg].name)}: ${l.map(x => esc(db.teams[x.id].name)).join(", ")}</p>` : ""; }).join("") : "";
     return `<section class="cen-sec lg-asc" data-pool="${esc(k)}"><h2>${e ? `<a href="#/torneios/${esc(e.id)}">${esc(p.name)}</a>` : esc(p.name)}</h2>
       <p class="mute small">Alimenta ${p.feeds.map(lg => esc(L.LEAGUES[lg].name)).join(" e ")}. A tabela final é a fila para as vagas.</p>${q}
-      ${list.length ? tableHtml(list) : `<p class="mute">Sem equipes neste semestre.</p>`}</section>`;
+      ${list.length ? ligaTableHtml(list, { turno: false }) : `<p class="mute">Sem equipes neste semestre.</p>`}</section>`;
   }).join("");
   el.innerHTML = `<div class="page-h"><h1>Ligas</h1><p class="mute">Temporada ${st.year} · ${st.sem}º semestre · 8 ligas com vagas fixas e o Ascend de cada região.</p></div>
     ${ligas}${coef}<h2 style="margin-top:32px">Ascend</h2>${asc}`;
