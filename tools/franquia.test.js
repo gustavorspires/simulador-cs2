@@ -26,6 +26,12 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(s2.fr.lg.eu.slots.length === 10 && s2.fr.lg.eu.slots.includes("gl") && !s2.fr.lg.eu.slots.includes("big"), "fundadora excluída: vaga para a 1ª do Ascend");
   const s3 = S.newSeason(buildWorld(), 2027, 5);
   ok(!s3.fr, "cenário atual sem franquia");
+  // Virada do semestre: a franquia não recria orgs do mercado (addFranchise) que faltam na base.
+  const b4 = JSON.parse(JSON.stringify(base)); delete b4.teams.complexity;
+  const s4 = S.newSeason(b4, 2027, 5, undefined, { cenario: "franquia" });
+  while (s4.sem === 1) S.advanceWeek(s4, s4.db);
+  ok(!Object.values(s4.db.teams).some(t => t.name === "Complexity"), "org excluída não volta na virada");
+  ok(s4.teams.every(id => s4.db.teams[id] && s4.db.teams[id].lg), "toda equipe ativa tem liga depois da virada");
 }
 // Imports e residência.
 {
