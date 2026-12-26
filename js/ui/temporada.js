@@ -165,7 +165,7 @@ function runWeeks(mode, backedUp) {
     if (ran === false) return;   // outra simulação já estava rodando
     SS.busy = false;
     const semChanged = SS.st.sem !== semBefore || SS.st.year !== yearBefore;
-    const fresh = SS.st.events.filter(e => e.status === "done" && CSRules.T(e).listed && !doneIds.has(e.id));
+    const fresh = SS.st.events.filter(e => e.status === "done" && CSRules.T(e).listed && !CSRules.T(e).quiet && !doneIds.has(e.id));
     if (mode === "event" && fresh.length && !semChanged) { const f = fresh.sort((a, b) => b.prize - a.prize)[0]; SS.rEv = f.id; delete SS.rIdx[f.id]; SS.tab = "rodada"; }
     scheduleSave(); rerender();
   }, e => { SS.busy = false; if (e && e.stopped) toast("Simulação parada."); else { console.error(e); toast("A simulação falhou: " + e.message); } rerender(); });
@@ -217,7 +217,7 @@ function seasonRanking(st) {
 }
 function seasonStats(st) {
   const list = S.topPlayers(st, SS.minMaps).slice(0, 40);
-  const titles = st.events.filter(e => e.status === "done" && e.winner);
+  const titles = st.events.filter(e => e.status === "done" && e.winner && !CSRules.T(e).quiet);   // sem o Ascend (em segundo plano)
   return `<div class="livegrid" style="margin-top:0"><div class="panel scroll"><div class="row sp" style="margin-bottom:8px"><h3>Melhores jogadores de ${st.year}</h3><label class="chk" style="font-size:14px">Mínimo de mapas <input type="number" id="t-minmaps" value="${SS.minMaps}" min="1" style="width:80px;min-height:36px"></label></div>
     <table class="stt"><thead><tr><th class="n">#</th><th>Jogador</th><th>Equipe</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${list.map((p, i) => `<tr><td class="n">${i + 1}</td><td><b>${plink(p.pid)}</b></td><td class="tcell">${ST(p.team) ? K.team(p.team) : ""}</td><td class="n">${p.maps}</td><td class="n">${p.s.k}–${p.s.d}</td><td class="n">${f1(p.d.adr)}</td><td class="n">${f1(p.d.kast)}%</td><td class="n rt ${ratingCls(p.d.rating)}">${f2(p.d.rating)}</td></tr>`).join("") || '<tr><td colspan="8" class="mute">Ninguém com mapas suficientes ainda.</td></tr>'}</tbody></table></div>
     <div class="panel scroll"><h3 style="margin-bottom:8px">Campeões do semestre</h3><table><tbody>${titles.map(e => `<tr><td>${K.tier(e.tier)}</td><td><a href="#/torneios/${esc(e.id)}">${esc(e.name)}</a>${e.mvp ? `<div class="small mute">MVP ${K.player(e.mvp.pid)}</div>` : ""}</td><td class="tcell">${K.team(e.winner)}</td></tr>`).join("") || '<tr><td class="mute">Nenhum torneio terminou ainda.</td></tr>'}</tbody></table></div></div>`;

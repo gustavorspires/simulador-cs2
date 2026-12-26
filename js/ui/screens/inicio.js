@@ -36,6 +36,7 @@ function startSeason() {
 function weekGames(st, w) {
   const out = [];
   for (const e of st.events) {
+    if (CSRules.T(e).quiet) continue;   // Ascend da franquia: em segundo plano, só na aba de torneios
     const phases = [];
     for (const r of e.rounds || []) {
       if (r.wk !== w) continue;
@@ -82,7 +83,7 @@ function eventBlock({ e, phases }) {
 // Próxima semana: torneios principais que jogam na semana seguinte, com participantes e desfalques anunciados.
 function nextWeek(st, w) {
   if (w >= SEMW) return "";
-  const evs = st.events.filter(e => CSRules.T(e).listed && (e.phases || []).some(p => p.week === w + 1));
+  const evs = st.events.filter(e => CSRules.T(e).listed && !CSRules.T(e).quiet && (e.phases || []).some(p => p.week === w + 1));
   if (!evs.length) return "";
   const rank = { major: 0, rmr: 1, t1: 2, t2: 3, t3: 4, t4: 4.5, league: 5 };
   evs.sort((a, b) => (rank[a.tier] ?? 6) - (rank[b.tier] ?? 6));
@@ -112,7 +113,7 @@ function renderInicio(el) {
   if (!SS.busy && !isSimBusy()) autoStartWeek(st);   // abre a semana para mostrar os jogos a jogar
   const held = SS.hold != null && !LIVE.gen, w = held ? SS.hold : Math.min(st.week, SEMW), ended = st.week > SEMW && !LIVE.gen;
   const pre = st.week === 0 && !LIVE.gen && !held;   // semana 0: pré-temporada
-  const first = pre ? st.events.filter(e => CSRules.T(e).listed && e.phases.some(p => p.week === 1)).map(e => e.name) : [];
+  const first = pre ? st.events.filter(e => CSRules.T(e).listed && !CSRules.T(e).quiet && e.phases.some(p => p.week === 1)).map(e => e.name) : [];
   const [d0, d1] = S.weekDates(st.year, st.sem, w);
   const groups = weekGames(st, w), main = groups.filter(x => CSRules.T(x.e).listed), quals = groups.filter(x => !CSRules.T(x.e).listed);
   const nq = quals.reduce((a, x) => a + x.phases.reduce((b, p) => b + p.games.length, 0), 0);

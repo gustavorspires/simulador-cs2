@@ -16,7 +16,7 @@ function renderCalendario(el) {
   const now = st.week > SEMW ? null : st.week;
   const head = `<div class="cal-row cal-head"><div class="cal-lab"></div><div class="cal-track">${Array.from({ length: SEMW }, (_, i) => `<span class="cal-wk${now === i + 1 ? " on" : ""}" style="grid-column:${i + 1}">${i + 1}</span>`).join("")}</div></div>`;
   const rows = CAL_ROWS.map(([tier, label]) => {
-    const evs = st.events.filter(e => e.tier === tier).map(e => {
+    const evs = st.events.filter(e => e.tier === tier && !CSRules.T(e).quiet).map(e => {
       // Torneios de bloco ocupam as 3 semanas do bloco (a 1ª é a dos classificatórios).
       if (e.block) return { e, w0: 3 * (e.block - 1) + 1, w1: 3 * e.block };
       const ws = (e.phases || []).map(p => p.week).filter(Boolean); return { e, w0: Math.min(...ws), w1: Math.max(...ws) };
