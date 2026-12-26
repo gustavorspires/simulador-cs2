@@ -150,6 +150,10 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 - Equipe acima do teto nunca é obrigada a dispensar alguém para voltar a ele: só não pode somar salário.
 - Exceção do jogador da casa: renovar com quem já é do elenco pode passar do teto, com aumento de até 20% sobre o
   salário atual. Vale para a IA e para o gestor. Contratação nova, empréstimo e o resto seguem barrados pelo teto.
+- Renovação da IA acima do teto: se a folga (teto menos a folha sem o jogador) for de pelo menos metade do salário
+  atual, a IA oferece primeiro a folga, que pode ser um corte. O jogador aceita com a chance normal de renovar mais um
+  desconto para ficar: +0,15 com o time entre os 2 primeiros da tabela da liga ou em fase vencedora, +0,1 com 28 anos
+  ou mais. Se recusar, ou com folga menor, vale a exceção de até 20%. O feed registra quem aceita reduzir o salário.
 - O teto acompanha a receita da liga: a cada semestre, as 3 ligas mais bem colocadas no coeficiente ganham 5% e as 3
   piores perdem 5%, entre 0,6 e 1,6 vez o valor de partida.
 - Piso: metade da mediana da folha das fundadoras, vezes o mesmo fator de dinheiro. A franquia abaixo do piso paga a
@@ -162,7 +166,8 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 
 - Venda: uma franquia em crise (`orgWear`) ou com caixa negativo na janela coloca a vaga à venda. O preço é 1,5 vez o
   teto da liga. O desgaste da organização (`orgWear`), que hoje só roda no cenário do zero,
-  passa a rodar também neste cenário.
+  passa a rodar também neste cenário. Aqui o semestre conta para o desgaste quando o time termina entre os 2 primeiros
+  da tabela da sua liga ou no top 10 mundial (fora dos dois, perde 2, como no cenário do zero).
 - Compra: a primeira da fila do Ascend da liga que tem caixa para o preço fica com a vaga e paga. Se ninguém puder,
   entra um investidor: a vaga vai para a 1ª da fila sem custo para ela.
 - Quem vende vai para o Ascend da própria liga, com o elenco.

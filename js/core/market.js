@@ -538,6 +538,16 @@ const CSMarket = (() => {
   }
   // Regras de liga do cenário franquia. league.js exige market.js no topo, então a busca é preguiçosa.
   const LGm = () => typeof CSLeague !== "undefined" ? CSLeague : require("./league.js");
+  const SSm = () => typeof CSSeason !== "undefined" ? CSSeason : require("./season.js");
+  // Franquia: o time está entre os LG_TOP primeiros da tabela (total) da liga dele no semestre? Sem rodada jogada, não.
+  const LG_TOP = 2;
+  function lgTop(st, t) {
+    if (!st.fr || !t || !t.lg) return false;
+    const e = (st.events || []).find(x => x.tier === "liga" && x.kind === "liga" && x.lg === t.lg);
+    if (!e || !e.liga) return false;
+    const i = SSm().ligaTable(e, "total").indexOf(t.id);
+    return i >= 0 && i < LG_TOP;
+  }
   let CTXX = null;   // contexto da temporada (news/provisional), preenchido por quem chama as ações
   // Negociação de transferência com a IA. O clube abre com o preço pedido (A) e tem um mínimo que não revela (F),
   // mais baixo quando o jogador quer sair, está no banco, o contrato acaba ou o caixa aperta, e mais alto quando o
@@ -1475,18 +1485,29 @@ const CSMarket = (() => {
       return;
     }
     let sal = salaryFor(st, db, p, t, pct);
-    // Franquia: a renovação cabe no teto da liga ou usa a exceção do jogador da casa (até 20% acima do salário atual).
-    if (st.fr && t.lg && !renewOk(st, db, t, p, sal)) {
-      const room = Math.floor((LGm().capOf(st, t.lg) - payroll(db, t) + p.ct.sal) / 500) * 500;
-      sal = Math.max(room, Math.floor(p.ct.sal * RENEW_UP / 500) * 500);
-    }
-    // O jogador topa mais fácil quando a equipe é boa ou o salário sobe; jogador valorizado em equipe fraca quer testar o mercado.
-    if (r() < renewP(st, db, p, t, pct, sal)) {
+    const sign = (sal, cut) => {
       const len = age >= 32 ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * (age >= 29 ? 3 : 5));
       const old = p.ct.sal;
       p.ct = { team: t.id, sal: prospect ? round(sal * 0.7, 500) : sal, end: S + len, since: p.ct.since }; delete p.capFill; renewMark(st, db, t);
       hist(st, p, "renova", t.id, t.id, 0);
-      feed(st, "renova", `${t.name} renova com ${p.nick} por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
+      if (cut) feed(st, "renova", `${p.nick} aceita reduzir o salário para ficar na ${t.name}: renova por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
+      else feed(st, "renova", `${t.name} renova com ${p.nick} por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
+    };
+    // Franquia: a renovação cabe no teto da liga ou usa a exceção do jogador da casa (até 20% acima do salário atual).
+    // Com folga de pelo menos metade do salário atual, a IA oferece antes a folga (pode ser corte); o jogador aceita com
+    // renewP e o desconto para ficar (+0,15 com o time entre os 2 primeiros da liga ou em fase vencedora, +0,1 com 28
+    // anos ou mais). Se recusar, vale a exceção.
+    if (st.fr && t.lg && !renewOk(st, db, t, p, sal)) {
+      const room = Math.floor((LGm().capOf(st, t.lg) - payroll(db, t) + p.ct.sal) / 500) * 500, up = Math.floor(p.ct.sal * RENEW_UP / 500) * 500;
+      if (room >= p.ct.sal * 0.5 && room < up) {
+        const stay = (lgTop(st, t) || hotOf(st, t.id) >= 0.5 ? 0.15 : 0) + (age >= 28 ? 0.1 : 0);
+        if (r() < renewP(st, db, p, t, pct, room) + stay) { sign(room, room < p.ct.sal); return; }
+      }
+      sal = Math.max(room, up);
+    }
+    // O jogador topa mais fácil quando a equipe é boa ou o salário sobe; jogador valorizado em equipe fraca quer testar o mercado.
+    if (r() < renewP(st, db, p, t, pct, sal)) {
+      sign(sal, false);
     } else {
       p.ct.talk = "refused";
       feed(st, "fim", `${p.nick} recusa a renovação com a ${t.name} e sai ao fim do contrato.`, { teams: [t.id], pid: p.id });
@@ -2655,7 +2676,8 @@ const CSMarket = (() => {
   // ---------- Desgaste da organização (cenário do zero) ----------
   // Organização que passa muito tempo no topo entra em crise uma hora: o patrocinador principal sai, o dono tira dinheiro,
   // a diretoria congela as contratações por um ano e, metade das vezes, vende a estrela. Foi assim que fnatic, NiP e SK
-  // caíram. t.topRun conta os semestres no top 10 (sai do top 10: perde 2). A partir de 6 (3 anos), cada semestre tem
+  // caíram. t.topRun conta os semestres no top 10 (sai do top 10: perde 2); na franquia, também os semestres entre os 2
+  // primeiros da tabela da liga (lgTop). A partir de 6 (3 anos), cada semestre tem
   // 4% de chance a mais, até 35%. Depois da crise a conta zera. Equipe gerida e sem organização ficam de fora.
   const WEAR_FROM = 6, WEAR_STEP = 0.04, WEAR_MAX = 0.35;
   function orgWear(st, db, pct, ctx) {
@@ -2663,7 +2685,7 @@ const CSMarket = (() => {
     for (const id of [...st.teams]) {
       const t = db.teams[id]; if (!t || t.disbanded || t.orgless || isManaged(st, id)) continue;
       const pos = Math.round((1 - (pct[id] ?? 0)) * (N - 1));
-      t.topRun = pos < 10 ? (t.topRun || 0) + 1 : Math.max(0, (t.topRun || 0) - 2);
+      t.topRun = pos < 10 || lgTop(st, t) ? (t.topRun || 0) + 1 : Math.max(0, (t.topRun || 0) - 2);   // franquia: 1º ou 2º da liga também conta
       if (!t.topRun) delete t.topRun;
       const p = Math.min(WEAR_MAX, Math.max(0, (t.topRun || 0) - WEAR_FROM + 1) * WEAR_STEP);
       const r = E.rngFrom(hash(st.seedBase, S, id, "desgaste"));

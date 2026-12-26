@@ -294,6 +294,40 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     ok(q.ct.end > Sx && q.ct.talk !== "out" && q.ct.sal === Math.floor(qOld * 1.2 / 500) * 500, `IA: titular renovado acima do teto com +20% (${qOld} > ${q.ct.sal}, fim ${q.ct.end}, ${q.ct.talk})`);
     delete h.gm;
   }
+  // Task 16: renovação acima do teto. Folga >= 50% do salário atual: a IA oferece a folga primeiro (corte) e o jogador
+  // aceita com renewP mais o desconto para ficar. Folga < 50%: exceção de +20%, como antes.
+  {
+    const h = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), hb = h.db, t = hb.teams.vit, Sx = S.MK.si(h), L = h.fr.lg.eu;
+    const setUp = (q, frac) => {
+      q.ct.sal = Math.round(S.MK.salaryFor(h, hb, q, t, {}) / 1.3 / 500) * 500;   // pede mais de 20% de aumento
+      q.wantsOut = false; q.mor = 90; q.ct.end = Sx; delete q.ct.talk;
+      L.k = 1; L.cap0 = Math.round((S.MK.payroll(hb, t) - (1 - frac) * q.ct.sal) / 1000) * 1000;
+      return { old: q.ct.sal, room: Math.floor((LG.capOf(h, "eu") - S.MK.payroll(hb, t) + q.ct.sal) / 500) * 500 };
+    };
+    const q = hb.players[t.players[2]], a = setUp(q, 0.7);
+    ok(a.room >= 0.5 * a.old && a.room < a.old && !S.MK.renewOk(h, hb, t, q, S.MK.salaryFor(h, hb, q, t, {})), `corte: folga entre 50% e 100% do atual (${a.room}/${a.old})`);
+    const nFeed = h.mkt.feed.length;
+    S.MK.renewalTalk(h, hb, t, q, {}, S.CTX, () => 0);
+    ok(q.ct.end > Sx && q.ct.sal === a.room && q.ct.sal < a.old, `corte: renova com a folga, abaixo do atual (${a.old} -> ${q.ct.sal}, fim ${q.ct.end})`);
+    ok(h.mkt.feed.slice(nFeed).some(f => /aceita reduzir o salário para ficar/.test(f.txt)), "corte: feed registra a redução");
+    const q2 = hb.players[t.players[3]], b = setUp(q2, 0.3);
+    ok(b.room < 0.5 * b.old, `exceção: folga abaixo de 50% do atual (${b.room}/${b.old})`);
+    S.MK.renewalTalk(h, hb, t, q2, {}, S.CTX, () => 0);
+    ok(q2.ct.end > Sx && q2.ct.sal === Math.floor(b.old * 1.2 / 500) * 500, `exceção: renova com +20% (${b.old} -> ${q2.ct.sal})`);
+  }
+  // Task 16: desgaste pela liga. Time em 1º ou 2º da tabela da sua liga, fora do top 10 mundial, acumula topRun; o 3º não.
+  {
+    const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), hb = h.db;
+    while (h.week < 6) S.advanceWeek(h, hb);
+    const e = h.events.find(x => x.tier === "liga" && x.kind === "liga" && x.lg === "lat"), o = S.ligaTable(e, "total");
+    const [a, b, c] = o.slice(0, 3).map(id => hb.teams[id]);
+    for (const t of [a, b, c]) delete t.topRun;
+    for (let i = 0; i < 5; i++) S.MK.orgWear(h, hb, {}, S.CTX);   // pct vazio: ninguém no top 10 mundial
+    ok(a.topRun === 5 && b.topRun === 5, `desgaste: 1º e 2º da liga acumulam topRun fora do top 10 (${a.topRun}, ${b.topRun})`);
+    ok(!c.topRun, `desgaste: 3º da liga não acumula (${c.topRun})`);
+    const s0 = S.newSeason(base, 2027, 3), t0 = s0.db.teams[s0.teams[0]]; delete t0.topRun;
+    S.MK.orgWear(s0, s0.db, {}, S.CTX); ok(!t0.topRun, "desgaste: sem franquia, só o top 10 mundial conta");
+  }
   // Review Focus 4 (teto)
   c.gm = { teams: { vit: {} } }; const star = Object.values(cb.players).find(p => !p.team && !p.ret && LG.resident(p, "eu"));   // livre residente da eu (nenhum francês livre nesta base)
   const antes = JSON.stringify(vit.players) + JSON.stringify(vit.bench || []);
