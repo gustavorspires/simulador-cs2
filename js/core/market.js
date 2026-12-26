@@ -560,11 +560,22 @@ const CSMarket = (() => {
     ng.A = Math.max(ng.F, round(ng.A - (ng.A - offer) * 0.45));
     return offer >= ng.A * 0.97 ? "deal" : "counter";
   }
+  // Cenário franquia: mensagem do limite de imports e a regra do gestor. Um import não residente só entra se a
+  // equipe ainda tiver menos de 2 imports entre os titulares.
+  function importMsg(t, p) {
+    const LG = typeof CSLeague !== "undefined" ? CSLeague : require("./league.js");
+    return `Limite de imports: com ${p.nick} a ${t.name} teria 3 titulares de fora da ${LG.LEAGUES[t.lg].name}.`;
+  }
+  function importBlocked(db, t, p) {
+    const LG = typeof CSLeague !== "undefined" ? CSLeague : require("./league.js");
+    return !LG.resident(p, t.lg) && LG.importCount(db, t) >= 2;
+  }
   function gmOffer(st, db, tid, pid, o, ctx) {
     CTXX = ctx;
     const t = db.teams[tid], p = db.players[pid];
     if (!t || !p || p.ret) return { ok: false, msg: "Jogador ou equipe não encontrado." };
     if (!isManaged(st, tid)) return { ok: false, msg: "Essa equipe não é gerida." };
+    if (t.lg && importBlocked(db, t, p)) return { ok: false, msg: importMsg(t, p) };
     const pct = gmPct(st, db), S = si(st);
     const sal = Math.max(1000, Math.round(o.sal || salaryFor(st, db, p, t, pct)));
     const len = clamp(Math.round(o.len || prefLen(st, p)[0]), 1, 10);
@@ -735,7 +746,7 @@ const CSMarket = (() => {
     if (out && !t.players.includes(outPid)) return { ok: false, msg: "Esse jogador não é titular." };
     if (out && !inn && (t.bench || []).length >= benchMax(st)) return { ok: false, msg: `O banco já tem ${benchMax(st)}.` };
     const after = [...t.players.filter(x => x !== outPid), ...(inn ? [inPid] : [])];
-    if (inn && !regionOk(db, t, after)) return { ok: false, msg: `Trava de região: com ${inn.nick} a equipe teria 3 ou mais titulares de fora de ${t.home || t.region}.` };
+    if (inn && !regionOk(db, t, after)) return { ok: false, msg: t.lg ? importMsg(t, inn) : `Trava de região: com ${inn.nick} a equipe teria 3 ou mais titulares de fora de ${t.home || t.region}.` };
     if (inn && after.length > 5) return { ok: false, msg: "Já são 5 titulares: escolha quem desce." };
     if (out) { t.players = t.players.filter(x => x !== outPid); t.bench = [...(t.bench || []), outPid]; out.bench = true; out.benchSince = si(st); hist(st, out, "banco", tid, tid, 0); }
     if (inn) { t.bench = t.bench.filter(x => x !== inPid); t.players.push(inPid); inn.bench = false; delete inn.benchSince; hist(st, inn, "promovido", tid, tid, 0); }
@@ -963,7 +974,10 @@ const CSMarket = (() => {
   }
   // Trava de região (sem exceção): nenhuma mudança pode deixar 3+ estrangeiros entre os titulares,
   // nem aumentar o número de quem já estiver acima disso.
-  const regionOk = (db, t, after) => { const f = foreignCount(db, t, after); return f <= (t.maxf != null && !t.intl ? t.maxf : 2) || f < foreignCount(db, t); };
+  // No cenário franquia (equipe com t.lg), vale o limite de imports da liga.
+  const regionOk = (db, t, after) => {
+    if (t.lg) { const LG = typeof CSLeague !== "undefined" ? CSLeague : require("./league.js"); return LG.importsOk(db, t, after); }
+    const f = foreignCount(db, t, after); return f <= (t.maxf != null && !t.intl ? t.maxf : 2) || f < foreignCount(db, t); };
   function release(st, db, p, why, ctxNote) {
     if (p.loan && why !== "fim") { loanBack(st, db, p); return; }
     const t = p.team && db.teams[p.team];
@@ -2035,6 +2049,7 @@ const CSMarket = (() => {
     if (ctx) CTXX = ctx;
     const r = st._r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "mkt-end"));
     st._win = true;
+    if (st.fr) (typeof CSLeague !== "undefined" ? CSLeague : require("./league.js")).residency(st, db);   // franquia: 1 semestre de residência
     const pct = st._pct = rankPct(st, db, ctx);
     const S = si(st), w = 26;
     const touched = new Set();

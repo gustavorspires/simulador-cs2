@@ -27,5 +27,31 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const s3 = S.newSeason(buildWorld(), 2027, 5);
   ok(!s3.fr, "cenário atual sem franquia");
 }
+// Imports e residência.
+{
+  const { S } = require("./world.js");
+  const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), hb = h.db, fur = hb.teams.fur;
+  ok(LG.importCount(hb, fur) === 2, "FURIA: 2 imports (KZ e LV)");
+  const ru = Object.values(hb.players).find(p => !p.team && p.country === "RU");
+  const br = fur.players.filter(id => hb.players[id].country === "BR"), fora = fur.players.filter(id => hb.players[id].country !== "BR");
+  ok(!LG.importsOk(hb, fur, [...br.slice(0, 2), ru.id, ...fora]), "trocar um brasileiro por um russo gera o 3º import e é recusado");
+  ok(LG.importCount(hb, hb.teams.navi) === 3 && LG.importsOk(hb, hb.teams.navi, hb.teams.navi.players), "NaVi em transição mantém o elenco");
+  const pl = hb.players[fur.players.find(id => hb.players[id].country === "KZ")]; pl.res = { br: 4 }; ok(LG.resident(pl, "br"), "4 semestres viram residência");
+  ok(LG.resident({ country: "DK" }, "nor") && LG.resident({ country: "DK" }, "eu") && !LG.resident({ country: "RU" }, "eu") && !LG.resident({ country: "UA" }, "eu"), "nórdico é residente da nor e da eu; russo e ucraniano não são da eu");
+  ok(LG.resident({ country: "MN" }, "apac") && !LG.resident({ country: "KZ" }, "apac") && !LG.resident({ country: "BR" }, "na"), "regra da apac e listas");
+  // Review Focus 4 (imports): gestor tentando o 3º import
+  pl.res = {};
+  const antes = JSON.stringify(fur);
+  h.gm = { teams: { fur: {} } }; const r = S.MK.GM.offer(h, hb, "fur", ru.id, { fee: 0, sal: 10000, len: 2 }, S.CTX);
+  ok(r && r.ok === false && /import/i.test(r.msg), "gestor: 3º import recusado com mensagem");
+  ok(JSON.stringify(fur) === antes && !ru.team, "gestor: recusa não muda nada");
+  // Residência: um semestre por titular ou reserva de equipe com liga.
+  const k = hb.players[fur.players[0]], n0 = (k.res || {}).br || 0;
+  LG.residency(h, hb);
+  ok(k.res.br === n0 + 1 && !ru.res, "residência soma 1 semestre na liga da equipe");
+  LG.residency(h, hb);
+  ok(k.res.br === n0 + 1, "residência só uma vez por semestre");
+  const s0 = { teams: [] }; LG.residency(s0, hb); ok(k.res.br === n0 + 1, "sem st.fr, residência não roda");
+}
 console.log(fail ? `franquia: ${fail} falha(s)` : "franquia: ok");
 process.exit(fail ? 1 : 0);

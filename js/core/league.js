@@ -114,6 +114,43 @@ const CSLeague = (() => {
     st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {} };
   }
 
-  return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState };
+  // Residente de uma liga: país da lista da liga (regras "eu" e "apac" inclusas) ou 4 semestres jogando nela.
+  // Nórdico é residente da nor e também da eu.
+  function resident(p, lg) {
+    if (!p || !LEAGUES[lg]) return false;
+    if (((p.res || {})[lg] || 0) >= 4) return true;
+    const res = LEAGUES[lg].res, cc = p.country;
+    if (Array.isArray(res)) return res.includes(cc);
+    const big = MK.bigOf(cc);
+    if (res === "eu") return big === "Europa" && !LEAGUES.ru.res.includes(cc) && !LEAGUES.cei.res.includes(cc);
+    if (res === "apac") return big === "Ásia" && !LEAGUES.cei.res.includes(cc);
+    return false;
+  }
+  // Imports: titulares (os 5 primeiros) não residentes na liga da equipe.
+  function importCount(db, t, ids = t.players) {
+    return ids.slice(0, 5).map(id => db.players[id]).filter(p => p && !resident(p, t.lg)).length;
+  }
+  // Limite de 2 imports. Equipe que já passa do limite pode manter o elenco, mas não aumentar.
+  function importsOk(db, t, after) {
+    const n = importCount(db, t, after);
+    return n <= 2 || n <= importCount(db, t, t.players);
+  }
+  // Fim de semestre: titulares e reservas de equipe com liga somam 1 semestre de residência nela.
+  function residency(st, db) {
+    if (!st.fr) return;
+    const key = st.year + "-" + st.sem;
+    if (st.fr.resAt === key) return;
+    st.fr.resAt = key;
+    for (const t of Object.values(db.teams)) {
+      if (!t.lg || t.active === false) continue;
+      for (const id of [...t.players, ...(t.bench || [])]) {
+        const p = db.players[id]; if (!p) continue;
+        p.res = p.res || {};
+        p.res[t.lg] = (p.res[t.lg] || 0) + 1;
+      }
+    }
+  }
+
+  return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, residency };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;
