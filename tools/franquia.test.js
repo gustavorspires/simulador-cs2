@@ -507,24 +507,77 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     ok(out.length && out.every(p => !p.team), "B-I2: quem não cabe fica livre");
   }
 }
-// Tabela da liga (CSFormats.ligaRows): depois do returno o desempate pelo VRS muda o top 4 do turno, mas o destaque da
-// copa segue os times que a copa tem. Seed 4, apac, semana 22: o top 4 do turno de agora já não é o da copa.
+// Tabela da liga (CSFormats.ligaRows): o desempate pelo VRS pode mudar o top 4 do turno depois da copa montada, mas o
+// destaque segue os times que a copa tem. Seed 4, apac, semana 22 (a diferença é forçada na tabela do turno: com o
+// confronto direto e o saldo de rounds antes do VRS, ela quase nunca acontece sozinha).
 {
   const { S } = require("./world.js"), F = require("../js/ui/formats.js");
   const st = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" });
   while (st.week < 22) S.advanceWeek(st, st.db);
   const srt = l => [...l].sort().join(), e = st.events.find(x => x.tier === "liga" && x.kind === "liga" && x.lg === "apac");
   const copa = st.events.find(x => x.kind === "copa" && x.lg === "apac"), rows = F.ligaRows(e, null, st);
-  ok(srt(S.ligaTable(e, "turno").slice(0, 4)) !== srt(copa.teams), "seed 4, apac, semana 22: top 4 do turno de agora difere da copa (caso coberto)");
+  const fora = e.teams.find(id => !copa.teams.includes(id)), t0 = e.liga.table[fora].t.pts;
+  e.liga.table[fora].t.pts = 999;
+  ok(srt(S.ligaTable(e, "turno").slice(0, 4)) !== srt(copa.teams), "top 4 do turno de agora difere da copa (caso coberto)");
   ok(srt(rows.filter(r => r.cup).map(r => r.id)) === srt(copa.teams), "destaque da copa do turno = times da copa");
   ok(srt(rows.filter(r => r.msi).map(r => r.id)) === srt(copa.order.slice(0, 2)), "MSI = finalistas da copa");
   for (const L of st.events.filter(x => x.tier === "liga" && x.kind === "liga")) {
     const po = st.events.find(x => x.kind === "playoffs" && x.lg === L.lg), r = F.ligaRows(L, null, st).filter(x => x.po).map(x => x.id);
     ok(srt(r) === srt(po.teams.length ? po.teams : S.ligaTable(L, "total").slice(0, 4)), `${L.lg}: destaque dos playoffs`);
   }
+  e.liga.table[fora].t.pts = t0;
   while (st.week <= 22) S.advanceWeek(st, st.db);
   const po = st.events.find(x => x.kind === "playoffs" && x.lg === "apac");
   ok(po.teams.length === 4 && srt(F.ligaRows(e, null, st).filter(x => x.po).map(x => x.id)) === srt(po.teams), "depois dos playoffs, o destaque segue os times deles");
+}
+// Pontuação do vôlei e desempates da liga: série vencida sem perder mapa 3/0, com mapa perdido 2/1. Desempate: pontos,
+// confronto direto (mini-tabela entre os empatados), saldo de mapas, saldo de rounds e VRS.
+{
+  const { S } = require("./world.js");
+  // Liga forjada: rows = { id: [pts, rd, rr] }; games = rodadas de [a, b, mapas de a, mapas de b].
+  const liga = (rows, games = [], { turn = 9, vrs = {} } = {}) => {
+    const series = [], rounds = games.map(g => ({ list: g.map(([a, b, wa, wb]) => ({ a, b, idx: series.push({ a, b, w: [wa, wb], maps: [] }) - 1 })) }));
+    const row = ([pts, rd, rr]) => ({ j: 0, w: 0, l: 0, pts, rd, ...(rr == null ? {} : { rr }), t: { j: 0, w: 0, pts, rd, ...(rr == null ? {} : { rr }) } });
+    return { teams: Object.keys(rows), series, rounds, liga: { turn, vrs, table: Object.fromEntries(Object.entries(rows).map(([id, v]) => [id, row(v)])) } };
+  };
+  const eq = (e, want, m, from) => { const got = S.ligaTable(e, from).join(); ok(got === want, `${m} (${got})`); };
+  eq(liga({ x: [6, 5], y: [6, 1] }, [[["y", "x", 2, 1]]]), "y,x", "confronto direto vence o saldo de mapas");
+  eq(liga({ x: [6, 1], y: [6, 5] }, [[["x", "y", 2, 1]], [["y", "x", 2, 0]]]), "y,x", "confronto direto em pontos, não em vitórias (2+0 x 1+3)");
+  // 3 empatados: mini-tabela a 2 pts + 0, b 1 + 3, c 3 + 0 ... só entre eles (o 2-0 de a sobre z não conta).
+  eq(liga({ a: [9, 9], b: [9, 0], c: [9, 5], z: [0, 0] }, [[["a", "b", 2, 1]], [["b", "c", 2, 0]], [["c", "a", 2, 1], ["a", "z", 2, 0]]]), "b,a,c,z", "3 empatados: mini-tabela entre eles (b 4, a 3, c 2)");
+  eq(liga({ x: [6, 1, 30], y: [6, 3, -5] }), "y,x", "sem confronto: saldo de mapas");
+  eq(liga({ x: [6, 2, -4], y: [6, 2, 7] }), "y,x", "mesmo saldo de mapas: saldo de rounds");
+  eq(liga({ x: [6, 2], y: [6, 2, 1] }), "y,x", "save antigo sem rr conta como 0");
+  eq(liga({ x: [6, 2, 3], y: [6, 2, 3] }, [], { vrs: { y: 10 } }), "y,x", "tudo igual: VRS");
+  eq(liga({ x: [6, 2, 3], y: [6, 2, 3] }), "x,y", "tudo igual: ordem de e.teams");
+  const volta = liga({ x: [6, 1], y: [6, 5] }, [[["x", "y", 2, 1]], [["y", "x", 2, 0]]], { turn: 1 });
+  eq(volta, "x,y", "no turno, só o confronto do turno", "turno");
+  eq(volta, "y,x", "no total, os dois confrontos");
+}
+// Liga jogada: pontos, saldo de mapas e de rounds conferem com as séries (turno e total).
+{
+  const { S } = require("./world.js");
+  const st = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia" });
+  while (st.week < 14) S.advanceWeek(st, st.db);
+  let v21 = 0;
+  for (const e of st.events.filter(x => x.kind === "liga" && x.lg)) {
+    for (const [from, rds] of [["total", e.rounds], ["turno", e.rounds.slice(0, e.liga.turn)]]) {
+      const T = Object.fromEntries(e.teams.map(id => [id, { pts: 0, rd: 0, rr: 0 }]));
+      let n = 0;
+      for (const rd of rds) for (const slot of rd.list) {
+        const c = e.series[slot.idx], wa = c.w[0] > c.w[1], lw = Math.min(...c.w);
+        const W = T[wa ? c.a : c.b], L = T[wa ? c.b : c.a];
+        W.pts += lw ? 2 : 3; L.pts += lw ? 1 : 0; n++; if (lw) v21++;
+        for (const m of c.maps) { T[c.a].rr += m.s[0] - m.s[1]; T[c.b].rr += m.s[1] - m.s[0]; }
+        T[c.a].rd += c.w[0] - c.w[1]; T[c.b].rd += c.w[1] - c.w[0];
+      }
+      const row = id => from === "turno" ? e.liga.table[id].t : e.liga.table[id];
+      const bad = e.teams.filter(id => ["pts", "rd", "rr"].some(k => row(id)[k] !== T[id][k]));
+      ok(n && !bad.length, `${e.id} (${from}): pontos e saldos conferem com as séries: ${bad.slice(0, 3).map(id => `${id} ${JSON.stringify(row(id))} x ${JSON.stringify(T[id])}`).join("; ")}`);
+      ok(e.teams.reduce((a, id) => a + row(id).pts, 0) === 3 * n, `${e.id} (${from}): soma dos pontos = 3 x séries`);
+    }
+  }
+  ok(v21 > 0, "houve série 2-1 (caso coberto)");
 }
 Promise.all(dez).then(rs => {
   for (const r of rs) {

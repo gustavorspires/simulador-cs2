@@ -41,6 +41,24 @@ fundadoras estão fixadas por nome.
 São 62 vagas. Uma org da base que não aparece em nenhuma lista (criada pelo usuário no editor, por exemplo) cai pela
 regra geral e vai para o Ascend da liga dela.
 
+### Pontuação e desempate
+
+A tabela da liga e do Ascend pontua como no vôlei. Nas séries MD3, o 2-0 dá 3 pontos ao vencedor e nenhum ao perdedor;
+o 2-1 dá 2 ao vencedor e 1 ao perdedor. Por mapas: quem vence sem perder mapa leva 3; quem vence perdendo mapa leva 2,
+e o perdedor que venceu mapa leva 1 (numa MD1, 3 e 0). A mesma regra vale no total e no turno, que define a copa.
+
+Desempate, nesta ordem:
+
+1. pontos;
+2. confronto direto: pontos nos jogos entre os empatados (com 3 ou mais, uma mini-tabela entre eles; no turno, só os
+   jogos do turno);
+3. saldo de mapas;
+4. saldo de rounds;
+5. VRS (o da última rodada jogada);
+6. ordem das vagas no evento.
+
+Num save antigo, o saldo de rounds ausente conta como 0 e os pontos já gravados não são recalculados.
+
 ## Ascend
 
 Cada pool de Ascend alimenta as ligas indicadas. Ele roda em segundo plano: não entra no feed, nas notícias nem na
