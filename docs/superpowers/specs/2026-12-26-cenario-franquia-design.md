@@ -125,14 +125,20 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 
 ## Dinheiro
 
-- Teto salarial rígido por liga sobre a folha de titulares e reservas (`payroll`). Valor de partida: o percentil 75 da
-  folha das fundadoras daquela liga. Contratação que passa do teto é recusada, para a IA e para o modo gestor.
-  Contratos que já existem no começo continuam valendo até acabar.
+- Teto salarial por liga sobre a folha de titulares e reservas (`payroll`). Valor de partida: 1,1 vez o percentil 90
+  da folha das fundadoras daquela liga, arredondado para cima a 1000 (com 8 fundadoras, o p90 é a 2ª maior folha; com
+  6, a maior). Contratação que passa do teto é recusada, para a IA e para o modo gestor, com o texto
+  "Teto salarial: ...". Contratos que já existem no começo continuam valendo até acabar (`capGrand`).
+- Equipe acima do teto nunca é obrigada a dispensar alguém para voltar a ele: só não pode somar salário.
+- Exceção do jogador da casa: renovar com quem já é do elenco pode passar do teto, com aumento de até 20% sobre o
+  salário atual. Vale para a IA e para o gestor. Contratação nova, empréstimo e o resto seguem barrados pelo teto.
 - O teto acompanha a receita da liga: a cada semestre, as 3 ligas mais bem colocadas no coeficiente ganham 5% e as 3
   piores perdem 5%, entre 0,6 e 1,6 vez o valor de partida.
-- Piso de 50% do teto. A franquia abaixo do piso paga a diferença como multa da liga no fim do semestre.
+- Piso: metade da mediana da folha das fundadoras, vezes o mesmo fator de dinheiro. A franquia abaixo do piso paga a
+  diferença como multa da liga no fim do semestre.
 - Cota da liga: cada franquia recebe 40% do teto da liga por semestre, na janela.
-- Org do Ascend não recebe cota e não tem teto nem piso.
+- Org do Ascend segue o teto da liga que alimenta (`t.lg`), sem piso, sem cota e sem `capGrand` na entrada: quem já
+  começa acima do teto só contrata depois de voltar para baixo dele. Assim o Ascend não paga mais que as franquias.
 
 ## Vagas mudam de dono
 

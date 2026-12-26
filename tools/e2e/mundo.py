@@ -32,6 +32,8 @@ async def main(p, base):
     n = await pg.evaluate("()=>document.querySelectorAll('#v-page .pl-table tbody tr').length")
     check(0 < n <= 50, f"/jogadores com no máximo 50 linhas ({n})")
     await pg.evaluate("()=>{const i=document.querySelector('#pl-q'); i.value='nilo'; i.dispatchEvent(new Event('input',{bubbles:true}))}"); await pg.wait_for_timeout(350)
+    try: await pg.wait_for_function("()=>/nilo/.test(document.querySelector('#v-page .pl-table').innerText)", timeout=3000)   # busca com atraso de 200 ms: espera o redesenho
+    except Exception: pass
     check("nilo" in await pg.evaluate("()=>document.querySelector('#v-page .pl-table').innerText"), "busca 'nilo' acha o jogador")
     await timed(pg, "/mercado")
     fs = await pg.evaluate("()=>{const r=document.querySelector('#v-page .mk-row'); return r?parseFloat(getComputedStyle(r).fontSize):0}")

@@ -15,17 +15,43 @@ async def main(p, base):
     await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(100)
     # Próximo jogo: cada clique muda a tela inicial ou fecha a semana; nunca para num jogo do Ascend.
     w0 = await pg.evaluate("()=>SS.st.week"); same, tips, clicks = 0, [], 0
+    watched = None
     while clicks < 80:
+        # Último jogo visível da semana: assiste ao vivo (depois dele, só o Ascend em segundo plano).
+        # Semana 1 só tem a 1ª rodada das ligas: cada liga joga metade das equipes em séries.
+        if await pg.evaluate("""()=>{const L=SS.st.events.filter(e=>e.kind==='liga'&&e.tier==='liga'), tot=L.reduce((a,e)=>a+Math.floor(e.teams.length/2),0),
+            done=L.reduce((a,e)=>a+e.series.filter(c=>c.wk===1).length,0); return done===tot-1 && !!document.querySelector('#v-page [data-watch]')}"""):
+            watched = await pg.evaluate("""()=>{const pk={ev:LIVE.peek.ev,a:LIVE.peek.a,b:LIVE.peek.b,name:LIVE.peek.name}; document.querySelector('#v-page [data-watch]').click();
+              const e=SS.st.events.find(x=>x.id===LIVE.last.ev), c=e.series[LIVE.last.idx]; return [pk, e.id, c.a, c.b, M.back.stage, SS.st.week!==1 || SS.hold!=null]}""")
+            clicks += 1
+            break
         r = await pg.evaluate("""()=>{const v=()=>document.querySelector('#v-page').innerHTML, a=v(), w=SS.st.week, tip=(document.querySelector('#sb-event')||{}).title||'';
           document.querySelector('#sb-game').click(); return [a!==v(), SS.st.week!==w || SS.hold!=null, tip, LIVE.peek ? LIVE.peek.tier : null]}""")
         clicks += 1; tips.append(r[2])
         if not r[0] and not r[1]: same += 1
         if r[3] == "asc": same += 100
         if r[1]: break
+    check(watched and watched[1] == watched[0]["ev"] and watched[2:4] == [watched[0]["a"], watched[0]["b"]] and watched[4].startswith(watched[0]["name"]) and "Ascend" not in watched[4],
+          f"Assistir ao vivo no último jogo visível abre esse jogo {watched and watched[4]}")
+    check(watched[5], f"depois dele a semana fecha com o Ascend em segundo plano {watched}")
+    await pg.wait_for_timeout(200)
     check(clicks < 80 and same == 0, f"Próximo jogo: cada clique muda a tela ou fecha a semana ({clicks} cliques, {same} sem mudança)")
     check(not any("Ascend" in x for x in tips), "dica do botão Torneio não cita o Ascend")
     asc = await pg.evaluate("()=>SS.st.events.filter(e=>e.tier==='asc').reduce((a,e)=>a+e.series.length,0)")
     check(asc > 0, f"o Ascend jogou a semana em segundo plano ({asc} séries)")
+    # Semana 2 com o Ascend antes das ligas na fila de jogos: o 1º clique joga o Ascend em silêncio e um jogo da liga.
+    # Recarregar no meio da semana volta ao mesmo próximo jogo.
+    await pg.evaluate("()=>{if(M.live&&M.live.timer)clearTimeout(M.live.timer); M.live=null; const q=SS.st.events.filter(e=>e.tier==='asc'); SS.st.events=[...q, ...SS.st.events.filter(e=>e.tier!=='asc')]; SS.hold=null; navigate('/inicio')}")
+    await pg.wait_for_timeout(150)
+    pre = await pg.evaluate("()=>[SS.st.week, LIVE.peek && LIVE.peek.tier]")
+    check(pre[1] == "asc", f"semana 2 começa por um jogo do Ascend {pre}")
+    k = await pg.evaluate("""()=>{const n0=SS.st.events.filter(e=>e.tier==='asc').reduce((a,e)=>a+e.series.length,0); document.querySelector('#sb-game').click();
+      const n1=SS.st.events.filter(e=>e.tier==='asc').reduce((a,e)=>a+e.series.length,0); flushSave();
+      return [n1-n0, LIVE.cursor, LIVE.peek && [LIVE.peek.ev, LIVE.peek.a, LIVE.peek.b, LIVE.peek.tier], LIVE.last && SS.st.events.find(e=>e.id===LIVE.last.ev).tier]}""")
+    check(k[0] > 0 and k[2] and k[2][3] == "liga" and k[3] == "liga", f"um clique joga o Ascend em silêncio e para na liga {k}")
+    await pg.reload(); await pg.wait_for_function("()=>window.__cs !== undefined", timeout=15000); await pg.wait_for_timeout(300)
+    k2 = await pg.evaluate("()=>[LIVE.cursor, LIVE.peek && [LIVE.peek.ev, LIVE.peek.a, LIVE.peek.b, LIVE.peek.tier]]")
+    check(k2 == [k[1], k[2]], f"recarregar no meio da semana volta ao mesmo jogo {k2}")
     await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(100)
     for i in range(2):
         await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
@@ -37,6 +63,40 @@ async def main(p, base):
     await pg.evaluate("()=>{SS.hold=2; navigate('/inicio')}"); await pg.wait_for_timeout(200)
     check("Ascend" not in await pg.evaluate("()=>document.querySelector('#v-page').innerText"), "semana já jogada também sem o Ascend")
     await pg.evaluate("()=>{SS.hold=null}")
+    # Tela inicial: a tabela da liga dos jogos ao lado deles, na ordem de ligaTable, com seletor das 8 ligas.
+    await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(200)
+    h = await pg.evaluate("""()=>{const b=document.querySelector('#v-page .home-lg'); if(!b) return null;
+      const lg=b.dataset.lg, e=SS.st.events.find(x=>x.kind==='liga'&&x.tier==='liga'&&x.lg===lg), shown=[...document.querySelectorAll('#v-page .home-main .wk-h a')].map(a=>a.textContent);
+      return {lg, ids:[...b.querySelectorAll('tbody tr')].map(r=>r.dataset.id), want:CSSeason.ligaTable(e,'total'), head:b.querySelector('thead').innerText, shown, name:CSLeague.LEAGUES[lg].name,
+        opts:[...b.querySelectorAll('#home-lg option')].map(o=>o.textContent)}}""")
+    check(h and h["ids"] == h["want"], f"tela inicial: tabela da liga na ordem de ligaTable {h and h['lg']}")
+    check(h and any(x.startswith(h["name"]) for x in h["shown"]), f"a tabela é da liga de um dos jogos mostrados {h and h['name']}")
+    check(h and all(x in h["head"] for x in ["#", "Equipe", "J", "Pts", "Saldo"]) and "Turno" not in h["head"], f"tabela compacta {h and h['head']!r}")
+    check(h and len(h["opts"]) == 8 and not any("Ascend" in o for o in h["opts"]), f"seletor com as 8 ligas e sem o Ascend {h and h['opts']}")
+    other = await pg.evaluate("""l=>{const s=document.querySelector('#home-lg'), o=[...s.options].map(x=>x.value).find(v=>v!==l); s.value=o; s.dispatchEvent(new Event('change',{bubbles:true})); return o}""", h["lg"])
+    await pg.wait_for_timeout(150)
+    h2 = await pg.evaluate("""()=>{const b=document.querySelector('#v-page .home-lg'), e=SS.st.events.find(x=>x.kind==='liga'&&x.tier==='liga'&&x.lg===b.dataset.lg);
+      return [b.dataset.lg, [...b.querySelectorAll('tbody tr')].map(r=>r.dataset.id).join()===CSSeason.ligaTable(e,'total').join()]}""")
+    check(h2 == [other, True], f"o seletor troca a liga {h2} {other}")
+    # Gestor: a tabela é a da liga da equipe gerida.
+    g = await pg.evaluate("""()=>{const e=SS.st.events.find(x=>x.kind==='liga'&&x.tier==='liga'&&x.lg==='br'), id=e.teams[0]; SS.st.gm=SS.st.gm||{}; const old=SS.st.gm.teams; SS.st.gm.teams={[id]:{who:'Teste'}};
+      HLG.lg=null; navigate('/inicio'); const lg=document.querySelector('#v-page .home-lg').dataset.lg; SS.st.gm.teams=old; HLG.lg=null; return lg}""")
+    check(g == "br", f"modo gestor: tabela da liga da equipe gerida ({g})")
+    t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
+    check("Ascend" not in t, "tela inicial com a tabela não cita o Ascend")
+    # Página do evento de liga em Torneios: classificação com 10 linhas e as rodadas.
+    ev = await pg.evaluate("()=>SS.st.events.find(x=>x.kind==='liga'&&x.tier==='liga'&&x.lg==='eu').id")
+    await timed(pg, f"/torneios/{ev}?aba=grupos"); await pg.wait_for_timeout(150)
+    tb = await pg.evaluate("""id=>{const e=SS.st.events.find(x=>x.id===id), s=document.querySelector('#v-page .fmt-liga'); if(!s) return null;
+      return {ids:[...s.querySelectorAll('tbody tr')].map(r=>r.dataset.id), want:CSSeason.ligaTable(e,'total'), head:s.querySelector('thead').innerText,
+        po:s.querySelectorAll('tbody tr.lg-po').length, rounds:[...document.querySelectorAll('#v-page .fmt-list h3')].map(x=>x.textContent), tab:document.querySelector('#v-page [data-evtab][aria-selected=true]').textContent}}""", ev)
+    check(tb and len(tb["ids"]) == 10 and tb["ids"] == tb["want"], f"evento de liga: tabela com 10 linhas na ordem de ligaTable {tb and len(tb['ids'])}")
+    check(tb and all(x in tb["head"] for x in ["#", "Equipe", "J", "V", "D", "Pts", "Saldo", "Turno"]), f"colunas da tabela do evento {tb and tb['head']!r}")
+    check(tb and tb["po"] == 4, f"4 linhas destacadas para os playoffs {tb and tb['po']}")
+    check(tb and len(tb["rounds"]) == 18 and tb["rounds"][0] == "Rodada 1", f"rodadas abaixo da tabela {tb and tb['rounds'][:3]}")
+    check(tb and tb["tab"] == "Tabela", f"aba da fase se chama Tabela {tb and tb['tab']}")
+    await timed(pg, f"/torneios/{ev}"); await pg.wait_for_timeout(150)
+    check(await pg.evaluate("()=>document.querySelectorAll('#v-page .ev-body tbody tr[data-id]').length") == 10, "visão geral do evento de liga mostra a classificação")
     await timed(pg, "/ligas"); await pg.wait_for_timeout(150)
     n = await pg.evaluate("()=>document.querySelectorAll('#v-page .lg-liga table').length")
     check(n == 8, f"8 tabelas de liga ({n})")
@@ -57,6 +117,13 @@ async def main(p, base):
     check(na == 6, f"aba de torneios lista os 6 Ascends ({na})")
     for path in ["/calendario", "/noticias", "/ligas"]:
         await timed(pg, path); await pg.wait_for_timeout(100)
+    # Semana da copa do turno: a chave da copa no lugar da tabela.
+    while await pg.evaluate("()=>SS.st.week<10"):
+        await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
+    await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(200)
+    c = await pg.evaluate("""()=>{const b=document.querySelector('#v-page .home-lg'); return b && [SS.st.week, b.dataset.lg, !!b.querySelector('.fmt-bracket'), (b.querySelector('h2')||{}).innerText]}""")
+    check(c and c[0] == 10 and c[2] and "Copa" in c[3], f"semana da copa: a chave da copa da liga {c}")
+    check("Ascend" not in await pg.evaluate("()=>document.querySelector('#v-page').innerText"), "semana da copa sem o Ascend")
     s0 = await pg.evaluate("()=>SS.st.year*2+SS.st.sem")
     for i in range(3):
         if await pg.evaluate("()=>SS.st.year*2+SS.st.sem") > s0: break
@@ -65,9 +132,19 @@ async def main(p, base):
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
     check("Campeões" in t and "Liga Europeia" in t, "Histórico lista os campeões do semestre")
     check("Ascend" not in t, "Histórico sem campeão do Ascend")
+    tm = await pg.evaluate("()=>Object.keys(SS.st.titles).find(id=>SS.st.titles[id].some(t=>t.tier==='asc'))")
+    check(tm, f"uma equipe ganhou um Ascend ({tm})")
+    await timed(pg, f"/equipe/{tm}"); await pg.wait_for_timeout(100)
+    await pg.click("[data-tmtab='historia']"); await pg.wait_for_timeout(150)
+    t = await pg.evaluate("()=>document.querySelector('#v-temporada').innerText")
+    name = await pg.evaluate("id=>SD().teams[id].name", tm)
+    check(name in t and "Ascend" not in t, f"página da equipe (história): sem título do Ascend {[l for l in t.splitlines() if 'Ascend' in l][:3]}")
+    await timed(pg, "/recordes"); await pg.wait_for_timeout(100)
     check(not pg.errors, f"telas abrem sem erro {pg.errors[:3]}")
     await fresh(pg, base, "#/inicio")
     await pg.evaluate("()=>{document.querySelector('#t-seed').value='5';document.querySelector('#t-start').click()}"); await pg.wait_for_timeout(400)
     check(await pg.evaluate("()=>!document.querySelector('#app-nav a[href=\"#/ligas\"]')"), "cenário atual: menu sem Ligas")
+    await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(150)
+    check(await pg.evaluate("()=>!document.querySelector('#v-page .home-lg')"), "cenário atual: tela inicial sem tabela de liga")
     await pg.browser_.close()
 run(main)

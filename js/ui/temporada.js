@@ -23,10 +23,11 @@ function peekNext() { // avança sem efeito até o próximo jogo (ou até a sema
 }
 // Jogo de torneio em segundo plano (Ascend da franquia): os botões o jogam sem parar nele.
 const quietPeek = () => !!(LIVE.peek && CSRules.T(LIVE.peek.tier).quiet);
-// Joga um jogo já anunciado (LIVE.peek) e anuncia o próximo.
+// Joga um jogo já anunciado (LIVE.peek) e anuncia o próximo. LIVE.last guarda só o último jogo visível
+// (é o que "Assistir ao vivo" abre); os jogos em segundo plano não mexem nele.
 function playPeek() {
-  const r = pull();
-  if (!r.done && r.value.type === "played") { LIVE.cursor++; LIVE.last = { ev: r.value.ev, idx: r.value.idx }; }
+  const quiet = quietPeek(), r = pull();
+  if (!r.done && r.value.type === "played") { LIVE.cursor++; if (!quiet) LIVE.last = { ev: r.value.ev, idx: r.value.idx }; }
   LIVE.peek = null; peekNext();
 }
 // Joga em silêncio os jogos em segundo plano até o próximo jogo visível (ou até a semana fechar).
@@ -218,7 +219,7 @@ function seasonRanking(st) {
     <p class="note" style="margin:0;flex:1;min-width:220px">VRS, o ranking da Valve, recalculado toda semana com os jogos dos últimos 6 meses: uma base de 400 a 2.000 pelos prêmios, pelos adversários vencidos e pelas vitórias em LAN, mais o ajuste dos confrontos. Decide convites, vagas e seeds. No começo da temporada, os pontos reais do VRS pesam até o simulador ter 6 meses de jogos.</p></div>
   <div class="panel scroll"><table class="tb rk"><thead><tr><th class="n">#</th><th>Equipe</th><th>Região</th><th class="n">VRS</th><th class="n x" title="Base pelos fatores + ajuste dos confrontos">Base · confrontos</th><th class="n">Semana</th><th>Evolução</th><th class="n">Desgaste</th><th class="n">Títulos no ano</th><th class="n">Prêmios</th></tr></thead><tbody>${list.map((id, i) => {
     const h = vrsHist(st, id), d = h.length > 1 ? h[h.length - 1] - h[h.length - 2] : 0, dt = (st.vrs && st.vrs.det[id]) || null;
-    const titles = (st.titles[id] || []).filter(t => t.y === st.year).length;
+    const titles = (st.titles[id] || []).filter(t => t.y === st.year && !CSRules.T(t.tier).quiet).length;
     return `<tr class="${zone(id)}"><td class="pos">${i + 1}</td><td>${K.team(id)}${ST(id).players.length < 5 ? ` <span class="chip" title="Fica fora dos convites até completar o elenco">elenco ${ST(id).players.length}/5</span>` : ""}</td><td class="small">${esc(S.regionOf(ST(id)))} ${regPos[id] + 1}º</td><td class="n"><b>${vrsPts(st, id)}</b>${dt && !dt.ok ? ' <span class="mute small" title="Menos de 5 séries ou nenhuma vitória nos últimos 6 meses: fora da lista oficial da Valve">*</span>' : ""}</td><td class="n x small mute">${dt ? (dt.pr != null ? `real ${dt.pr} · ` : "") + `${dt.seed} ${dt.h2h >= 0 ? "+" : "−"} ${Math.abs(dt.h2h)}` : ""}</td><td class="n ${d > 0 ? "good" : d < 0 ? "bad" : "mute"}">${d > 0 ? "+" : ""}${d}</td><td>${spark(h)}</td><td class="n">${"●".repeat(Math.round(st.fatigue[id] || 0)) || '<span class="mute">—</span>'}</td><td class="n">${titles || ""}</td><td class="n small">${fmt$(st.earnings[id] || 0)}</td></tr>`;
   }).join("")}</tbody></table><div class="legend">${!mj ? `<span class="mute">Sem Major neste semestre.</span>` : valve ? `<span style="--c:var(--good)">Vaga direta no Major pelo ranking atual: Stage 3 com Europa ${MS.s3["Europa"]}, Américas ${MS.s3["Américas"]} e Ásia ${MS.s3["Ásia"]}; Stage 2 com ${MS.s2["Europa"]}, ${MS.s2["Américas"]} e ${MS.s2["Ásia"]} (conforme o Major anterior)</span>` : `<span style="--c:var(--good)">Vaga direta no Major pelo ranking atual (${D.size} convidadas)</span>`}${hasRmr ? `<span style="--c:var(--t)">Convite para o RMR da região</span>` : ""}</div></div>`;
 }
@@ -363,7 +364,7 @@ function renderEquipeTemp() {
   if (!t) { SS.team = null; return renderTemporada(); }
   const gl = S.rankBoard(st, SD()).indexOf(id) + 1, reg = S.regionOf(t), rl = S.rankBoard(st, SD(), reg).indexOf(id) + 1;
   const h = vrsHist(st, id), d0 = h.length ? vrsPts(st, id) - h[0] : 0;
-  const titles = st.titles[id] || [];
+  const titles = (st.titles[id] || []).filter(t => !CSRules.T(t.tier).quiet);   // sem o Ascend (em segundo plano)
   // séries do semestre
   const ser = [];
   st.events.forEach(e => e.series.forEach((c, i) => { if (c.a === id || c.b === id) ser.push({ e, c, i }); }));

@@ -28,6 +28,13 @@
 .table.compact td,.table.compact th{padding:6px 6px}
 .news-side .article{padding:12px 0}.news-side .article h3{font-size:17px}
 .home-foot{margin-top:32px}
+/* Tabela de liga (franquia): zona dos playoffs, top 4 do turno e chave da copa empilhada na tela inicial */
+.lg-table tr.lg-po td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.lg-table tr.lg-po{background:var(--accent-soft)}
+.lg-table td.lg-cup{font-weight:700;color:var(--accent)}
+.lg-leg{margin-top:6px}
+.home-lg .row{gap:8px;align-items:center}.home-lg select{max-width:170px}
+.home-lg .fmt h3{display:none}.home-lg .br{grid-template-columns:minmax(0,1fr)!important}.home-lg svg.links{display:none}
 @media(max-width:980px){.home{grid-template-columns:minmax(0,1fr)}.home-side{position:static}}
 /* Torneios */
 .page-h{margin-bottom:16px}.page-h p{margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}

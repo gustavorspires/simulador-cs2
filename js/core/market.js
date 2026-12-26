@@ -728,11 +728,11 @@ const CSMarket = (() => {
     if (p.loan) return { ok: false, msg: `${p.nick} está emprestado: o contrato é com a ${(db.teams[p.loan.from] || {}).name || "equipe dona"}.` };
     if (p.ct.end - S > 1) return { ok: false, msg: `${p.nick} ainda tem ${p.ct.end - S + 1} semestres de contrato; a renovação abre no último ano.` };
     const sal = Math.max(1000, Math.round(o.sal || p.ct.sal)), len = clamp(Math.round(o.len || 2), 1, 10);
-    if (!capFits(st, db, t, p, pct, [pid], sal)) return { ok: false, msg: capMsg(st, t, p) };
+    if (!renewOk(st, db, t, p, round(sal, 500))) return { ok: false, msg: `${capMsg(st, t, p)} Renovar com quem já é do elenco pode passar do teto com aumento de até 20% (${money(Math.floor(p.ct.sal * RENEW_UP / 500) * 500)}).` };
     const T = playerTalk(st, db, t, p, pct, "renova"), ans = playerAnswer(st, T, sal, len, p.nick);
     if (!ans.deal) { gmLog(st, t, `${p.nick} não aceitou renovar por ${money(sal)} por semestre.`, { pid }); return { ok: false, counterSal: ans.counterSal, msg: ans.msg }; }
     const base = inWindow(st) ? S + 1 : S;
-    p.ct.end = Math.max(p.ct.end, base + len - 1); p.ct.sal = round(sal, 500); p.ct.talk = "renewed"; delete p.capFill;
+    p.ct.end = Math.max(p.ct.end, base + len - 1); p.ct.sal = round(sal, 500); p.ct.talk = "renewed"; delete p.capFill; renewMark(st, db, t);
     hist(st, p, "renova", tid, tid, 0);
     gmLog(st, t, `${t.name} renova com ${p.nick} até o fim de ${semLabel(p.ct.end)} (${money(p.ct.sal)} por semestre).`, { pid });
     return { ok: true, msg: `${p.nick} renovou até ${semLabel(p.ct.end)}.` };
@@ -998,6 +998,12 @@ const CSMarket = (() => {
   // cabe, ele assina pelo salário mínimo (CAP_MIN) e fica marcado com capFill.
   const CAP_MIN = 1000;
   const capLocal = (st, db, t, p) => { if (st.fr && t.lg && !LGm().capOk(st, db, t, 0)) { p.ct.sal = CAP_MIN; p.capFill = true; } };
+  // Exceção do jogador da casa: renovar com quem já é do elenco pode passar do teto, com aumento de até 20% sobre o
+  // salário atual (IA e gestor). Contratação nova, empréstimo e o resto seguem o teto.
+  const RENEW_UP = 1.2;
+  const renewOk = (st, db, t, p, sal) => capFits(st, db, t, p, null, [p.id], sal) || (p.team === t.id && !p.loan && !!p.ct && sal <= p.ct.sal * RENEW_UP + 1e-6);
+  // Folha acima do teto depois da renovação pela exceção: marca capGrand (ver CSLeague.capMark).
+  const renewMark = (st, db, t) => { if (st.fr && t.lg && !LGm().capOk(st, db, t, 0)) t.capGrand = true; };
   const capMsg = (st, t, p) => { const LG = LGm(); return `Teto salarial: com ${p.nick} a folha da ${t.name} passaria do teto da ${LG.LEAGUES[t.lg].name} (${money(LG.capOf(st, t.lg))}).`; };
   function release(st, db, p, why, ctxNote) {
     if (p.loan && why !== "fim") { loanBack(st, db, p); return; }
@@ -1467,21 +1473,16 @@ const CSMarket = (() => {
       return;
     }
     let sal = salaryFor(st, db, p, t, pct);
-    // Franquia: a renovação cabe no teto da liga. Sem espaço para pelo menos 80% do salário atual, não renova.
-    if (st.fr && t.lg && t.slot && !capFits(st, db, t, p, pct, [p.id], sal)) {
+    // Franquia: a renovação cabe no teto da liga ou usa a exceção do jogador da casa (até 20% acima do salário atual).
+    if (st.fr && t.lg && !renewOk(st, db, t, p, sal)) {
       const room = Math.floor((LGm().capOf(st, t.lg) - payroll(db, t) + p.ct.sal) / 500) * 500;
-      if (room < p.ct.sal * 0.8) {
-        p.ct.talk = "out";
-        feed(st, "fim", `${t.name} não tem espaço no teto salarial para renovar com ${p.nick}; o contrato acaba no fim do semestre.`, { teams: [t.id], pid: p.id });
-        return;
-      }
-      sal = room;
+      sal = Math.max(room, Math.floor(p.ct.sal * RENEW_UP / 500) * 500);
     }
     // O jogador topa mais fácil quando a equipe é boa ou o salário sobe; jogador valorizado em equipe fraca quer testar o mercado.
     if (r() < renewP(st, db, p, t, pct, sal)) {
       const len = age >= 32 ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * (age >= 29 ? 3 : 5));
       const old = p.ct.sal;
-      p.ct = { team: t.id, sal: prospect ? round(sal * 0.7, 500) : sal, end: S + len, since: p.ct.since }; delete p.capFill;
+      p.ct = { team: t.id, sal: prospect ? round(sal * 0.7, 500) : sal, end: S + len, since: p.ct.since }; delete p.capFill; renewMark(st, db, t);
       hist(st, p, "renova", t.id, t.id, 0);
       feed(st, "renova", `${t.name} renova com ${p.nick} por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
     } else {
@@ -2932,6 +2933,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

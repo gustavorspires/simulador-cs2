@@ -3,6 +3,16 @@ function matchBox(m, evId) {
   const row = (id, s, o) => { const st = !m.played ? "p" : s > o ? "w" : s < o ? "l" : "d"; return `<div class="t ${st}">${id ? K.team(id, { link: false }) : '<span class="tbd">A definir</span>'}<span class="s">${m.played ? s : "–"}</span></div>`; };
   return `<div class="m${m.played ? " done" : ""}" data-id="${esc(m.id)}"${m.next ? ` data-next="${esc(m.next)}"` : ""}${m.series != null ? ` data-ser="${m.series}" data-ev="${esc(evId)}" tabindex="0" role="button"` : ""}>${row(m.a, m.wa, m.wb)}${row(m.b, m.wb, m.wa)}</div>`;
 }
+// Tabela de liga a partir de CSFormats.ligaRows. Usada na tela das ligas, na página do torneio e na tela inicial.
+// compact: só #, Equipe, J, Pts e Saldo. turno: coluna dos pontos no turno. legend: quem vai à copa, ao MSI e aos playoffs.
+function ligaTableHtml(rows, opts = {}) {
+  const c = opts.compact, turno = !c && opts.turno !== false, sgn = v => v > 0 ? `+${v}` : `${v}`;
+  const th = (t, tip) => `<th class="n"${tip ? ` title="${tip}"` : ""}>${t}</th>`;
+  const head = `<th class="n">#</th><th>Equipe</th>${th("J", "Jogos")}${c ? "" : th("V", "Vitórias") + th("D", "Derrotas")}${th("Pts", "Pontos")}${th("Saldo", "Saldo de mapas")}${turno ? th("Turno", "Pontos no turno") : ""}`;
+  const tr = ({ id, r, po, cup, msi }, i) => `<tr data-id="${esc(id)}"${po ? ' class="lg-po"' : ""}><td class="n">${i + 1}</td><td>${K.team(id)}${msi ? ' <span class="chip major" title="Vaga no MSI pela copa do turno">MSI</span>' : ""}</td><td class="n j">${r.j}</td>${c ? "" : `<td class="n">${r.w}</td><td class="n">${r.l}</td>`}<td class="n"><b>${r.pts}</b></td><td class="n">${sgn(r.rd)}</td>${turno ? `<td class="n${cup ? " lg-cup" : ""}">${r.t.pts}</td>` : ""}</tr>`;
+  const leg = opts.legend ? `<p class="mute small lg-leg">${c ? "Os 4 primeiros vão aos playoffs." : "Os 4 primeiros vão aos playoffs. Os 4 melhores do turno, em destaque, jogam a copa do turno. Os finalistas da copa vão ao MSI."}</p>` : "";
+  return `<div class="scroll"><table class="table compact lg-table"><thead><tr>${head}</tr></thead><tbody>${rows.map(tr).join("")}</tbody></table></div>${leg}`;
+}
 function renderSection(s, evId) {
   let body = "";
   if (s.kind === "bracket") {
@@ -13,6 +23,8 @@ function renderSection(s, evId) {
     body = `<div class="scroll"><div class="swiss" style="grid-template-columns:repeat(${sw.rounds.length},minmax(220px,1fr))">${sw.rounds.map(r => `<div class="col"><div class="colh">${esc(r.title)}</div>${r.pools.map(p => `<div class="pool"><div class="rec">${esc(p.record)}</div>${p.matches.map(m => matchBox(m, evId)).join("")}</div>`).join("")}</div>`).join("")}</div></div>`;
     if (sw.advanced.length || sw.eliminated.length) body += `<div class="standing"><span class="h">Classificados</span>${sw.advanced.map(t => `<span class="q">${K.team(t)}<span class="to">${sw.rec[t].join("–")}</span></span>`).join("") || '<span class="mute">ninguém ainda</span>'}</div>
       <div class="standing out"><span class="h">Eliminados</span>${sw.eliminated.map(t => `<span class="q">${K.team(t)}<span class="to">${sw.rec[t].join("–")}</span></span>`).join("") || '<span class="mute">ninguém ainda</span>'}</div>`;
+  } else if (s.kind === "liga") {
+    body = ligaTableHtml(s.liga.rows, { legend: s.liga.zones });
   } else if (s.kind === "table") {
     body = `<div class="scroll"><table class="table"><thead><tr><th>#</th><th>Equipe</th><th class="n">V</th><th class="n">D</th><th class="n">Pontos</th></tr></thead><tbody>${s.table.rows.map((r, i) => `<tr><td class="n">${i + 1}</td><td>${K.team(r.team)}</td><td class="n">${r.w ?? ""}</td><td class="n">${r.l ?? ""}</td><td class="n">${r.pts ?? ""}</td></tr>`).join("")}</tbody></table></div>`;
   } else {

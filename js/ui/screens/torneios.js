@@ -27,7 +27,7 @@ function renderTorneios(el, q) {
 // Nome da aba das fases pela receita: várias fases, suíço, tabela (grupo único) ou grupos.
 function evStageTab(e) {
   const S0 = (e.fmt && e.fmt.stages) || [], s = S0[0];
-  return S0.length > 1 ? "Fases" : !s ? "Jogos" : s.type === "suico" ? "Suíço" : s.type === "pontos" && s.g === s.n ? "Tabela" : "Grupos";
+  return S0.length > 1 ? "Fases" : !s ? "Jogos" : s.type === "liga" ? "Tabela" : s.type === "suico" ? "Suíço" : s.type === "pontos" && s.g === s.n ? "Tabela" : "Grupos";
 }
 function evTabs(e, L) {
   const t = [["visao", "Visão geral"]];
@@ -47,8 +47,8 @@ function evOverview(st, e) {
   return `${champ}
     <section class="sec"><h2>Formato</h2><p class="lead-p">${esc(evFormatTxt(e))}</p>${parent ? `<p>Dá vaga para <a href="#/torneios/${esc(parent.id)}">${esc(parent.name)}</a>.</p>` : ""}${qual}</section>
     ${kids.length ? `<section class="sec"><h2>Classificatórios</h2><div class="ev-list">${kids.map(x => `<a class="ev-row" href="#/torneios/${esc(x.id)}"><span class="ev-tier">${K.tier("qual")}</span><span class="ev-name"><b>${esc(REGN(x.region || ""))}</b><span class="mute">${x.slots} ${x.slots > 1 ? "vagas" : "vaga"} · ${x.teams.length} equipes</span></span><span class="ev-st ${x.status}">${evStatus(x)}</span><span class="ev-win">${(x.qualified || []).map(id => K.team(id, { link: false, short: true })).join(" ")}</span></a>`).join("")}</div></section>` : ""}
-    <section class="sec"><h2>Participantes</h2>${parts.length ? `<div class="scroll"><table class="table"><thead><tr><th>Equipe</th><th class="n">VRS atual</th><th>Colocação</th></tr></thead><tbody>${parts.map(id => `<tr><td>${K.team(id)}</td><td class="n">${vrsPts(st, id) ?? ""}</td><td>${esc((e.place || {})[id] || "")}</td></tr>`).join("")}</tbody></table></div>` : K.empty("Os participantes saem quando os convites forem enviados.")}
-      ${e.declined && e.declined.length ? `<p class="mute small">Recusaram o convite: ${e.declined.map(d => `${esc(ST(d.id) ? ST(d.id).name : d.id)} (${esc(d.why)})`).join(", ")}.</p>` : ""}</section>`;
+    ${e.kind === "liga" ? `<section class="sec"><h2>Classificação</h2>${ligaTableHtml(CSFormats.ligaRows(e, null, st), { legend: e.tier === "liga" })}</section>` : `<section class="sec"><h2>Participantes</h2>${parts.length ? `<div class="scroll"><table class="table"><thead><tr><th>Equipe</th><th class="n">VRS atual</th><th>Colocação</th></tr></thead><tbody>${parts.map(id => `<tr><td>${K.team(id)}</td><td class="n">${vrsPts(st, id) ?? ""}</td><td>${esc((e.place || {})[id] || "")}</td></tr>`).join("")}</tbody></table></div>` : K.empty("Os participantes saem quando os convites forem enviados.")}
+      ${e.declined && e.declined.length ? `<p class="mute small">Recusaram o convite: ${e.declined.map(d => `${esc(ST(d.id) ? ST(d.id).name : d.id)} (${esc(d.why)})`).join(", ")}.</p>` : ""}</section>`}`;
 }
 // Texto do formato: o de sempre para a grade padrão; o da receita para formatos escolhidos nas regras.
 function evFormatTxt(e) {
