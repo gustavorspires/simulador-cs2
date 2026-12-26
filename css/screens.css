@@ -33,6 +33,8 @@
 .lg-table tr.lg-po{background:var(--accent-soft)}
 .lg-table td.lg-cup{font-weight:700;color:var(--accent)}
 .lg-leg{margin-top:6px}
+.tb tr.mine{background:var(--accent-soft);font-weight:600}.tb tr.mine td.pos{border-left-color:var(--accent)}
+@media(max-width:640px){.tb.coef .sem,.tb.coef .seed,.tb.coef .fator,.tb.coef .teto{display:none}}
 .home-lg .row{gap:8px;align-items:center}.home-lg select{max-width:170px}
 .home-lg .fmt h3{display:none}.home-lg .br{grid-template-columns:minmax(0,1fr)!important}.home-lg svg.links{display:none}
 @media(max-width:980px){.home{grid-template-columns:minmax(0,1fr)}.home-side{position:static}}

@@ -296,6 +296,13 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // só os últimos 4 semestres contam
   f2.fr.coef.seed = {}; f2.fr.coef.hist = [{ eu: { pts: 9, n: 1 } }, null, {}, { eu: { pts: 1, n: 1 } }, { eu: { pts: 0, n: 0 } }];
   ok(v("eu") === 1, "semestre de fora da janela não conta; n = 0 vale 0");
+  // parcelas (tela do ranking): mesma ordem e mesmo valor de coefTable; semente mais semestres dá o total
+  f2.year -= 2; f2.sem = 2; f2.fr.coef.seed = { eu: 8, br: 3 }; f2.fr.coef.hist = [{ eu: { pts: 7, n: 3 }, br: { pts: 2, n: 3 } }, { br: { pts: 5, n: 7 } }];
+  const bk = LG.coefBreak(f2), tb = LG.coefTable(f2);
+  ok(bk.length === 8 && bk.every((x, i) => x.lg === tb[i].lg && x.v === tb[i].v), "coefBreak bate com coefTable");
+  ok(bk.every(x => x.sems.reduce((a, s) => a + s.v, x.seed) === x.v), "semente mais semestres dá o coeficiente");
+  ok(bk[0].sems.map(s => s.key).join() === "2027.1,2027.2", "um semestre por coluna da janela");
+  f2.year += 2; ok(LG.coefBreak(f2).every(x => x.seed === null) && !LG.coefBreak({ teams: [] }).length, "semente vencida é null; sem st.fr, vazio");
   ok(!LG.coefTable({ teams: [] }).length && !Object.keys(LG.majorSlots({ teams: [] })).length, "sem st.fr, coeficiente vazio");
   const s0 = { teams: [], events: [] }; LG.coefAdd(s0, f2.db, msi); ok(!s0.fr, "sem st.fr, coefAdd não faz nada");
 }
