@@ -21,11 +21,22 @@ function peekNext() { // avança sem efeito até o próximo jogo (ou até a sema
     if (v.type === "round") { LIVE.lastRound = v.label; LIVE.roundSeen = true; }
   }
 }
+// Jogo de torneio em segundo plano (Ascend da franquia): os botões o jogam sem parar nele.
+const quietPeek = () => !!(LIVE.peek && CSRules.T(LIVE.peek.tier).quiet);
+// Joga um jogo já anunciado (LIVE.peek) e anuncia o próximo.
+function playPeek() {
+  const r = pull();
+  if (!r.done && r.value.type === "played") { LIVE.cursor++; LIVE.last = { ev: r.value.ev, idx: r.value.idx }; }
+  LIVE.peek = null; peekNext();
+}
+// Joga em silêncio os jogos em segundo plano até o próximo jogo visível (ou até a semana fechar).
+function skipQuiet() { while (LIVE.gen && quietPeek()) playPeek(); }
 // Joga, de uma vez, todos os jogos do próximo torneio que ainda acontecem nesta semana (o suíço inteiro, por exemplo).
 function stepEvent() {
   SS.hold = null;
   if (!LIVE.gen) { if (SS.st.week > SEMW) return 0; ensureWeek(); }
   if (!LIVE.peek) peekNext();
+  if (quietPeek()) { skipQuiet(); if (!LIVE.gen) return 1; }
   if (!LIVE.peek) return stepGame() ? 1 : 0;
   const ev = LIVE.peek.ev, w = SS.st.week; let n = 0;
   while (n < 5000 && LIVE.gen && LIVE.peek && LIVE.peek.ev === ev && SS.st.week === w) { if (!stepGame()) break; n++; }
@@ -33,7 +44,7 @@ function stepEvent() {
 }
 function nextEventName() {
   if (!SS.st || SS.st.week > SEMW) return "";
-  if (LIVE.gen && LIVE.peek) return LIVE.peek.name || "";
+  if (LIVE.gen && LIVE.peek && !quietPeek()) return LIVE.peek.name || "";
   return "";
 }
 function stepGame() { // joga exatamente um jogo; atravessa semanas sem jogos, mas para no fim do semestre
@@ -41,12 +52,8 @@ function stepGame() { // joga exatamente um jogo; atravessa semanas sem jogos, m
   for (let guard = 0; guard < 30; guard++) {
     if (!LIVE.gen) { if (SS.st.week > SEMW) return false; ensureWeek(); }
     if (!LIVE.peek) peekNext();
-    if (LIVE.peek) {
-      const r = pull();
-      if (!r.done && r.value.type === "played") { LIVE.cursor++; LIVE.last = { ev: r.value.ev, idx: r.value.idx }; }
-      LIVE.peek = null; peekNext();
-      return true;
-    }
+    if (quietPeek()) { skipQuiet(); if (!LIVE.gen) return true; }   // a semana fechou só com jogos em segundo plano
+    if (LIVE.peek) { playPeek(); skipQuiet(); return true; }
   }
   return false;
 }
@@ -323,7 +330,7 @@ function seasonTicker(st) {
 function seasonHistory(st) {
   if (!st.history.length) return '<div class="panel"><p class="mute" style="margin:0">O resumo de cada semestre aparece aqui quando ele termina.</p></div>';
   return [...st.history].reverse().map(h => `<div class="panel" style="margin-bottom:14px"><div class="row sp"><h2>${h.y} · ${h.s}º semestre</h2>${h.major ? `<span>Major: ${K.team(h.major)}</span>` : ""}</div>
-    <div class="grid2" style="margin-top:10px"><div class="scroll"><h3 style="margin-bottom:6px">Campeões</h3><table><tbody>${h.champions.map(c => `<tr><td>${tierChip(c.tier)}</td><td class="small">${esc(c.name)}</td><td>${tname(c.winner)}</td><td class="small mute">${c.mvp ? "MVP " + esc(c.mvp) : ""}</td></tr>`).join("")}</tbody></table></div>
+    <div class="grid2" style="margin-top:10px"><div class="scroll"><h3 style="margin-bottom:6px">Campeões</h3><table><tbody>${h.champions.filter(c => !CSRules.T(c.tier).quiet).map(c => `<tr><td>${tierChip(c.tier)}</td><td class="small">${esc(c.name)}</td><td>${tname(c.winner)}</td><td class="small mute">${c.mvp ? "MVP " + esc(c.mvp) : ""}</td></tr>`).join("")}</tbody></table></div>
     <div class="scroll"><h3 style="margin-bottom:6px">Ranking final e destaques</h3><table><tbody>${h.ranking.slice(0, 10).map((r, i) => `<tr><td class="n">${i + 1}</td><td>${tname(r.id)}</td><td class="n">${r.vrs ?? r.elo}</td><td class="small">${h.top[i] ? `${esc(h.top[i].nick)} <span class="mute">${f2(+h.top[i].rating)}</span>` : ""}</td></tr>`).join("")}</tbody></table><p class="note">Última coluna: top 10 jogadores por rating no ano até o fim do semestre (mínimo 20 mapas).</p></div></div>${h.top20 && h.top20.length ? `<p style="margin:10px 0 0"><b>Top 20 do ano:</b> ${h.top20.slice(0, 10).map(x => `${x.rank}. ${plink(x.pid)}`).join(" · ")}…</p>` : ""}</div>`).join("");
 }
 
@@ -450,7 +457,7 @@ function searchPanel(st, id) {
 function teamHistory(st, id) {
   const W = SD(), rows = [];
   for (const h of [...(st.history || [])].reverse()) {
-    const ro = h.ro && h.ro[id], tit = (h.champions || []).filter(c => c.winner === id);
+    const ro = h.ro && h.ro[id], tit = (h.champions || []).filter(c => c.winner === id && !CSRules.T(c.tier).quiet);
     if (!ro && !tit.length) continue;
     const nick = pid => W.players[pid] ? plink(pid) : esc(pid);
     rows.push(`<tr><td class="small" style="white-space:nowrap">${h.y} · ${h.s}º</td><td class="n">${ro ? `${ro[0]}º` : "—"}</td><td class="small">${ro ? ro.slice(1).map(nick).join(", ") : '<span class="mute">fora do top 40</span>'}</td><td class="small">${tit.map(c => `${h.major === id && CSRules.isMajor(c.tier) ? "<b>" : ""}${esc(c.name)}${h.major === id && CSRules.isMajor(c.tier) ? "</b>" : ""}`).join(", ") || '<span class="mute">—</span>'}</td></tr>`);

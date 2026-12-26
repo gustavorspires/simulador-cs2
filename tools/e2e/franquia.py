@@ -10,7 +10,24 @@ async def main(p, base):
     await pg.click("[data-cen='franquia']"); await pg.wait_for_timeout(150)
     await pg.evaluate("()=>{document.querySelector('#t-seed').value='5';document.querySelector('#t-start').click()}"); await pg.wait_for_timeout(400)
     check(await pg.evaluate("()=>!!SS.st.fr"), "temporada da franquia criada")
-    for i in range(3):
+    if await pg.evaluate("()=>SS.st.week===0"):
+        await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
+    await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(100)
+    # Próximo jogo: cada clique muda a tela inicial ou fecha a semana; nunca para num jogo do Ascend.
+    w0 = await pg.evaluate("()=>SS.st.week"); same, tips, clicks = 0, [], 0
+    while clicks < 80:
+        r = await pg.evaluate("""()=>{const v=()=>document.querySelector('#v-page').innerHTML, a=v(), w=SS.st.week, tip=(document.querySelector('#sb-event')||{}).title||'';
+          document.querySelector('#sb-game').click(); return [a!==v(), SS.st.week!==w || SS.hold!=null, tip, LIVE.peek ? LIVE.peek.tier : null]}""")
+        clicks += 1; tips.append(r[2])
+        if not r[0] and not r[1]: same += 1
+        if r[3] == "asc": same += 100
+        if r[1]: break
+    check(clicks < 80 and same == 0, f"Próximo jogo: cada clique muda a tela ou fecha a semana ({clicks} cliques, {same} sem mudança)")
+    check(not any("Ascend" in x for x in tips), "dica do botão Torneio não cita o Ascend")
+    asc = await pg.evaluate("()=>SS.st.events.filter(e=>e.tier==='asc').reduce((a,e)=>a+e.series.length,0)")
+    check(asc > 0, f"o Ascend jogou a semana em segundo plano ({asc} séries)")
+    await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(100)
+    for i in range(2):
         await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
     check(await pg.evaluate("()=>!!document.querySelector('#app-nav a[href=\"#/ligas\"]')"), "menu Mundo tem Ligas")
     await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(200)
@@ -40,6 +57,14 @@ async def main(p, base):
     check(na == 6, f"aba de torneios lista os 6 Ascends ({na})")
     for path in ["/calendario", "/noticias", "/ligas"]:
         await timed(pg, path); await pg.wait_for_timeout(100)
+    s0 = await pg.evaluate("()=>SS.st.year*2+SS.st.sem")
+    for i in range(3):
+        if await pg.evaluate("()=>SS.st.year*2+SS.st.sem") > s0: break
+        await pg.evaluate("()=>simulate('semester')"); await pg.wait_for_function("()=>!SIM.busy", timeout=180000)
+    await timed(pg, "/historico"); await pg.wait_for_timeout(150)
+    t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
+    check("Campeões" in t and "Liga Europeia" in t, "Histórico lista os campeões do semestre")
+    check("Ascend" not in t, "Histórico sem campeão do Ascend")
     check(not pg.errors, f"telas abrem sem erro {pg.errors[:3]}")
     await fresh(pg, base, "#/inicio")
     await pg.evaluate("()=>{document.querySelector('#t-seed').value='5';document.querySelector('#t-start').click()}"); await pg.wait_for_timeout(400)
