@@ -34,5 +34,37 @@ const sw = st.events.find(e => e.kind === "swiss16"); ok(F.phaseLabel(sw, sw.rou
 // formato desconhecido (save sem receita)
 const unk = { id: "x", tier: "t2", kind: "gsl16-velho", name: "X", status: "done", teams: [], series: [{ a: "a", b: "b", w: [2, 1], stage: "Algo · coisa" }], rounds: [] };
 const Lu = F.layoutEvent(unk, st); ok(Lu.sections.length === 1 && Lu.sections[0].kind === "list" && Lu.sections[0].list.length === 1, "formato desconhecido vira lista");
+// Liga em turno e returno: uma rodada por semana, sem playoffs.
+{
+  const RU = require("../js/core/rules.js");
+  const fmt = { stages: [{ type: "liga", n: 6, bo: 3, legs: 2 }], po: { n: 0 } };
+  ok(!RU.validate(fmt).length, "validate aceita a liga de 6: " + RU.validate(fmt).join(" "));
+  ok(RU.validate({ stages: [{ type: "liga", n: 3, bo: 3, legs: 2 }], po: { n: 0 } }).length > 0, "validate recusa liga de 3");
+  ok(RU.validate({ stages: [{ type: "liga", n: 13, bo: 3, legs: 2 }], po: { n: 0 } }).length > 0, "validate recusa liga de 13");
+  ok(RU.TYPE_NAME.liga === "liga em turno e returno", "nome do tipo liga");
+  ok(RU.TIERS.liga && RU.TIERS.liga.rank === 4 && RU.TIERS.liga.k === 28 && !RU.TIERS.liga.fill && RU.TIERS.liga.elite, "tier liga como t1");
+  ok(RU.TIERS.msi && RU.TIERS.msi.rank === 4.5 && RU.TIERS.msi.lock && !RU.TIERS.msi.invites, "tier msi como major");
+  ok(RU.TIERS.asc && RU.TIERS.asc.rank === 1 && RU.TIERS.asc.quiet && RU.TIERS.asc.inPerson === false, "tier asc como t4");
+  const st2 = S.newSeason(buildWorld(), 2027, 1);
+  const teams = st2.teams.slice(0, 6);
+  const e = { id: "liga-teste", name: "Liga teste", short: "Liga", tier: "liga", kind: "liga", size: 6, prize: 600000, city: "Online", cc: "", venue: { g: { name: "Online", city: "Online", cc: "" }, p: { name: "Online", city: "Online", cc: "" } },
+    status: "upcoming", series: [], teams: [...teams], declined: [], place: {}, pstats: {}, fmt,
+    phases: Array.from({ length: 10 }, (_, rd) => ({ week: rd + 1, run: "stage", k: 0, rd })) };
+  st2.events.push(e);
+  ok(st2.week === 1, "temporada nova começa na semana 1");
+  S.advanceWeek(st2, st2.db);   // semana 1
+  ok(e.series.length === 3, "semana 1: 3 séries (6 times), veio " + e.series.length);
+  for (let w = 2; w <= 5; w++) S.advanceWeek(st2, st2.db);
+  ok(!!e.lg && Object.values(e.lg.table).every(x => x.t.j === 5 && x.j === 5), "turno completo: 5 jogos cada");
+  ok(e.status !== "done", "liga segue depois do turno");
+  for (let w = 6; w <= 10; w++) S.advanceWeek(st2, st2.db);
+  ok(!!e.lg && Object.values(e.lg.table).every(x => x.j === 10), "returno completo");
+  ok(e.status === "done" && Object.keys(e.place).length === 6, "liga encerrada com colocações");
+  ok(JSON.stringify(S.ligaTable(e, "total")) === JSON.stringify(Object.keys(e.place).sort((a, b) => parseInt(e.place[a]) - parseInt(e.place[b]))), "ordem da tabela = colocações");
+  ok(S.ligaTable(e, "turno").length === 6, "tabela do turno com 6");
+  const pairs = e.series.map(c => [c.a, c.b].sort().join()); ok(new Set(pairs).size === 15 && pairs.length === 30, "cada dupla se enfrenta duas vezes");
+  const home = e.series.map(c => c.a + ">" + c.b); ok(new Set(home).size === 30, "no returno os mandos se invertem");
+  ok(e.rounds.filter(r => r.label.startsWith("Rodada ")).length === 10 && e.rounds.every(r => r.wk >= 1 && r.wk <= 10), "uma rodada por semana");
+}
 console.log(fail ? `formats: ${fail} falhas` : "formats: ok");
 process.exit(fail ? 1 : 0);

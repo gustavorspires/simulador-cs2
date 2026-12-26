@@ -1239,6 +1239,39 @@ const CSSeason = (() => {
     }
     X.rrg.forEach((G, gi) => { const T = X.table; G.order = [...G.teams].sort((x, y) => T[y].pts - T[x].pts || T[y].rd - T[x].rd || rv(st, y) - rv(st, x)); });
   }
+  // ---------- Liga em turno e returno (franquia): uma rodada por semana ----------
+  // Ordem da tabela: pontos, saldo de mapas e VRS (o da última rodada jogada, guardado no evento).
+  // from: "turno" (só o primeiro turno) ou "total".
+  function ligaTable(e, from = "total") {
+    const L = e.lg; if (!L) return [...(e.teams || [])];
+    const v = L.vrs || {}, row = id => from === "turno" ? L.table[id].t : L.table[id];
+    return Object.keys(L.table).sort((x, y) => row(y).pts - row(x).pts || row(y).rd - row(x).rd || (v[y] || 0) - (v[x] || 0) || e.teams.indexOf(x) - e.teams.indexOf(y));
+  }
+  function* ligaRound(st, db, e, k, rd) {
+    if (!e.lg) {
+      const first = circle(e.teams), table = {};
+      for (const id of e.teams) table[id] = { j: 0, w: 0, l: 0, pts: 0, rd: 0, t: { j: 0, w: 0, pts: 0, rd: 0 } };
+      e.lg = { sched: [...first, ...first.map(r => r.map(([a, b]) => [b, a]))], turn: first.length, table, vrs: {} };
+    }
+    const L = e.lg, pairs = L.sched[rd];
+    if (!pairs) return;
+    if (e.status === "upcoming" || e.status === "invited") e.status = "live";
+    const s = (e.fmt && e.fmt.stages[k]) || {}, bo = s.bo || 3, quiet = TP(e).quiet, name = `Rodada ${rd + 1}`;
+    const R0 = openRound(e, name, pairs.map(([a, b]) => ({ a, b, bo })), "pontos", name); R0.wk = st.week;
+    for (const slot of R0.list) {
+      const res = yield* match(st, db, e, slot.a, slot.b, bo, name, slot);
+      const c = res.c, wa = c.w[0] > c.w[1], W = wa ? slot.a : slot.b, Lo = wa ? slot.b : slot.a, d = c.w[0] - c.w[1];
+      const T = L.table;   // vitória vale 3; saldo de mapas; no turno soma também em t
+      T[W].w++; T[W].pts += 3; T[Lo].l++; T[slot.a].j++; T[slot.b].j++; T[slot.a].rd += d; T[slot.b].rd -= d;
+      if (rd < L.turn) { T[W].t.w++; T[W].t.pts += 3; T[slot.a].t.j++; T[slot.b].t.j++; T[slot.a].t.rd += d; T[slot.b].t.rd -= d; }
+    }
+    for (const id of e.teams) L.vrs[id] = rv(st, id);
+    if (!quiet) yield { type: "round", ev: e.id, label: `${e.name}: rodada ${rd + 1} concluída` };
+    if (rd === L.sched.length - 1) {
+      const o = ligaTable(e, "total");
+      finish(st, db, e, [[o[0]], [o[1]]], o.slice(2), o.slice(2).map((_, i) => `${i + 3}º`), { table: true, quiet });
+    }
+  }
   // Playoffs da receita (ou a tabela, sem playoffs). Eliminados: da última fase para a primeira.
   function* runPo(st, db, e) {
     const F = e.fmt, p = F.po, S = F.stages;
@@ -1312,6 +1345,8 @@ const CSSeason = (() => {
   // Todo evento tem uma receita (e.fmt): as fases ("stage", uma por fase da receita) e o fechamento ("po": playoffs,
   // chave do classificatório ou vagas do RMR).
   function* runPhase(st, db, e, ph) {
+    // Liga (franquia): cada fase é uma rodada.
+    if (ph.rd != null) { yield* ligaRound(st, db, e, ph.k || 0, ph.rd); return; }
     // Torneio de organizadora que não juntou nem 4 equipes (cenário do zero): cancelado, sem prêmio.
     if (ph === e.phases[0] && canShrink(e) && e.teams.length < 4 && TP(e).fill) {
       for (const id of rankList(st, db)) { if (e.teams.length >= e.size) break; if (okFor(db, e, id) && !e.teams.includes(id) && !st.events.some(x => x !== e && TP(x).busy && x.teams.includes(id) && x.phases.some(p => p.week === st.week))) e.teams.push(id); }
@@ -1349,7 +1384,7 @@ const CSSeason = (() => {
     st.titles[champ[0]] = st.titles[champ[0]] || []; st.titles[champ[0]].push({ y: st.year, s: st.sem, name: e.name, tier: e.tier });
     const { mvp: best, evps } = AW.eventAwards(st, db, e, res);
     ST.champion(st, db, e, champ[0], best);
-    news(st, st.week, `${db.teams[champ[0]].name} é campeã de ${e.name}, ${opt.table ? `terminando à frente de ${db.teams[vice[0]].name} na tabela` : `vencendo ${db.teams[vice[0]].name} na final`}.${best ? ` MVP: ${best.nick} (rating ${best.rating.toFixed(2).replace(".", ",")}).` : ""}${evps.length ? ` EVPs: ${evps.map(x => x.nick).join(", ")}.` : ""}`, e.tier === "major" ? "major" : "title");
+    if (!opt.quiet) news(st, st.week, `${db.teams[champ[0]].name} é campeã de ${e.name}, ${opt.table ? `terminando à frente de ${db.teams[vice[0]].name} na tabela` : `vencendo ${db.teams[vice[0]].name} na final`}.${best ? ` MVP: ${best.nick} (rating ${best.rating.toFixed(2).replace(".", ",")}).` : ""}${evps.length ? ` EVPs: ${evps.map(x => x.nick).join(", ")}.` : ""}`, e.tier === "major" ? "major" : "title");
   }
 
   // ---------- Semana ----------
@@ -1627,6 +1662,6 @@ const CSSeason = (() => {
   }
 
   const CTX = { rankList, rv, news, regionOf, provisional: (st, id, n) => { st.prov[id] = Math.min(16, Math.max(st.prov[id] || 0, n)); } };
-  return { R, setupSemester, blocksOf, majorInvited, poolFor, gridFmt, scaleQ, rmrSlots, CTX, visaRisk, absencesFor, mapCandidates, mapVote, setMapVote, myVote, autoVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, RMR, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays };
+  return { R, setupSemester, blocksOf, majorInvited, poolFor, gridFmt, scaleQ, rmrSlots, CTX, visaRisk, absencesFor, mapCandidates, mapVote, setMapVote, myVote, autoVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, RMR, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays, ligaTable };
 })();
 if (typeof module !== "undefined") module.exports = CSSeason;
