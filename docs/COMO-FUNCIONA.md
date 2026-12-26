@@ -62,6 +62,7 @@ Aberto direto do disco (`file://`), o navegador bloqueia a leitura dos JSON, e o
 | `market.js` | `CSMarket` | Contratos, salários, transferências, caixa, moral, evolução, aposentadoria, novas orgs, modo gestor |
 | `chem.js` | `CSChem` | Idioma, entrosamento, crise, rating de mapa, estilos e mapa novo |
 | `orgs.js` | `CSOrgs` | Organizações do cenário do zero: país e época em que cada uma surge |
+| `league.js` | `CSLeague` | Cenário franquia: ligas, Ascend, calendário do semestre, coeficiente e vagas do Major, imports e residência, teto e piso salarial, venda de vagas e expansão (ver [FRANQUIA.md](FRANQUIA.md)) |
 | `meta.js` | `CSMeta` | Meta do jogo: o que está forte e como muda (ver [META.md](META.md)) |
 | `coach.js` | `CSCoach` | Técnicos: geração, contratação, efeito nas partidas, mercado e a aba da Gestão (ver [TECNICOS.md](TECNICOS.md)) |
 | `youth.js` | `CSYouth` | Geração de jovens, nicks, geração de ouro, jogadores do cenário local |
@@ -410,6 +411,32 @@ dois Majors por ano e o caminho até eles (convites, Minors ou RMRs), que muda q
 que o tamanho dela justifica, e o formato do Major, que cresce de 16 para 32 equipes com o cenário. Com regras
 escolhidas pelo usuário ao começar, a Valve não mexe nelas. A tela Mundo → Estado do cenário mostra as métricas ano a
 ano (`CSScene.metrics`).
+
+### Cenário franquia
+
+O terceiro cenário (`newSeason(..., { cenario: "franquia" })`) troca o circuito aberto por 8 ligas com vagas fixas, como
+no LoL. O código fica em `js/core/league.js` (`CSLeague`), e o estado do cenário fica em `st.fr`. Sem `st.fr`, nada de
+`CSLeague` roda, e os cenários atual e do zero não mudam. Guia para quem joga e medições de 10 anos em
+[FRANQUIA.md](FRANQUIA.md). Design em [superpowers/specs/2026-12-26-cenario-franquia-design.md](superpowers/specs/2026-12-26-cenario-franquia-design.md).
+
+- Base: `buildFranchise` muda uma cópia da base do usuário (renomes, regiões, orgs que voltam e orgs novas). Cada org
+  ganha `t.lg`, o id da liga (`eu`, `ru`, `cei`, `nor`, `br`, `lat`, `na`, `apac`). Quem tem vaga fica com `t.slot`.
+- Ligas: 62 vagas no começo. As outras 44 orgs jogam um dos 6 Ascends, em segundo plano (fora das notícias e da tela
+  inicial). Cada Ascend tem até 12 equipes, pelo VRS, e a tabela final dele é a fila de compra de vagas.
+- Calendário (`CSLeague.plan`, no lugar das organizadoras): turno de 1 a 9, copa do turno na 10, MSI na 11 e na 12,
+  returno de 13 a 21, playoffs da liga na 22, Major de 24 equipes de 24 a 26 e janela na 27. A liga joga uma rodada MD3
+  por semana (`e.liga` guarda a tabela). Copa e playoffs têm 4 equipes. MSI e Major têm playoffs de 8.
+- Coeficiente (`coefAdd`, `coefTable`): pontos das equipes de cada liga no MSI (vale 0,75) e no Major nos últimos 4
+  semestres, por participante, mais uma semente do VRS que some até o 5º semestre. A posição dá as vagas do Major
+  (`[6, 4, 3, 3, 2, 2, 2, 2]`).
+- Imports (`importsOk`, chamado por `regionOk` no mercado): até 2 titulares não residentes. Residente é quem tem país da
+  liga ou 4 semestres nela (`p.res`).
+- Dinheiro (`capOf`, `floorOf`, `capOk`, `money`): teto por liga sobre a folha, piso, cota de 40% do teto na janela e
+  fator de ±5% por semestre entre 0,6 e 1,6. Exceções: `capGrand` (contratos acima do teto no começo ou depois de o
+  teto cair), renovação do jogador da casa com até 20% de aumento e o jogador local pelo mínimo (`capFill`).
+- Vagas (`semesterEnd`, na virada): franquia em crise ou com caixa negativo vende a vaga por 1,5 vez o teto; org que
+  fechou ou saiu do CS libera a vaga. A 1ª da fila com caixa compra; sem ninguém, um investidor entrega a vaga. Liga 4
+  semestres seguidos no top 2 do coeficiente ganha 2 vagas, até 12.
 
 ### Convites e vagas
 
@@ -869,7 +896,7 @@ Cada equipe da base tem `active`. As ativas jogam desde o começo de cada tempor
 
 ### Franquia
 
-No começo da temporada entram oito organizações além das 80 do banco: ENCE, SK Gaming e Passion UA na Europa; RED Canids, Complexity, KRÜ e Leviatán nas Américas; T1 na Ásia. Cada uma monta o elenco com agentes livres que se encaixam no perfil dela. Se faltar gente, cria jogadores do cenário local com OVR de 10 a 18 abaixo do nível da região, de 19 a 29 anos, sempre com um AWPer e um IGL. Saves antigos recebem essas organizações na virada seguinte.
+No começo da temporada entram oito organizações além das 80 do banco: ENCE, SK Gaming e Passion UA na Europa; RED Canids, Complexity, KRÜ e Leviatán nas Américas; T1 na Ásia. Cada uma monta o elenco com agentes livres que se encaixam no perfil dela. Se faltar gente, cria jogadores do cenário local com OVR de 10 a 18 abaixo do nível da região, de 19 a 29 anos, sempre com um AWPer e um IGL. Saves antigos recebem essas organizações na virada seguinte. No cenário franquia isso não acontece: as orgs saem das tabelas das ligas (ver [Cenário franquia](#cenário-franquia)).
 
 ---
 
@@ -1221,7 +1248,7 @@ O roteador (`js/app/router.js`) usa o hash do endereço (`#/torneios/<id>?aba=gr
 
 | Rota | Tela |
 |---|---|
-| `#/inicio` | Jogos da semana por torneio e fase, a semana que vem (torneios principais com participantes e desfalques por visto já anunciados), ranking e últimas matérias. Torneio que ainda não sorteou os confrontos mostra os participantes. Os classificatórios ficam recolhidos. Sem temporada: boas-vindas, com ano inicial e semente opcional |
+| `#/inicio` | Jogos da semana por torneio e fase, a semana que vem (torneios principais com participantes e desfalques por visto já anunciados), ranking e últimas matérias. Torneio que ainda não sorteou os confrontos mostra os participantes. Os classificatórios ficam recolhidos. Na franquia, a tabela da liga fica ao lado dos jogos, com seletor das 8 ligas; na semana de copa, playoffs, MSI ou Major, a chave fica no lugar. Sem temporada: boas-vindas, com ano inicial, semente opcional e a escolha do cenário (atual, do zero ou franquia) |
 | `#/torneios` | Torneios do semestre por bloco |
 | `#/torneios/<id>` | Página do torneio: visão geral (formato, sede, participantes), chaves e grupos, jogos e estatísticas |
 | `#/calendario` | Grade das 26 semanas, uma linha por tipo de torneio |
@@ -1234,6 +1261,7 @@ O roteador (`js/app/router.js`) usa o hash do endereço (`#/torneios/<id>?aba=gr
 | `#/ranking` | VRS (que decide convites) ou CSTV, global ou por região |
 | `#/estatisticas` | Melhores jogadores do ano, com mínimo de mapas ajustável |
 | `#/premios` | Top 20, revelação e time do ano, parciais durante o ano |
+| `#/ligas` | Cenário franquia: tabela de cada liga com teto e piso, coeficiente com as vagas do Major e a fila de cada Ascend. Só aparece no menu Mundo quando a temporada é de franquia |
 | `#/historico` | Campeões e resumos dos semestres |
 | `#/noticias` | Matérias, melhores momentos e notícias |
 | `#/recordes` | Recordes, hall da fama, mais vitoriosos e mapas do semestre |
@@ -1393,3 +1421,4 @@ No `gm.test.js`, `ONLY=trecho node tools/gm.test.js` roda só os testes com esse
 - O ranking CSTV é só de exibição; o VRS decide convites e seeds, e o ELO interno decide a força em jogo.
 - O VRS segue a lógica do código publicado pela Valve, mas com a premiação e os resultados do simulador. Os números não batem com o VRS real depois da primeira semana.
 - Os torneios e as séries de um semestre só ficam disponíveis enquanto ele dura. Depois da virada sobra o resumo do semestre: campeões, ranking, melhores jogadores e elencos.
+- Cenário franquia: equipes que o mercado cria ou reativa no meio da temporada ficam sem liga (`t.lg`). Elas não jogam liga nem Ascend e escapam do teto e do limite de imports. As outras pendências medidas estão em [FRANQUIA.md](FRANQUIA.md#o-que-as-medições-mostram).
