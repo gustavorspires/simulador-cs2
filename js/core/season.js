@@ -1641,7 +1641,7 @@ const CSSeason = (() => {
     else if (zp) applyZeroPool(st, db, zp, py, ps);
     else if (!st.scene && R(st).maps.rotate && !newPool) rotateMaps(st, db, playedCount, py, ps, major && major.winner);
     // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.
-    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; }
+    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; if (st.fr) LG.adopt(st, db, t); }   // franquia: entra no Ascend da liga dela
     VR.compute(st, db); VR.newSemester(st);   // ranking já com os elencos da janela
     setupSemester(st, db);
     PR.push(st, PR.windowArticle(st, db, py, ps));   // começo do semestre: resumo da janela

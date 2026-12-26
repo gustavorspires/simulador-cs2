@@ -449,6 +449,64 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   S.endSemester(w2, wb2);
   ok(w2.fr.lg.lat.slots.length === n2 && !w2.fr.lg.lat.open, "a vaga aberta entra na virada seguinte");
 }
+// Revisão da task 13 (rodada 1).
+{
+  const { S } = require("./world.js"), V = require("../js/core/vrs.js");
+  const turn = () => { const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia" }); while (w.week <= 26) S.advanceWeek(w, w.db); return w; };
+  const Si = w => w.year * 2 + w.sem - 1;
+  const cands = (w, wb) => w.teams.filter(id => { const t = wb.teams[id]; return !t.slot && !t.orgless && t.region === "Américas" && t.players.length; }).sort((a, b) => V.pts(w, b) - V.pts(w, a) || (a < b ? -1 : 1));
+  const emptyLat = (w, wb) => { for (const id of w.teams) { const t = wb.teams[id]; if (t.lg === "lat" && !t.slot) t.lg = "br"; if (t.region === "Américas") { delete t.crisis; if ((t.budget || 0) < 0) t.budget = 0; } } };
+  // A-I1: sem fila, a vaga é da mais bem ranqueada da região, mesmo sem caixa (entra o investidor e o feed avisa).
+  {
+    const w = turn(), wb = w.db; emptyLat(w, wb);
+    const [best, second] = cands(w, wb), dead = w.fr.lg.lat.slots[1];
+    wb.teams[best].budget = 0; wb.teams[second].budget = 5e7;
+    S.MK.leaveCS(w, wb, wb.teams[dead], S.CTX, "teste");
+    LG.semesterEnd(w, wb, S.CTX);
+    const e = w.fr.sale[`${w.year}-${w.sem}`].find(x => x.from === dead);
+    ok(w.fr.lg.lat.slots[1] === best && e && e.to === best && e.inv && e.fee === 0, `A-I1: vaga para a mais bem ranqueada sem caixa (${e && e.to} / ${best}), com investidor`);
+    ok(w.news.some(n => n.y === w.year && n.s === w.sem && n.text.includes(wb.teams[best].name) && /não tem caixa/.test(n.text)), "A-I1: o feed diz que ela não tinha caixa");
+  }
+  // A-I3: org em crise ou com caixa negativo não herda a vaga.
+  {
+    const w = turn(), wb = w.db; emptyLat(w, wb);
+    const [a, b, c] = cands(w, wb), dead = w.fr.lg.lat.slots[1];
+    wb.teams[a].crisis = { si: Si(w), until: Si(w) + 2, k: "teste" }; wb.teams[b].budget = -1000;
+    S.MK.leaveCS(w, wb, wb.teams[dead], S.CTX, "teste");
+    LG.semesterEnd(w, wb, S.CTX);
+    ok(w.fr.lg.lat.slots[1] === c, `A-I3: crise (${a}) e caixa negativo (${b}) ficam fora; entra ${c} (${w.fr.lg.lat.slots[1]})`);
+  }
+  // A-I2 / B-I3: checagem de import numa equipe sem liga com st.fr vira erro de estado.
+  {
+    const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia" }), wb = w.db, t = { ...wb.teams.fur, id: "sem-liga-teste" };
+    delete t.lg; LG.stateErrors.splice(0);
+    S.MK.regionOk(wb, t, t.players, w);
+    ok(LG.stateErrors.includes("sem-liga-teste"), "A-I2: regionOk sem t.lg com st.fr fica em stateErrors");
+    LG.stateErrors.splice(0);
+  }
+  // B-I1: equipe criada no editor no meio da corrida entra no Ascend da liga dela.
+  {
+    const w = turn(), wb = w.db, fa = Object.values(wb.players).filter(p => !p.team && !p.ret && p.country === "BR").slice(0, 5);
+    wb.teams.editada = { id: "editada", name: "Editada", tag: "EDT", region: "Américas", color: "#123456", custom: true, active: true, maps: { ...wb.teams.fur.maps }, players: fa.map(p => p.id), bench: [], budget: 300000, ledger: [] };
+    for (const p of fa) p.team = "editada";
+    S.endSemester(w, wb);
+    const t = wb.teams.editada, asc = w.events.find(e => e.tier === "asc" && e.pool === "brl");
+    ok(w.teams.includes("editada") && t.lg === "br" && t.slot === false && w.fr.pools.brl.includes("editada"), `B-I1: equipe do editor ganha liga e pool (${t.lg})`);
+    ok(asc && asc.teams.includes("editada"), "B-I1: e joga o Ascend no semestre seguinte");
+  }
+  // B-I2: org que volta mantém só os da casa que cabem no teto e no limite de imports, os melhores primeiro.
+  {
+    const w = turn(), wb = w.db, X = S.MK.nextInactive(w, wb, "Europa");
+    const foreign = Object.values(wb.players).filter(p => !p.ret && !p.team && S.MK.bigOf(p.country) !== "Europa").sort((a, b) => require("./world.js").E.ovr(b) - require("./world.js").E.ovr(a)).slice(0, 5);
+    X.players = foreign.map(p => p.id); for (const p of foreign) p.team = X.id;
+    const pct = S.MK.rankPct(w, wb, S.CTX);
+    ok(S.MK.createOrgFor(w, wb, "Europa", pct, S.CTX) && X.active, `B-I2: ${X.id} volta`);
+    ok(X.lg && LG.importCount(wb, X) <= 2, `B-I2: no máximo 2 imports entre os titulares (${X.lg}: ${LG.importCount(wb, X)})`);
+    ok(LG.capOk(w, wb, X, 0), `B-I2: folha dentro do teto (${S.MK.payroll(wb, X)}/${LG.capOf(w, X.lg)})`);
+    const out = foreign.filter(p => p.team !== X.id);
+    ok(out.length && out.every(p => !p.team), "B-I2: quem não cabe fica livre");
+  }
+}
 // Tabela da liga (CSFormats.ligaRows): depois do returno o desempate pelo VRS muda o top 4 do turno, mas o destaque da
 // copa segue os times que a copa tem. Seed 4, apac, semana 22: o top 4 do turno de agora já não é o da copa.
 {
