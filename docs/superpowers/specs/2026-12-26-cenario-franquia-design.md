@@ -41,6 +41,24 @@ fundadoras estão fixadas por nome.
 São 62 vagas. Uma org da base que não aparece em nenhuma lista (criada pelo usuário no editor, por exemplo) cai pela
 regra geral e vai para o Ascend da liga dela.
 
+### Pontuação e desempate
+
+A tabela da liga e do Ascend pontua como no vôlei. Nas séries MD3, o 2-0 dá 3 pontos ao vencedor e nenhum ao perdedor;
+o 2-1 dá 2 ao vencedor e 1 ao perdedor. Por mapas: quem vence sem perder mapa leva 3; quem vence perdendo mapa leva 2,
+e o perdedor que venceu mapa leva 1 (numa MD1, 3 e 0). A mesma regra vale no total e no turno, que define a copa.
+
+Desempate, nesta ordem:
+
+1. pontos;
+2. confronto direto: pontos nos jogos entre os empatados (com 3 ou mais, uma mini-tabela entre eles; no turno, só os
+   jogos do turno);
+3. saldo de mapas;
+4. saldo de rounds;
+5. VRS (o da última rodada jogada);
+6. ordem das vagas no evento.
+
+Num save antigo, o saldo de rounds ausente conta como 0 e os pontos já gravados não são recalculados.
+
 ## Ascend
 
 Cada pool de Ascend alimenta as ligas indicadas. Ele roda em segundo plano: não entra no feed, nas notícias nem na
@@ -118,7 +136,10 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 ## Imports e residência
 
 - Até 2 não residentes entre os titulares, por liga.
-- Residente é quem tem nacionalidade de um país da liga, ou quem jogou 4 semestres por times daquela liga.
+- Residente é quem tem nacionalidade de um país da liga, ou o "formado em casa": chegou na liga com até 20 anos (idade no
+  1º semestre creditado, `p.resAge`) e jogou 6 semestres por times dela (`RES_AGE = 20`, `RES_SEM = 6`). Quem chegou com
+  21 ou mais é import para sempre naquela liga. Save antigo sem `resAge`: idade atual menos metade dos semestres, gravada
+  na 1ª residência. Quem perde a residência com a regra nova vira import existente (a transição de `importsOk` vale).
 - Regra de transição: elenco que já passa de 2 no começo mantém os contratos, mas não pode contratar outro import. É a
   mesma regra de `regionOk` hoje: a mudança nunca aumenta a contagem de quem está acima do limite.
 - Sem liga (org do Ascend), vale o limite da liga para a qual o pool dela dá vaga.
@@ -132,19 +153,25 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 - Equipe acima do teto nunca é obrigada a dispensar alguém para voltar a ele: só não pode somar salário.
 - Exceção do jogador da casa: renovar com quem já é do elenco pode passar do teto, com aumento de até 20% sobre o
   salário atual. Vale para a IA e para o gestor. Contratação nova, empréstimo e o resto seguem barrados pelo teto.
+- Renovação da IA acima do teto: se a folga (teto menos a folha sem o jogador) for de pelo menos metade do salário
+  atual, a IA oferece primeiro a folga, que pode ser um corte. O jogador aceita com a chance normal de renovar mais um
+  desconto para ficar: +0,15 com o time entre os 2 primeiros da tabela da liga ou em fase vencedora, +0,1 com 28 anos
+  ou mais. Se recusar e a folga for menor que a exceção, ou com folga abaixo de metade, vale a exceção de até 20%. O
+  desconto vale para oferta até o salário atual; acima dele, a chance nunca é menor que a do salário atual com o
+  desconto (oferta maior nunca tem chance menor). Teto de 0,97. O feed registra quem aceita reduzir o salário.
 - O teto acompanha a receita da liga: a cada semestre, as 3 ligas mais bem colocadas no coeficiente ganham 5% e as 3
   piores perdem 5%, entre 0,6 e 1,6 vez o valor de partida.
 - Piso: metade da mediana da folha das fundadoras, vezes o mesmo fator de dinheiro. A franquia abaixo do piso paga a
   diferença como multa da liga no fim do semestre.
 - Cota da liga: cada franquia recebe 40% do teto da liga por semestre, na janela.
-- Org do Ascend segue o teto da liga que alimenta (`t.lg`), sem piso, sem cota e sem `capGrand` na entrada: quem já
-  começa acima do teto só contrata depois de voltar para baixo dele. Assim o Ascend não paga mais que as franquias.
-
-## Vagas mudam de dono
-
+- Org do Ascend (sem vaga) tem teto de 60% do teto da liga do seu `t.lg` (`ASC_CAP = 0.6`, arredondado a 1000; `capOf(st, lg, t)`),
+  sem piso, sem cota e sem `capGrand` na entrada: quem já começa acima do teto só contrata depois de voltar para baixo dele.
+  Org que ganha vaga usa o teto cheio na hora; org que perde a vaga vai ao teto de 60% e ganha `capGrand` se estiver acima
+  (não dispensa ninguém).
 - Venda: uma franquia em crise (`orgWear`) ou com caixa negativo na janela coloca a vaga à venda. O preço é 1,5 vez o
   teto da liga. O desgaste da organização (`orgWear`), que hoje só roda no cenário do zero,
-  passa a rodar também neste cenário.
+  passa a rodar também neste cenário. Aqui o semestre conta para o desgaste quando o time termina entre os 2 primeiros
+  da tabela da sua liga ou no top 10 mundial (fora dos dois, perde 2, como no cenário do zero).
 - Compra: a primeira da fila do Ascend da liga que tem caixa para o preço fica com a vaga e paga. Se ninguém puder,
   entra um investidor: a vaga vai para a 1ª da fila sem custo para ela.
 - Quem vende vai para o Ascend da própria liga, com o elenco.
@@ -152,6 +179,11 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 - Expansão: uma liga que fica 4 semestres seguidos no top 2 do coeficiente ganha 2 vagas, até 12. As vagas vão para
   as duas primeiras da fila.
 - Não há rebaixamento.
+- Org que fecha ou sai do CS com a fila do Ascend vazia: a vaga vai para a org sem vaga mais bem ranqueada (VRS) da
+  mesma região. Sem ninguém, a vaga fica aberta (`L.open`) e entra na virada seguinte. A liga não encolhe.
+- Org que o mercado cria ou reativa no meio da corrida ganha liga pela regra geral (`homeLeague`), fica sem vaga e
+  vai para o fim do pool do Ascend dela. Monta o elenco dentro do teto e do limite de imports da liga.
+- Antes da 1ª rodada do semestre, time de liga ou do Ascend com menos de 5 completa o elenco (`MK.fillTeam`).
 
 ## Rankings
 

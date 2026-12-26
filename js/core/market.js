@@ -353,7 +353,7 @@ const CSMarket = (() => {
     // Franquia: nenhum livre escolhido pode estourar o limite de imports da liga entre os titulares.
     // Teto: a soma dos salários dos livres escolhidos cabe na folha.
     const pend = () => pick.filter(c => !gen.has(c)).reduce((s, c) => s + salaryFor(st, db, c, t, pct), 0), gen = new Set();
-    const can = c => !t.lg || (regionOk(db, t, [...have, ...pick, c].map(x => x.id)) && capFits(st, db, t, c, pct, [], pend() + salaryFor(st, db, c, t, pct)));
+    const can = c => !t.lg || (regionOk(db, t, [...have, ...pick, c].map(x => x.id), st) && capFits(st, db, t, c, pct, [], pend() + salaryFor(st, db, c, t, pct)));
     if (!hasAwp()) { const a = fas.find(c => c.role === "AWPer" && can(c)); if (a) pick.push(a); }
     if (!hasIgl2()) { const g = fas.find(c => c.igl && !pick.includes(c) && can(c)); if (g) pick.push(g); }
     for (const c of fas) { if (have.length + pick.length >= 5) break; if (!pick.includes(c) && !(c.role === "AWPer" && hasAwp()) && !(c.igl && hasIgl2()) && can(c)) pick.push(c); }
@@ -405,7 +405,7 @@ const CSMarket = (() => {
   function gmEmergency(st, db, t, pct, ctx) {
     let guard = 0;
     while (t.players.length < 5 && guard++ < 5) {
-      const ok = c => regionOk(db, t, [...t.players, c.id]) && (c.role !== "AWPer" || !hasRole(db, t.players, "AWPer") || guard > 2);
+      const ok = c => regionOk(db, t, [...t.players, c.id], st) && (c.role !== "AWPer" || !hasRole(db, t.players, "AWPer") || guard > 2);
       const b = (t.bench || []).map(id => db.players[id]).filter(c => c && !c.pause && ok(c)).sort((x, y) => E.ovr(y) - E.ovr(x))[0];
       if (b) { t.bench = t.bench.filter(x => x !== b.id); t.players.push(b.id); b.bench = false; hist(st, b, "promovido", t.id, t.id, 0); gmLog(st, t, `Elenco incompleto: ${b.nick} sobe do banco automaticamente.`, { pid: b.id }); continue; }
       const fa = Object.values(db.players).filter(c => !c.team && !c.ret && ok(c) && capFits(st, db, t, c, pct) && ageOf(st, c) >= 17 && !tooGood(st, db, c, t, pct)).sort((x, y) => E.ovr(y) - E.ovr(x) - (salaryFor(st, db, y, t, pct) - salaryFor(st, db, x, t, pct)) / 20000)[0];
@@ -497,7 +497,7 @@ const CSMarket = (() => {
       // Substituto para um titular: só quem é melhor que ele e cabe na trava de região no lugar dele.
       if (f.replace && t.players.includes(f.replace)) {
         if (ovr <= E.ovr(db.players[f.replace])) continue;
-        if (!regionOk(db, t, [...t.players.filter(x => x !== f.replace), p.id])) continue;
+        if (!regionOk(db, t, [...t.players.filter(x => x !== f.replace), p.id], st)) continue;
         if (!capFits(st, db, t, p, pct)) continue;   // franquia: o titular substituído vai para o banco e segue na folha
       }
       const sal = salaryFor(st, db, p, t, pct);
@@ -520,7 +520,7 @@ const CSMarket = (() => {
   }
   // Onde o contratado entra: titular se houver vaga (respeitando a trava de região), senão banco.
   function gmPlace(st, db, t, p) {
-    if (t.players.length < 5 && regionOk(db, t, [...t.players, p.id])) return "titular";
+    if (t.players.length < 5 && regionOk(db, t, [...t.players, p.id], st)) return "titular";
     if ((t.bench || []).length < benchMax(st)) return "banco";
     return null;
   }
@@ -538,6 +538,16 @@ const CSMarket = (() => {
   }
   // Regras de liga do cenário franquia. league.js exige market.js no topo, então a busca é preguiçosa.
   const LGm = () => typeof CSLeague !== "undefined" ? CSLeague : require("./league.js");
+  const SSm = () => typeof CSSeason !== "undefined" ? CSSeason : require("./season.js");
+  // Franquia: o time está entre os LG_TOP primeiros da tabela (total) da liga dele no semestre? Sem rodada jogada, não.
+  const LG_TOP = 2;
+  function lgTop(st, t) {
+    if (!st.fr || !t || !t.lg) return false;
+    const e = (st.events || []).find(x => x.tier === "liga" && x.kind === "liga" && x.lg === t.lg);
+    if (!e || !e.liga) return false;
+    const i = SSm().ligaTable(e, "total").indexOf(t.id);
+    return i >= 0 && i < LG_TOP;
+  }
   let CTXX = null;   // contexto da temporada (news/provisional), preenchido por quem chama as ações
   // Negociação de transferência com a IA. O clube abre com o preço pedido (A) e tem um mínimo que não revela (F),
   // mais baixo quando o jogador quer sair, está no banco, o contrato acaba ou o caixa aperta, e mais alto quando o
@@ -636,7 +646,7 @@ const CSMarket = (() => {
     from.players = from.players.filter(x => x !== p.id); from.bench = (from.bench || []).filter(x => x !== p.id);
     if (fee) { ledger(st, to, -fee, `Empréstimo de ${p.nick}`); if (to.tb != null) to.tb = Math.max(0, to.tb - fee); ledger(st, from, fee, `Empréstimo de ${p.nick}`); }
     p.team = to.id; p.loan = { from: from.id, to: to.id, until: si(st) + 1, fee: fee || 0 };
-    const place = regionOk(db, to, [...to.players, p.id]) ? placeIn(st, to, p) : (to.bench = [...(to.bench || []), p.id], p.bench = true, p.benchSince = si(st), "banco");
+    const place = regionOk(db, to, [...to.players, p.id], st) ? placeIn(st, to, p) : (to.bench = [...(to.bench || []), p.id], p.bench = true, p.benchSince = si(st), "banco");
     hist(st, p, "emprestimo", from.id, to.id, fee || 0);
     (st._roleCheck = st._roleCheck || {})[to.id] = 1;
     if (wasStarter && from.players.length < 5 && !isManaged(st, from.id)) fillGap(st, db, from, pct, CTXX, p.role, 1);
@@ -758,7 +768,7 @@ const CSMarket = (() => {
     if (out && !inn && (t.bench || []).length >= benchMax(st)) return { ok: false, msg: `O banco já tem ${benchMax(st)}.` };
     const after = [...t.players.filter(x => x !== outPid), ...(inn ? [inPid] : [])];
     if (inn && t.lg && after.length > 5) return { ok: false, msg: "Já são 5 titulares: escolha quem desce." };
-    if (inn && !regionOk(db, t, after)) return { ok: false, msg: t.lg ? importMsg(db, t, inn, after) : `Trava de região: com ${inn.nick} a equipe teria 3 ou mais titulares de fora de ${t.home || t.region}.` };
+    if (inn && !regionOk(db, t, after, st)) return { ok: false, msg: t.lg ? importMsg(db, t, inn, after) : `Trava de região: com ${inn.nick} a equipe teria 3 ou mais titulares de fora de ${t.home || t.region}.` };
     if (inn && after.length > 5) return { ok: false, msg: "Já são 5 titulares: escolha quem desce." };
     if (out) { t.players = t.players.filter(x => x !== outPid); t.bench = [...(t.bench || []), outPid]; out.bench = true; out.benchSince = si(st); hist(st, out, "banco", tid, tid, 0); }
     if (inn) { t.bench = t.bench.filter(x => x !== inPid); t.players.push(inPid); inn.bench = false; delete inn.benchSince; hist(st, inn, "promovido", tid, tid, 0); }
@@ -838,7 +848,7 @@ const CSMarket = (() => {
         for (const outId of ord) {
           if (!fits(db, t, outId, c)) continue;
           const after = [...t.players.filter(x => x !== outId), c.id];
-          if (!regionOk(db, t, after) || !capFits(st, db, t, c, pct)) continue;
+          if (!regionOk(db, t, after, st) || !capFits(st, db, t, c, pct)) continue;
           const gain = evalFor(st, t, c) - evalFor(st, t, db.players[outId]);
           if (gain < 0.045) continue;
           if (recruitFit(db, t, c) < -0.1) continue;
@@ -876,7 +886,7 @@ const CSMarket = (() => {
     const buyer = db.teams[o.from], seller = db.teams[o.to], p = db.players[o.pid];
     if (!capFits(st, db, buyer, p, pct)) { o.status = "teto salarial"; gmLog(st, seller, `${buyer.name} desiste de ${p.nick}: ${capMsg(st, buyer, p)}`, { pid: p.id }); return false; }
     const outs = [...buyer.players].sort((a, b) => evalFor(st, buyer, db.players[a]) - evalFor(st, buyer, db.players[b]));
-    const outId = outs.find(x => fits(db, buyer, x, p) && regionOk(db, buyer, [...buyer.players.filter(y => y !== x), p.id]));
+    const outId = outs.find(x => fits(db, buyer, x, p) && regionOk(db, buyer, [...buyer.players.filter(y => y !== x), p.id], st));
     const prev = st._win; st._win = true;
     sign(st, db, buyer, p, o.fee, viaClause ? "multa" : "transfer", pct);
     st._win = prev;
@@ -989,22 +999,24 @@ const CSMarket = (() => {
   // Trava de região (sem exceção): nenhuma mudança pode deixar 3+ estrangeiros entre os titulares,
   // nem aumentar o número de quem já estiver acima disso.
   // No cenário franquia (equipe com t.lg), vale o limite de imports da liga.
-  const regionOk = (db, t, after) => {
+  // Franquia (st.fr) sem t.lg: erro de estado (CSLeague.stateErrors); a checagem segue pela trava de região.
+  const regionOk = (db, t, after, st) => {
     if (t.lg) return LGm().importsOk(db, t, after);
+    if (st && st.fr) LGm().stateError(t);
     const f = foreignCount(db, t, after); return f <= (t.maxf != null && !t.intl ? t.maxf : 2) || f < foreignCount(db, t); };
   // Franquia: o salário de p na t (sal, ou o que ele pediria) cabe no teto da liga, sem os dropIds na folha.
-  const capFits = (st, db, t, p, pct, dropIds, sal) => !st.fr || !t.lg || LGm().capOk(st, db, t, sal != null ? sal : salaryFor(st, db, p, t, pct || st._pct || {}), dropIds);
+  const capFits = (st, db, t, p, pct, dropIds, sal) => !st.fr || (!t.lg ? LGm().capOk(st, db, t, 0) : LGm().capOk(st, db, t, sal != null ? sal : salaryFor(st, db, p, t, pct || st._pct || {}), dropIds));   // franquia sem t.lg: erro de estado (CSLeague.stateErrors)
   // Única exceção ao teto: o jogador local gerado para a equipe ter 5 (stock e gapFallback). Se o salário dele não
   // cabe, ele assina pelo salário mínimo (CAP_MIN) e fica marcado com capFill.
   const CAP_MIN = 1000;
-  const capLocal = (st, db, t, p) => { if (st.fr && t.lg && !LGm().capOk(st, db, t, 0)) { p.ct.sal = CAP_MIN; p.capFill = true; } };
+  const capLocal = (st, db, t, p) => { if (st.fr && !t.lg) LGm().stateError(t); if (st.fr && t.lg && !LGm().capOk(st, db, t, 0)) { p.ct.sal = CAP_MIN; p.capFill = true; } };
   // Exceção do jogador da casa: renovar com quem já é do elenco pode passar do teto, com aumento de até 20% sobre o
   // salário atual (IA e gestor). Contratação nova, empréstimo e o resto seguem o teto.
   const RENEW_UP = 1.2;
   const renewOk = (st, db, t, p, sal) => capFits(st, db, t, p, null, [p.id], sal) || (p.team === t.id && !p.loan && !!p.ct && sal <= p.ct.sal * RENEW_UP + 1e-6);
   // Folha acima do teto depois da renovação pela exceção: marca capGrand (ver CSLeague.capMark).
-  const renewMark = (st, db, t) => { if (st.fr && t.lg && !LGm().capOk(st, db, t, 0)) t.capGrand = true; };
-  const capMsg = (st, t, p) => { const LG = LGm(); return `Teto salarial: com ${p.nick} a folha da ${t.name} passaria do teto da ${LG.LEAGUES[t.lg].name} (${money(LG.capOf(st, t.lg))}).`; };
+  const renewMark = (st, db, t) => { if (st.fr && !t.lg) LGm().stateError(t); if (st.fr && t.lg && !LGm().capOk(st, db, t, 0)) t.capGrand = true; };
+  const capMsg = (st, t, p) => { const LG = LGm(); return `Teto salarial: com ${p.nick} a folha da ${t.name} passaria do teto ${t.slot ? "da" : "do Ascend da"} ${LG.LEAGUES[t.lg].name} (${money(LG.capOf(st, t.lg, t))}).`; };   // Ascend: 60% do teto da liga
   function release(st, db, p, why, ctxNote) {
     if (p.loan && why !== "fim") { loanBack(st, db, p); return; }
     const t = p.team && db.teams[p.team];
@@ -1041,7 +1053,7 @@ const CSMarket = (() => {
     const base = forNext(st) ? si(st) + 1 : si(st);
     p.ct = { team: t.id, sal: salaryFor(st, db, p, t, pct), end: base + len - 1, since: base };
     // Franquia: quem estouraria o limite de imports entre os titulares assina para o banco.
-    if (t.lg && t.players.length < 5 && !regionOk(db, t, [...t.players, p.id])) { t.bench = [...(t.bench || []).filter(x => x !== p.id), p.id]; p.bench = true; p.benchSince = si(st); }
+    if (t.lg && t.players.length < 5 && !regionOk(db, t, [...t.players, p.id], st)) { t.bench = [...(t.bench || []).filter(x => x !== p.id), p.id]; p.bench = true; p.benchSince = si(st); }
     else t.players.push(p.id);
     if (fee > 0) { ledger(st, t, -fee, `Compra de ${p.nick}`); if (t.tb != null) t.tb = Math.max(0, t.tb - fee); if (old) { ledger(st, old, fee, `Venda de ${p.nick}`); if (old.tb != null) old.tb += Math.round(fee * 0.5); } }
     t.signed = t.signed || {}; t.signed[si(st)] = (t.signed[si(st)] || 0) + 1;
@@ -1133,7 +1145,7 @@ const CSMarket = (() => {
     return true;
   }
   function gapFallback(st, db, t, pct, ctx, okRole0, log, allowLocal) {
-    const okRole = c => okRole0(c) && regionOk(db, t, [...t.players, c.id]);
+    const okRole = c => okRole0(c) && regionOk(db, t, [...t.players, c.id], st);
     const benchC = (t.bench || []).map(id => db.players[id]).filter(c => c && !c.pause && okRole(c)).sort((a, b) => evalFor(st, t, b) - evalFor(st, t, a))[0];
     if (benchC) {
       t.bench = t.bench.filter(x => x !== benchC.id); t.players.push(benchC.id); benchC.bench = false; delete benchC.benchSince;
@@ -1264,7 +1276,7 @@ const CSMarket = (() => {
       const afterIds = gap ? [...t.players, c.id] : [...t.players.filter(x => x !== o.outId), c.id];
       const star = starMove(st, db, t, c, pct);
       if (!star && langWall(st, db, t, c)) continue;   // cenário do zero: mercado da equipe ainda fechado para outra língua
-      if (!regionOk(db, t, afterIds) && !(star && t.maxf === 0 && foreignCount(db, t, afterIds) <= 1)) continue;   // trava de região (estrela: até 1 de fora)
+      if (!regionOk(db, t, afterIds, st) && !(star && t.maxf === 0 && foreignCount(db, t, afterIds) <= 1)) continue;   // trava de região (estrela: até 1 de fora)
       if (!capFits(st, db, t, c, pct)) continue;   // franquia: teto salarial da liga
       if (o.fix && foreignCount(db, t, afterIds) >= foreignCount(db, t)) continue;   // regularização: precisa tirar um estrangeiro
       let irr = null;
@@ -1473,22 +1485,38 @@ const CSMarket = (() => {
       return;
     }
     let sal = salaryFor(st, db, p, t, pct);
-    // Franquia: a renovação cabe no teto da liga ou usa a exceção do jogador da casa (até 20% acima do salário atual).
-    if (st.fr && t.lg && !renewOk(st, db, t, p, sal)) {
-      const room = Math.floor((LGm().capOf(st, t.lg) - payroll(db, t) + p.ct.sal) / 500) * 500;
-      sal = Math.max(room, Math.floor(p.ct.sal * RENEW_UP / 500) * 500);
-    }
-    // O jogador topa mais fácil quando a equipe é boa ou o salário sobe; jogador valorizado em equipe fraca quer testar o mercado.
-    if (r() < renewP(st, db, p, t, pct, sal)) {
+    const refuse = () => {
+      p.ct.talk = "refused";
+      feed(st, "fim", `${p.nick} recusa a renovação com a ${t.name} e sai ao fim do contrato.`, { teams: [t.id], pid: p.id });
+    };
+    const sign = (sal, cap) => {   // cap: renovação acima do teto (o feed avisa quando o salário cai)
       const len = age >= 32 ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * (age >= 29 ? 3 : 5));
       const old = p.ct.sal;
       p.ct = { team: t.id, sal: prospect ? round(sal * 0.7, 500) : sal, end: S + len, since: p.ct.since }; delete p.capFill; renewMark(st, db, t);
       hist(st, p, "renova", t.id, t.id, 0);
-      feed(st, "renova", `${t.name} renova com ${p.nick} por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
-    } else {
-      p.ct.talk = "refused";
-      feed(st, "fim", `${p.nick} recusa a renovação com a ${t.name} e sai ao fim do contrato.`, { teams: [t.id], pid: p.id });
+      if (cap && p.ct.sal < old) feed(st, "renova", `${p.nick} aceita reduzir o salário para ficar na ${t.name}: renova por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
+      else feed(st, "renova", `${t.name} renova com ${p.nick} por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
+    };
+    // Franquia: a renovação cabe no teto da liga ou usa a exceção do jogador da casa (até 20% acima do salário atual).
+    // Com folga de pelo menos metade do salário atual, a IA oferece antes a folga (pode ser corte); se o jogador recusar
+    // e a folga for menor que a exceção, vale a exceção. Sem essa folga, só a exceção. Chance de aceitar (stayP): renewP
+    // mais o desconto para ficar (+0,15 com o time entre os 2 primeiros da liga ou em fase vencedora, +0,1 com 28 anos
+    // ou mais) até o salário atual; acima dele, nunca menos que a chance no salário atual (oferta maior nunca tem chance
+    // menor). Teto de 0,97. Sem desconto, a chance da exceção é a de antes (renewP).
+    if (st.fr && t.lg && !renewOk(st, db, t, p, sal)) {
+      const cur = p.ct.sal, room = Math.floor((LGm().capOf(st, t.lg, t) - payroll(db, t) + cur) / 500) * 500, up = Math.floor(cur * RENEW_UP / 500) * 500;
+      const stay = (lgTop(st, t) || hotOf(st, t.id) >= 0.5 ? 0.15 : 0) + (age >= 28 ? 0.1 : 0);
+      const stayP = off => Math.min(0.97, off <= cur ? renewP(st, db, p, t, pct, off) + stay : Math.max(renewP(st, db, p, t, pct, off), renewP(st, db, p, t, pct, cur) + stay));
+      if (room >= cur * 0.5) {
+        if (r() < stayP(room)) { sign(room, true); return; }
+        if (room >= up) { refuse(); return; }   // a exceção seria uma oferta pior que a recusada
+      }
+      if (r() < stayP(up)) sign(up, true); else refuse();
+      return;
     }
+    // O jogador topa mais fácil quando a equipe é boa ou o salário sobe; jogador valorizado em equipe fraca quer testar o mercado.
+    if (r() < renewP(st, db, p, t, pct, sal)) sign(sal, false);
+    else refuse();
   }
 
   // ---------- Semana ----------
@@ -1557,7 +1585,7 @@ const CSMarket = (() => {
       if (!weak) continue;
       const cap = spendable(st, db, t);
       const cands = Object.values(db.players).filter(c => c.team && c.team !== t.id && !c.ret && !c.loan && db.teams[c.team] && !db.teams[c.team].disbanded
-        && c.role === weak.role && E.ovr(c) >= E.ovr(weak) + 3 && askPrice(st, db, c, pct) <= cap && regionOk(db, t, [...t.players.filter(x => x !== weak.id), c.id]) && capFits(st, db, t, c, pct)
+        && c.role === weak.role && E.ovr(c) >= E.ovr(weak) + 3 && askPrice(st, db, c, pct) <= cap && regionOk(db, t, [...t.players.filter(x => x !== weak.id), c.id], st) && capFits(st, db, t, c, pct)
         && !M.rum.some(x => x.pid === c.id && x.si === S)
         && (pct[c.team] ?? 0) <= (pct[t.id] ?? 0) + 0.1 && acceptP(st, db, c, t, pct) >= 0.5 && tenure(st, c) + 1 >= MIN_STAY);   // alvo plausível: quer vir e o clube não é mais forte
       if (!cands.length) continue;
@@ -2173,7 +2201,7 @@ const CSMarket = (() => {
     for (const x of (st.mkt.rum || []).filter(x => x.si === S && !x.done)) {
       const t = db.teams[x.t], c = db.players[x.pid], out = db.players[x.out];
       if (!t || t.disbanded || !c || c.ret || !c.team || c.team === t.id || !out || out.team !== t.id || isManaged(st, c.team)) continue;
-      if (r() > (x.conf ? 0.75 : 0.35) || !regionOk(db, t, [...t.players.filter(y => y !== out.id), c.id]) || !capFits(st, db, t, c, pct)) continue;
+      if (r() > (x.conf ? 0.75 : 0.35) || !regionOk(db, t, [...t.players.filter(y => y !== out.id), c.id], st) || !capFits(st, db, t, c, pct)) continue;
       x.res = String(attempt(st, db, t, c, out, pct, locked, ctx, r, false, false, {}));
     }
     for (const id of st.teams) { const t = db.teams[id]; if (t && t.proj && !t.disbanded && !isManaged(st, id)) for (let k = 0; k < 3; k++) tryUpgrade(st, db, t, pct, locked, ctx, r, true); }
@@ -2507,9 +2535,9 @@ const CSMarket = (() => {
     for (const p of order.slice(0, 2)) {
       const fee = round(value(st, db, p, pct) * 0.75, 5000);
       const buyers = st.teams.map(x => db.teams[x]).filter(b => b && b !== t && !b.disbanded && !isManaged(st, b.id) && !locked.has(b.id)
-        && b.players.length >= 5 && freeCash(st, db, b) >= fee && (b.lg || regionOk(db, b, [...b.players, p.id])) && capFits(st, db, b, p, pct) && recruitFit(db, b, p) > -1)
+        && b.players.length >= 5 && freeCash(st, db, b) >= fee && (b.lg || regionOk(db, b, [...b.players, p.id], st)) && capFits(st, db, b, p, pct) && recruitFit(db, b, p) > -1)
         .map(b => { const same = b.players.map(x => db.players[x]).filter(q => q && q.role === p.role).sort((a2, b2) => E.ovr(a2) - E.ovr(b2))[0]; return { b, out: same, gain: same ? E.ovr(p) - E.ovr(same) : -99 }; })
-        .filter(x => x.out && x.gain >= 1 && (!x.b.lg || regionOk(db, x.b, [...x.b.players.filter(y => y !== x.out.id), p.id]))).sort((x, y) => (pct[y.b.id] ?? 0) - (pct[x.b.id] ?? 0) || y.gain - x.gain);
+        .filter(x => x.out && x.gain >= 1 && (!x.b.lg || regionOk(db, x.b, [...x.b.players.filter(y => y !== x.out.id), p.id], st))).sort((x, y) => (pct[y.b.id] ?? 0) - (pct[x.b.id] ?? 0) || y.gain - x.gain);
       const best = buyers[0]; if (!best) continue;
       const { b, out } = best, role = p.role;
       // o comprador manda o pior da função para o banco (ou dispensa, se o banco estiver cheio)
@@ -2653,7 +2681,8 @@ const CSMarket = (() => {
   // ---------- Desgaste da organização (cenário do zero) ----------
   // Organização que passa muito tempo no topo entra em crise uma hora: o patrocinador principal sai, o dono tira dinheiro,
   // a diretoria congela as contratações por um ano e, metade das vezes, vende a estrela. Foi assim que fnatic, NiP e SK
-  // caíram. t.topRun conta os semestres no top 10 (sai do top 10: perde 2). A partir de 6 (3 anos), cada semestre tem
+  // caíram. t.topRun conta os semestres no top 10 (sai do top 10: perde 2); na franquia, também os semestres entre os 2
+  // primeiros da tabela da liga (lgTop). A partir de 6 (3 anos), cada semestre tem
   // 4% de chance a mais, até 35%. Depois da crise a conta zera. Equipe gerida e sem organização ficam de fora.
   const WEAR_FROM = 6, WEAR_STEP = 0.04, WEAR_MAX = 0.35;
   function orgWear(st, db, pct, ctx) {
@@ -2661,7 +2690,7 @@ const CSMarket = (() => {
     for (const id of [...st.teams]) {
       const t = db.teams[id]; if (!t || t.disbanded || t.orgless || isManaged(st, id)) continue;
       const pos = Math.round((1 - (pct[id] ?? 0)) * (N - 1));
-      t.topRun = pos < 10 ? (t.topRun || 0) + 1 : Math.max(0, (t.topRun || 0) - 2);
+      t.topRun = pos < 10 || lgTop(st, t) ? (t.topRun || 0) + 1 : Math.max(0, (t.topRun || 0) - 2);   // franquia: 1º ou 2º da liga também conta
       if (!t.topRun) delete t.topRun;
       const p = Math.min(WEAR_MAX, Math.max(0, (t.topRun || 0) - WEAR_FROM + 1) * WEAR_STEP);
       const r = E.rngFrom(hash(st.seedBase, S, id, "desgaste"));
@@ -2839,10 +2868,15 @@ const CSMarket = (() => {
     const hue = hash(name) % 360, color = hslHex(hue, 60, 52);
     const t = db.teams[id] = { id, name, tag, region: reg, home: reg, color, pairs: {}, maps: { ...(Object.values(db.teams)[0] || {}).maps }, players: [], bench: [], budget: round(targetBudget(0.15, st, { region: reg })), ledger: [], created: { y: st.year, s: st.sem } };
     for (const m of Object.keys(t.maps)) t.maps[m] = 70 + hash(name, m) % 12;
-    for (const p of pick) sign(st, db, t, p, 0, "livre", pct);
+    if (st.fr) {   // franquia: a liga sai dos 5 que ela pegaria; entra só quem cabe no teto e no limite de imports, e stock completa
+      t.lg = LGm().homeLeague(db, { ...t, players: pick.map(p => p.id) });
+      frSign(st, db, t, pool, pct);
+      pick.splice(0, pick.length, ...t.players.map(x => db.players[x]));
+    } else for (const p of pick) sign(st, db, t, p, 0, "livre", pct);
     t.core = [...t.players]; ctx.provisional(st, id, 16);
     st.teams.push(id); st.elo[id] = RESET_ELO; st.eloHist[id] = [RESET_ELO]; st.fatigue[id] = 0; st.earnings[id] = 0; st.titles[id] = [];
     st.mkt.created.push({ id, y: st.year, s: st.sem });
+    if (st.fr) LGm().adopt(st, db, t);   // franquia: a org nova vai para o fim da fila do Ascend da liga dela
     feed(st, "nova", `Nova equipe em ${reg}: ${name} entra no circuito com ${pick.map(p => p.nick).join(", ")} (ELO ${RESET_ELO}).`, { teams: [id] });
     ctx.news(st, 26, `${name} monta uma equipe de CS com ${pick.map(p => p.nick).join(", ")}.`, "info");
     return true;
@@ -2875,6 +2909,15 @@ const CSMarket = (() => {
     // língua) dela e completa com gente do cenário local, no nível dos livres que pegaria (homegrown).
     // Equipe nova do cenário do zero sempre nasce com gente do país dela (só 3% das vezes vai atrás do mercado da época).
     if (st.scene && st.scene.open) { eraRecruit(st, db, t); homegrown(st, db, t, own, fas, E.rngFrom(hash(st.seedBase, si(st), t.id, "nasce"))() >= 0.03); }
+    if (st.fr) {   // franquia: a liga sai da org (ou de quem ela tinha); o elenco é completado dentro do teto e do limite de imports (stock)
+      if (!LGm().LEAGUES[t.lg]) t.lg = LGm().homeLeague(db, { ...t, players: own.map(p => p.id) });
+      Object.assign(t, { active: true, home: reg, pairs: {}, bench: [], budget: round(targetBudget(0.3, st, { region: reg })), ledger: [], spon: null, slot: false });
+      // Os da casa também passam pelo teto e pelo limite de imports: fica primeiro o melhor; quem não cabe segue livre.
+      const keep = [...own].sort((a, b) => E.ovr(b) - E.ovr(a) || (a.id < b.id ? -1 : 1));
+      for (const p of keep) if (t.players.length < 5 && regionOk(db, t, [...t.players, p.id], st) && capFits(st, db, t, p, pct)) sign(st, db, t, p, 0, "livre", pct);
+      frSign(st, db, t, fas, pct);
+      return activated(st, db, t, ctx);
+    }
     const pick = [...own];
     if (!pick.some(p => p.role === "AWPer")) { const a = fas.find(p => p.role === "AWPer"); if (a) pick.push(a); }
     if (!pick.some(p => p.igl)) { const g = fas.find(p => p.igl && !pick.includes(p)); if (g) pick.push(g); }
@@ -2882,9 +2925,25 @@ const CSMarket = (() => {
     if (pick.length < 5) { own.forEach(p => { p.team = t.id; t.players.push(p.id); }); return false; }
     Object.assign(t, { active: true, home: reg, pairs: {}, bench: [], budget: round(targetBudget(0.3, st, { region: reg })), ledger: [], spon: null });
     for (const p of pick.slice(0, 5)) sign(st, db, t, p, 0, "livre", pct);
+    return activated(st, db, t, ctx);
+  }
+  // Franquia: org nova ou que volta completa o elenco na ordem de preferência (cands), com um AWPer e um IGL quando
+  // possível, só com quem cabe no teto e no limite de imports da liga; se faltar, stock traz jogadores do cenário local.
+  function frSign(st, db, t, cands, pct) {
+    const has = f => t.players.some(id => f(db.players[id]));
+    const can = c => !c.team && !c.ret && regionOk(db, t, [...t.players, c.id], st) && capFits(st, db, t, c, pct);
+    const take = f => { const c = cands.find(x => f(x) && can(x)); if (c) sign(st, db, t, c, 0, "livre", pct); };
+    if (t.players.length < 5 && !has(p => p.role === "AWPer")) take(p => p.role === "AWPer");
+    if (t.players.length < 5 && !has(p => p.igl)) take(p => p.igl);
+    for (const c of cands) { if (t.players.length >= 5) break; if (!(c.role === "AWPer" && has(p => p.role === "AWPer")) && can(c)) sign(st, db, t, c, 0, "livre", pct); }
+    if (t.players.length < 5) stock(st, db, t, pct);
+  }
+  function activated(st, db, t, ctx) {
+    const reg = t.region;
     t.core = [...t.players]; ctx.provisional(st, t.id, 16);
     st.teams.push(t.id); st.elo[t.id] = RESET_ELO; st.eloHist[t.id] = [RESET_ELO]; st.fatigue[t.id] = 0; st.earnings[t.id] = st.earnings[t.id] || 0; st.titles[t.id] = st.titles[t.id] || [];   // quem volta mantém o histórico
     st.mkt.created.push({ id: t.id, y: st.year, s: st.sem });
+    if (st.fr) LGm().adopt(st, db, t);   // franquia: a org que volta vai para o fim da fila do Ascend da liga dela
     const nicks = t.players.map(id => db.players[id].nick);
     feed(st, "nova", `Nova equipe em ${reg}: ${t.name} entra no circuito com ${nicks.join(", ")} (ELO ${RESET_ELO}).`, { teams: [t.id] });
     ctx.news(st, 26, `${t.name} monta uma equipe de CS com ${nicks.join(", ")}.`, "info");

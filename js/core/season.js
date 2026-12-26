@@ -330,6 +330,8 @@ const CSSeason = (() => {
     // Franquia: o calendário é o das ligas (ver CSLeague.plan); sem organizadoras, classificatórios nem RMR.
     if (st.fr) {
       st.events = LG.plan(st, db);
+      // Ligas e Ascend: quem tem menos de 5 completa o elenco antes da 1ª rodada (o mesmo caminho do runPhase).
+      for (const e of st.events) if (e.kind === "liga") for (const id of e.teams) if (db.teams[id] && db.teams[id].players.length < 5) MK.fillTeam(st, db, id, CTX);
       news(st, 1, `Começa o ${sem}º semestre de ${year}: ligas em turno e returno, copa do turno, MSI, playoffs finais e o Major no fim.`);
       return;
     }
@@ -1253,17 +1255,30 @@ const CSSeason = (() => {
   }
   // ---------- Liga em turno e returno (franquia): uma rodada por semana ----------
   // Estado em e.liga (e.lg é o id da liga, como "br").
-  // Ordem da tabela: pontos, saldo de mapas e VRS (o da última rodada jogada, guardado no evento).
+  // Pontos por série, como no vôlei: vencer sem perder mapa vale 3; perdendo mapa, 2, e o perdedor que venceu mapa leva 1.
+  const ligaPts = c => {
+    const i = c.w[0] > c.w[1] ? 0 : 1, p = [0, 0];
+    p[i] = c.w[1 - i] ? 2 : 3; p[1 - i] = c.w[1 - i] ? 1 : 0;
+    return p;
+  };
+  // Ordem da tabela: pontos, confronto direto (pontos nos jogos entre os empatados; com 3 ou mais, mini-tabela), saldo de
+  // mapas, saldo de rounds (rr; save antigo não tem) e VRS (o da última rodada jogada, guardado no evento).
   // from: "turno" (só o primeiro turno) ou "total".
   function ligaTable(e, from = "total") {
     const L = e.liga; if (!L) return [...(e.teams || [])];
     const v = L.vrs || {}, row = id => from === "turno" ? L.table[id].t : L.table[id];
-    return Object.keys(L.table).sort((x, y) => row(y).pts - row(x).pts || row(y).rd - row(x).rd || (v[y] || 0) - (v[x] || 0) || e.teams.indexOf(x) - e.teams.indexOf(y));
+    const h = {}, rounds = e.rounds || [];
+    for (const rd of from === "turno" ? rounds.slice(0, L.turn) : rounds) for (const { idx } of rd.list) {
+      const c = idx != null && e.series[idx];
+      if (!c || row(c.a).pts !== row(c.b).pts) continue;   // só jogos entre empatados em pontos
+      const [a, b] = ligaPts(c); h[c.a] = (h[c.a] || 0) + a; h[c.b] = (h[c.b] || 0) + b;
+    }
+    return Object.keys(L.table).sort((x, y) => row(y).pts - row(x).pts || (h[y] || 0) - (h[x] || 0) || row(y).rd - row(x).rd || (row(y).rr || 0) - (row(x).rr || 0) || (v[y] || 0) - (v[x] || 0) || e.teams.indexOf(x) - e.teams.indexOf(y));
   }
   function* ligaRound(st, db, e, k, rd) {
     if (!e.liga) {
       const first = circle(e.teams), table = {};
-      for (const id of e.teams) table[id] = { j: 0, w: 0, l: 0, pts: 0, rd: 0, t: { j: 0, w: 0, pts: 0, rd: 0 } };
+      for (const id of e.teams) table[id] = { j: 0, w: 0, l: 0, pts: 0, rd: 0, rr: 0, t: { j: 0, w: 0, pts: 0, rd: 0, rr: 0 } };
       e.liga = { sched: [...first, ...first.map(r => r.map(([a, b]) => [b, a]))], turn: first.length, table, vrs: {} };
     }
     const L = e.liga, pairs = L.sched[rd];
@@ -1274,9 +1289,10 @@ const CSSeason = (() => {
     for (const slot of R0.list) {
       const res = yield* match(st, db, e, slot.a, slot.b, bo, name, slot);
       const c = res.c, wa = c.w[0] > c.w[1], W = wa ? slot.a : slot.b, Lo = wa ? slot.b : slot.a, d = c.w[0] - c.w[1];
-      const T = L.table;   // vitória vale 3; saldo de mapas; no turno soma também em t
-      T[W].w++; T[W].pts += 3; T[Lo].l++; T[slot.a].j++; T[slot.b].j++; T[slot.a].rd += d; T[slot.b].rd -= d;
-      if (rd < L.turn) { T[W].t.w++; T[W].t.pts += 3; T[slot.a].t.j++; T[slot.b].t.j++; T[slot.a].t.rd += d; T[slot.b].t.rd -= d; }
+      const T = L.table, [pa, pb] = ligaPts(c), dr = c.maps.reduce((n, m) => n + m.s[0] - m.s[1], 0);   // saldos de mapas (rd) e de rounds (rr)
+      const add = (x, y) => { x.j++; y.j++; x.pts += pa; y.pts += pb; x.rd += d; y.rd -= d; x.rr = (x.rr || 0) + dr; y.rr = (y.rr || 0) - dr; };
+      add(T[slot.a], T[slot.b]); T[W].w++; T[Lo].l++;
+      if (rd < L.turn) { add(T[slot.a].t, T[slot.b].t); T[W].t.w++; }
     }
     for (const id of e.teams) L.vrs[id] = rv(st, id);
     if (!quiet) yield { type: "round", ev: e.id, label: `${e.name}: rodada ${rd + 1} concluída` };
@@ -1639,7 +1655,7 @@ const CSSeason = (() => {
     else if (zp) applyZeroPool(st, db, zp, py, ps);
     else if (!st.scene && R(st).maps.rotate && !newPool) rotateMaps(st, db, playedCount, py, ps, major && major.winner);
     // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.
-    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; }
+    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; if (st.fr) LG.adopt(st, db, t); }   // franquia: entra no Ascend da liga dela
     VR.compute(st, db); VR.newSemester(st);   // ranking já com os elencos da janela
     setupSemester(st, db);
     PR.push(st, PR.windowArticle(st, db, py, ps));   // começo do semestre: resumo da janela

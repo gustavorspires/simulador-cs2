@@ -71,7 +71,7 @@ const CSFormats = (() => {
 
   // ---------- liga (pontos corridos, turno e returno; cenário franquia) ----------
   const SEA = () => (typeof CSSeason !== "undefined") ? CSSeason : require("../core/season.js");
-  const ZERO = () => ({ j: 0, w: 0, l: 0, pts: 0, rd: 0, t: { j: 0, w: 0, pts: 0, rd: 0 } });
+  const ZERO = () => ({ j: 0, w: 0, l: 0, pts: 0, rd: 0, rr: 0, t: { j: 0, w: 0, pts: 0, rd: 0, rr: 0 } });
   // Linhas da tabela na ordem de CSSeason.ligaTable: { id, r (linha de e.liga.table), po, cup, msi }.
   // Antes da 1ª rodada, ids (ou e.teams) na ordem das vagas, tudo zerado. Só nas ligas (não no Ascend):
   // po = playoffs, cup = copa do turno, msi = finalistas da copa (vagas do MSI). Com o evento já montado, valem os
