@@ -392,5 +392,24 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(wb.teams[ol].slot === false && w.fr.pools.na.includes(ol) && !(wb.teams[ol].ledger || []).some(x => /Venda da vaga/.test(x.txt)) && budOl >= 0 && wb.teams[ol].budget <= budOl2 + 1, "sem organização: elenco no Ascend, ninguém recebe");
   ok(Object.values(w.fr.lg).every(L => L.slots.every(id => wb.teams[id] && !wb.teams[id].disbanded && !wb.teams[id].orgless)), "nenhuma vaga com org fechada ou sem organização");
 }
+// Tabela da liga (CSFormats.ligaRows): depois do returno o desempate pelo VRS muda o top 4 do turno, mas o destaque da
+// copa segue os times que a copa tem. Seed 4, apac, semana 22: o top 4 do turno de agora já não é o da copa.
+{
+  const { S } = require("./world.js"), F = require("../js/ui/formats.js");
+  const st = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" });
+  while (st.week < 22) S.advanceWeek(st, st.db);
+  const srt = l => [...l].sort().join(), e = st.events.find(x => x.tier === "liga" && x.kind === "liga" && x.lg === "apac");
+  const copa = st.events.find(x => x.kind === "copa" && x.lg === "apac"), rows = F.ligaRows(e, null, st);
+  ok(srt(S.ligaTable(e, "turno").slice(0, 4)) !== srt(copa.teams), "seed 4, apac, semana 22: top 4 do turno de agora difere da copa (caso coberto)");
+  ok(srt(rows.filter(r => r.cup).map(r => r.id)) === srt(copa.teams), "destaque da copa do turno = times da copa");
+  ok(srt(rows.filter(r => r.msi).map(r => r.id)) === srt(copa.order.slice(0, 2)), "MSI = finalistas da copa");
+  for (const L of st.events.filter(x => x.tier === "liga" && x.kind === "liga")) {
+    const po = st.events.find(x => x.kind === "playoffs" && x.lg === L.lg), r = F.ligaRows(L, null, st).filter(x => x.po).map(x => x.id);
+    ok(srt(r) === srt(po.teams.length ? po.teams : S.ligaTable(L, "total").slice(0, 4)), `${L.lg}: destaque dos playoffs`);
+  }
+  while (st.week <= 22) S.advanceWeek(st, st.db);
+  const po = st.events.find(x => x.kind === "playoffs" && x.lg === "apac");
+  ok(po.teams.length === 4 && srt(F.ligaRows(e, null, st).filter(x => x.po).map(x => x.id)) === srt(po.teams), "depois dos playoffs, o destaque segue os times deles");
+}
 console.log(fail ? `franquia: ${fail} falha(s)` : "franquia: ok");
 process.exit(fail ? 1 : 0);
