@@ -369,7 +369,71 @@ const CSLeague = (() => {
     return [];
   }
 
+  // ---------- Vagas mudam de dono ----------
+  const poolOf = lg => Object.keys(POOLS).find(k => POOLS[k].feeds.includes(lg));
+  // Fila de compra de vagas de uma liga: orgs do Ascend dela, na ordem da tabela final do pool no semestre. Quem ficou
+  // fora do Ascend (pool com mais de 12) vem depois, pelo VRS.
+  function queue(st, lg) {
+    if (!st.fr || !LEAGUES[lg]) return [];
+    const db = st.db || { teams: {} }, k = poolOf(lg), mine = id => { const t = db.teams[id]; return !!t && t.lg === lg && !t.slot && t.active !== false && !t.disbanded; };
+    const e = (st.events || []).find(x => x.tier === "asc" && x.pool === k);
+    const out = e ? SS().ligaTable(e, "total").filter(mine) : [];
+    const rest = [...new Set([...(st.fr.pools[k] || []), ...(st.teams || [])])].filter(id => mine(id) && !out.includes(id)).sort((a, b) => vrs(st, b) - vrs(st, a));
+    return [...out, ...rest];
+  }
+  // Org entra na liga: ganha a vaga e sai do pool do Ascend.
+  function enter(st, db, lg, id, at) {
+    const L = st.fr.lg[lg], k = poolOf(lg), t = db.teams[id];
+    if (at >= 0) L.slots[at] = id; else L.slots.push(id);
+    t.slot = true; t.lg = lg;
+    st.fr.pools[k] = (st.fr.pools[k] || []).filter(x => x !== id);
+  }
+  // Virada do semestre, depois do mercado e antes do calendário novo: residência, fator de dinheiro, vendas e expansão.
+  // Uma vez por semestre.
+  function semesterEnd(st, db, ctx) {
+    if (!st.fr) return;
+    residency(st, db);
+    money(st, db);
+    const key = st.year + "-" + st.sem;
+    if (st.fr.endAt === key) return;
+    st.fr.endAt = key;
+    const S = MK.si(st), say = txt => ctx && ctx.news && ctx.news(st, 27, txt, "mercado");
+    const log = st.fr.sale[key] = [], used = new Set();
+    const next = lg => queue(st, lg).filter(id => !used.has(id));
+    // Vendas: franquia em crise nova ou com caixa negativo. A 1ª da fila com caixa paga; sem ninguém, entra um investidor.
+    for (const lg of Object.keys(LEAGUES)) {
+      const L = st.fr.lg[lg]; if (!L) continue;
+      for (const id of [...L.slots]) {
+        const t = db.teams[id]; if (!t || !alive(db, id)) continue;
+        if (!((t.crisis && t.crisis.si === S) || (t.budget || 0) < 0)) continue;
+        const q = next(lg); if (!q.length) continue;
+        const price = Math.round(1.5 * capOf(st, lg)), buyer = q.find(b => MK.freeCash(st, db, db.teams[b]) >= price), inv = !buyer, b = db.teams[buyer || q[0]];
+        if (buyer) MK.ledger(st, b, -price, `Compra da vaga na ${LEAGUES[lg].name}`);
+        MK.ledger(st, t, price, `Venda da vaga na ${LEAGUES[lg].name}`);
+        enter(st, db, lg, b.id, L.slots.indexOf(id));
+        used.add(b.id);
+        t.slot = false; delete t.capGrand;
+        const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id);
+        log.push({ lg, from: id, to: b.id, fee: price, inv });
+        say(inv ? `A ${t.name} vende a vaga na ${LEAGUES[lg].name}. Um investidor compra a vaga e entrega para a ${b.name}. A ${t.name} vai para o Ascend.`
+          : `A ${b.name} compra a vaga da ${t.name} na ${LEAGUES[lg].name} por $${price.toLocaleString("pt-BR")}. A ${t.name} vai para o Ascend.`);
+      }
+    }
+    // Expansão: 4 semestres seguidos no top 2 do coeficiente dão 2 vagas, até 12, para as 2 primeiras da fila.
+    const top = coefTable(st).slice(0, 2).map(x => x.lg);
+    for (const lg of Object.keys(LEAGUES)) {
+      const L = st.fr.lg[lg]; if (!L) continue;
+      L.top2 = top.includes(lg) ? (L.top2 || 0) + 1 : 0;
+      if (L.top2 < 4) continue;
+      L.top2 = 0;
+      const add = next(lg).slice(0, Math.max(0, Math.min(2, 12 - L.slots.length)));
+      for (const id of add) { enter(st, db, lg, id, -1); used.add(id); log.push({ lg, to: id, fee: 0, exp: true }); }
+      if (add.length) say(`A ${LEAGUES[lg].name} cresce para ${L.slots.length} vagas: ${add.map(id => db.teams[id].name).join(" e ")} ${add.length > 1 ? "entram" : "entra"} na liga.`);
+    }
+    capMark(st, db);
+  }
+
   return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
-    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, capOf, floorOf, capOk, capMark, money };
+    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, capOf, floorOf, capOk, capMark, money, queue, semesterEnd };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

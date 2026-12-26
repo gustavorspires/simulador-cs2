@@ -245,5 +245,42 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const gl = fb.teams.gl;
   ok(!(gl.ledger || []).some(x => x.txt === "Cota da liga" || x.txt === "Multa do piso salarial"), "Ascend sem cota nem piso");
 }
+// Vagas mudam de dono: venda, fila do Ascend e expansão
+{
+  const { S } = require("./world.js");
+  const v = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia" }), vb = v.db;
+  while (v.week <= 26) S.advanceWeek(v, vb);
+  const asc = v.events.find(e => e.tier === "asc" && e.pool === "brl");
+  const fila = LG.queue(v, "br");
+  ok(fila.length && fila.every(id => vb.teams[id].lg === "br" && !vb.teams[id].slot), "fila: só orgs do Ascend da liga");
+  ok(JSON.stringify(fila) === JSON.stringify(S.ligaTable(asc, "total").filter(id => vb.teams[id].lg === "br")), "fila: ordem da tabela final do Ascend");
+  ok(JSON.stringify(LG.queue({ teams: [] }, "br")) === "[]", "fila: sem st.fr, vazia");
+  const seller = vb.teams.gal; seller.budget = -1e6;   // caixa negativo na janela
+  const q0 = LG.queue(v, "br")[0], slot0 = v.fr.lg.br.slots.indexOf("gal");
+  S.endSemester(v, vb);
+  ok(!v.fr.lg.br.slots.includes("gal") && v.fr.lg.br.slots.includes(q0) && v.fr.lg.br.slots.length === 8, "vaga vendida vai para a 1ª da fila");
+  ok(v.fr.lg.br.slots.indexOf(q0) === slot0 && vb.teams[q0].slot === true && vb.teams[q0].lg === "br", "comprador entra na vaga");
+  ok(vb.teams.gal.slot === false && v.fr.pools.brl.includes("gal") && !v.fr.pools.brl.includes(q0), "quem vende vai para o Ascend");
+  ok(v.news.some(n => n.w === 27 && /vaga/i.test(n.text) && n.text.includes(vb.teams.gal.name)), "notícia da venda");
+  ok(v.events.some(e => e.tier === "liga" && e.kind === "liga" && e.lg === "br" && e.teams.includes(q0) && !e.teams.includes("gal")), "calendário novo com o comprador");
+  // expansão
+  v.fr.lg.nor.top2 = 3;
+  const si = (v.year - v.firstYear) * 2 + v.sem - 1;
+  while (v.fr.coef.hist.length <= si) v.fr.coef.hist.push({});
+  v.fr.coef.hist[si] = { ...v.fr.coef.hist[si], nor: { pts: 1e6, n: 1 } };
+  const before = v.fr.lg.nor.slots.length, qn = LG.queue(v, "nor");
+  while (v.week <= 26) S.advanceWeek(v, vb);
+  const qn2 = LG.queue(v, "nor").slice(0, 2);
+  S.endSemester(v, vb);
+  ok(v.fr.lg.nor.slots.length === before + 2, "expansão: +2 vagas");
+  ok(qn.length >= 2 && qn2.every(id => v.fr.lg.nor.slots.includes(id) && vb.teams[id].slot), "expansão: vagas para as 2 primeiras da fila");
+  ok(v.fr.lg.nor.top2 === 0, "expansão: top2 volta a 0");
+  const extra = LG.queue(v, "nor").slice(-1)[0]; vb.teams[extra].slot = true; v.fr.lg.nor.slots.push(extra); v.fr.lg.nor.top2 = 3;   // 11 vagas
+  v.fr.coef.hist[(v.year - v.firstYear) * 2 + v.sem - 1] = { nor: { pts: 1e6, n: 1 } };
+  while (v.week <= 26) S.advanceWeek(v, vb);
+  const n12 = v.fr.lg.nor.slots.length; S.endSemester(v, vb);
+  ok(n12 === 11 && v.fr.lg.nor.slots.length === 12, `expansão: até 12 vagas (${n12} > ${v.fr.lg.nor.slots.length})`);
+  const s0 = { teams: [] }; LG.semesterEnd(s0, { teams: {}, players: {} }, S.CTX); ok(!s0.fr, "sem st.fr, semesterEnd não roda");
+}
 console.log(fail ? `franquia: ${fail} falha(s)` : "franquia: ok");
 process.exit(fail ? 1 : 0);
