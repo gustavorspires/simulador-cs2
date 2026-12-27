@@ -220,7 +220,7 @@ const CSPress = (() => {
   // não saiu com o mesmo assunto no semestre, evitando repetir o tipo da semana anterior.
   const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
   const ovrOf = p => E.ovr(p);
-  // Franquia: o Ascend (tier quiet) não entra nas pautas nem nos lances; equipes que só jogam ele ficam fora das pautas.
+  // Franquia: o VPC (tier quiet) não entra nas pautas nem nos lances; equipes que só jogam ele ficam fora das pautas.
   const quietEv = e => !!RU0.T(e).quiet;
   function quietTeams(st) {
     const q = new Set(), loud = new Set();
@@ -445,7 +445,7 @@ const CSPress = (() => {
     return pick;
   }
   // ---------- fim de semestre: balanço e panorama ----------
-  // Tier 1 junta tier 1, RMR e Major (na franquia, também as ligas e o MSI). Mínimo de mapas para o destaque de rating em cada nível.
+  // Tier 1 junta tier 1, RMR e Major (na franquia, também as ligas e a Premier Cup). Mínimo de mapas para o destaque de rating em cada nível.
   const SEM_TIERS = [["t1", "tier 1", ["t1", "rmr", "major", "liga", "msi"], 18], ["t2", "tier 2", ["t2"], 14], ["t3", "tier 3", ["t3"], 10], ["t4", "tier 4", ["t4"], 10]];
   // Fotografia do semestre que termina, tirada antes de os eventos e as estatísticas serem trocados.
   function semesterSnapshot(st, db) {

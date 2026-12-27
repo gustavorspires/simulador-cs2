@@ -21,7 +21,9 @@ const K = (() => {
   // Estrelas de 0,5 a 5 (potencial). O número exato fica no title.
   function stars(n, title) { const v = Math.max(0, Math.min(5, n)); const txt = String(v).replace(".", ","); return `<span class="stars" style="--v:${v * 20}%" role="img" aria-label="${txt} de 5 estrelas"${title ? ` title="${title}"` : ""}></span>`; }
   // Selo de jogador designado (cenário franquia): contrato marcado (p.ct.dp) ou, no mercado, a vaga que a oferta exigiria.
-  const DP_TIP = { ct: "Jogador designado: pode ganhar acima de 30% do teto e conta 30% do teto na folha", offer: "Acima de 30% do teto: só cabe na vaga de jogador designado" };
-  const dp = (on, kind = "ct") => on ? ` <span class="chip" title="${DP_TIP[kind]}">Designado</span>` : "";
+  // O percentual sai de CSLeague.DP_SHARE (lido na hora: a liga pode carregar depois do kit).
+  const dpPct = () => Math.round(100 * ((typeof CSLeague !== "undefined" && CSLeague.DP_SHARE) || 0.3)) + "%";
+  const DP_TIP = { ct: () => `Jogador designado: pode ganhar acima de ${dpPct()} do teto e conta ${dpPct()} do teto na folha`, offer: () => `Acima de ${dpPct()} do teto: só cabe na vaga de jogador designado` };
+  const dp = (on, kind = "ct") => on ? ` <span class="chip" title="${DP_TIP[kind]()}">Designado</span>` : "";
   return { team, player, tier, elo, tabs, seg, pager, drawer, empty, inkOn, stars, dp };
 })();

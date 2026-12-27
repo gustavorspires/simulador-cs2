@@ -89,7 +89,7 @@ if (process.argv[2] === "--filho") {
       const teams = table.filter(alive).map(id => {
         const t = db.teams[id], ps = [...t.players, ...(t.bench || [])].map(x => db.players[x]).filter(Boolean);
         const sal = ps.map(p => (p.ct && p.ct.sal) || 0).sort((a, b) => b - a);
-        return { id, name: t.name, ovr: ovrT(id), pay: MK.payroll(db, t), money: t.budget || 0, spon: t.spon || 0, grand: !!t.capGrand,
+        return { id, name: t.name, ovr: ovrT(id), pay: MK.payroll(db, t), money: t.budget || 0, spon: t.spon || 0, over: LG.capLoad(st, db, t) > LG.capOf(st, lg, t),
           top1: sal[0] || 0, top2: (sal[0] || 0) + (sal[1] || 0), sal: ps.map(p => ({ nick: p.nick, sal: (p.ct && p.ct.sal) || 0 })) };
       });
       const S0 = out.snaps[yr] = out.snaps[yr] || { lgs: {} };
@@ -156,7 +156,7 @@ function t20(R, t0) {
         m.cap.push(cap); m.ppT.push(avg(top.map(t => t.pay / cap))); m.ppB.push(avg(bot.map(t => t.pay / cap))); m.cashCap.push(avg(bot.map(t => t.money / cap)));
         const pp = T.map(t => t.pay / cap);
         m.payMin.push(Math.min(...pp)); m.payMed.push(med(pp)); m.payMax.push(Math.max(...pp));
-        m.grand.push(T.filter(t => t.pay > cap).length); m.below.push(T.filter(t => t.pay < X.floor).length);
+        m.grand.push(T.filter(t => t.over ?? t.pay > cap).length); m.below.push(T.filter(t => t.pay < X.floor).length);
         const rich = [...T].sort((a, b) => b.money - a.money).slice(0, 2).map(t => t.id), ids = new Set(T.map(t => t.id));
         m.t20.push(Sx.top.slice(0, 20).filter(id => rich.includes(id)).length); m.t60.push(Sx.top.filter(id => rich.includes(id)).length);
         m.t60lg.push(Sx.top.filter(id => ids.has(id)).length);
@@ -183,7 +183,7 @@ function t20(R, t0) {
   line("teto médio da liga (folha por semestre)", y => k$(A(y, "cap"))); line("folha/teto top 3", y => pc(A(y, "ppT"))); line("folha/teto fundo 3", y => pc(A(y, "ppB")));
   line("caixa do fundo 3 em tetos", y => f1(A(y, "cashCap")));
   line("folha/teto mín", y => pc(A(y, "payMin"))); line("folha/teto mediana", y => pc(A(y, "payMed"))); line("folha/teto máx", y => pc(A(y, "payMax")));
-  line("times acima do teto (folha > teto), por liga", y => f1(A(y, "grand"))); line("times abaixo do piso, por liga", y => f1(A(y, "below")));
+  line("times acima do teto (folha que conta no teto, com o designado a 30%), por liga", y => f1(A(y, "grand"))); line("times abaixo do piso, por liga", y => f1(A(y, "below")));
   P(``); P(`## 3. Concentração de estrelas`); P(``); P(head); P(sep);
   line("top 20 nos 2 mais ricos (soma das 8 ligas)", y => f1(A(y, "t20") * 8)); line("top 60 nos 2 mais ricos (soma das 8 ligas)", y => f1(A(y, "t60") * 8));
   line("top 60 na liga toda (média por liga)", y => f1(A(y, "t60lg"))); line("top 60 nos 2 mais ricos (média por liga)", y => f1(A(y, "t60")));

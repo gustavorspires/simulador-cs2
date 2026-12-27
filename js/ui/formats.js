@@ -73,8 +73,8 @@ const CSFormats = (() => {
   const SEA = () => (typeof CSSeason !== "undefined") ? CSSeason : require("../core/season.js");
   const ZERO = () => ({ j: 0, w: 0, l: 0, pts: 0, rd: 0, rr: 0, t: { j: 0, w: 0, pts: 0, rd: 0, rr: 0 } });
   // Linhas da tabela na ordem de CSSeason.ligaTable: { id, r (linha de e.liga.table), po, cup, msi, md1 }.
-  // Antes da 1ª rodada, ids (ou e.teams) na ordem das vagas, tudo zerado. Só nas ligas (não no Ascend):
-  // po = playoffs, cup = copa do turno, msi = finalistas da copa (vagas do MSI). Com o evento já montado, valem os
+  // Antes da 1ª rodada, ids (ou e.teams) na ordem das vagas, tudo zerado. Só nas ligas (não no VPC):
+  // po = playoffs, cup = copa do turno, msi = finalistas da copa (vagas da Premier Cup). Com o evento já montado, valem os
   // times dele; antes, o top 4 da tabela (po) e do turno (cup). O desempate pelo VRS muda depois, o evento não.
   function ligaRows(e, ids, st) {
     const md1 = !!e && SEA().ligaBo(e) === 1;   // liga em MD1: a tabela mostra V e D

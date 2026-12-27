@@ -3,7 +3,7 @@
 // Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
 (() => {
 // Cenário da temporada nova: "atual" (a base como está), "zero" (cenário fictício do começo, ver docs/CENARIO.md) ou
-// "franquia" (ligas com vagas fixas e Ascend, ver js/core/league.js).
+// "franquia" (ligas com vagas fixas e VPC, ver js/core/league.js).
 const WEL = { cen: "atual" };
 function welcome(el) {
   const zero = WEL.cen === "zero";
@@ -36,7 +36,7 @@ function startSeason() {
 function weekGames(st, w) {
   const out = [];
   for (const e of st.events) {
-    if (CSRules.T(e).quiet) continue;   // Ascend da franquia: em segundo plano, só na aba de torneios
+    if (CSRules.T(e).quiet) continue;   // VPC da franquia: em segundo plano, só na aba de torneios
     const phases = [];
     for (const r of e.rounds || []) {
       if (r.wk !== w) continue;
@@ -97,7 +97,7 @@ function nextWeek(st, w) {
     }).join("")}</section>`;
 }
 // Franquia: tabela da liga ao lado dos jogos. Liga escolhida no seletor; senão a da equipe gerida; senão a do próximo
-// jogo visível ou a do primeiro jogo de liga da semana. O Ascend (quiet) fica de fora.
+// jogo visível ou a do primeiro jogo de liga da semana. O VPC (quiet) fica de fora.
 const HLG = { lg: null };
 const ligaEvOf = (st, lg) => st.events.find(e => e.tier === "liga" && e.kind === "liga" && e.lg === lg);
 function homeLg(st, groups) {
@@ -110,7 +110,7 @@ function homeLg(st, groups) {
   const g = groups.find(x => x.e.tier === "liga" && ok(x.e.lg));
   return g ? g.e.lg : Object.keys(L).find(ok);
 }
-// Na semana da copa, dos playoffs, do MSI ou do Major, a chave do evento no lugar da tabela (quando a chave já existe).
+// Na semana da copa, dos playoffs, da Premier Cup ou do Major, a chave do evento no lugar da tabela (quando a chave já existe).
 function ligaSide(st, w, groups) {
   const L = CSLeague.LEAGUES, lg = homeLg(st, groups); if (!lg) return "";
   const ev = ligaEvOf(st, lg), plays = e => (e.phases || []).some(p => p.week === w);
@@ -144,10 +144,13 @@ function renderInicio(el) {
   const nq = quals.reduce((a, x) => a + x.phases.reduce((b, p) => b + p.games.length, 0), 0);
   const nxt = pre || ended ? "" : nextWeek(st, w);
   const pend = st.gm && st.gm.inbox ? st.gm.inbox.filter(o => o.status === "pendente").length : 0;
+  // Semana 0: equipe gerida com menos de 5 ninguém completa; o aviso fica no painel da pré-temporada.
+  const short = pre && st.gm && st.gm.teams ? Object.keys(st.gm.teams).map(id => SD().teams[id]).filter(t => t && t.players.length < 5) : [];
+  const shortHtml = short.map(t => `<p class="warn">${esc(CSMarket.GM.shortMsg(t, t.players.length))}</p>`).join("");
   el.innerHTML = `<div class="home-head"><h1>Temporada ${st.year} · ${st.sem}º semestre</h1>
       <p class="mute">${pre ? `Pré-temporada (semana 0) · ${fmtDay(d0)} a ${fmtDay(d1)}` : ended ? `Semestre encerrado. A janela de transferências está aberta: faça as mudanças na Gestão e use "Encerrar semestre" para ver o resumo e abrir o próximo.${pend ? ` ${pend} proposta${pend > 1 ? "s" : ""} em aberto.` : ""}` : `Semana ${w} de 26 · ${fmtDay(d0)} a ${fmtDay(d1)}${held ? " · encerrada" : ""}`}</p></div>
     <div class="home">
-      <div class="home-main">${pre ? `<div class="panel pre-week"><h2>Semana 0: pré-temporada</h2><p>A rotina de fim de semestre já rodou: evolução, aposentadorias, base, contratos e o calendário novo. As contratações continuam liberadas nesta semana, para você ajustar o elenco na <a href="#/gestao">Gestão</a> e no <a href="#/mercado">Mercado</a>. As equipes da IA também fecham os buracos que a virada deixou.${pend ? ` ${pend} proposta${pend > 1 ? "s" : ""} em aberto.` : ""}</p><p class="mute">Avançar a semana começa o semestre${first.length ? `: na semana 1 tem ${esc(first.slice(0, 3).join(", "))}${first.length > 3 ? " e mais" : ""}` : ""}.</p></div>` : main.length ? main.map(eventBlock).join("") : K.empty(ended ? "Nenhum jogo: o semestre acabou." : "Nenhum torneio principal nesta semana.")}
+      <div class="home-main">${pre ? `<div class="panel pre-week"><h2>Semana 0: pré-temporada</h2>${shortHtml}<p>A rotina de fim de semestre já rodou: evolução, aposentadorias, base, contratos e o calendário novo. As contratações continuam liberadas nesta semana, para você ajustar o elenco na <a href="#/gestao">Gestão</a> e no <a href="#/mercado">Mercado</a>. As equipes da IA também fecham os buracos que a virada deixou.${pend ? ` ${pend} proposta${pend > 1 ? "s" : ""} em aberto.` : ""}</p><p class="mute">Avançar a semana começa o semestre${first.length ? `: na semana 1 tem ${esc(first.slice(0, 3).join(", "))}${first.length > 3 ? " e mais" : ""}` : ""}.</p></div>` : main.length ? main.map(eventBlock).join("") : K.empty(ended ? "Nenhum jogo: o semestre acabou." : "Nenhum torneio principal nesta semana.")}
         ${nxt}
         ${quals.length ? `<details class="wk-quals"${main.length || nxt ? "" : " open"}><summary>Classificatórios desta semana <span class="mute">${quals.length} chaves · ${nq} jogos</span></summary>${quals.map(eventBlock).join("")}</details>` : ""}
       </div>

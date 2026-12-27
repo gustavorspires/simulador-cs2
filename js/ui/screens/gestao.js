@@ -14,6 +14,13 @@ function gmAct(f) {
   GMV.msg = r.msg || null; GMV.sure = null; if (r.ok) GMV.drawer = null;
   scheduleSave(); rerender();
 }
+// Franquia: a folha que conta no teto (designado a DP_SHARE) contra o teto da equipe. Acima dele (local de emergência ou
+// teto que caiu), o número sai em vermelho.
+const capKpi = (st, W, t) => {
+  if (!st.fr || !t.lg || typeof CSLeague === "undefined") return [];
+  const load = CSLeague.capLoad(st, W, t), cap = CSLeague.capOf(st, t.lg, t), over = load > cap;
+  return [[`<span class="${over ? "bad" : ""}">${fmt$(load)} de ${fmt$(cap)}</span>`, over ? "folha no teto: acima do teto" : "folha no teto"]];
+};
 const gmTeams = st => st.gm && st.gm.teams ? Object.keys(st.gm.teams).filter(id => SD().teams[id]) : [];
 const gmPend = (st, id) => ((st.gm && st.gm.inbox) || []).filter(o => o.to === id && o.status === "pendente");
 function gmChips(st, cur, aba) {
@@ -142,7 +149,7 @@ function renderGestao(el, q) {
     return;
   }
   const t = W.teams[id], g = st.gm.teams[id], pay = MK.payroll(W, t), rank = S.rankBoard(st, W).indexOf(id) + 1, win = GM.inWindow(st), idle = gmIdle();
-  const kpis = [[fmt$(t.budget || 0), "caixa"], [fmt$(MK.spendable(st, W, t)), "pode gastar na janela"], [fmt$(MK.reserveOf(st, W, t)), "reservado para salários e estrutura"], [fmt$(pay), "folha por semestre"], [`${rank}º`, "ranking"], [Math.round(CSChem.chem(W, t)), "entrosamento"], [`${t.players.length} + ${(t.bench || []).length}`, `titulares + banco (máx. ${MK.BENCH_MAX})`], [esc(t.home || t.region), "região"]];
+  const kpis = [[fmt$(t.budget || 0), "caixa"], [fmt$(MK.spendable(st, W, t)), "pode gastar na janela"], [fmt$(MK.reserveOf(st, W, t)), "reservado para salários e estrutura"], [fmt$(pay), "folha por semestre"], ...capKpi(st, W, t), [`${rank}º`, "ranking"], [Math.round(CSChem.chem(W, t)), "entrosamento"], [`${t.players.length} + ${(t.bench || []).length}`, `titulares + banco (máx. ${MK.BENCH_MAX})`], [esc(t.home || t.region), "região"]];
   const body = aba === "elenco" ? gmRoster(st, W, t) + gmMapVote(st, W, t) : aba === "tecnico" ? gmCoach(st, W, t) : aba === "propostas" ? gmOffers(st, W, id) : aba === "contratar" ? gmMarket(st, W, id, +q.p) : gmLog(st, id);
   const tabs = GM_TABS.map(([k, l]) => [k, k === "propostas" && gmPend(st, id).length ? `${l} (${gmPend(st, id).length})` : l]);
   el.innerHTML = `<div class="page-h"><h1>Gestão</h1></div>${gmChips(st, id, aba)}

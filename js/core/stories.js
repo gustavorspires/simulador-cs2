@@ -8,7 +8,7 @@ const CSStories = (() => {
   const rf = r => r.toFixed(2).replace(".", ",");
   const si = st => st.year * 2 + st.sem - 1;
   const list = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1];
-  // Franquia: eventos em segundo plano (tier quiet, o Ascend) não viram notícia. Equipes que só jogam esses eventos
+  // Franquia: eventos em segundo plano (tier quiet, o VPC) não viram notícia. Equipes que só jogam esses eventos
   // ficam fora das notas que saem de resultados, VRS e estatísticas.
   const quiet = e => !!RU.T(e).quiet;
   function quietTeams(st) {
@@ -45,7 +45,7 @@ const CSStories = (() => {
 
   // ---------- depois de cada série ----------
   function series(st, db, e, x, news) {
-    if (quiet(e)) return;   // sem sequência, recorde ou destaque a partir do Ascend
+    if (quiet(e)) return;   // sem sequência, recorde ou destaque a partir do VPC
     const z = S(st), big = RU.T(e).spotlight;
     // Sequências de séries (todas as competições)
     if (!x.draw) {
