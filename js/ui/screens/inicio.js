@@ -4,13 +4,14 @@
 (() => {
 // Cenário da temporada nova: "atual" (a base como está), "zero" (cenário fictício do começo, ver docs/CENARIO.md) ou
 // "franquia" (ligas com vagas fixas e Ascend, ver js/core/league.js).
-const WEL = { cen: "atual" };
+const WEL = { cen: "atual", bo: 3 };   // bo: séries de liga da franquia, MD3 ou MD1 (st.fr.bo)
 function welcome(el) {
   const zero = WEL.cen === "zero";
   el.innerHTML = `<div class="welcome"><h1>Comece uma temporada</h1>
     <div class="seg" id="t-cen" style="margin-bottom:12px">${[["atual", "Cenário atual"], ["zero", "Do zero"], ["franquia", "Franquia"]].map(([k, l]) => `<button type="button" data-cen="${k}" aria-pressed="${WEL.cen === k}">${l}</button>`).join("")}</div>
     ${zero ? `<p>O cenário começa pequeno: 40 organizações reais da época (NiP, M19, mTw, X3, g3nerationX...) com jogadores fictícios, Europa e Américas de igual para igual. As outras surgem perto do ano real: fnatic por volta de 2005, Natus Vincere em 2010, Astralis em 2016. O público e o dinheiro de cada região crescem com os resultados dela, as organizadoras de campeonatos nascem, crescem ou fecham conforme a conta fecha, e o tamanho do circuito acompanha. O jogo começa no CS 1.6 e passa por CS: Source, CS:GO e CS2 perto dos anos reais; o primeiro Major pode surgir do Source em diante.</p>`
-    : WEL.cen === "franquia" ? `<p>O circuito vira franquia: 62 organizações com vaga fixa em 8 ligas regionais e mais 44 no VPC, a segunda divisão, que disputam a entrada nas ligas.</p>`
+    : WEL.cen === "franquia" ? `<p>O circuito vira franquia: 62 organizações com vaga fixa em 8 ligas regionais e mais 44 no VPC, a segunda divisão, que disputam a entrada nas ligas.</p>
+      <div class="row" style="align-items:center;gap:8px;margin-bottom:12px"><span class="mute small">Séries de liga e do VPC</span><div class="seg" id="t-lbo">${[[3, "MD3 (pontos)"], [1, "MD1 (vale a vitória)"]].map(([k, l]) => `<button type="button" data-lbo="${k}" aria-pressed="${WEL.bo === k}">${l}</button>`).join("")}</div></div>`
     : `<p>Você acompanha um circuito de 88 equipes por semestres de 26 semanas, com torneios de três tiers, RMRs e um Major no fim.</p>`}
     <p>Simule jogo a jogo ou semanas inteiras, veja as chaves de cada torneio e, se quiser, gerencie equipes no mercado.</p>
     <p>Tudo fica salvo neste navegador, e você leva o save para outro lugar com um arquivo.</p>
@@ -27,7 +28,7 @@ function startSeason() {
   const y = +$("#t-year").value || 2027, sd = $("#t-seed").value.replace(/\D/g, "");
   const raw = rgRawDraft(), bad = raw ? rgErrors(rgKeep(raw)) : [];
   if (bad.length) { toast(`O formato do ${bad.join(", ")} não fecha. Corrija nas regras antes de começar.`); go("regras"); return; }
-  SS.st = S.newSeason(db, y, sd ? +sd : undefined, rgStartRules(), { cenario: WEL.cen });
+  SS.st = S.newSeason(db, y, sd ? +sd : undefined, rgStartRules(), { cenario: WEL.cen, ligaBo: WEL.bo });
   // A base já vem com as correções de OVR: a temporada nova nasce marcada para não receber o ajuste de novo.
   SS.st.ovrFix1 = true; SS.st.ovrFixB = Math.max(1, ...Object.values(CS_DATA.ovrFix || {}).map(f => f[2] || 1)); SS.st.ovrRepair1 = true;
   scheduleSave(); rerender();
@@ -159,6 +160,7 @@ const INI_CLICK1 = (ev => {
   const t = ev.target; if (!t.closest || !t.closest("#v-page")) return;
   if (t.closest("#t-start")) return startSeason();
   const cen = t.closest("[data-cen]"); if (cen) { WEL.cen = cen.dataset.cen; return rerender(); }
+  const lbo = t.closest("[data-lbo]"); if (lbo) { WEL.bo = +lbo.dataset.lbo; return rerender(); }
   if (t.closest("[data-watch]")) { if (SS.busy || isSimBusy()) return; stepGame(); scheduleSave(); if (LIVE.last) openSeries(LIVE.last.ev, LIVE.last.idx, true); return; }
   if (t.closest("#t-save")) return exportSave().catch(e => toast("Não foi possível exportar: " + e.message));
   const rs = t.closest("#t-reset");
