@@ -107,7 +107,9 @@ const CSLeague = (() => {
   // Estado do cenário numa temporada nova (st.fr). Fundadora que não existe na base cede a vaga para a 1ª org do
   // Ascend daquela liga, na ordem de ASCEND. O teto (cap0) sai de capInit; a semente do coeficiente (coef.seed)
   // sai em coefSeed, depois do VRS inicial.
-  function initState(st, db) {
+  // st.fr.bo: formato das séries de liga e do VPC. MD1, vale a vitória (o padrão, o único na interface); opts.ligaBo = 3
+  // (MD3 com pontos do vôlei) fica como opção interna, para os testes.
+  function initState(st, db, opts = {}) {
     const lg = {}, taken = new Set();
     for (const [k, ids] of Object.entries(FOUNDING)) {
       const slots = [];
@@ -120,7 +122,7 @@ const CSLeague = (() => {
     }
     const pools = {};
     for (const [k, p] of Object.entries(POOLS)) pools[k] = st.teams.filter(id => { const t = db.teams[id]; return t && !t.slot && p.feeds.includes(t.lg); });
-    st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {} };
+    st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {}, bo: opts.ligaBo === 3 ? 3 : 1 };
     capInit(st, db);
   }
 
@@ -217,7 +219,7 @@ const CSLeague = (() => {
   }
   // capGrand: folha acima do teto por exceção. Some quando a folha volta ao teto. Aparece para a franquia que já passava
   // dele no começo (sem old) e para quem passou só porque o teto caiu (folha dentro do teto antigo, em old); vale também
-  // para o Ascend, mas só com old (old: teto de cada liga antes; o do Ascend é ASC_CAP dele). A renovação do jogador da casa
+  // para o Ascend, mas só com old (old[lg]: [teto da franquia, teto do Ascend] antes da mudança). A renovação do jogador da casa
   // acima do teto marca na hora (market.js); a org que vende ou perde a vaga marca em semesterEnd.
   function capMark(st, db, old) {
     if (!st.fr) return;
@@ -225,7 +227,7 @@ const CSLeague = (() => {
       if (!t || !t.lg || !st.fr.lg[t.lg] || t.active === false || t.disbanded) continue;
       const pay = MK.payroll(db, t), cap = capOf(st, t.lg, t);
       if (pay <= cap) delete t.capGrand;
-      else if (old ? pay <= round1k(old[t.lg] * (t.slot ? 1 : ASC_CAP)) : t.slot) t.capGrand = true;
+      else if (old ? pay <= old[t.lg][t.slot ? 0 : 1] : t.slot) t.capGrand = true;
     }
   }
   // Ordem das ligas para o fator de dinheiro: o coeficiente, quando existe; senão o VRS médio das 4 melhores de cada liga.
@@ -241,7 +243,9 @@ const CSLeague = (() => {
     const key = st.year + "-" + st.sem;
     if (st.fr.moneyAt === key) return;
     st.fr.moneyAt = key;
-    const old = Object.fromEntries(Object.keys(st.fr.lg).map(lg => [lg, capOf(st, lg)]));
+    // Teto antigo de cada liga: [franquia, Ascend], como capOf calcula (arredondar o da franquia e depois tirar 60% dava
+    // até $1.000 a menos que o teto real do Ascend, e quem estava dentro dele ficava sem capGrand).
+    const old = Object.fromEntries(Object.keys(st.fr.lg).map(lg => [lg, [capOf(st, lg), capOf(st, lg, { slot: false })]]));
     const ord = moneyOrder(st).filter(lg => st.fr.lg[lg]);
     ord.forEach((lg, i) => {
       const L = st.fr.lg[lg], d = i < 3 ? 1.05 : i >= ord.length - 3 ? 0.95 : 1;
@@ -275,10 +279,13 @@ const CSLeague = (() => {
     const p = kind === "copa" ? { name: `${LEAGUES[lg].name} Studio`, city, cc, cap: 500, studio: true } : { name: arena, city, cc, cap };
     return { city, cc, venue: { g: { ...p }, p } };
   };
-  // Semanas das rodadas de uma liga de n times: turno a partir da 1, returno a partir da 13. Liga menor folga no fim de
-  // cada metade; mais de 9 rodadas por turno dividem as 9 semanas (duas rodadas numa semana).
+  // Turnos por metade do semestre: cada metade é um todos contra todos completo, repetido k vezes, para dar perto de 18
+  // rodadas em 9 semanas. r = rodadas de um turno (n - 1, ou n com n ímpar). 6 times: 3; 8 e 10: 2; 12 a 16: 1; 4: 4.
+  const legsPerHalf = n => { const r = n % 2 ? n : n - 1; return Math.max(1, Math.min(4, Math.floor(18 / Math.max(1, r)))); };
+  // Semanas das rodadas de uma liga de n times: metade 1 nas semanas 1-9, metade 2 nas 13-21. Com 9 rodadas ou mais
+  // por metade, toda semana tem 1 ou 2 rodadas, as duplas espalhadas por igual; com menos (2 ou 3 times), folga no fim.
   function ligaWeeks(n) {
-    const t = n % 2 ? n : n - 1, w = i => t <= 9 ? i + 1 : 1 + Math.floor(i * 9 / t), idx = Array.from({ length: t }, (_, i) => i);
+    const t = (n % 2 ? n : n - 1) * legsPerHalf(n), w = i => t <= 9 ? i + 1 : 1 + Math.floor(i * 9 / t), idx = Array.from({ length: t }, (_, i) => i);
     return [...idx.map(w), ...idx.map(i => 12 + w(i))];
   }
   const alive = (db, id) => { const t = db.teams[id]; return !!t && t.active !== false && !t.disbanded; };
@@ -298,7 +305,7 @@ const CSLeague = (() => {
     const add = o => { o.id = `${year}-${sem}-${ev.length}`; o.status = "upcoming"; o.series = []; o.declined = []; o.place = {}; o.pstats = {}; o.teams = o.teams || []; ev.push(o); return o; };
     const money = lg => (st.fr.lg[lg] && st.fr.lg[lg].k) || 1;   // fator de dinheiro da liga
     const ligaEv = (o, teams) => add({ ...o, kind: "liga", size: teams.length, teams: [...teams], city: "Online", cc: "", venue: ONLINE(), inviteWeek: -1,
-      fmt: { stages: [{ type: "liga", n: teams.length, bo: 3, legs: 2 }], po: { n: 0 } }, phases: ligaWeeks(teams.length).map((week, rd) => ({ week, run: "stage", k: 0, rd })) });
+      fmt: { stages: [{ type: "liga", n: teams.length, bo: st.fr.bo === 1 ? 1 : 3, legs: 2 * legsPerHalf(teams.length) }], po: { n: 0 } }, phases: ligaWeeks(teams.length).map((week, rd) => ({ week, run: "stage", k: 0, rd })) });
     const lgs = Object.keys(LEAGUES).filter(lg => st.fr.lg[lg] && st.fr.lg[lg].slots.filter(id => alive(db, id)).length >= 4);
     for (const lg of lgs) {
       const name = `${LEAGUES[lg].name} ${tag}`;
@@ -534,6 +541,6 @@ const CSLeague = (() => {
   }
 
   return { LEAGUES, POOLS, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
-    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, capMark, money, RES_AGE, RES_SEM, ASC_CAP, queue, semesterEnd, adopt, stateErrors, stateError };
+    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, capMark, money, RES_AGE, RES_SEM, ASC_CAP, queue, semesterEnd, adopt, stateErrors, stateError };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

@@ -91,7 +91,7 @@ const CSRules = (() => {
     t4: tier({ label: "Tier 4", k: 12, w: 0.25, color: "#8f8a7a", rank: 1, inPerson: "playoffs", travel: 8000, hl: 0.45, aw: 0.05, evps: 1, mvp: 0.3 }),
     qual: tier({ label: "Classificatório", k: 16, w: 1, color: "#d08a5c", rank: 0, inPerson: false, busy: false, feeder: true, minor: true, invites: false, listed: false, upset: 230, aw: 0.08, hl: 0.4, koLabel: "Chave" })
   };
-  // Cenário franquia: liga fechada (online, uma rodada por semana), MSI no meio do ano e Ascend em segundo plano.
+  // Cenário franquia: liga fechada (online, 1 ou 2 rodadas por semana), MSI no meio do ano e Ascend em segundo plano.
   TIERS.liga = { ...TIERS.t1, label: "Liga", k: 28, w: 6, rank: 4, fill: false, lock: false, invites: false, inPerson: false, travel: 0, group: "liga" };
   TIERS.msi = { ...TIERS.major, label: "Premier Cup", k: 36, w: 8, rank: 4.5, invites: false };
   TIERS.asc = { ...TIERS.t4, label: "VPC", rank: 1, invites: false, inPerson: false, travel: 0, quiet: true };
@@ -101,7 +101,7 @@ const CSRules = (() => {
   const isRmr = e => !!e && (e.tier || e) === "rmr";
   const T = e => TIERS[e && e.tier ? e.tier : e] || TIERS.qual;
 
-  const TYPE_NAME = { suico: "suíço", gsl: "grupos GSL de 4", dupla: "grupos de 8 em dupla eliminação", pontos: "pontos corridos", liga: "liga em turno e returno" };
+  const TYPE_NAME = { suico: "suíço", gsl: "grupos GSL de 4", dupla: "grupos de 8 em dupla eliminação", pontos: "pontos corridos", liga: "liga em duas metades" };
 
   // Quantas equipes saem de uma fase.
   function advOf(s) {
@@ -208,7 +208,7 @@ const CSRules = (() => {
       const a = advOf(s);
       if (s.type === "suico") return `${pre}suíço de ${s.n}${inv} em ${boTxt(s.bo)}; avançam ${a}, com ${Math.log2(s.n) - 1} vitórias.`;
       if (s.type === "gsl") return `${pre}${s.n / 4} grupo${s.n > 4 ? "s" : ""} GSL de 4${inv} em ${boTxt(s.bo)}; avançam 2 por grupo.`;
-      if (s.type === "liga") return `${pre}liga de ${s.n} em turno e returno, ${boTxt(s.bo)}.`;
+      if (s.type === "liga") return `${pre}liga de ${s.n} em duas metades (todos contra todos em cada uma), ${boTxt(s.bo)}.`;
       if (s.type === "dupla") return `${pre}dois grupos de 8 em dupla eliminação${inv}, ${boTxt(s.bo)}; avançam ${s.adv} por grupo.`;
       return `${pre}${s.n === s.g ? `todos contra todos com ${s.n}` : `${s.n / s.g} grupos de ${s.g} em pontos corridos`}${inv}, ${boTxt(s.bo)}; ${s.n === s.g ? `avançam ${s.adv}` : `avançam ${s.adv} por grupo`}.`;
     });

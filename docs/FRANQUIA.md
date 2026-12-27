@@ -54,16 +54,19 @@ ou pela tela Mundo → Ligas. A tabela final do VPC é a fila para as vagas da l
 
 | Semanas | O que acontece |
 |---|---|
-| 1 a 9 | Turno da liga e do VPC, uma rodada MD3 por semana |
-| 10 | Copa do turno: os 4 primeiros do turno, semifinais MD3 e final MD5 |
+| 1 a 9 | Metade 1 da liga e do VPC: todos contra todos completo (1 a 4 turnos, pelo tamanho), 1 ou 2 rodadas MD1 por semana |
+| 10 | Copa do turno: os 4 primeiros da metade 1, semifinais MD3 e final MD5 |
 | 11 e 12 | Valve Premier Cup: os dois finalistas de cada copa do turno, 16 equipes. Suíço e depois playoffs de 8 |
-| 13 a 21 | Returno |
+| 13 a 21 | Metade 2, no mesmo formato da metade 1 |
 | 22 | Finals da liga: os 4 primeiros da tabela somada |
 | 23 | Sem jogos |
 | 24 a 26 | Major de 24 equipes, em três fases |
 | 27 | Janela de transferências |
 
-Liga com menos de 10 equipes folga em algumas semanas. Não há torneios de organizadora, classificatórios nem RMR. A Copa
+Cada metade é um todos contra todos completo, repetido para chegar perto de 18 rodadas: 6 equipes jogam 3 turnos (15
+rodadas), 8 e 10 jogam 2 (14 e 18), 12 a 16 jogam 1. Nenhuma equipe de liga fica uma semana parada entre 1 e 9 ou 13
+e 21. As séries de liga e do VPC são MD1 e a tabela conta vitórias; o desempate é o confronto direto, depois o saldo
+de rounds e o VRS. Não há torneios de organizadora, classificatórios nem RMR. A Copa
 das Nações continua no fim do ano.
 
 A liga e o VPC são online, sem viagem e sem visto. A copa do turno e os Finals são em LAN, na sede fixa da liga: a copa

@@ -423,9 +423,14 @@ no LoL. O código fica em `js/core/league.js` (`CSLeague`), e o estado do cenár
   ganha `t.lg`, o id da liga (`eu`, `ru`, `cei`, `nor`, `br`, `lat`, `na`, `apac`). Quem tem vaga fica com `t.slot`.
 - Ligas: 62 vagas no começo. As outras 44 orgs jogam um dos 6 VPCs, em segundo plano (fora das notícias e da tela
   inicial). Cada VPC tem até 12 equipes, pelo VRS, e a tabela final dele é a fila de compra de vagas.
-- Calendário (`CSLeague.plan`, no lugar das organizadoras): turno de 1 a 9, copa do turno na 10, Valve Premier Cup na 11 e na 12,
-  returno de 13 a 21, playoffs da liga na 22, Major de 24 equipes de 24 a 26 e janela na 27. A liga joga uma rodada MD3
-  por semana (`e.liga` guarda a tabela). Copa e Finals têm 4 equipes e jogam em LAN na sede da liga (a liga e o VPC são online). Premier Cup e Major têm playoffs de 8.
+- Calendário (`CSLeague.plan`, no lugar das organizadoras): metade 1 de 1 a 9, copa do turno na 10, Valve Premier Cup na 11 e na 12,
+  metade 2 de 13 a 21, playoffs da liga na 22, Major de 24 equipes de 24 a 26 e janela na 27. Cada metade é um todos
+  contra todos completo repetido `legsPerHalf(n)` vezes (`max(1, min(4, floor(18 / r)))`, r = rodadas de um turno:
+  6 times jogam 3 turnos, 8 e 10 jogam 2, 12 a 16 jogam 1), em 1 ou 2 rodadas por semana (`ligaWeeks`), sem semana
+  parada. A copa usa a tabela da metade 1 e os Finals a das duas metades (`e.liga` guarda a tabela). As séries de liga e
+  do VPC são MD1 e a tabela conta vitórias (`st.fr.bo = 1`; desempate: confronto direto, saldo de rounds, VRS). Copa,
+  Finals e internacionais seguem MD3/MD5. Internamente, `newSeason` com `opts.ligaBo: 3` ainda joga a liga em MD3 com
+  os pontos 3/2/1 do vôlei (só para testes; a interface não oferece). Copa e Finals têm 4 equipes e jogam em LAN na sede da liga (a liga e o VPC são online). Premier Cup e Major têm playoffs de 8.
 - Coeficiente (`coefAdd`, `coefTable`): pontos das equipes de cada liga no Valve Premier Cup (vale 0,75) e no Major nos últimos 4
   semestres, por participante, mais uma semente do VRS que some até o 5º semestre. A posição dá as vagas do Major
   (`[6, 4, 3, 3, 2, 2, 2, 2]`).

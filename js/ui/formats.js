@@ -69,21 +69,22 @@ const CSFormats = (() => {
     return { title, kind: "bracket", lanes: [{ title: "", cols: link(cols) }], standing: null };
   }
 
-  // ---------- liga (pontos corridos, turno e returno; cenário franquia) ----------
+  // ---------- liga (pontos corridos em duas metades; cenário franquia) ----------
   const SEA = () => (typeof CSSeason !== "undefined") ? CSSeason : require("../core/season.js");
   const ZERO = () => ({ j: 0, w: 0, l: 0, pts: 0, rd: 0, rr: 0, t: { j: 0, w: 0, pts: 0, rd: 0, rr: 0 } });
-  // Linhas da tabela na ordem de CSSeason.ligaTable: { id, r (linha de e.liga.table), po, cup, msi }.
+  // Linhas da tabela na ordem de CSSeason.ligaTable: { id, r (linha de e.liga.table), po, cup, msi, md1 }.
   // Antes da 1ª rodada, ids (ou e.teams) na ordem das vagas, tudo zerado. Só nas ligas (não no Ascend):
   // po = playoffs, cup = copa do turno, msi = finalistas da copa (vagas do MSI). Com o evento já montado, valem os
   // times dele; antes, o top 4 da tabela (po) e do turno (cup). O desempate pelo VRS muda depois, o evento não.
   function ligaRows(e, ids, st) {
-    if (!e || !e.liga) return (ids || (e && e.teams) || []).map(id => ({ id, r: ZERO() }));
+    const md1 = !!e && SEA().ligaBo(e) === 1;   // liga em MD1: a tabela mostra V e D
+    if (!e || !e.liga) return (ids || (e && e.teams) || []).map(id => ({ id, r: ZERO(), md1 }));
     const zone = e.tier === "liga", order = SEA().ligaTable(e, "total");
     const ev = k => zone && st && (st.events || []).find(x => x.tier === "liga" && x.kind === k && x.lg === e.lg);
     const has = x => x && x.teams && x.teams.length ? x.teams : null, copa = ev("copa"), pof = ev("playoffs");
     const cup = !zone ? [] : has(copa) || SEA().ligaTable(e, "turno").slice(0, 4), po = !zone ? [] : has(pof) || order.slice(0, 4);
     const msi = copa && copa.status === "done" && copa.order ? copa.order.slice(0, 2) : [];
-    return order.map(id => ({ id, r: e.liga.table[id] || ZERO(), po: po.includes(id), cup: cup.includes(id), msi: msi.includes(id) }));
+    return order.map(id => ({ id, r: e.liga.table[id] || ZERO(), po: po.includes(id), cup: cup.includes(id), msi: msi.includes(id), md1 }));
   }
   // Tabela e rodadas (as já abertas com as séries; as seguintes, do calendário da liga, a jogar).
   function ligaSections(e, rs, used, st) {

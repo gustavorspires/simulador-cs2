@@ -34,14 +34,14 @@ const sw = st.events.find(e => e.kind === "swiss16"); ok(F.phaseLabel(sw, sw.rou
 // formato desconhecido (save sem receita)
 const unk = { id: "x", tier: "t2", kind: "gsl16-velho", name: "X", status: "done", teams: [], series: [{ a: "a", b: "b", w: [2, 1], stage: "Algo · coisa" }], rounds: [] };
 const Lu = F.layoutEvent(unk, st); ok(Lu.sections.length === 1 && Lu.sections[0].kind === "list" && Lu.sections[0].list.length === 1, "formato desconhecido vira lista");
-// Liga em turno e returno: uma rodada por semana, sem playoffs.
+// Liga em duas metades, sem playoffs.
 {
   const RU = require("../js/core/rules.js");
   const fmt = { stages: [{ type: "liga", n: 6, bo: 3, legs: 2 }], po: { n: 0 } };
   ok(!RU.validate(fmt).length, "validate aceita a liga de 6: " + RU.validate(fmt).join(" "));
   ok(RU.validate({ stages: [{ type: "liga", n: 3, bo: 3, legs: 2 }], po: { n: 0 } }).length > 0, "validate recusa liga de 3");
   ok(RU.validate({ stages: [{ type: "liga", n: 13, bo: 3, legs: 2 }], po: { n: 0 } }).length > 0, "validate recusa liga de 13");
-  ok(RU.TYPE_NAME.liga === "liga em turno e returno", "nome do tipo liga");
+  ok(RU.TYPE_NAME.liga === "liga em duas metades", "nome do tipo liga");
   ok(RU.TIERS.liga && RU.TIERS.liga.rank === 4 && RU.TIERS.liga.k === 28 && !RU.TIERS.liga.fill && RU.TIERS.liga.elite, "tier liga como t1");
   ok(RU.TIERS.msi && RU.TIERS.msi.rank === 4.5 && RU.TIERS.msi.lock && !RU.TIERS.msi.invites, "tier msi como major");
   ok(RU.TIERS.asc && RU.TIERS.asc.rank === 1 && RU.TIERS.asc.quiet && RU.TIERS.asc.inPerson === false, "tier asc como t4");
