@@ -931,6 +931,33 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(Object.values(db.players).every(p => !p.ct || p.ct.sal >= 500), "nenhum contrato abaixo de $500 depois da semana 0");
   const s0 = { teams: [] }; LG.teardown(s0, db); ok(!s0.fr, "sem st.fr, desmonte não roda");
 }
+// Virada do semestre: quem fica com menos de 5 espera o mercado livre da semana 0; a emergência vem depois dele. A equipe
+// gerida não é completada na virada nem na semana 0: o aviso sai nas notícias e a emergência só entra no primeiro jogo.
+{
+  const { S } = require("./world.js");
+  const s = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), sb = s.db;
+  s.gm = { teams: { fur: {} } };
+  while (s.week <= 26) S.advanceWeek(s, sb);
+  const cut = id => { const t = sb.teams[id], p = sb.players[t.players[0]]; t.players = t.players.slice(1); p.team = null; p.ct = null; p.bench = false; p.faSince = S.MK.si(s); };
+  const ai = s.teams.filter(id => { const t = sb.teams[id]; return t.slot && id !== "fur" && t.players.length === 5; }).slice(0, 6);
+  for (const id of [...ai, "fur"]) cut(id);
+  const nF = s.mkt.feed.length;
+  S.advanceWeek(s, sb);   // virada
+  ok(s.week === 0 && s.sem === 2, "virada: semana 0 do 2º semestre");
+  const shortAi = ai.filter(id => sb.teams[id].players.length < 5);
+  ok(shortAi.length >= 1, `virada: equipe da IA com 4 espera a semana 0 (${ai.map(id => `${id} ${sb.teams[id].players.length}`).join(", ")})`);
+  const nFur = sb.teams.fur.players.length;   // o corte e os contratos que a IA não renova na equipe gerida
+  ok(nFur < 5, `virada: equipe gerida não é completada (${nFur})`);
+  ok(s.news.some(n => n.w === 0 && n.text.includes(`seu elenco tem ${nFur} jogador`)), "virada: aviso da equipe gerida com elenco incompleto");
+  const shortAll = s.teams.filter(id => id !== "fur" && sb.teams[id].lg && sb.teams[id].players.length < 5);
+  S.advanceWeek(s, sb);   // semana 0
+  ok(s.week === 1 && shortAll.every(id => sb.teams[id].players.length === 5), `semana 0: equipes da IA completas (${shortAll.filter(id => sb.teams[id].players.length < 5).join(", ")})`);
+  const fd = s.mkt.feed.slice(nF), mkt = fd.filter(x => /na pré-temporada/.test(x.txt)).length, loc = fd.filter(x => /cenário local/.test(x.txt)).length;
+  ok(mkt > 0, `semana 0: contratações pelo mercado livre (${mkt} no mercado, ${loc} locais)`);
+  ok(sb.teams.fur.players.length === nFur, `semana 0: equipe gerida segue com ${nFur} (${sb.teams.fur.players.length})`);
+  S.advanceWeek(s, sb);   // semana 1: primeiro jogo
+  ok(sb.teams.fur.players.length === 5, `primeiro jogo: emergência completa a equipe gerida (${sb.teams.fur.players.length})`);
+}
 Promise.all(dez).then(rs => {
   for (const r of rs) {
     ok(!r.bad.length, `seed ${r.seed}, 10 anos: ${r.bad.slice(0, 8).join("; ")}${r.bad.length > 8 ? ` (+${r.bad.length - 8})` : ""}`);

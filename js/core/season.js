@@ -336,9 +336,8 @@ const CSSeason = (() => {
     // Franquia: o calendário é o das ligas (ver CSLeague.plan); sem organizadoras, classificatórios nem RMR.
     if (st.fr) {
       st.events = LG.plan(st, db);
-      // Ligas e VPC: quem tem menos de 5 completa o elenco antes da 1ª rodada (o mesmo caminho do runPhase). No 1º
-      // semestre (st.fr.pre) isso fica para a semana 0, depois do mercado livre (MK.preseason).
-      if (!st.fr.pre) for (const e of st.events) if (e.kind === "liga") for (const id of e.teams) if (db.teams[id] && db.teams[id].players.length < 5) MK.fillTeam(st, db, id, CTX);
+      // Quem tem menos de 5 não é completado aqui: o mercado livre da semana 0 (MK.preseason) vem antes, em todo semestre.
+      // A emergência (fillTeam) só entra depois dele, ou na 1ª rodada (runPhase).
       news(st, 1, `Começa o ${sem}º semestre de ${year}: ligas em duas metades (cada uma um todos contra todos), copa do turno, Valve Premier Cup, Finals das ligas e o Valve Major no fim.`);
       return;
     }
@@ -1554,7 +1553,9 @@ const CSSeason = (() => {
   // com peso 2. Empate: semente.
   function mapVote(st, db, cands, pool, py, ps, major) {
     const votes = Object.fromEntries(cands.map(m => [m, 0])), by = {}, gm = {};
-    for (const id of alive(st, db)) {
+    // A equipe gerida vota mesmo com o elenco incompleto na virada (ela completa o elenco na janela).
+    const al = alive(st, db), voters = [...al, ...st.teams.filter(id => managed(st, id) && !al.includes(id) && db.teams[id] && !db.teams[id].disbanded)];
+    for (const id of voters) {
       const t = db.teams[id], g = managed(st, id) && st.gm.mapVote && st.gm.mapVote[id];
       const mine = g && g.y === py && g.s === ps && cands.includes(g.map) ? g.map : null;
       const pick = mine || pickFor(st, t, cands, pool);
@@ -1675,6 +1676,9 @@ const CSSeason = (() => {
     for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; if (st.fr) LG.adopt(st, db, t); }   // franquia: entra no VPC da liga dela
     VR.compute(st, db); VR.newSemester(st);   // ranking já com os elencos da janela
     setupSemester(st, db);
+    // Modo gestor: equipe gerida que entra na semana 0 com menos de 5 é avisada. Ninguém completa o elenco dela na virada
+    // nem na semana 0; o jogador de emergência só entra no primeiro jogo.
+    if (st.gm && st.gm.teams) for (const id of Object.keys(st.gm.teams)) { const t = db.teams[id], n = t ? t.players.length : 5; if (n < 5) news(st, 0, MK.GM.shortMsg(t, n), "info"); }
     PR.push(st, PR.windowArticle(st, db, py, ps));   // começo do semestre: resumo da janela
     PR.push(st, PR.semesterArticle(st, db, semSnap, rankList(st, db)));   // balanço do semestre e panorama do próximo
     ST.afterTurnover(st, db, lineup0, news);

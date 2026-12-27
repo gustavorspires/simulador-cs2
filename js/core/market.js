@@ -955,7 +955,9 @@ const CSMarket = (() => {
   // Na virada do semestre, o que ficou sem resposta expira.
   function gmExpire(st) { for (const o of (st.gm && st.gm.inbox) || []) if (o.status === "pendente") o.status = "expirou"; }
 
-  const GM = { incoming: gmIncoming, respond: gmRespond, expire: gmExpire, ensure: (st, db, t, ctx) => gmEmergency(st, db, t, gmPct(st, db), ctx), isManaged, inWindow, filter: gmFilter, offer: gmOffer, loan: gmLoan, lendOut: gmLendOut, renew: gmRenew, renewTerms: (st, db, tid, pid) => { st.gm = st.gm || {}; const t = db.teams[tid], p = db.players[pid]; if (!t || !p) return null; const T = playerTalk(st, db, t, p, gmPct(st, db), "renova"); return { ...T, sal: T.ask }; }, release: gmRelease, swap: gmSwap, setIgl: gmSetIgl, setRole: gmSetRole, transfer: gmTransfer, setTeam: gmSetTeam, chanceLabel };
+  // Aviso da semana 0 para a equipe gerida com elenco incompleto.
+  const shortMsg = (t, n) => `${t.name}: seu elenco tem ${n} jogador${n === 1 ? "" : "es"}. Contrate na semana 0 ou um jogador de emergência entra no primeiro jogo.`;
+  const GM = { shortMsg, incoming: gmIncoming, respond: gmRespond, expire: gmExpire, ensure: (st, db, t, ctx) => gmEmergency(st, db, t, gmPct(st, db), ctx), isManaged, inWindow, filter: gmFilter, offer: gmOffer, loan: gmLoan, lendOut: gmLendOut, renew: gmRenew, renewTerms: (st, db, tid, pid) => { st.gm = st.gm || {}; const t = db.teams[tid], p = db.players[pid]; if (!t || !p) return null; const T = playerTalk(st, db, t, p, gmPct(st, db), "renova"); return { ...T, sal: T.ask }; }, release: gmRelease, swap: gmSwap, setIgl: gmSetIgl, setRole: gmSetRole, transfer: gmTransfer, setTeam: gmSetTeam, chanceLabel };
 
   // ---------- Início ----------
   function init(st, db, ctx) {
@@ -1184,7 +1186,8 @@ const CSMarket = (() => {
   // ---------- Reposição obrigatória (equipe ficou com 4) ----------
   // Usa a mesma busca do reforço (pode comprar de outro clube); se nada der certo, sobe alguém do banco ou fecha com um livre.
   function fillGap(st, db, t, pct, ctx, outRole, depth = 0) {
-    if (isManaged(st, t.id)) return gmEmergency(st, db, t, pct, ctx);
+    // Equipe gerida: na janela (semana 27 e semana 0) quem contrata é o gestor; a emergência só fora dela.
+    if (isManaged(st, t.id)) return inWindow(st) ? undefined : gmEmergency(st, db, t, pct, ctx);
     let guard = 0;
     const locked = lockedTeams(st), r = st._r || E.rngFrom(hash(st.seedBase, st.year, st.sem, st.week, t.id, "gap"));
     if (!hasIgl(db, t.players)) iglCheck(st, db, t, pct, locked);
@@ -2282,7 +2285,7 @@ const CSMarket = (() => {
   function preseason(st, db, ctx) {
     if (!st.mkt) return;
     if (ctx) CTXX = ctx;
-    if (st.fr && st.fr.pre) preMarket(st, db, ctx);   // franquia, 1º semestre: mercado livre e preenchimento dos elencos
+    if (st.fr) preMarket(st, db, ctx);   // franquia, todo semestre: mercado livre e, depois dele, preenchimento dos elencos
     const r = st._r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "mkt-pre"));
     st._win = true;
     const pct = st._pct = rankPct(st, db, ctx), locked = new Set();
@@ -2295,16 +2298,17 @@ const CSMarket = (() => {
     CO().windowStep(st, db, { feed, news: ctx.news, pct, pressOf: id => pressOf(st, id), managed: id => isManaged(st, id) });   // técnicos (sorteios próprios)
     delete st._r; delete st._pct; delete st._win;
   }
-  // Franquia, semana 0 do 1º semestre (task 23): mercado livre antes da 1ª rodada, sem ordem de draft. A cada rodada, cada
+  // Franquia, semana 0 de todo semestre: mercado livre antes da 1ª rodada, sem ordem de draft. A cada rodada, cada
   // equipe com elenco incompleto (fora as geridas) olha os livres que mais quer (evalFor e perfil, um AWPer e um IGL
   // quando faltam), fica com os que cabem no teto, no máximo por contrato e no limite de imports e faz uma oferta (frOffer)
   // ao melhor deles, pesando a chance de ele aceitar. Cada livre fica com a proposta que mais o atrai (acceptP: a oferta
   // contra o justo, a vaga de designado, a vaga de titular e, com peso menor, a força do time) se ela passar de PRE_MIN.
   // Sem nenhuma oferta numa rodada, o mercado fecha e o preenchimento automático (fillTeam) completa quem tiver menos de 5.
-  // Quem começou vazio ganha o ELO pela força do elenco (eloFor), como no fillStart dos outros cenários.
+  // No 1º semestre (st.fr.pre, depois do desmonte) o núcleo é refeito e quem começou vazio ganha o ELO pela força do
+  // elenco (eloFor), como no fillStart dos outros cenários.
   const PRE_MIN = 0.25, PRE_ROUNDS = 40, PRE_LOOK = 8;
   function preMarket(st, db, ctx) {
-    if (!st.fr || !st.fr.pre) return;
+    if (!st.fr) return;
     if (ctx) CTXX = ctx;
     const pre = st.fr.pre; delete st.fr.pre;
     const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "pre-mercado"));
@@ -2347,6 +2351,7 @@ const CSMarket = (() => {
     }
     [st._r, st._pct, st._win] = keep;
     for (const id of st.teams) { const t = db.teams[id]; if (live(t) && t.players.length < 5 && !isManaged(st, id)) fillTeam(st, db, id, ctx); }
+    if (!pre) return;
     const empty = new Set(pre.empty || []);
     for (const id of st.teams) {
       const t = db.teams[id]; if (!live(t)) continue;

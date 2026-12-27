@@ -143,6 +143,11 @@ Na semana 0 abre o mercado livre, sem ordem de draft. A cada rodada, cada equipe
 que mais quer e que cabe no teto, no máximo por contrato e no limite de imports. Cada jogador fica com a proposta que
 mais o atrai. Depois disso o preenchimento automático completa quem ainda tiver menos de 5.
 
+O mercado livre da semana 0 abre em todo semestre, não só no primeiro. Quem fica com menos de 5 na virada espera por
+ele: ninguém é completado antes. A equipe gerida também não é completada na virada nem na semana 0. O gestor recebe um
+aviso nas notícias e na tela inicial e contrata na janela. Se ela chegar ao primeiro jogo com menos de 5, entra um
+jogador de emergência.
+
 ### Negociação de salário
 
 A oferta do time não depende mais do ranking. Ela parte do salário justo do jogador (só pelo nível), muda um pouco com
