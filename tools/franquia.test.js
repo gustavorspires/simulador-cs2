@@ -11,6 +11,7 @@ if (process.argv[2] === "--dez") {
   while (n < sems) {
     S.advanceWeek(st, db);
     if (st.sem === sem) continue;
+    S.advanceWeek(st, db);   // semana 0: o mercado livre fecha os elencos antes da 1ª rodada
     sem = st.sem; n++;
     const tag = `${st.year}.${st.sem}`;
     for (const id of st.teams) { const t = db.teams[id]; if (t && t.players.length && !t.lg) bad.push(`${tag} sem liga: ${id}`); }
@@ -855,18 +856,23 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // Veteranos de partida (revelação, awards.js): os craques da base contam mesmo com os elencos desmontados.
   { const v = new Set(st.vet0), top = Object.values(base.players).filter(p => p.team && base.teams[p.team] && base.teams[p.team].active !== false).sort((a, b) => E.ovr(b) - E.ovr(a)).slice(0, 10);
     ok(top.every(p => v.has(p.id)), `vet0 tem os 10 melhores da base (${top.filter(p => !v.has(p.id)).map(p => p.nick).join(", ")})`); }
-  // Jogador do cenário local gerado para fechar o elenco cabe no teto (o maior salário que cabe, nunca abaixo de $500).
-  // Sobram $500: o 1º local assina por $500; o 2º não cabe e não assina (a equipe fica com 4).
+  // Jogador do cenário local gerado para fechar o elenco: o maior salário que cabe no teto, nunca abaixo de $500. Exceção de
+  // emergência: com $200 de espaço, os dois locais assinam por $500 e a equipe fica acima do teto, com 5. Nenhum gerado
+  // sobra no banco de dados, e um 2º fillTeam não gera mais ninguém.
   {
     const w = JSON.parse(JSON.stringify(st)), wd = w.db, t = wd.teams[slotT.find(x => x.players.length === 3 && !x.players.some(id => db.players[id].ct.dp)).id];
     for (const p of Object.values(wd.players)) if (!p.team && !p.ret) p.ret = true;   // nenhum livre: só o cenário local
     const cap = LG.capOf(w, t.lg), [a, b2, c3] = t.players.map(id => wd.players[id]);
-    a.ct.sal = b2.ct.sal = Math.floor(0.3 * cap / 1000) * 1000; c3.ct.sal = cap - a.ct.sal - b2.ct.sal - 500;   // sobram $500
+    a.ct.sal = b2.ct.sal = Math.floor(0.3 * cap / 1000) * 1000; c3.ct.sal = cap - a.ct.sal - b2.ct.sal - 200;   // sobram $200
+    const n0 = Object.keys(wd.players).length;
     S.MK.fillTeam(w, wd, t.id, S.CTX);
     const gen = t.players.map(id => wd.players[id]).filter(p => p.gen);
-    ok(t.players.length === 4 && LG.capOk(w, wd, t, 0) && gen.length === 1 && gen[0].ct.sal === 500, `local gerado cabe no teto, pelo mínimo de $500 (${t.players.length}, ${LG.capLoad(w, wd, t)}/${cap}, ${gen.map(p => p.ct.sal).join(", ")})`);
+    ok(t.players.length === 5 && gen.length === 2 && gen.every(p => p.ct.sal === 500), `local de emergência: 5 jogadores, os locais por $500 (${t.players.length}, ${gen.map(p => p.ct.sal).join(", ")})`);
+    ok(LG.capLoad(w, wd, t) === cap + 800 && !LG.capOk(w, wd, t, 0), `local de emergência: a folha conta e passa do teto (${LG.capLoad(w, wd, t)}/${cap})`);
+    ok(Object.keys(wd.players).length - n0 <= 2, `nenhum gerado sobra no banco de dados (${Object.keys(wd.players).length - n0})`);
     ok(!Object.values(wd.players).some(p => p.ct && p.ct.sal < 500), "nenhum contrato abaixo de $500");
-    ok(Object.values(wd.players).some(p => p.gen && !p.team && !p.ret && (p.hist || []).every(h => h.to !== t.id)), "o local que não cabe fica livre, sem histórico do contrato");
+    const n1 = Object.keys(wd.players).length; S.MK.fillTeam(w, wd, t.id, S.CTX);
+    ok(Object.keys(wd.players).length === n1, "equipe completa: fillTeam não gera ninguém");
   }
   // Designado conta 30% do teto; não designado nunca passa de 30%.
   {
@@ -931,32 +937,38 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(Object.values(db.players).every(p => !p.ct || p.ct.sal >= 500), "nenhum contrato abaixo de $500 depois da semana 0");
   const s0 = { teams: [] }; LG.teardown(s0, db); ok(!s0.fr, "sem st.fr, desmonte não roda");
 }
-// Virada do semestre: quem fica com menos de 5 espera o mercado livre da semana 0; a emergência vem depois dele. A equipe
-// gerida não é completada na virada nem na semana 0: o aviso sai nas notícias e a emergência só entra no primeiro jogo.
+// Virada do semestre: na franquia, quem fica com menos de 5 (fim de contrato, aposentadoria, venda) espera o mercado livre
+// da semana 0; a emergência vem depois dele. A equipe gerida não é completada na virada nem na semana 0: o aviso sai nas
+// notícias e a emergência só entra quando a semana 1 começa. Três viradas, sem cortes à mão.
 {
   const { S } = require("./world.js");
   const s = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), sb = s.db;
   s.gm = { teams: { fur: {} } };
-  while (s.week <= 26) S.advanceWeek(s, sb);
-  const cut = id => { const t = sb.teams[id], p = sb.players[t.players[0]]; t.players = t.players.slice(1); p.team = null; p.ct = null; p.bench = false; p.faSince = S.MK.si(s); };
-  const ai = s.teams.filter(id => { const t = sb.teams[id]; return t.slot && id !== "fur" && t.players.length === 5; }).slice(0, 6);
-  for (const id of [...ai, "fur"]) cut(id);
-  const nF = s.mkt.feed.length;
-  S.advanceWeek(s, sb);   // virada
-  ok(s.week === 0 && s.sem === 2, "virada: semana 0 do 2º semestre");
-  const shortAi = ai.filter(id => sb.teams[id].players.length < 5);
-  ok(shortAi.length >= 1, `virada: equipe da IA com 4 espera a semana 0 (${ai.map(id => `${id} ${sb.teams[id].players.length}`).join(", ")})`);
-  const nFur = sb.teams.fur.players.length;   // o corte e os contratos que a IA não renova na equipe gerida
-  ok(nFur < 5, `virada: equipe gerida não é completada (${nFur})`);
-  ok(s.news.some(n => n.w === 0 && n.text.includes(`seu elenco tem ${nFur} jogador`)), "virada: aviso da equipe gerida com elenco incompleto");
-  const shortAll = s.teams.filter(id => id !== "fur" && sb.teams[id].lg && sb.teams[id].players.length < 5);
-  S.advanceWeek(s, sb);   // semana 0
-  ok(s.week === 1 && shortAll.every(id => sb.teams[id].players.length === 5), `semana 0: equipes da IA completas (${shortAll.filter(id => sb.teams[id].players.length < 5).join(", ")})`);
-  const fd = s.mkt.feed.slice(nF), mkt = fd.filter(x => /na pré-temporada/.test(x.txt)).length, loc = fd.filter(x => /cenário local/.test(x.txt)).length;
-  ok(mkt > 0, `semana 0: contratações pelo mercado livre (${mkt} no mercado, ${loc} locais)`);
-  ok(sb.teams.fur.players.length === nFur, `semana 0: equipe gerida segue com ${nFur} (${sb.teams.fur.players.length})`);
-  S.advanceWeek(s, sb);   // semana 1: primeiro jogo
-  ok(sb.teams.fur.players.length === 5, `primeiro jogo: emergência completa a equipe gerida (${sb.teams.fur.players.length})`);
+  const per = [];
+  for (let k = 0; k < 3; k++) {
+    while (s.week <= 26) S.advanceWeek(s, sb);
+    if (k === 0) { const t = sb.teams.fur, p = sb.players[t.players[0]]; t.players = t.players.slice(1); p.team = null; p.ct = null; p.bench = false; p.faSince = S.MK.si(s); }
+    S.advanceWeek(s, sb);   // virada
+    ok(s.week === 0, `virada ${k + 1}: semana 0`);
+    const short = s.teams.filter(id => id !== "fur" && sb.teams[id].lg && sb.teams[id].active !== false && sb.teams[id].players.length < 5);
+    ok(short.length > 0, `virada ${k + 1}: equipes da IA incompletas esperam a semana 0 (${short.length})`);
+    const nFur = sb.teams.fur.players.length;
+    if (k === 0) {
+      ok(nFur < 5, `virada: equipe gerida não é completada (${nFur})`);
+      ok(s.news.some(n => n.w === 0 && n.text.includes(`seu elenco tem ${nFur} jogador`) && n.text.includes("semana 1")), "virada: aviso da equipe gerida com elenco incompleto");
+    }
+    S.advanceWeek(s, sb);   // semana 0
+    ok(s.week === 1 && short.every(id => sb.teams[id].players.length === 5), `semana 0 (virada ${k + 1}): equipes da IA completas (${short.filter(id => sb.teams[id].players.length < 5).join(", ")})`);
+    const fd = s.mkt.feed.filter(x => x.y === s.year && x.s === s.sem && x.w === 0), mkt = fd.filter(x => /na pré-temporada/.test(x.txt)).length, loc = fd.filter(x => /cenário local/.test(x.txt)).length;
+    per.push(`${s.year}.${s.sem} ${mkt} mercado/${loc} locais/${short.length} incompletas`);
+    ok(mkt > 0, `semana 0 (virada ${k + 1}): contratações pelo mercado livre (${mkt} no mercado, ${loc} locais)`);
+    if (k === 0) {
+      ok(sb.teams.fur.players.length === nFur, `semana 0: equipe gerida segue com ${nFur} (${sb.teams.fur.players.length})`);
+      S.advanceWeek(s, sb);   // semana 1
+      ok(sb.teams.fur.players.length === 5, `semana 1: emergência completa a equipe gerida (${sb.teams.fur.players.length})`);
+    }
+  }
+  console.log(`  preMarket por semestre (seed 3): ${per.join("; ")}`);
 }
 Promise.all(dez).then(rs => {
   for (const r of rs) {

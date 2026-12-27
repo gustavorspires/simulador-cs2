@@ -1677,7 +1677,7 @@ const CSSeason = (() => {
     VR.compute(st, db); VR.newSemester(st);   // ranking já com os elencos da janela
     setupSemester(st, db);
     // Modo gestor: equipe gerida que entra na semana 0 com menos de 5 é avisada. Ninguém completa o elenco dela na virada
-    // nem na semana 0; o jogador de emergência só entra no primeiro jogo.
+    // nem na semana 0; o jogador de emergência só entra quando a semana 1 começar.
     if (st.gm && st.gm.teams) for (const id of Object.keys(st.gm.teams)) { const t = db.teams[id], n = t ? t.players.length : 5; if (n < 5) news(st, 0, MK.GM.shortMsg(t, n), "info"); }
     PR.push(st, PR.windowArticle(st, db, py, ps));   // começo do semestre: resumo da janela
     PR.push(st, PR.semesterArticle(st, db, semSnap, rankList(st, db)));   // balanço do semestre e panorama do próximo

@@ -395,6 +395,7 @@ const CSMarket = (() => {
     }
     // O salário real sai na hora do sign (frOffer com o espaço que sobra): o livre que não couber mais fica de fora.
     for (const c of pick) { if (gen.has(c)) { sign(st, db, t, c, 0, "livre", pct); capLocal(st, db, t, c); } else if (!t.lg || capFits(st, db, t, c, pct)) sign(st, db, t, c, 0, "livre", pct); }
+    for (const c of gen) if (c.team !== t.id) delete db.players[c.id];   // gerado que não assinou não fica no banco de dados
     if (!t.players.length) return [];
     if (!hasIgl(db, t.players)) { const l = t.players.map(id => db.players[id]).sort((a, b) => (b.attrs.leadership || 0) - (a.attrs.leadership || 0))[0]; l.igl = true; }
     return pick.filter(c => c.team === t.id);
@@ -956,7 +957,7 @@ const CSMarket = (() => {
   function gmExpire(st) { for (const o of (st.gm && st.gm.inbox) || []) if (o.status === "pendente") o.status = "expirou"; }
 
   // Aviso da semana 0 para a equipe gerida com elenco incompleto.
-  const shortMsg = (t, n) => `${t.name}: seu elenco tem ${n} jogador${n === 1 ? "" : "es"}. Contrate na semana 0 ou um jogador de emergência entra no primeiro jogo.`;
+  const shortMsg = (t, n) => `${t.name}: seu elenco tem ${n} jogador${n === 1 ? "" : "es"}. Contrate na semana 0 ou um jogador de emergência entra quando a semana 1 começar.`;
   const GM = { shortMsg, incoming: gmIncoming, respond: gmRespond, expire: gmExpire, ensure: (st, db, t, ctx) => gmEmergency(st, db, t, gmPct(st, db), ctx), isManaged, inWindow, filter: gmFilter, offer: gmOffer, loan: gmLoan, lendOut: gmLendOut, renew: gmRenew, renewTerms: (st, db, tid, pid) => { st.gm = st.gm || {}; const t = db.teams[tid], p = db.players[pid]; if (!t || !p) return null; const T = playerTalk(st, db, t, p, gmPct(st, db), "renova"); return { ...T, sal: T.ask }; }, release: gmRelease, swap: gmSwap, setIgl: gmSetIgl, setRole: gmSetRole, transfer: gmTransfer, setTeam: gmSetTeam, chanceLabel };
 
   // ---------- Início ----------
@@ -1039,25 +1040,18 @@ const CSMarket = (() => {
   // Franquia: o salário de p na t (sal, ou o que ele pediria) cabe no teto da liga, sem os dropIds na folha.
   const capFits = (st, db, t, p, pct, dropIds, sal) => !st.fr || (!t.lg ? LGm().capOk(st, db, t, 0) : LGm().capOk(st, db, t, sal != null ? sal : salaryFor(st, db, p, t, pct || st._pct || {}), dropIds));   // franquia sem t.lg: erro de estado (CSLeague.stateErrors)
   // Salário mínimo de uma oferta (CAP_MIN). Na franquia o jogador do cenário local gerado para a equipe ter 5 assina pela
-  // oferta do time (frOffer); se ela não couber, pelo maior salário que cabe no teto, nunca abaixo de LOCAL_MIN. Se nem
-  // LOCAL_MIN couber, ele não assina (capLocal desfaz o contrato e devolve false): a equipe fica com um a menos.
+  // oferta do time (frOffer); se ela não couber, pelo maior salário que cabe no teto, nunca abaixo de LOCAL_MIN. Exceção
+  // de emergência: se nem LOCAL_MIN couber (folha já acima do teto), ele assina por LOCAL_MIN mesmo assim. O contrato
+  // conta na folha e a equipe aparece acima do teto; ela só não soma outro salário enquanto estiver lá (capOk).
   const CAP_MIN = 1000, LOCAL_MIN = 500;
   const capLocal = (st, db, t, p) => {
     if (st.fr && !t.lg) LGm().stateError(t);
     if (!st.fr || !t.lg || !p.ct) return true;
     const LG = LGm(); if (LG.capOk(st, db, t, 0)) return true;
     const room = LG.capOf(st, t.lg, t) - LG.capLoad(st, db, t, [p.id]);
-    if (room < LOCAL_MIN) { unsign(st, t, p); return false; }
-    p.ct.sal = Math.min(p.ct.sal, Math.floor(room / 500) * 500); LG.dpMark(st, db, t, p);
+    p.ct.sal = Math.max(LOCAL_MIN, Math.min(p.ct.sal, Math.floor(room / 500) * 500)); LG.dpMark(st, db, t, p);
     return true;
   };
-  // Desfaz um sign de agente livre feito agora (sem taxa): o jogador volta a ser livre, sem a entrada no histórico.
-  function unsign(st, t, p) {
-    t.players = t.players.filter(x => x !== p.id); t.bench = (t.bench || []).filter(x => x !== p.id);
-    if (p.hist && p.hist.length && p.hist[p.hist.length - 1].to === t.id) p.hist.pop();
-    if (t.signed && t.signed[si(st)]) t.signed[si(st)]--;
-    p.team = null; p.ct = null; p.bench = false; delete p.benchSince; p.faSince = si(st);
-  }
   // Renovação: segue o teto e o máximo por contrato como uma contratação (sem a exceção antiga de +20%). O designado
   // renova acima de 30% porque a vaga de designado continua dele.
   const renewOk = (st, db, t, p, sal) => capFits(st, db, t, p, null, [p.id], sal);
@@ -1188,6 +1182,9 @@ const CSMarket = (() => {
   function fillGap(st, db, t, pct, ctx, outRole, depth = 0) {
     // Equipe gerida: na janela (semana 27 e semana 0) quem contrata é o gestor; a emergência só fora dela.
     if (isManaged(st, t.id)) return inWindow(st) ? undefined : gmEmergency(st, db, t, pct, ctx);
+    // Franquia, janela da semana 27 (fim de contrato, aposentadoria, venda): o buraco fica para o mercado livre da
+    // semana 0 (preMarket), onde os livres escolhem entre as propostas; depois dele vem o fillTeam.
+    if (st.fr && st.week > SEM) return;
     let guard = 0;
     const locked = lockedTeams(st), r = st._r || E.rngFrom(hash(st.seedBase, st.year, st.sem, st.week, t.id, "gap"));
     if (!hasIgl(db, t.players)) iglCheck(st, db, t, pct, locked);
@@ -1230,8 +1227,7 @@ const CSMarket = (() => {
       const lcc = t.lg ? LGm().homeCC(t.lg, t.country || homeCountry(db, t) || null) : st.scene ? t.country || homeCountry(db, t) || null : null;
       const p = scouted(st, Y.replacement(st, db, COUNTRIES, t.home || t.region, lcc, `${st.seedBase}|${st.year}|${st.sem}|${st.week}|local|${t.id}|${t.players.length}`, { means: regionMeans(st, db), force: !!st.scene || !!t.lg }));
       p.born -= 3; p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k: "surge", from: null, to: null, fee: 0 }];
-      sign(st, db, t, p, 0, "livre", pct);
-      if (!capLocal(st, db, t, p)) return false;   // franquia: nem o mínimo cabe no teto
+      sign(st, db, t, p, 0, "livre", pct); capLocal(st, db, t, p);
       feed(st, "livre", `${t.name} não acha ninguém da região no mercado e traz ${p.nick} (${p.country}, ${ageOf(st, p)} anos), do cenário local, para fechar o elenco.`, { teams: [t.id], pid: p.id });
       if (log) log.res = { pid: p.id, how: "fora" };
       return true;

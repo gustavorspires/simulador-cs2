@@ -449,9 +449,12 @@ no LoL. O código fica em `js/core/league.js` (`CSLeague`), e o estado do cenár
   acima de 30% (o designado) e a folha dentro do teto. Os outros saem livres, sem multa. No VPC sai quem ganha mais que
   o máximo do pool.
 - Mercado: a temporada começa na semana 0 com o mercado livre aberto (`preMarket`), e ele abre de novo na semana 0 de
-  todo semestre. Na virada ninguém é completado: a emergência (`fillTeam`) vem depois do mercado ou na 1ª rodada. As ofertas (`frOffer`) saem do
-  espaço no teto, do caixa e da ambição da equipe. O jogador local gerado para fechar o elenco assina pelo que cabe no
-  teto, nunca abaixo de $500; se nem isso couber, ele não assina.
+  todo semestre. Na janela da semana 27 a IA não repõe quem saiu por fim de contrato, aposentadoria ou venda
+  (`fillGap` volta cedo): os buracos ficam para o mercado da semana 0. A emergência (`fillTeam`) vem depois dele ou
+  na 1ª rodada. As ofertas (`frOffer`) saem do espaço no teto, do caixa e da ambição da equipe.
+- Local de emergência (`capLocal`): o jogador gerado para fechar o elenco assina pelo que cabe no teto, nunca abaixo
+  de $500. Se nem $500 couber, ele assina por $500 mesmo assim: o contrato conta na folha e a equipe fica acima do
+  teto (aparece assim na Gestão e na página da equipe). O gerado que não assina sai do banco de dados.
 - Vagas (`semesterEnd`, na virada): franquia em crise ou com caixa negativo vende a vaga por 1,5 vez o teto; org que
   fechou ou saiu do CS libera a vaga. A 1ª da fila com caixa compra; sem ninguém, um investidor entrega a vaga. Liga 4
   semestres seguidos no top 2 do coeficiente ganha 2 vagas, até 12.
@@ -701,7 +704,7 @@ O botão "Encerrar semestre" chama `endSemester`, que faz, em ordem:
 
 ### Semana 0 (pré-temporada)
 
-Depois da rotina de fim de semestre vem a semana 0, sem jogos. É uma segunda janela, curta: o gestor pode comprar, emprestar e transferir como na semana 27, já sabendo quem se aposentou, quem saiu da base e qual é o calendário. Um contrato assinado na semana 0 já conta para o semestre que está começando. A equipe gerida que entra na semana 0 com menos de 5 recebe um aviso; nem a virada nem a semana 0 completam o elenco dela, e o jogador de emergência só entra no primeiro jogo. Ao avançar, as equipes da IA completam o elenco que a virada deixou incompleto, umas poucas fazem mais um ajuste (12% de chance, mais com pressão), e o semestre segue para a semana 1.
+Depois da rotina de fim de semestre vem a semana 0, sem jogos. É uma segunda janela, curta: o gestor pode comprar, emprestar e transferir como na semana 27, já sabendo quem se aposentou, quem saiu da base e qual é o calendário. Um contrato assinado na semana 0 já conta para o semestre que está começando. A equipe gerida que entra na semana 0 com menos de 5 recebe um aviso; nem a virada nem a semana 0 completam o elenco dela, e o jogador de emergência só entra quando a semana 1 começar. Ao avançar, as equipes da IA completam o elenco que a virada deixou incompleto, umas poucas fazem mais um ajuste (12% de chance, mais com pressão), e o semestre segue para a semana 1.
 
 ### Rotação de mapas
 

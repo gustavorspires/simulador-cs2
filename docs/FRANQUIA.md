@@ -143,10 +143,14 @@ Na semana 0 abre o mercado livre, sem ordem de draft. A cada rodada, cada equipe
 que mais quer e que cabe no teto, no máximo por contrato e no limite de imports. Cada jogador fica com a proposta que
 mais o atrai. Depois disso o preenchimento automático completa quem ainda tiver menos de 5.
 
-O mercado livre da semana 0 abre em todo semestre, não só no primeiro. Quem fica com menos de 5 na virada espera por
-ele: ninguém é completado antes. A equipe gerida também não é completada na virada nem na semana 0. O gestor recebe um
-aviso nas notícias e na tela inicial e contrata na janela. Se ela chegar ao primeiro jogo com menos de 5, entra um
-jogador de emergência.
+O mercado livre da semana 0 abre em todo semestre, não só no primeiro. Na janela da semana 27 a IA não repõe quem
+sai por fim de contrato, aposentadoria ou venda. Quem fica com menos de 5 espera o mercado da semana 0, onde os livres
+escolhem entre as propostas. A equipe gerida também não é completada na virada nem na semana 0. O gestor recebe um
+aviso nas notícias e na tela inicial e contrata na janela. Se ela ainda tiver menos de 5 quando a semana 1 começar,
+entra um jogador de emergência.
+
+Quando nada cabe no teto (a folha já passou dele), o local de emergência assina por $500 mesmo assim. O contrato conta
+na folha, e a equipe aparece acima do teto na Gestão e na página dela.
 
 ### Negociação de salário
 
@@ -225,8 +229,9 @@ equipes por semestre) e `capFill` (de 0 a 18 locais pelo mínimo). As duas exce�
 Regras de 27/12/2026: teto mínimo (o 3º menor teto das 8 ligas), teto do VPC em 40% da média das ligas que ele
 alimenta, contrato máximo de 30% do teto (20% do teto do VPC), um designado por equipe com vaga contando 30% do
 teto, desmonte na fundação (núcleo de até 3 locais) e mercado livre na semana 0. O jogador local gerado para fechar
-o elenco assina pelo maior salário que cabe no teto, nunca abaixo de $500 (se nem isso couber, ele não assina). Média das sementes 3, 7 e 11 em dez anos, com
-`node tools/medir-equilibrio.js --cenario franquia --compare`:
+o elenco assina pelo maior salário que cabe no teto, nunca abaixo de $500 (se nem isso couber, assina por $500 acima
+do teto). Média das sementes 3, 7 e 11 em dez anos, com `node tools/medir-equilibrio.js --cenario franquia --compare`.
+Essas rodadas são de antes do mercado da semana 0 em todo semestre:
 
 | Medida | Antes | Depois |
 |---|---|---|
