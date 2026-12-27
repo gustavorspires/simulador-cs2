@@ -146,8 +146,10 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const r = S.MK.GM.offer(c, cb, "gl", star.id, { fee: 0, sal: asc, len: 2 }, S.CTX);
   ok(r && r.ok === false && r.msg.includes(`$${asc.toLocaleString("pt-BR")}`), `mensagem do teto do Ascend mostra 60% (${r && r.msg})`);
   delete c.gm;
-  // venda da vaga: quem cai com a folha entre 60% e 100% do teto da liga ganha capGrand, não dispensa ninguém e não soma salário
-  const v = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia" }), vb = v.db;
+  // venda da vaga: quem cai com a folha entre 60% e 100% do teto da liga ganha capGrand, não dispensa ninguém e não soma salário.
+  // Liga em MD3 (opção interna): em MD1, nesta seed, a Galorys sorteia o disband aleatório da organização (0,4% por
+  // semestre) e o teste perde o caso; o formato da liga não muda a regra do teto.
+  const v = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia", ligaBo: 3 }), vb = v.db;
   while (v.week <= 26) S.advanceWeek(v, vb);
   const gal = vb.teams.gal; gal.budget = -1e6;
   const ids = [...gal.players, ...(gal.bench || [])], Sx = S.MK.si(v), full0 = LG.capOf(v, "br");
@@ -752,7 +754,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Liga jogada: pontos, saldo de mapas e de rounds conferem com as séries (turno e total).
 {
   const { S } = require("./world.js");
-  const st = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia" });
+  const st = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia", ligaBo: 3 });   // MD3 com pontos do vôlei (opção interna)
   while (st.week < 14) S.advanceWeek(st, st.db);
   let v21 = 0;
   for (const e of st.events.filter(x => x.kind === "liga" && x.lg)) {
@@ -788,6 +790,8 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     const dbl = weeks.slice(0, 9).filter(w => c[w] === 2);
     ok(dbl.length < 2 || dbl.length === 9 || dbl.join() !== weeks.slice(0, dbl.length).join(), `ligaWeeks(${n}): semanas duplas espalhadas, não todas no começo (${dbl})`);
   }
+  const d0 = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia" });
+  ok(d0.fr.bo === 1 && d0.events.filter(e => e.kind === "liga").every(e => S.ligaBo(e) === 1), "franquia é MD1 por padrão (ligaBo: 3 só como opção interna)");
   for (const bo of [3, 1]) {
     const st = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia", ligaBo: bo });
     ok(st.fr.bo === bo, `st.fr.bo = ${bo}`);
@@ -798,6 +802,8 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
       const okw = [1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17, 18, 19, 20, 21].every(w => W.filter(x => x === w).length >= 1 && W.filter(x => x === w).length <= 2);
       if (e.teams.length >= 3) ok(okw, `MD${bo} ${e.name}: rodada em toda semana de 1-9 e 13-21, no máximo 2`);
     }
+    while (st.week <= 10) S.advanceWeek(st, st.db);
+    const top4 = Object.fromEntries(ligas.filter(e => e.tier === "liga").map(e => [e.lg, S.ligaTable(e, "turno").slice(0, 4)]));   // logo depois da copa
     while (st.week <= 22) S.advanceWeek(st, st.db);
     for (const e of ligas) {
       const k = LG.legsPerHalf(e.teams.length), L = e.liga, half = (a, b) => L.sched.slice(a, b).flat();
@@ -808,7 +814,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
       ok(e.teams.every(id => L.table[id].t.j === k * (e.teams.length - 1) && L.table[id].j === 2 * L.table[id].t.j), `MD${bo} ${e.name}: tabela t = metade 1 completa`);
       if (e.tier === "liga") {
         const cup = st.events.find(x => x.kind === "copa" && x.lg === e.lg);
-        ok(cup.teams.every(id => S.ligaTable(e, "turno").slice(0, 4).includes(id)) || cup.teams.length === 4, `${e.name}: copa com os 4 da metade 1`);
+        ok(cup.teams.length === 4 && [...cup.teams].sort().join() === [...top4[e.lg]].sort().join(), `MD${bo} ${e.name}: copa com exatamente os 4 primeiros da metade 1`);
       }
       if (bo === 1) {
         ok(e.series.every(c => Math.max(...c.w) === 1), `${e.name}: séries MD1`);
@@ -831,7 +837,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(S.ligaTable(md1({ x: [3, 5, 0], y: [3, 1, 9] })).join() === "y,x", "MD1: saldo de rounds antes do saldo de mapas");
   ok(S.ligaTable(md1({ x: [3, 1, 9], y: [3, 1, 0] }, [[["y", "x", 1, 0]]])).join() === "y,x", "MD1: confronto direto antes do saldo de rounds");
   const F = require("../js/ui/formats.js");
-  const st1 = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia", ligaBo: 1 });
+  const st1 = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia" });
   S.advanceWeek(st1, st1.db);
   const e1 = st1.events.find(x => x.kind === "liga" && x.lg === "br"), r1 = F.ligaRows(e1, null, st1);
   ok(r1.length && r1.every(r => r.md1), "ligaRows marca MD1");

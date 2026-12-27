@@ -428,8 +428,9 @@ no LoL. O código fica em `js/core/league.js` (`CSLeague`), e o estado do cenár
   contra todos completo repetido `legsPerHalf(n)` vezes (`max(1, min(4, floor(18 / r)))`, r = rodadas de um turno:
   6 times jogam 3 turnos, 8 e 10 jogam 2, 12 a 16 jogam 1), em 1 ou 2 rodadas por semana (`ligaWeeks`), sem semana
   parada. A copa usa a tabela da metade 1 e os Finals a das duas metades (`e.liga` guarda a tabela). As séries de liga e
-  do VPC são MD3 com pontos do vôlei ou, pela opção do cenário (`st.fr.bo`, `opts.ligaBo` de `newSeason`), MD1 com 1
-  ponto por vitória (desempate: confronto direto, saldo de rounds, VRS). Copa, Finals e internacionais seguem MD3/MD5. Copa e Finals têm 4 equipes e jogam em LAN na sede da liga (a liga e o VPC são online). Premier Cup e Major têm playoffs de 8.
+  do VPC são MD1 e a tabela conta vitórias (`st.fr.bo = 1`; desempate: confronto direto, saldo de rounds, VRS). Copa,
+  Finals e internacionais seguem MD3/MD5. Internamente, `newSeason` com `opts.ligaBo: 3` ainda joga a liga em MD3 com
+  os pontos 3/2/1 do vôlei (só para testes; a interface não oferece). Copa e Finals têm 4 equipes e jogam em LAN na sede da liga (a liga e o VPC são online). Premier Cup e Major têm playoffs de 8.
 - Coeficiente (`coefAdd`, `coefTable`): pontos das equipes de cada liga no Valve Premier Cup (vale 0,75) e no Major nos últimos 4
   semestres, por participante, mais uma semente do VRS que some até o 5º semestre. A posição dá as vagas do Major
   (`[6, 4, 3, 3, 2, 2, 2, 2]`).

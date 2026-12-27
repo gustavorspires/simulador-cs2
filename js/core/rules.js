@@ -101,7 +101,7 @@ const CSRules = (() => {
   const isRmr = e => !!e && (e.tier || e) === "rmr";
   const T = e => TIERS[e && e.tier ? e.tier : e] || TIERS.qual;
 
-  const TYPE_NAME = { suico: "suíço", gsl: "grupos GSL de 4", dupla: "grupos de 8 em dupla eliminação", pontos: "pontos corridos", liga: "liga em turno e returno" };
+  const TYPE_NAME = { suico: "suíço", gsl: "grupos GSL de 4", dupla: "grupos de 8 em dupla eliminação", pontos: "pontos corridos", liga: "liga em duas metades" };
 
   // Quantas equipes saem de uma fase.
   function advOf(s) {
@@ -208,7 +208,7 @@ const CSRules = (() => {
       const a = advOf(s);
       if (s.type === "suico") return `${pre}suíço de ${s.n}${inv} em ${boTxt(s.bo)}; avançam ${a}, com ${Math.log2(s.n) - 1} vitórias.`;
       if (s.type === "gsl") return `${pre}${s.n / 4} grupo${s.n > 4 ? "s" : ""} GSL de 4${inv} em ${boTxt(s.bo)}; avançam 2 por grupo.`;
-      if (s.type === "liga") return `${pre}liga de ${s.n} em turno e returno, ${boTxt(s.bo)}.`;
+      if (s.type === "liga") return `${pre}liga de ${s.n} em duas metades (todos contra todos em cada uma), ${boTxt(s.bo)}.`;
       if (s.type === "dupla") return `${pre}dois grupos de 8 em dupla eliminação${inv}, ${boTxt(s.bo)}; avançam ${s.adv} por grupo.`;
       return `${pre}${s.n === s.g ? `todos contra todos com ${s.n}` : `${s.n / s.g} grupos de ${s.g} em pontos corridos`}${inv}, ${boTxt(s.bo)}; ${s.n === s.g ? `avançam ${s.adv}` : `avançam ${s.adv} por grupo`}.`;
     });

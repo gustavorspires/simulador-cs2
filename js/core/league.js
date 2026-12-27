@@ -107,7 +107,8 @@ const CSLeague = (() => {
   // Estado do cenário numa temporada nova (st.fr). Fundadora que não existe na base cede a vaga para a 1ª org do
   // Ascend daquela liga, na ordem de ASCEND. O teto (cap0) sai de capInit; a semente do coeficiente (coef.seed)
   // sai em coefSeed, depois do VRS inicial.
-  // opts.ligaBo: formato das séries de liga e do VPC (st.fr.bo): 3 (MD3, pontos do vôlei) ou 1 (MD1, vale a vitória).
+  // st.fr.bo: formato das séries de liga e do VPC. MD1, vale a vitória (o padrão, o único na interface); opts.ligaBo = 3
+  // (MD3 com pontos do vôlei) fica como opção interna, para os testes.
   function initState(st, db, opts = {}) {
     const lg = {}, taken = new Set();
     for (const [k, ids] of Object.entries(FOUNDING)) {
@@ -121,7 +122,7 @@ const CSLeague = (() => {
     }
     const pools = {};
     for (const [k, p] of Object.entries(POOLS)) pools[k] = st.teams.filter(id => { const t = db.teams[id]; return t && !t.slot && p.feeds.includes(t.lg); });
-    st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {}, bo: opts.ligaBo === 1 ? 1 : 3 };
+    st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {}, bo: opts.ligaBo === 3 ? 3 : 1 };
     capInit(st, db);
   }
 
@@ -218,7 +219,7 @@ const CSLeague = (() => {
   }
   // capGrand: folha acima do teto por exceção. Some quando a folha volta ao teto. Aparece para a franquia que já passava
   // dele no começo (sem old) e para quem passou só porque o teto caiu (folha dentro do teto antigo, em old); vale também
-  // para o Ascend, mas só com old (old: teto de cada liga antes; o do Ascend é ASC_CAP dele). A renovação do jogador da casa
+  // para o Ascend, mas só com old (old[lg]: [teto da franquia, teto do Ascend] antes da mudança). A renovação do jogador da casa
   // acima do teto marca na hora (market.js); a org que vende ou perde a vaga marca em semesterEnd.
   function capMark(st, db, old) {
     if (!st.fr) return;
@@ -226,7 +227,7 @@ const CSLeague = (() => {
       if (!t || !t.lg || !st.fr.lg[t.lg] || t.active === false || t.disbanded) continue;
       const pay = MK.payroll(db, t), cap = capOf(st, t.lg, t);
       if (pay <= cap) delete t.capGrand;
-      else if (old ? pay <= round1k(old[t.lg] * (t.slot ? 1 : ASC_CAP)) : t.slot) t.capGrand = true;
+      else if (old ? pay <= old[t.lg][t.slot ? 0 : 1] : t.slot) t.capGrand = true;
     }
   }
   // Ordem das ligas para o fator de dinheiro: o coeficiente, quando existe; senão o VRS médio das 4 melhores de cada liga.
@@ -242,7 +243,9 @@ const CSLeague = (() => {
     const key = st.year + "-" + st.sem;
     if (st.fr.moneyAt === key) return;
     st.fr.moneyAt = key;
-    const old = Object.fromEntries(Object.keys(st.fr.lg).map(lg => [lg, capOf(st, lg)]));
+    // Teto antigo de cada liga: [franquia, Ascend], como capOf calcula (arredondar o da franquia e depois tirar 60% dava
+    // até $1.000 a menos que o teto real do Ascend, e quem estava dentro dele ficava sem capGrand).
+    const old = Object.fromEntries(Object.keys(st.fr.lg).map(lg => [lg, [capOf(st, lg), capOf(st, lg, { slot: false })]]));
     const ord = moneyOrder(st).filter(lg => st.fr.lg[lg]);
     ord.forEach((lg, i) => {
       const L = st.fr.lg[lg], d = i < 3 ? 1.05 : i >= ord.length - 3 ? 0.95 : 1;

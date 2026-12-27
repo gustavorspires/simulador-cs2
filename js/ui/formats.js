@@ -77,7 +77,7 @@ const CSFormats = (() => {
   // po = playoffs, cup = copa do turno, msi = finalistas da copa (vagas do MSI). Com o evento já montado, valem os
   // times dele; antes, o top 4 da tabela (po) e do turno (cup). O desempate pelo VRS muda depois, o evento não.
   function ligaRows(e, ids, st) {
-    const md1 = !!e && ((e.fmt && e.fmt.stages && e.fmt.stages[0]) || {}).bo === 1;   // liga em MD1: a tabela mostra V e D
+    const md1 = !!e && SEA().ligaBo(e) === 1;   // liga em MD1: a tabela mostra V e D
     if (!e || !e.liga) return (ids || (e && e.teams) || []).map(id => ({ id, r: ZERO(), md1 }));
     const zone = e.tier === "liga", order = SEA().ligaTable(e, "total");
     const ev = k => zone && st && (st.events || []).find(x => x.tier === "liga" && x.kind === k && x.lg === e.lg);

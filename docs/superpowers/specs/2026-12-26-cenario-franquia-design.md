@@ -65,7 +65,12 @@ regra geral e vai para o Ascend da liga dela.
 
 ### Pontuação e desempate
 
-A tabela da liga e do Ascend pontua como no vôlei. Nas séries MD3, o 2-0 dá 3 pontos ao vencedor e nenhum ao perdedor;
+Atualização (task 19): a liga e o VPC jogam MD1 e a tabela conta vitórias (1 ponto por vitória; desempate: vitórias,
+confronto direto, saldo de rounds, VRS). Cada metade do semestre é um todos contra todos completo com
+`legsPerHalf(n) = max(1, min(4, floor(18 / r)))` turnos, em 1 ou 2 rodadas por semana nas semanas 1-9 e 13-21. A
+pontuação do vôlei abaixo ficou só como opção interna (`opts.ligaBo: 3`), usada nos testes.
+
+Texto original: a tabela da liga e do Ascend pontua como no vôlei. Nas séries MD3, o 2-0 dá 3 pontos ao vencedor e nenhum ao perdedor;
 o 2-1 dá 2 ao vencedor e 1 ao perdedor. Por mapas: quem vence sem perder mapa leva 3; quem vence perdendo mapa leva 2,
 e o perdedor que venceu mapa leva 1 (numa MD1, 3 e 0). A mesma regra vale no total e no turno, que define a copa.
 
