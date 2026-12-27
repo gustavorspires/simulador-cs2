@@ -107,22 +107,47 @@ que ela quer disputar.
 ## Dinheiro
 
 Cada liga tem um teto salarial sobre a folha de titulares e reservas. No começo, ele vale 1,1 vez a folha da 2ª
-equipe mais cara entre as fundadoras (em liga de 6, a da mais cara). Uma contratação que passa do teto é recusada, para
-a IA e para você, com a mensagem "Teto salarial: ...".
+equipe mais cara entre as fundadoras (em liga de 6, a da mais cara), com os elencos da base como vieram (equipe vazia
+conta zero). Nenhuma liga fica abaixo do teto mínimo: o 3º menor teto entre as 8 ligas. Na base de referência, a CSPL
+tem $253 mil e a PPL ($142 mil) e a LLCS ($237 mil) sobem para esse valor. Uma contratação que passa do teto é
+recusada, para a IA e para você, com a mensagem "Teto salarial: ...".
 
-Algumas exceções:
-
-- Quem já começa acima do teto mantém os contratos até o fim. Só não pode somar salário.
-- Renovar com um jogador do elenco pode passar do teto, com aumento de até 20%.
-- O jogador local criado para a equipe ter 5 assina pelo mínimo se o salário dele não couber.
+Jogador designado (como na MLS): cada franquia pode ter um. Ninguém mais pode ganhar mais de 30% do teto. O designado
+pode ganhar acima disso e conta só 30% do teto na folha, qualquer que seja o salário. Um contrato acima de 30% só
+cabe se a vaga de designado estiver livre. A renovação segue a mesma regra: o designado pode renovar acima de 30%, os
+outros não. Não há mais exceções: quem passou do teto (porque o teto caiu) não dispensa ninguém, só não soma salário.
+O elenco, o mercado e a tela Ligas mostram o Designado.
 
 O teto anda com a liga. A cada semestre, as 3 ligas mais bem colocadas no coeficiente ganham 5% e as 3 piores perdem
-5%. O fator fica entre 0,6 e 1,6 vez o valor de partida. Os prêmios da liga usam o mesmo fator.
+5%. O fator fica entre 0,6 e 1,6 vez o valor de partida, e o teto mínimo é recalculado a cada vez. Os prêmios da liga
+usam o mesmo fator.
 
 Cada equipe com vaga recebe uma cota de 40% do teto por semestre. Quem fecha o semestre com a folha abaixo do piso paga
-a diferença como multa. O piso é metade da folha mediana das fundadoras, vezes o fator.
+a diferença como multa. O piso é metade da folha mediana das fundadoras, vezes o fator, e sobe na mesma proporção
+quando o teto mínimo levanta o teto da liga.
 
-Org do VPC segue o teto da liga que ela quer disputar, mas não tem piso nem cota.
+O VPC tem um teto por pool: 40% da média dos tetos das ligas que o pool alimenta. O contrato máximo no VPC é 20% desse
+teto, e no VPC não há designado. Org do VPC não tem piso nem cota.
+
+### Fundação e semana 0
+
+A temporada começa na semana 0, com os elencos da base como vieram. Primeiro saem os tetos, depois o desmonte: cada
+franquia fica com o núcleo da casa, até 3 residentes da liga escolhidos pelo nível. Só um deles pode ganhar mais de 30%
+do teto (vira o designado; um segundo acima disso sai e entra o próximo residente), e a folha do núcleo cabe no teto.
+Os outros saem livres, sem multa e sem corte de salário, e negociam no mercado. No VPC sai quem ganha mais que o
+máximo do pool. Equipe sem elenco na base fica vazia até a semana 0.
+
+Na semana 0 abre o mercado livre, sem ordem de draft. A cada rodada, cada equipe incompleta faz uma proposta ao livre
+que mais quer e que cabe no teto, no máximo por contrato e no limite de imports. Cada jogador fica com a proposta que
+mais o atrai. Depois disso o preenchimento automático completa quem ainda tiver menos de 5.
+
+### Negociação de salário
+
+A oferta do time não depende mais do ranking. Ela parte do salário justo do jogador (só pelo nível), muda um pouco com
+a ambição da org e com o caixa livre, e fica limitada pelo espaço no teto (guardando 5% do teto para cada vaga ainda
+aberta) e pelo máximo por contrato. Só a vaga de designado paga acima de 30% do teto. O jogador compara a oferta com o
+salário justo, pesa a vaga de titular e a vaga de designado, e a força do time conta menos que antes. Assim um craque
+pode preferir ser designado num time menor a uma vaga limitada pelo teto num time grande. Fora da franquia nada muda.
 
 ## Vagas que mudam de dono
 

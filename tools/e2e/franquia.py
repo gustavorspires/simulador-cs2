@@ -26,6 +26,15 @@ async def main(p, base):
     check(await pg.evaluate("()=>!document.querySelector('[data-lbo]') && !/MD3/.test(document.querySelector('#v-page').innerText)"), "boas-vindas da franquia sem opção MD3/MD1 (a liga é MD1)")
     await pg.evaluate("()=>{document.querySelector('#t-seed').value='5';document.querySelector('#t-start').click()}"); await pg.wait_for_timeout(400)
     check(await pg.evaluate("()=>!!SS.st.fr"), "temporada da franquia criada")
+    # Task 23: a franquia começa na semana 0; equipe sem elenco na base aparece vazia até a semana 0 passar.
+    emp = await pg.evaluate("()=>SS.st.week===0 ? SS.st.teams.find(id=>SD().teams[id].slot && !SD().teams[id].players.length) : null")
+    check(emp, f"semana 0 com uma franquia vazia ({emp})")
+    if emp:
+        await timed(pg, f"/equipe/{emp}"); await pg.wait_for_timeout(100)
+        await pg.click("[data-tmtab='elenco']"); await pg.wait_for_timeout(150)
+        t = await pg.evaluate("()=>document.querySelector('#v-temporada').innerText")
+        check("Sem elenco" in t and "0 jogadores" in t, f"equipe vazia na semana 0 aparece sem elenco ({emp})")
+        await pg.evaluate("()=>{SS.teamTab='visao'}")
     if await pg.evaluate("()=>SS.st.week===0"):
         await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
     await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(100)
@@ -72,6 +81,13 @@ async def main(p, base):
     for i in range(2):
         await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
     check(await pg.evaluate("()=>!!document.querySelector('#app-nav a[href=\"#/ligas\"]')"), "menu Mundo tem Ligas")
+    # Task 23: o jogador designado aparece no elenco da equipe.
+    dpt = await pg.evaluate("()=>SS.st.teams.find(id=>SD().teams[id].players.some(p=>SD().players[p].ct&&SD().players[p].ct.dp))")
+    check(dpt, f"alguma franquia tem designado ({dpt})")
+    await timed(pg, f"/equipe/{dpt}"); await pg.wait_for_timeout(100)
+    await pg.click("[data-tmtab='elenco']"); await pg.wait_for_timeout(150)
+    check("Designado" in await pg.evaluate("()=>document.querySelector('#v-temporada').innerText"), f"elenco mostra o Designado ({dpt})")
+    await pg.evaluate("()=>{SS.teamTab='visao'}")
     await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(200)
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
     check("Liga" in t, "tela inicial mostra os jogos das ligas")
