@@ -3,6 +3,7 @@
 const CSLeague = (() => {
   const MK = (typeof CSMarket !== "undefined") ? CSMarket : require("./market.js");   // os países vêm de MK.setCountries
   const RU = (typeof CSRules !== "undefined") ? CSRules : require("./rules.js");
+  const E = () => (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
   // VRS e temporada carregam depois deste módulo (ver js/boot.js): a referência só é pedida na hora de usar.
   const SS = () => (typeof CSSeason !== "undefined") ? CSSeason : require("./season.js");
   const vrs = (st, id) => ((typeof CSVrs !== "undefined") ? CSVrs : require("./vrs.js")).pts(st, id);
@@ -107,6 +108,8 @@ const CSLeague = (() => {
   // Estado do cenário numa temporada nova (st.fr). Fundadora que não existe na base cede a vaga para a 1ª org do
   // Ascend daquela liga, na ordem de ASCEND. O teto (cap0) sai de capInit; a semente do coeficiente (coef.seed)
   // sai em coefSeed, depois do VRS inicial.
+  // opts.desmonte = false (opção interna, para os testes de outras regras): sem o desmonte da fundação; os elencos da base
+  // ficam inteiros e a semana 0 só completa quem estiver incompleto.
   // st.fr.bo: formato das séries de liga e do VPC. MD1, vale a vitória (o padrão, o único na interface); opts.ligaBo = 3
   // (MD3 com pontos do vôlei) fica como opção interna, para os testes.
   function initState(st, db, opts = {}) {
@@ -124,6 +127,7 @@ const CSLeague = (() => {
     for (const [k, p] of Object.entries(POOLS)) pools[k] = st.teams.filter(id => { const t = db.teams[id]; return t && !t.slot && p.feeds.includes(t.lg); });
     st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {}, bo: opts.ligaBo === 3 ? 3 : 1 };
     capInit(st, db);
+    teardown(st, db, opts.desmonte === false);
   }
 
   // Residente de uma liga: país da lista da liga (regras "eu" e "apac" inclusas) ou "formado em casa": chegou na liga
@@ -184,8 +188,8 @@ const CSLeague = (() => {
 
   // ---------- Dinheiro: teto, piso e fator ----------
   // Teto de partida (cap0) de cada liga: 1,1 vez o percentil 90 da folha das fundadoras, arredondado para cima a 1000
-  // (o p90 de 8 times é a 2ª maior folha; de 6, a maior). Base do piso (med0): a mediana dessas folhas. Franquia que já
-  // começa acima do teto fica com capGrand: os contratos antigos valem até acabar. Org do Ascend não ganha capGrand na entrada.
+  // (o p90 de 8 times é a 2ª maior folha; de 6, a maior). Base do piso (med0): a mediana dessas folhas. A folha é a da
+  // base como veio (equipe vazia conta 0), antes do desmonte.
   const round1k = v => Math.round(v / 1000) * 1000;
   function capInit(st, db) {
     if (!st.fr) return;
@@ -196,38 +200,109 @@ const CSLeague = (() => {
     }
     capMark(st, db);
   }
-  // Teto da liga: cap0 vezes o fator de dinheiro. Com a equipe (team), o teto dela: org do Ascend (sem vaga) tem ASC_CAP
-  // do teto da liga. Piso: metade da mediana de partida vezes o fator (save sem med0: metade do teto).
-  const ASC_CAP = 0.6;
+  // Teto da liga: cap0 vezes o fator de dinheiro, nunca abaixo do teto mínimo (o 3º menor teto entre as ligas, recalculado
+  // a cada consulta, então anda com o fator). Com a equipe (team), o teto dela: org do VPC (sem vaga) tem o teto do pool.
+  // Teto do pool (poolCap): POOL_SHARE da média dos tetos das ligas que ele alimenta, um teto só por pool.
+  // Máximo por contrato (maxSal): DP_SHARE do teto na liga (o designado passa disso) e VPC_MAX do teto do pool no VPC.
+  // Piso: metade da mediana de partida vezes o fator, na mesma proporção do teto mínimo (save sem med0: metade do teto).
+  const POOL_SHARE = 0.4, DP_SHARE = 0.3, VPC_MAX = 0.2, MIN_RANK = 3;
+  const rawCap = (st, lg) => { const L = st.fr && st.fr.lg[lg]; return L ? round1k((L.cap0 || 0) * (L.k || 1)) : 0; };
+  function capMin(st) {
+    if (!st.fr) return 0;
+    const v = Object.keys(st.fr.lg).map(lg => rawCap(st, lg)).sort((a, b) => a - b);
+    return v.length ? v[Math.min(MIN_RANK, v.length) - 1] : 0;
+  }
+  function poolCap(st, k) {
+    const P = POOLS[k]; if (!st.fr || !P) return 0;
+    const f = P.feeds.filter(lg => st.fr.lg[lg]);
+    return f.length ? round1k(POOL_SHARE * f.reduce((a, lg) => a + capOf(st, lg), 0) / f.length) : 0;
+  }
   function capOf(st, lg, team) {
     const L = st.fr && st.fr.lg[lg];
-    return L ? round1k((L.cap0 || 0) * (L.k || 1) * (team && !team.slot ? ASC_CAP : 1)) : 0;
+    if (!L) return 0;
+    if (team && !team.slot) return poolCap(st, poolOf(lg));
+    return Math.max(rawCap(st, lg), capMin(st));
   }
   function floorOf(st, lg) {
     const L = st.fr && st.fr.lg[lg];
     if (!L) return 0;
-    return L.med0 != null ? Math.round(L.med0 * (L.k || 1) / 2) : capOf(st, lg) / 2;
+    const raw = rawCap(st, lg), up = raw > 0 ? capOf(st, lg) / raw : 1;
+    return L.med0 != null ? Math.round(L.med0 * (L.k || 1) / 2 * up) : capOf(st, lg) / 2;
   }
-  // Folha da equipe sem os dropIds (quem sai) mais addSal (quem chega) cabe no teto? Franquias seguem o teto da liga (t.lg),
-  // orgs do Ascend 60% dele (capOf com a equipe); cenários sem franquia: sim.
+  // Máximo por contrato da equipe: o do não designado (franquia com vaga) ou o do VPC.
+  function maxSal(st, t) {
+    if (!st.fr || !t || !t.lg || !st.fr.lg[t.lg]) return Infinity;
+    return Math.round((t.slot ? DP_SHARE : VPC_MAX) * capOf(st, t.lg, t));
+  }
+  // Designado da equipe (só franquia com vaga): o jogador do elenco com contrato marcado (p.ct.dp), fora os dropIds.
+  const roster = (db, t) => [...t.players, ...(t.bench || [])];
+  function dpOf(db, t, dropIds = []) {
+    if (!t || !t.slot) return null;
+    return roster(db, t).find(id => !dropIds.includes(id) && db.players[id] && db.players[id].ct && db.players[id].ct.dp) || null;
+  }
+  // Folha que conta no teto: o designado vale DP_SHARE do teto, qualquer que seja o salário; os outros, o salário.
+  function capLoad(st, db, t, dropIds = []) {
+    if (!st.fr || !t || !t.lg || !st.fr.lg[t.lg]) return MK.payroll(db, t);
+    const max = maxSal(st, t);
+    return roster(db, t).filter(id => !dropIds.includes(id)).reduce((s, id) => { const p = db.players[id], v = (p && p.ct && p.ct.sal) || 0; return s + (t.slot && p && p.ct && p.ct.dp ? max : v); }, 0);
+  }
+  // Um contrato de addSal cabe na equipe sem os dropIds? Acima do máximo, só como designado: franquia com vaga e sem outro
+  // designado; aí conta DP_SHARE do teto. No VPC não há designado. Cenários sem franquia: sim.
   function capOk(st, db, t, addSal, dropIds = []) {
     if (st.fr && t && !t.lg) stateError(t);
     if (!st.fr || !t || !t.lg || !st.fr.lg[t.lg]) return true;
-    const drop = new Set(dropIds);
-    const pay = [...t.players, ...(t.bench || [])].filter(id => !drop.has(id)).reduce((s, id) => s + ((db.players[id] && db.players[id].ct && db.players[id].ct.sal) || 0), 0);
-    return pay + (addSal || 0) <= capOf(st, t.lg, t);
+    const max = maxSal(st, t), add = addSal || 0;
+    let count = add;
+    if (add > max) { if (!t.slot || dpOf(db, t, dropIds)) return false; count = max; }
+    return capLoad(st, db, t, dropIds) + count <= capOf(st, t.lg, t);
   }
-  // capGrand: folha acima do teto por exceção. Some quando a folha volta ao teto. Aparece para a franquia que já passava
-  // dele no começo (sem old) e para quem passou só porque o teto caiu (folha dentro do teto antigo, em old); vale também
-  // para o Ascend, mas só com old (old[lg]: [teto da franquia, teto do Ascend] antes da mudança). A renovação do jogador da casa
-  // acima do teto marca na hora (market.js); a org que vende ou perde a vaga marca em semesterEnd.
-  function capMark(st, db, old) {
+  // Marca do designado depois de um contrato novo ou renovado: acima do máximo numa franquia com vaga.
+  function dpMark(st, db, t, p) {
+    if (!st.fr || !p || !p.ct) return;
+    if (t && t.slot && t.lg && st.fr.lg[t.lg] && p.ct.sal > maxSal(st, t)) p.ct.dp = true; else delete p.ct.dp;
+  }
+  // Sem exceção de folha acima do teto (task 23): capMark só limpa a marca antiga (capGrand) de saves anteriores.
+  function capMark(st, db) {
     if (!st.fr) return;
-    for (const t of Object.values(db.teams)) {
-      if (!t || !t.lg || !st.fr.lg[t.lg] || t.active === false || t.disbanded) continue;
-      const pay = MK.payroll(db, t), cap = capOf(st, t.lg, t);
-      if (pay <= cap) delete t.capGrand;
-      else if (old ? pay <= old[t.lg][t.slot ? 0 : 1] : t.slot) t.capGrand = true;
+    for (const t of Object.values(db.teams)) if (t && t.capGrand) delete t.capGrand;
+  }
+  // Desmonte na fundação (depois dos tetos, que saem da folha da base): cada franquia fica com o núcleo, até 3 residentes
+  // pelo nível, no máximo 1 acima do máximo (vira o designado; um 2º acima do máximo sai e entra o próximo residente) e a
+  // folha (designado a DP_SHARE) dentro do teto. Os outros saem livres, sem multa e sem corte de salário. No VPC, sai quem
+  // ganha mais que o máximo do pool. Quem sai fica em st.fr.pre.out (por equipe); equipe vazia fica vazia até a semana 0.
+  const CORE_N = 3;
+  function teardown(st, db, none) {
+    if (!st.fr) return;
+    const S = MK.si(st), pre = st.fr.pre = { out: {}, empty: [] };
+    const free = (t, p) => {
+      t.players = t.players.filter(x => x !== p.id); t.bench = (t.bench || []).filter(x => x !== p.id);
+      (p.hist = p.hist || []).push({ y: st.year, s: st.sem, w: 0, k: "dispensa", from: t.id, to: null, fee: 0 });
+      p.team = null; p.ct = null; p.bench = false; p.faSince = S;
+      (pre.out[t.id] = pre.out[t.id] || []).push(p.id);
+    };
+    for (const id of st.teams) {
+      const t = db.teams[id]; if (!t || !t.lg || !st.fr.lg[t.lg] || t.active === false) continue;
+      const pl = roster(db, t).map(x => db.players[x]).filter(p => p && p.ct);
+      if (!pl.length) { pre.empty.push(id); continue; }
+      if (none) continue;
+      const C = capOf(st, t.lg, t), max = maxSal(st, t);
+      let keep;
+      if (t.slot) {
+        const res = t.players.map(x => db.players[x]).filter(p => p && p.ct && resident(p, t.lg)).sort((a, b) => E().ovr(b) - E().ovr(a));
+        keep = []; let dp = null, fold = 0;
+        for (const p of res) {
+          if (keep.length >= CORE_N) break;
+          const over = p.ct.sal > max;
+          if (over && dp) continue;
+          const v = over ? max : p.ct.sal;
+          if (fold + v > C) continue;
+          keep.push(p); fold += v; if (over) dp = p;
+        }
+        for (const p of pl) if (p.ct) delete p.ct.dp;
+        if (dp) dp.ct.dp = true;
+      } else keep = pl.filter(p => p.ct.sal <= max);
+      for (const p of pl) if (!keep.includes(p)) free(t, p);
+      t.core = [...t.players];
     }
   }
   // Ordem das ligas para o fator de dinheiro: o coeficiente, quando existe; senão o VRS médio das 4 melhores de cada liga.
@@ -237,21 +312,18 @@ const CSLeague = (() => {
     return Object.keys(LEAGUES).map(lg => ({ lg, v: avg(lg) })).sort((a, b) => b.v - a.v || (a.lg < b.lg ? -1 : 1)).map(x => x.lg);
   }
   // Virada do semestre: o fator k das 3 primeiras do coeficiente sobe 5% e o das 3 últimas cai 5%, entre 0,6 e 1,6.
-  // Uma vez por semestre. Com db, marca capGrand em quem passou do teto só porque ele caiu.
+  // Uma vez por semestre. Quem passa do teto só porque ele caiu não dispensa ninguém: só não soma salário (capOk).
   function money(st, db) {
     if (!st.fr) return;
     const key = st.year + "-" + st.sem;
     if (st.fr.moneyAt === key) return;
     st.fr.moneyAt = key;
-    // Teto antigo de cada liga: [franquia, Ascend], como capOf calcula (arredondar o da franquia e depois tirar 60% dava
-    // até $1.000 a menos que o teto real do Ascend, e quem estava dentro dele ficava sem capGrand).
-    const old = Object.fromEntries(Object.keys(st.fr.lg).map(lg => [lg, [capOf(st, lg), capOf(st, lg, { slot: false })]]));
     const ord = moneyOrder(st).filter(lg => st.fr.lg[lg]);
     ord.forEach((lg, i) => {
       const L = st.fr.lg[lg], d = i < 3 ? 1.05 : i >= ord.length - 3 ? 0.95 : 1;
       L.k = Math.min(1.6, Math.max(0.6, Math.round((L.k || 1) * d * 1e6) / 1e6));
     });
-    if (db) capMark(st, db, old);
+    if (db) capMark(st, db);
   }
 
 
@@ -472,8 +544,8 @@ const CSLeague = (() => {
     st.fr.endAt = key;
     const S = MK.si(st), say = txt => ctx && ctx.news && ctx.news(st, 27, txt, "mercado");
     const log = st.fr.sale[key] = [], used = new Set();
-    // Org que perde a vaga vai ao teto do Ascend: acima dele, capGrand (não é forçada a dispensar ninguém).
-    const fall = t => { if (MK.payroll(db, t) > capOf(st, t.lg, t)) t.capGrand = true; else delete t.capGrand; };
+    // Org que perde a vaga vai ao teto do VPC: acima dele não é forçada a dispensar ninguém (só não soma salário).
+    const fall = t => { delete t.capGrand; };
     // Quem não pode herdar vaga: quem já ganhou uma nesta virada, quem vendeu a sua nesta virada, org em crise e org com
     // caixa negativo.
     const sold = new Set(), crisis = t => !!t.crisis && typeof t.crisis === "object" && t.crisis.until >= S;
@@ -541,6 +613,7 @@ const CSLeague = (() => {
   }
 
   return { LEAGUES, POOLS, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
-    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, capMark, money, RES_AGE, RES_SEM, ASC_CAP, queue, semesterEnd, adopt, stateErrors, stateError };
+    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, capMark, money, RES_AGE, RES_SEM, queue,
+    capMin, poolCap, maxSal, dpOf, capLoad, dpMark, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

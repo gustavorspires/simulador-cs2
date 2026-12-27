@@ -150,7 +150,7 @@ const CSSeason = (() => {
     if (rules) st.rules = RU.normalize(rules);
     st.db = db;
     MK.init(st, db, CTX);
-    MK.fillStart(st, db, CTX);   // equipe com elenco incompleto completa com livres
+    if (!fran) MK.fillStart(st, db, CTX);   // equipe com elenco incompleto completa com livres (franquia: só na semana 0)
     if (zero) {
       st.scene = SC.initScene(year); if (!auto) st.scene.valve.fixed = true;
       // Caixa e patrocínio do começo na escala do dinheiro da região (o mercado foi criado antes do estado do cenário).
@@ -158,7 +158,7 @@ const CSSeason = (() => {
       MK.eraHiring(st, db);
       // Sem histórico, o ranking inicial sai da força dos elencos (senão todos empatam e a ordem do catálogo decide os convites).
       for (const id of teams) { const t = db.teams[id], o = t.players.slice(0, 5).map(p => E.ovr(db.players[p])); st.elo[id] = st.eloHist[id][0] = Math.round(1400 + 15 * (o.reduce((a, b) => a + b, 0) / (o.length || 1) - 67)); }
-    } else if (fran) LG.initState(st, db, { ligaBo: opts.ligaBo });   // as orgs são as das tabelas: nenhuma org nova do mercado
+    } else if (fran) LG.initState(st, db, { ligaBo: opts.ligaBo, desmonte: opts.desmonte });   // as orgs são as das tabelas: nenhuma org nova do mercado
     else MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
     if (fran) LG.coefSeed(st, db);   // semente do coeficiente das ligas: precisa do VRS inicial
@@ -166,9 +166,12 @@ const CSSeason = (() => {
     MK.ensureStyles(db);
     for (const m of st.pool) if (!E.defaultPool().includes(m)) CH.newMap(st, db, m, st.pool, (year * 2) * SEM + 1);   // mapa fora da pool padrão: equipes começam do zero nele
     // Quem começa num time do top 20 já tem carreira de alto nível fora do simulador (critério da revelação).
-    st.vet0 = rankList(st, db).slice(0, 20).flatMap(id => db.teams[id].players);
+    st.vet0 = rankList(st, db).slice(0, 20).flatMap(id => [...db.teams[id].players, ...((st.fr && st.fr.pre && st.fr.pre.out[id]) || [])]);   // franquia: quem saiu no desmonte também
     CO.ensure(st, db);   // técnicos: um por equipe no cenário atual, nenhum no do zero
     setupSemester(st, db);
+    // Franquia: começa na semana 0. Os tetos saem da folha da base como veio, o desmonte já foi feito (CSLeague.initState)
+    // e os elencos só se completam na semana 0 (MK.preseason: mercado livre e depois o preenchimento automático).
+    if (fran) st.week = 0;
     return st;
   }
   // Pool inicial: a das regras (de 5 a 9 mapas que existem) ou a padrão.
@@ -330,8 +333,9 @@ const CSSeason = (() => {
     // Franquia: o calendário é o das ligas (ver CSLeague.plan); sem organizadoras, classificatórios nem RMR.
     if (st.fr) {
       st.events = LG.plan(st, db);
-      // Ligas e Ascend: quem tem menos de 5 completa o elenco antes da 1ª rodada (o mesmo caminho do runPhase).
-      for (const e of st.events) if (e.kind === "liga") for (const id of e.teams) if (db.teams[id] && db.teams[id].players.length < 5) MK.fillTeam(st, db, id, CTX);
+      // Ligas e Ascend: quem tem menos de 5 completa o elenco antes da 1ª rodada (o mesmo caminho do runPhase). No 1º
+      // semestre (st.fr.pre) isso fica para a semana 0, depois do mercado livre (MK.preseason).
+      if (!st.fr.pre) for (const e of st.events) if (e.kind === "liga") for (const id of e.teams) if (db.teams[id] && db.teams[id].players.length < 5) MK.fillTeam(st, db, id, CTX);
       news(st, 1, `Começa o ${sem}º semestre de ${year}: ligas em duas metades (cada uma um todos contra todos), copa do turno, Valve Premier Cup, Finals das ligas e o Valve Major no fim.`);
       return;
     }
