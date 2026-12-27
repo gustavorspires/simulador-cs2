@@ -435,10 +435,22 @@ no LoL. O código fica em `js/core/league.js` (`CSLeague`), e o estado do cenár
   semestres, por participante, mais uma semente do VRS que some até o 5º semestre. A posição dá as vagas do Major
   (`[6, 4, 3, 3, 2, 2, 2, 2]`).
 - Imports (`importsOk`, chamado por `regionOk` no mercado): até 2 titulares não residentes. Residente é quem tem país da
-  liga ou 4 semestres nela (`p.res`).
+  liga ou 6 semestres nela (`p.res`), tendo chegado com até 20 anos (`p.resAge`). Quem chega mais velho é import nela
+  para sempre.
 - Dinheiro (`capOf`, `floorOf`, `capOk`, `money`): teto por liga sobre a folha, piso, cota de 40% do teto na janela e
-  fator de ±5% por semestre entre 0,6 e 1,6. Exceções: `capGrand` (contratos acima do teto no começo ou depois de o
-  teto cair), renovação do jogador da casa com até 20% de aumento e o jogador local pelo mínimo (`capFill`).
+  fator de ±5% por semestre entre 0,6 e 1,6. Nenhuma liga fica abaixo do teto mínimo (`capMin`): o 3º menor teto entre
+  as 8, recalculado com o fator.
+- VPC (`poolCap`): um teto por pool, 40% da média dos tetos das ligas que ele alimenta. No VPC o contrato máximo é 20%
+  desse teto, sem designado.
+- Designado (`maxSal`, `dpOf`, `capLoad`, `dpMark`): na liga, nenhum contrato passa de 30% do teto, menos o de um
+  jogador designado por equipe com vaga. O designado conta 30% do teto na folha, qualquer que seja o salário. A marca
+  (`p.ct.dp`) é revista quando a vaga, o teto ou o elenco mudam (`dpRefresh`).
+- Desmonte (`teardown`, na fundação): cada franquia fica com um núcleo de até 3 residentes, pelo nível, no máximo um
+  acima de 30% (o designado) e a folha dentro do teto. Os outros saem livres, sem multa. No VPC sai quem ganha mais que
+  o máximo do pool.
+- Mercado: a temporada começa na semana 0 com o mercado livre aberto (`preMarket`). As ofertas (`frOffer`) saem do
+  espaço no teto, do caixa e da ambição da equipe. O jogador local gerado para fechar o elenco assina pelo que cabe no
+  teto, nunca abaixo de $500; se nem isso couber, ele não assina.
 - Vagas (`semesterEnd`, na virada): franquia em crise ou com caixa negativo vende a vaga por 1,5 vez o teto; org que
   fechou ou saiu do CS libera a vaga. A 1ª da fila com caixa compra; sem ninguém, um investidor entrega a vaga. Liga 4
   semestres seguidos no top 2 do coeficiente ganha 2 vagas, até 12.

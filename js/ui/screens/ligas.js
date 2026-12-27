@@ -1,10 +1,10 @@
 // Ligas do cenário franquia: a tabela de cada liga, o teto e o piso salarial, o coeficiente com as vagas do Major e a
-// fila de cada Ascend. Os dados saem de st.fr, de CSLeague e de CSSeason.ligaTable.
+// fila de cada VPC. Os dados saem de st.fr, de CSLeague e de CSSeason.ligaTable.
 // Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
 (() => {
 const LG = () => CSLeague;
 const num = v => (+v).toFixed(1).replace(".", ",");
-// Evento de liga (kind "liga") ou de Ascend do semestre.
+// Evento de liga (kind "liga") ou de VPC do semestre.
 const ligaEv = (st, lg) => st.events.find(e => e.tier === "liga" && e.kind === "liga" && e.lg === lg);
 const ascEv = (st, k) => st.events.find(e => e.tier === "asc" && e.pool === k);
 // Linhas da tabela (CSFormats.ligaRows): antes da 1ª rodada, as vagas na ordem do sorteio, tudo zerado.
@@ -13,14 +13,14 @@ const rows = (st, e, ids) => CSFormats.ligaRows(e, ids, st);
 function capLine(st, lg) {
   if (typeof LG().capOf !== "function") return "";
   const cap = LG().capOf(st, lg), flo = typeof LG().floorOf === "function" ? LG().floorOf(st, lg) : cap / 2;
-  const max = typeof LG().maxSal === "function" ? ` · máximo por jogador ${fmt$(LG().maxSal(st, { slot: true, lg }))} (o Designado pode passar disso e conta 30% do teto)` : "";
+  const max = typeof LG().maxSal === "function" ? ` · máximo por jogador ${fmt$(LG().maxSal(st, { slot: true, lg }))} (o designado pode passar disso e conta ${Math.round(100 * LG().DP_SHARE)}% do teto)` : "";
   return `<p class="mute small">Teto salarial ${fmt$(cap)} · piso ${fmt$(flo)}${max}</p>`;
 }
 // Teto do VPC: um por pool, 40% da média dos tetos das ligas que ele alimenta; máximo por contrato de 20% dele.
 function ascCap(st, k) {
   if (typeof LG().poolCap !== "function") return "";
   const cap = LG().poolCap(st, k);
-  return `<p class="mute small">Teto salarial do VPC: ${fmt$(cap)} · máximo por jogador ${fmt$(Math.round(cap * LG().VPC_MAX))} (sem Designado)</p>`;
+  return `<p class="mute small">Teto salarial do VPC: ${fmt$(cap)} · máximo por jogador ${fmt$(Math.round(cap * LG().VPC_MAX))} (sem designado)</p>`;
 }
 function renderLigas(el) {
   showSection("v-page"); const st = SS.st;

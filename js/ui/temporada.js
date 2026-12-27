@@ -21,7 +21,7 @@ function peekNext() { // avança sem efeito até o próximo jogo (ou até a sema
     if (v.type === "round") { LIVE.lastRound = v.label; LIVE.roundSeen = true; }
   }
 }
-// Jogo de torneio em segundo plano (Ascend da franquia): os botões o jogam sem parar nele.
+// Jogo de torneio em segundo plano (VPC da franquia): os botões o jogam sem parar nele.
 const quietPeek = () => !!(LIVE.peek && CSRules.T(LIVE.peek.tier).quiet);
 // Joga um jogo já anunciado (LIVE.peek) e anuncia o próximo. LIVE.last guarda só o último jogo visível
 // (é o que "Assistir ao vivo" abre); os jogos em segundo plano não mexem nele.
@@ -238,7 +238,7 @@ function seasonRanking(st) {
 }
 function seasonStats(st) {
   const list = S.topPlayers(st, SS.minMaps).slice(0, 40);
-  const titles = st.events.filter(e => e.status === "done" && e.winner && !CSRules.T(e).quiet);   // sem o Ascend (em segundo plano)
+  const titles = st.events.filter(e => e.status === "done" && e.winner && !CSRules.T(e).quiet);   // sem o VPC (em segundo plano)
   return `<div class="livegrid" style="margin-top:0"><div class="panel scroll"><div class="row sp" style="margin-bottom:8px"><h3>Melhores jogadores de ${st.year}</h3><label class="chk" style="font-size:14px">Mínimo de mapas <input type="number" id="t-minmaps" value="${SS.minMaps}" min="1" style="width:80px;min-height:36px"></label></div>
     <table class="stt"><thead><tr><th class="n">#</th><th>Jogador</th><th>Equipe</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${list.map((p, i) => `<tr><td class="n">${i + 1}</td><td><b>${plink(p.pid)}</b></td><td class="tcell">${ST(p.team) ? K.team(p.team) : ""}</td><td class="n">${p.maps}</td><td class="n">${p.s.k}–${p.s.d}</td><td class="n">${f1(p.d.adr)}</td><td class="n">${f1(p.d.kast)}%</td><td class="n rt ${ratingCls(p.d.rating)}">${f2(p.d.rating)}</td></tr>`).join("") || '<tr><td colspan="8" class="mute">Ninguém com mapas suficientes ainda.</td></tr>'}</tbody></table></div>
     <div class="panel scroll"><h3 style="margin-bottom:8px">Campeões do semestre</h3><table><tbody>${titles.map(e => `<tr><td>${K.tier(e.tier)}</td><td><a href="#/torneios/${esc(e.id)}">${esc(e.name)}</a>${e.mvp ? `<div class="small mute">MVP ${K.player(e.mvp.pid)}</div>` : ""}</td><td class="tcell">${K.team(e.winner)}</td></tr>`).join("") || '<tr><td class="mute">Nenhum torneio terminou ainda.</td></tr>'}</tbody></table></div></div>`;
@@ -377,7 +377,7 @@ function renderEquipeTemp() {
   if (!t) { SS.team = null; return renderTemporada(); }
   const gl = S.rankBoard(st, SD()).indexOf(id) + 1, reg = S.regionOf(t), rl = S.rankBoard(st, SD(), reg).indexOf(id) + 1;
   const h = vrsHist(st, id), d0 = h.length ? vrsPts(st, id) - h[0] : 0;
-  const titles = (st.titles[id] || []).filter(t => !CSRules.T(t.tier).quiet);   // sem o Ascend (em segundo plano)
+  const titles = (st.titles[id] || []).filter(t => !CSRules.T(t.tier).quiet);   // sem o VPC (em segundo plano)
   // séries do semestre
   const ser = [];
   st.events.forEach(e => e.series.forEach((c, i) => { if (c.a === id || c.b === id) ser.push({ e, c, i }); }));

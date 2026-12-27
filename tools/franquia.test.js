@@ -132,7 +132,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(LG.importsOk(hb2, f2, f2.players), "quem perde a residência vira import existente: o elenco segue válido");
 }
 // Task 15 e 23: teto do VPC = 40% da média dos tetos das ligas do pool; quem sobe usa o teto cheio; quem cai não dispensa
-// ninguém e só não soma salário (sem capGrand).
+// ninguém e só não soma salário.
 {
   const { S } = require("./world.js");
   const c = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), cb = c.db, ag = cb.teams.gl, vit = cb.teams.vit;
@@ -163,7 +163,6 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const gPay = S.MK.payroll(vb, gal), gCap = LG.capOf(v, "br", gal), gFull = LG.capOf(v, "br");
   ok(!gal.slot && gCap === LG.poolCap(v, "brl"), `quem vende vai ao teto do VPC LatAm (${gCap})`);
   ok(gPay > gCap && gPay <= gFull, `quem cai: folha entre o teto do pool e o da liga (${gPay}, ${gCap}, ${gFull})`);
-  ok(!gal.capGrand, "sem capGrand");
   ok(LG.capOf(v, "br", vb.teams[q0]) === LG.capOf(v, "br"), "comprador: teto cheio");
   const xi = JSON.stringify(gal.players), xb = JSON.stringify(gal.bench || []);
   while (v.week <= 26) S.advanceWeek(v, vb);
@@ -378,7 +377,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const med = v => { const a = [...v].sort((x, y) => x - y), n = a.length; return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2; };
   { const c3 = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" });   // a medição do pedido usou a seed 3
     ok(LG.capOf(c3, "br") === 500000, `teto da br na seed 3: 500 mil (${LG.capOf(c3, "br")})`);
-    ok(LG.capOk(c3, c3.db, c3.db.teams.fur, 0) && !c3.db.teams.fur.capGrand, "FURIA desmontada começa dentro do teto, sem capGrand"); }
+    ok(LG.capOk(c3, c3.db, c3.db.teams.fur, 0), "FURIA desmontada começa dentro do teto"); }
   ok(Object.keys(LG.LEAGUES).every(lg => LG.capOf(c, lg) >= fol(lg)[1]), `teto de cada liga >= 2ª maior folha (${Object.keys(LG.LEAGUES).map(lg => `${lg} ${LG.capOf(c, lg)}/${fol(lg)[1]}`).join(", ")})`);
   ok(LG.floorOf(c, "br") === med(fol("br")) / 2, `piso da br: metade da mediana (${LG.floorOf(c, "br")}/${med(fol("br"))})`);
   ok(Object.keys(LG.LEAGUES).every(lg => LG.capOf(c, lg) > 0 && LG.floorOf(c, lg) > 0 && LG.floorOf(c, lg) < LG.capOf(c, lg)), "teto e piso de cada liga");
@@ -389,7 +388,6 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const ag = cb.teams.gl, glPay = LG.capLoad(c, cb, ag), glCap = LG.capOf(c, ag.lg, ag), glMax = LG.maxSal(c, ag);
   ok(!LG.capOk(c, cb, ag, 1e9), "VPC com teto");
   ok(glPay > glCap || glCap - glPay > glMax || (LG.capOk(c, cb, ag, glCap - glPay) && !LG.capOk(c, cb, ag, glCap - glPay + 1000)), `VPC: teto do pool da ${ag.lg} (${glPay}/${glCap})`);
-  ok(!Object.values(cb.teams).some(t => t.capGrand), "ninguém com capGrand");
   ok(LG.capOk({ teams: [] }, cb, vit, 1e9), "sem st.fr, sem teto");
   // fator de dinheiro: 3 sobem 5%, 3 caem 5%, entre 0,6 e 1,6, uma vez por semestre
   const m = JSON.parse(JSON.stringify(c)), ks = () => Object.keys(LG.LEAGUES).map(lg => m.fr.lg[lg].k);
@@ -483,7 +481,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     ok(rl && rl.ok === false && /^Teto salarial: /.test(rl.msg) && lp.team !== "vit", `gestor: empréstimo acima do teto recusado (${rl && rl.msg})`);
     g.week = wk; delete g.gm;
   }
-  // semestre inteiro, com a virada e a janela: nenhuma franquia soma salário acima do teto; ninguém com capFill nem capGrand.
+  // semestre inteiro, com a virada e a janela: nenhuma franquia soma salário acima do teto; ninguém com capFill nem contrato abaixo de $500.
   for (const seed of [3, 4, 7]) {
     const s = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia" }), sb = s.db;
     while (s.week <= 26) S.advanceWeek(s, sb);
@@ -494,7 +492,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     ok(!bad.length, `seed ${seed}: nenhuma franquia soma salário acima do teto na janela (${bad.map(id => `${id} ${LG.capLoad(s, sb, sb.teams[id])}/${LG.capOf(s, sb.teams[id].lg)}`).join(", ")})`);
     const over = s.teams.flatMap(id => { const t = sb.teams[id]; return [...t.players, ...(t.bench || [])].map(x => sb.players[x]).filter(p => p && p.ct && p.ct.since === S.MK.si(s) && !p.ct.dp && p.ct.sal > LG.maxSal(s, t)).map(p => `${id}:${p.nick}`); });
     ok(!over.length, `seed ${seed}: contrato novo de não designado acima do máximo (${over.join(", ")})`);
-    ok(!Object.values(sb.players).some(p => p.capFill) && !Object.values(sb.teams).some(t => t.capGrand), `seed ${seed}: sem capFill nem capGrand`);
+    ok(!Object.values(sb.players).some(p => p.capFill || (p.ct && p.ct.sal < 500)), `seed ${seed}: sem capFill e sem contrato abaixo de $500`);
     ok(s.teams.every(id => { const t = sb.teams[id]; return !t.slot || [...t.players, ...(t.bench || [])].filter(x => sb.players[x] && sb.players[x].ct && sb.players[x].ct.dp).length <= 1; }), `seed ${seed}: no máximo 1 designado por time`);
   }
   // 2 anos (seeds 3 e 7): os melhores jogadores ficam nas vagas e nenhum titular de franquia sai por falta de espaço no teto
@@ -853,11 +851,12 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(mgDp && mgDp.nick === "910" && mgl.length === 3 && mgl.filter(p => p !== mgDp).every(p => sal(p) <= LG.maxSal(st, mg)), `MongolZ: 910 designado e 2 residentes abaixo do máximo (${mgl.map(p => `${p.nick} ${sal(p)}${p.ct.dp ? " D" : ""}`).join(", ")})`);
   const vbad = vpcT.flatMap(t => roster(t).filter(p => sal(p) > LG.maxSal(st, t)).map(p => `${t.id}:${p.nick}`));
   ok(!vbad.length, `desmonte do VPC: ninguém acima de 20% do teto do pool (${vbad.join(", ")})`);
-  ok(Object.values(db.teams).every(t => !t.capGrand), "sem capGrand");
+  ok(Object.values(db.players).every(p => !p.ct || p.ct.sal >= 500), "desmonte: nenhum contrato abaixo de $500");
   // Veteranos de partida (revelação, awards.js): os craques da base contam mesmo com os elencos desmontados.
   { const v = new Set(st.vet0), top = Object.values(base.players).filter(p => p.team && base.teams[p.team] && base.teams[p.team].active !== false).sort((a, b) => E.ovr(b) - E.ovr(a)).slice(0, 10);
     ok(top.every(p => v.has(p.id)), `vet0 tem os 10 melhores da base (${top.filter(p => !v.has(p.id)).map(p => p.nick).join(", ")})`); }
-  // Jogador do cenário local gerado para fechar o elenco cabe no teto (o maior salário que cabe, mesmo abaixo do mínimo).
+  // Jogador do cenário local gerado para fechar o elenco cabe no teto (o maior salário que cabe, nunca abaixo de $500).
+  // Sobram $500: o 1º local assina por $500; o 2º não cabe e não assina (a equipe fica com 4).
   {
     const w = JSON.parse(JSON.stringify(st)), wd = w.db, t = wd.teams[slotT.find(x => x.players.length === 3 && !x.players.some(id => db.players[id].ct.dp)).id];
     for (const p of Object.values(wd.players)) if (!p.team && !p.ret) p.ret = true;   // nenhum livre: só o cenário local
@@ -865,7 +864,9 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     a.ct.sal = b2.ct.sal = Math.floor(0.3 * cap / 1000) * 1000; c3.ct.sal = cap - a.ct.sal - b2.ct.sal - 500;   // sobram $500
     S.MK.fillTeam(w, wd, t.id, S.CTX);
     const gen = t.players.map(id => wd.players[id]).filter(p => p.gen);
-    ok(t.players.length === 5 && LG.capOk(w, wd, t, 0) && gen.length === 2, `local gerado cabe no teto (${t.players.length}, ${LG.capLoad(w, wd, t)}/${cap}, ${gen.map(p => p.ct.sal).join(", ")})`);
+    ok(t.players.length === 4 && LG.capOk(w, wd, t, 0) && gen.length === 1 && gen[0].ct.sal === 500, `local gerado cabe no teto, pelo mínimo de $500 (${t.players.length}, ${LG.capLoad(w, wd, t)}/${cap}, ${gen.map(p => p.ct.sal).join(", ")})`);
+    ok(!Object.values(wd.players).some(p => p.ct && p.ct.sal < 500), "nenhum contrato abaixo de $500");
+    ok(Object.values(wd.players).some(p => p.gen && !p.team && !p.ret && (p.hist || []).every(h => h.to !== t.id)), "o local que não cabe fica livre, sem histórico do contrato");
   }
   // Designado conta 30% do teto; não designado nunca passa de 30%.
   {
@@ -898,6 +899,25 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     const win = bottoms.find(t => so(t) > so(top) && aP(t) > aP(top));
     ok(win, `um time do fundo (OVR ${E.ovr(star)}) bate a oferta do topo (${bottoms.map(t => `${t.id} ${so(t)} ${aP(t).toFixed(2)}`).join(", ")} x ${top.id} ${so(top)} ${aP(top).toFixed(2)})`);
   }
+  // Geração de ouro: os cinco salários somam no teto (sem a line antiga), e só um pode passar do máximo, como designado.
+  {
+    const w = JSON.parse(JSON.stringify(st)), wd = w.db, t = wd.teams[slotT.find(x => !roster(x).some(p => p.ct.dp)).id];
+    for (const id of t.bench || []) wd.players[id].ct.sal = 0;
+    const cap = LG.capOf(w, t.lg), max = LG.maxSal(w, t), f = s => S.MK.goldFits(w, wd, t, s), r5 = k => Array(5).fill(Math.floor(k * cap / 500) * 500);
+    ok(!f(r5(0.25)), "ouro: cinco a 25% do teto não cabem");
+    ok(f(r5(0.15)), "ouro: cinco a 15% do teto cabem");
+    ok(!f([max + 1000, max + 1000, 1000, 1000, 1000]), "ouro: dois acima do máximo, não");
+    ok(f([max + 1000, ...r5(0.1).slice(1)]), "ouro: um acima do máximo, como designado, cabe");
+    t.slot = false; ok(!f([LG.maxSal(w, t) + 1000, 1000, 1000, 1000, 1000]), "ouro: no VPC, ninguém acima do máximo");
+  }
+  // Marca do designado: sai quando a org perde a vaga, quando o teto sobe acima do salário dele e não vai junto no empréstimo.
+  {
+    const w = JSON.parse(JSON.stringify(st)), wd = w.db, d = Object.values(wd.players).find(p => p.ct && p.ct.dp), t = wd.teams[d.team];
+    t.slot = false; LG.adopt(w, wd, t); ok(!d.ct.dp, "designado: a marca sai quando a org fica sem vaga");
+    t.slot = true; LG.dpRefresh(w, wd, t); ok(d.ct.dp, "designado: a marca volta com a vaga, se o salário passa do máximo");
+    d.ct.sal = LG.maxSal(w, t) + 500; w.fr.moneyAt = null; for (const L of Object.values(w.fr.lg)) L.k = 1.5; LG.money(w, wd);
+    ok(LG.maxSal(w, t) >= d.ct.sal ? !d.ct.dp : d.ct.dp, `designado: o teto que sobe revê a marca (${d.ct.sal}/${LG.maxSal(w, t)}, ${!!d.ct.dp})`);
+  }
   // Semana 0: mercado livre e preenchimento. Todo time com vaga fecha com 5 e respeita as regras.
   const nFeed = st.mkt.feed.length;
   S.advanceWeek(st, db);
@@ -908,7 +928,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(db.teams.faze.players.length === 5, "FaZe completa na semana 0");
   ok(st.mkt.feed.slice(nFeed).some(x => /designado/i.test(x.txt)), "feed cita contratação de designado");
   ok(st.events.filter(e => e.kind === "liga").every(e => e.teams.every(id => db.teams[id].players.length === 5)), "ligas e VPC com 5 antes da 1ª rodada");
-  ok(Object.values(db.teams).every(t => !t.capGrand), "sem capGrand depois da semana 0");
+  ok(Object.values(db.players).every(p => !p.ct || p.ct.sal >= 500), "nenhum contrato abaixo de $500 depois da semana 0");
   const s0 = { teams: [] }; LG.teardown(s0, db); ok(!s0.fr, "sem st.fr, desmonte não roda");
 }
 Promise.all(dez).then(rs => {

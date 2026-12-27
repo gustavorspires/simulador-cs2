@@ -131,7 +131,7 @@ const CSSeason = (() => {
   // A temporada tem um mundo próprio (elencos, contratos, dinheiro): o mercado mexe nele, nunca na base global.
   const cloneWorld = db => JSON.parse(JSON.stringify({ players: db.players, teams: db.teams }));
   // opts.cenario: "atual" (a base de dados como está), "zero" (cenário fictício do começo; ver docs/CENARIO.md) ou
-  // "franquia" (ligas com vagas fixas e Ascend; ver js/core/league.js).
+  // "franquia" (ligas com vagas fixas e VPC; ver js/core/league.js).
   function newSeason(gdb, year = 2027, seedBase, rules, opts = {}) {
     const zero = opts.cenario === "zero", fran = opts.cenario === "franquia";
     seedBase = seedBase ?? Math.floor(Math.random() * 1e9);
@@ -336,7 +336,7 @@ const CSSeason = (() => {
     // Franquia: o calendário é o das ligas (ver CSLeague.plan); sem organizadoras, classificatórios nem RMR.
     if (st.fr) {
       st.events = LG.plan(st, db);
-      // Ligas e Ascend: quem tem menos de 5 completa o elenco antes da 1ª rodada (o mesmo caminho do runPhase). No 1º
+      // Ligas e VPC: quem tem menos de 5 completa o elenco antes da 1ª rodada (o mesmo caminho do runPhase). No 1º
       // semestre (st.fr.pre) isso fica para a semana 0, depois do mercado livre (MK.preseason).
       if (!st.fr.pre) for (const e of st.events) if (e.kind === "liga") for (const id of e.teams) if (db.teams[id] && db.teams[id].players.length < 5) MK.fillTeam(st, db, id, CTX);
       news(st, 1, `Começa o ${sem}º semestre de ${year}: ligas em duas metades (cada uma um todos contra todos), copa do turno, Valve Premier Cup, Finals das ligas e o Valve Major no fim.`);
@@ -737,7 +737,7 @@ const CSSeason = (() => {
     const wElo = wi === 0 ? ra : rb, lElo = wi === 0 ? rb : ra;
     const upset = draw ? 0 : Math.max(0, lElo - wElo);
     // Zebra vira nota só quando é grande (em classificatório, surpresa é rotina) e no máximo uma por torneio na semana.
-    // Ascend da franquia (tier quiet): roda em segundo plano, sem nota.
+    // VPC da franquia (tier quiet): roda em segundo plano, sem nota.
     if (!TP(e).quiet && upset > TP(e).upset && e.zw !== st.week && (e.zw = st.week)) news(st, st.week, `Zebra em ${e.name}: ${db.teams[win].name} (ELO ${wi === 0 ? ra : rb}) venceu ${db.teams[lose].name} (ELO ${wi === 0 ? rb : ra}) por ${Math.max(...res.wins)}-${Math.min(...res.wins)}.`, "upset");
     // Mapas de cada jogador pela equipe atual (para o núcleo do CSTV: quem tem 20 mapas faz parte dele).
     for (const [tid, L] of [[a, A.players], [b, B.players]]) for (const pid of L.slice(0, 5)) {
@@ -1392,7 +1392,7 @@ const CSSeason = (() => {
   // chave do classificatório ou vagas do RMR).
   function* runPhase(st, db, e, ph) {
     if (st.fr) {
-      // Franquia: copa, playoffs, MSI e Major descobrem os times na primeira fase, pelo que as ligas já jogaram.
+      // Franquia: copa, playoffs, Premier Cup e Major descobrem os times na primeira fase, pelo que as ligas já jogaram.
       if (ph === e.phases[0] && !e.teams.length && e.src && ["tabela", "msi", "franquia"].includes(e.src.type)) {
         e.teams = LG.entrants(st, db, e);
         if (e.teams.length < 2) { e.status = "done"; e.cancelled = true; e.prize = 0; e.phases = []; return; }
@@ -1672,7 +1672,7 @@ const CSSeason = (() => {
     else if (zp) applyZeroPool(st, db, zp, py, ps);
     else if (!st.scene && R(st).maps.rotate && !newPool) rotateMaps(st, db, playedCount, py, ps, major && major.winner);
     // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.
-    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; if (st.fr) LG.adopt(st, db, t); }   // franquia: entra no Ascend da liga dela
+    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; if (st.fr) LG.adopt(st, db, t); }   // franquia: entra no VPC da liga dela
     VR.compute(st, db); VR.newSemester(st);   // ranking já com os elencos da janela
     setupSemester(st, db);
     PR.push(st, PR.windowArticle(st, db, py, ps));   // começo do semestre: resumo da janela

@@ -41,7 +41,7 @@ const CSLeague = (() => {
     na: ["tl", "m80", "nrg", "tsm", "eg", "faze", "complexity", "wc"],
     apac: ["mglz", "fly", "cw", "lvg", "tyl", "prx", "secret", "huns"]
   };
-  // Orgs do Ascend, pela liga que cada uma disputa.
+  // Orgs do VPC, pela liga que cada uma disputa.
   const BY_LEAGUE = {
     eu: ["gl", "lg", "nv", "sgl", "ill", "phn", "saw", "unt", "koi", "og"],
     ru: ["nms", "mgc", "forze", "nt"],
@@ -82,7 +82,7 @@ const CSLeague = (() => {
     return leagueOfCountry(cc) || BY_REGION[t.region] || "eu";
   }
   // Cópia da base com renomes, regiões, orgs de volta e orgs novas. Cada equipe ativa ganha a liga (lg) e
-  // a vaga (slot: true na liga, false no Ascend).
+  // a vaga (slot: true na liga, false no VPC).
   function buildFranchise(gdb) {
     const db = JSON.parse(JSON.stringify(gdb));
     const mapKeys = Object.keys((Object.values(db.teams)[0] || {}).maps || {});
@@ -106,7 +106,7 @@ const CSLeague = (() => {
   }
 
   // Estado do cenário numa temporada nova (st.fr). Fundadora que não existe na base cede a vaga para a 1ª org do
-  // Ascend daquela liga, na ordem de ASCEND. O teto (cap0) sai de capInit; a semente do coeficiente (coef.seed)
+  // VPC daquela liga, na ordem de ASCEND. O teto (cap0) sai de capInit; a semente do coeficiente (coef.seed)
   // sai em coefSeed, depois do VRS inicial.
   // opts.desmonte = false (opção interna, para os testes de outras regras): sem o desmonte da fundação; os elencos da base
   // ficam inteiros e a semana 0 só completa quem estiver incompleto.
@@ -260,6 +260,16 @@ const CSLeague = (() => {
     if (!st.fr || !p || !p.ct) return;
     if (t && t.slot && t.lg && st.fr.lg[t.lg] && p.ct.sal > maxSal(st, t)) p.ct.dp = true; else delete p.ct.dp;
   }
+  // Revisão do designado da equipe quando a vaga, o teto ou o elenco mudam (venda da vaga, fator de dinheiro, empréstimo).
+  // Sem vaga, ninguém é designado. Com vaga, fica designado no máximo um jogador acima do máximo: o que já era, se ainda
+  // passa dele, ou o de maior salário. Quem ficou abaixo do máximo perde a marca e conta o salário.
+  function dpRefresh(st, db, t) {
+    if (!st.fr || !t) return;
+    const pl = roster(db, t).map(id => db.players[id]).filter(p => p && p.ct);
+    const max = t.slot && t.lg && st.fr.lg[t.lg] ? maxSal(st, t) : Infinity, over = pl.filter(p => p.ct.sal > max);
+    const keep = over.find(p => p.ct.dp) || over.sort((a, b) => b.ct.sal - a.ct.sal)[0] || null;
+    for (const p of pl) if (p === keep) p.ct.dp = true; else delete p.ct.dp;
+  }
   // Desmonte na fundação (depois dos tetos, que saem da folha da base): cada franquia fica com o núcleo, até 3 residentes
   // pelo nível, no máximo 1 acima do máximo (vira o designado; um 2º acima do máximo sai e entra o próximo residente) e a
   // folha (designado a DP_SHARE) dentro do teto. Os outros saem livres, sem multa e sem corte de salário. No VPC, sai quem
@@ -317,6 +327,8 @@ const CSLeague = (() => {
       const L = st.fr.lg[lg], d = i < 3 ? 1.05 : i >= ord.length - 3 ? 0.95 : 1;
       L.k = Math.min(1.6, Math.max(0.6, Math.round((L.k || 1) * d * 1e6) / 1e6));
     });
+    // O teto mudou: o designado é revisto (quem ficou abaixo do máximo perde a marca).
+    if (db) for (const t of Object.values(db.teams)) if (t.lg && st.fr.lg[t.lg]) dpRefresh(st, db, t);
   }
 
 
@@ -354,7 +366,7 @@ const CSLeague = (() => {
     return [...idx.map(w), ...idx.map(i => 12 + w(i))];
   }
   const alive = (db, id) => { const t = db.teams[id]; return !!t && t.active !== false && !t.disbanded; };
-  // Times do Ascend de um pool: os do começo que seguem ativos e quem entrou depois sem vaga numa das ligas dele.
+  // Times do VPC de um pool: os do começo que seguem ativos e quem entrou depois sem vaga numa das ligas dele.
   // Até 12, pelo VRS.
   function poolTeams(st, db, k) {
     if (!st.fr) return [];
@@ -412,8 +424,8 @@ const CSLeague = (() => {
     }
     st.fr.coef.seed = seed;
   }
-  // Pontos de um evento internacional (MSI ou Major) no semestre atual: 2 por vitória, 1 por empate, +2 playoffs,
-  // +2 semifinal, +2 final, +4 título. O MSI vale 0,75. n soma os times de cada liga no evento.
+  // Pontos de um evento internacional (Premier Cup ou Major) no semestre atual: 2 por vitória, 1 por empate, +2 playoffs,
+  // +2 semifinal, +2 final, +4 título. A Premier Cup vale 0,75. n soma os times de cada liga no evento.
   function coefAdd(st, db, e) {
     if (!st.fr || !e) return;
     const C = st.fr.coef, si = semIdx(st), k = e.tier === "msi" ? 0.75 : 1;
@@ -497,19 +509,19 @@ const CSLeague = (() => {
   const stateErrors = [];
   function stateError(t) { if (!stateErrors.includes(t.id)) stateErrors.push(t.id); return true; }
   // Org que o mercado cria ou reativa no meio da corrida: ganha a liga pela regra geral (homeLeague), fica sem vaga e
-  // vai para o fim do pool do Ascend da liga. Joga o Ascend a partir do próximo calendário (CSLeague.plan).
+  // vai para o fim do pool do VPC da liga. Joga o VPC a partir do próximo calendário (CSLeague.plan).
   function adopt(st, db, t) {
     if (!st.fr || !t) return;
     if (!LEAGUES[t.lg]) t.lg = homeLeague(db, t);
-    t.slot = false;
+    t.slot = false; dpRefresh(st, db, t);
     const k = poolOf(t.lg), P = st.fr.pools[k] = st.fr.pools[k] || [];
     if (!P.includes(t.id)) P.push(t.id);
   }
 
   // ---------- Vagas mudam de dono ----------
   const poolOf = lg => Object.keys(POOLS).find(k => POOLS[k].feeds.includes(lg));
-  // Fila de compra de vagas de uma liga: orgs do Ascend dela (elenco sem organização fica fora), na ordem da tabela final do pool no semestre. Quem ficou
-  // fora do Ascend (pool com mais de 12) vem depois, pelo VRS.
+  // Fila de compra de vagas de uma liga: orgs do VPC dela (elenco sem organização fica fora), na ordem da tabela final do pool no semestre. Quem ficou
+  // fora do VPC (pool com mais de 12) vem depois, pelo VRS.
   function queue(st, lg) {
     if (!st.fr || !LEAGUES[lg]) return [];
     const db = st.db || { teams: {} }, k = poolOf(lg), mine = id => { const t = db.teams[id]; return !!t && t.lg === lg && !t.slot && !t.orgless && t.active !== false && !t.disbanded; };   // elenco sem organização não compra vaga
@@ -518,11 +530,11 @@ const CSLeague = (() => {
     const rest = [...new Set([...(st.fr.pools[k] || []), ...(st.teams || [])])].filter(id => mine(id) && !out.includes(id)).sort((a, b) => vrs(st, b) - vrs(st, a));
     return [...out, ...rest];
   }
-  // Org entra na liga: ganha a vaga e sai do pool do Ascend.
+  // Org entra na liga: ganha a vaga e sai do pool do VPC.
   function enter(st, db, lg, id, at) {
     const L = st.fr.lg[lg], k = poolOf(lg), t = db.teams[id];
     if (at >= 0) L.slots[at] = id; else L.slots.push(id);
-    t.slot = true; t.lg = lg;
+    t.slot = true; t.lg = lg; dpRefresh(st, db, t);
     for (const j of Object.keys(st.fr.pools)) st.fr.pools[j] = st.fr.pools[j].filter(x => x !== id);   // quem vem de outra região sai do pool dela
     if (!st.fr.pools[k]) st.fr.pools[k] = [];
   }
@@ -543,7 +555,7 @@ const CSLeague = (() => {
     const sold = new Set(), crisis = t => !!t.crisis && typeof t.crisis === "object" && t.crisis.until >= S;
     const fit = id => { const t = db.teams[id]; return !!t && !used.has(id) && !sold.has(id) && !crisis(t) && (t.budget || 0) >= 0; };
     const next = lg => queue(st, lg).filter(id => !used.has(id));
-    // Vaga que reabre (org que fechou ou saiu do CS, vaga aberta): a 1ª da fila do Ascend que pode herdar; sem fila, a org
+    // Vaga que reabre (org que fechou ou saiu do CS, vaga aberta): a 1ª da fila do VPC que pode herdar; sem fila, a org
     // sem vaga mais bem ranqueada (VRS) da mesma região (fb: veio dessa regra).
     const spare = lg => {
       const q = next(lg).filter(fit); if (q.length) return { q, fb: false };
@@ -570,16 +582,16 @@ const CSLeague = (() => {
         if (!gone && !orgless && !((t.crisis && t.crisis.si === S) || (t.budget || 0) < 0)) continue;
         const sp = gone || orgless ? spare(lg) : { q: next(lg), fb: false }, q = sp.q, at = L.slots.indexOf(id), name = t ? (t.orgless && t.orgless.from) || t.name : id, liga = LEAGUES[lg].name;
         if (gone || orgless) {
-          if (t) t.slot = false;
+          if (t) { t.slot = false; dpRefresh(st, db, t); }
           if (orgless) { const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id); }
           if (!q.length) { L.slots.splice(at, 1); L.open = (L.open || 0) + 1; say(`A vaga da ${name} na ${liga} fica aberta: ninguém da região para assumir agora.`); continue; }   // a liga não encolhe: a vaga espera a próxima virada
         } else if (!q.length) continue;
-        // Fila do Ascend: a 1ª com caixa paga. Regra da região (fb): a vaga é da mais bem ranqueada; sem caixa, entra o investidor.
+        // Fila do VPC: a 1ª com caixa paga. Regra da região (fb): a vaga é da mais bem ranqueada; sem caixa, entra o investidor.
         const price = Math.round(1.5 * capOf(st, lg)), pays = x => MK.freeCash(st, db, db.teams[x]) >= price;
         const buyer = sp.fb ? (pays(q[0]) ? q[0] : null) : q.find(pays), inv = !buyer, b = db.teams[buyer || q[0]];
         if (buyer) MK.ledger(st, b, -price, `Compra da vaga na ${liga}`);
         if (sp.fb && inv) say(`A ${b.name} é a mais bem ranqueada da região sem vaga, mas não tem caixa para os $${price.toLocaleString("pt-BR")} da vaga na ${liga}.`);
-        if (!gone && !orgless) { sold.add(id); MK.ledger(st, t, price, `Venda da vaga na ${liga}`); t.slot = false; const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id); }
+        if (!gone && !orgless) { sold.add(id); MK.ledger(st, t, price, `Venda da vaga na ${liga}`); t.slot = false; dpRefresh(st, db, t); const k = poolOf(lg); if (!st.fr.pools[k].includes(id)) st.fr.pools[k].push(id); }
         enter(st, db, lg, b.id, at);
         used.add(b.id);
         log.push({ lg, from: id, to: b.id, fee: buyer ? price : 0, inv, gone: !!(gone || orgless) });
@@ -605,6 +617,6 @@ const CSLeague = (() => {
 
   return { LEAGUES, POOLS, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
     plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, money, RES_AGE, RES_SEM, queue,
-    capMin, poolCap, maxSal, dpOf, capLoad, dpMark, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError };
+    capMin, poolCap, maxSal, dpOf, capLoad, dpMark, dpRefresh, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

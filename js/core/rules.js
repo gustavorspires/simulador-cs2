@@ -78,7 +78,7 @@ const CSRules = (() => {
   //   travel: custo de viagem pago pela equipe (0: o organizador paga)
   //   hl: peso dos lances do evento na seleção da semana
   //   aw, evps, mvp: peso no prêmio do ano, EVPs entregues e pontos do MVP; koLabel: nome da chave na tela
-  //   quiet: roda em segundo plano, sem notícia (Ascend da franquia)
+  //   quiet: roda em segundo plano, sem notícia (VPC da franquia)
   const base = { elite: false, spotlight: false, inPerson: true, busy: true, feeder: false, minor: false, fill: false, invites: true, lock: false, skippable: false,
     listed: true, group: "Outros", upset: 150, finalBo: 5, firstPhase: "estudio", evps: 0, mvp: 0, koLabel: "Playoffs", travel: 0, hl: 1, quiet: false };
   const tier = x => ({ ...base, ...x });
@@ -91,7 +91,7 @@ const CSRules = (() => {
     t4: tier({ label: "Tier 4", k: 12, w: 0.25, color: "#8f8a7a", rank: 1, inPerson: "playoffs", travel: 8000, hl: 0.45, aw: 0.05, evps: 1, mvp: 0.3 }),
     qual: tier({ label: "Classificatório", k: 16, w: 1, color: "#d08a5c", rank: 0, inPerson: false, busy: false, feeder: true, minor: true, invites: false, listed: false, upset: 230, aw: 0.08, hl: 0.4, koLabel: "Chave" })
   };
-  // Cenário franquia: liga fechada (online, 1 ou 2 rodadas por semana), MSI no meio do ano e Ascend em segundo plano.
+  // Cenário franquia: liga fechada (online, 1 ou 2 rodadas por semana), Premier Cup no meio do ano e VPC em segundo plano.
   TIERS.liga = { ...TIERS.t1, label: "Liga", k: 28, w: 6, rank: 4, fill: false, lock: false, invites: false, inPerson: false, travel: 0, group: "liga" };
   TIERS.msi = { ...TIERS.major, label: "Premier Cup", k: 36, w: 8, rank: 4.5, invites: false };
   TIERS.asc = { ...TIERS.t4, label: "VPC", rank: 1, invites: false, inPerson: false, travel: 0, quiet: true };

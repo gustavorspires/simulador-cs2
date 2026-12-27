@@ -71,7 +71,8 @@ das Nações continua no fim do ano.
 
 A liga e o VPC são online, sem viagem e sem visto. A copa do turno e os Finals são em LAN, na sede fixa da liga: a copa
 num estúdio sem público e os Finals numa arena (EPL em Berlin, VLCS em Moscow, SPL em Almaty, NMCS em Stockholm, CBCS em
-São Paulo, LLCS em Buenos Aires, CSPL em New York e PPL em Shanghai). A organização da liga paga a viagem. LAN conta no
+São Paulo, LLCS em Buenos Aires, CSPL em New York e PPL em Shanghai). A copa e os Finals não têm custo de viagem nem
+de visto para as equipes. LAN conta no
 fator LAN do VRS e na parte LAN do CSTV; os jogos online não. O Premier Cup e o Major são presenciais.
 
 ## A tela inicial
@@ -100,7 +101,8 @@ Dentro da liga, as vagas vão para o campeão dos playoffs, o vice, os semifinal
 
 ## Imports
 
-Cada equipe pode ter até 2 titulares de fora da liga. Quem joga 4 semestres numa liga passa a ser da casa nela. Equipe
+Cada equipe pode ter até 2 titulares de fora da liga. Quem joga 6 semestres numa liga, tendo chegado a ela com até 20
+anos, passa a ser da casa nela. Quem chega com mais de 20 é import nela para sempre. Equipe
 que já começa com mais de 2 mantém os contratos, mas não contrata outro import. Org do VPC segue o limite da liga
 que ela quer disputar.
 
@@ -218,20 +220,20 @@ equipes por semestre) e `capFill` (de 0 a 18 locais pelo mínimo). As duas exce�
 Regras de 27/12/2026: teto mínimo (o 3º menor teto das 8 ligas), teto do VPC em 40% da média das ligas que ele
 alimenta, contrato máximo de 30% do teto (20% do teto do VPC), um designado por equipe com vaga contando 30% do
 teto, desmonte na fundação (núcleo de até 3 locais) e mercado livre na semana 0. O jogador local gerado para fechar
-o elenco assina pelo maior salário que cabe no teto. Média das sementes 3, 7 e 11 em dez anos, com
+o elenco assina pelo maior salário que cabe no teto, nunca abaixo de $500 (se nem isso couber, ele não assina). Média das sementes 3, 7 e 11 em dez anos, com
 `node tools/medir-equilibrio.js --cenario franquia --compare`:
 
 | Medida | Antes | Depois |
 |---|---|---|
 | Folha do topo sobre a do fundo (mundo) | 2,07 | 1,90 |
 | Folha do topo sobre a do fundo (na liga) | 1,95 | 1,71 |
-| Salário sobre o valor justo, 20% de cima | 0,81 | 1,30 |
-| Salário sobre o valor justo, 20% de baixo | 1,60 | 1,33 |
+| Salário sobre o valor justo, 20% de cima | 1,60 | 1,33 |
+| Salário sobre o valor justo, 20% de baixo | 0,81 | 1,30 |
 | Craques que trocam de equipe para cima | 85% | 62% |
-| Craques que trocam de equipe para baixo | 5% | 23% |
+| Craques que trocam de equipe para baixo | 5% | 25% |
 | Campeões diferentes de Major | 9,7 | 8,3 |
-| Campeões diferentes nas finais | 51,7 | 45,0 |
-| Gini dos títulos | 0,59 | 0,63 |
+| Campeões diferentes nas finais | 51,7 | 43,3 |
+| Gini dos títulos | 0,59 | 0,66 |
 | Distância de força, mundo | 6,0 | 6,2 |
 | Distância de força, liga | 6,9 | 6,6 |
 | Inflação da folha | 38% | 23% |
@@ -242,9 +244,10 @@ o elenco assina pelo maior salário que cabe no teto. Média das sementes 3, 7 e
 Distância de força por região, antes e depois: eu 7,9 e 8,5, ru 11,0 e 11,1, lat 5,0 e 2,6, na 5,5 e 6,0, apac
 5,2 e 4,8. No 10º ano, os 60 melhores em equipe com vaga passam de 48 para 44 na semente 3 e de 55 para 53 na 7.
 
-O dinheiro ficou mais igual: a folha do fundo chega mais perto da do topo, o craque ganha perto do valor justo dos
-dois lados e um em cada quatro desce para uma equipe menor como designado. Os títulos não acompanharam: há menos
-campeões diferentes e o Gini subiu. Com o mercado aberto na semana 0, os craques escolhem cedo e as equipes que
+A folha do fundo chega mais perto da do topo. O salário sobre o valor justo se inverte em parte: o fundo passa de 0,81
+para 1,30 e o topo cai de 1,60 para 1,33. Um em cada quatro craques que troca de equipe desce para uma menor. Os
+títulos foram para o outro lado: os campeões diferentes nas finais caem de 51,7 para 43,3 e o Gini sobe de 0,59 para
+0,66. Com o mercado aberto na semana 0, os craques escolhem cedo e as equipes que
 juntam um designado e um bom núcleo ficam fortes por muitos semestres.
 
 ### Os 60 melhores jogadores
