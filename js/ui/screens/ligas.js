@@ -13,12 +13,14 @@ const rows = (st, e, ids) => CSFormats.ligaRows(e, ids, st);
 function capLine(st, lg) {
   if (typeof LG().capOf !== "function") return "";
   const cap = LG().capOf(st, lg), flo = typeof LG().floorOf === "function" ? LG().floorOf(st, lg) : cap / 2;
-  return `<p class="mute small">Teto salarial ${fmt$(cap)} · piso ${fmt$(flo)}</p>`;
+  const max = typeof LG().maxSal === "function" ? ` · máximo por jogador ${fmt$(LG().maxSal(st, { slot: true, lg }))} (o Designado pode passar disso e conta 30% do teto)` : "";
+  return `<p class="mute small">Teto salarial ${fmt$(cap)} · piso ${fmt$(flo)}${max}</p>`;
 }
-// Teto do VPC: 60% do teto da liga que a org disputa (CSLeague.capOf com uma org sem vaga).
-function ascCap(st, feeds) {
-  if (typeof LG().capOf !== "function") return "";
-  return `<p class="mute small">Teto salarial do VPC: ${feeds.map(lg => `${feeds.length > 1 ? `${esc(LG().LEAGUES[lg].name)} ` : ""}${fmt$(LG().capOf(st, lg, { slot: false }))}`).join(" · ")}</p>`;
+// Teto do VPC: um por pool, 40% da média dos tetos das ligas que ele alimenta; máximo por contrato de 20% dele.
+function ascCap(st, k) {
+  if (typeof LG().poolCap !== "function") return "";
+  const cap = LG().poolCap(st, k);
+  return `<p class="mute small">Teto salarial do VPC: ${fmt$(cap)} · máximo por jogador ${fmt$(Math.round(cap * LG().VPC_MAX))} (sem Designado)</p>`;
 }
 function renderLigas(el) {
   showSection("v-page"); const st = SS.st;
@@ -42,7 +44,7 @@ function renderLigas(el) {
     const e = ascEv(st, k), ids = e ? e.teams : (st.fr.pools[k] || []).filter(alive), list = rows(st, e, ids);
     const q = p.feeds.length > 1 ? p.feeds.map(lg => { const l = list.filter(x => db.teams[x.id] && db.teams[x.id].lg === lg); return l.length ? `<p class="mute small">Fila da ${esc(L.LEAGUES[lg].name)}: ${l.map(x => esc(db.teams[x.id].name)).join(", ")}</p>` : ""; }).join("") : "";
     return `<section class="cen-sec lg-asc" data-pool="${esc(k)}"><h2 title="${esc(p.full)}">${e ? `<a href="#/torneios/${esc(e.id)}">${esc(p.name)}</a>` : esc(p.name)}</h2>
-      <p class="mute small">Alimenta ${p.feeds.map(lg => esc(L.LEAGUES[lg].name)).join(" e ")}. A tabela final é a fila para as vagas.</p>${ascCap(st, p.feeds)}${q}
+      <p class="mute small">Alimenta ${p.feeds.map(lg => esc(L.LEAGUES[lg].name)).join(" e ")}. A tabela final é a fila para as vagas.</p>${ascCap(st, k)}${q}
       ${list.length ? ligaTableHtml(list, { turno: false }) : `<p class="mute">Sem equipes neste semestre.</p>`}</section>`;
   }).join("");
   el.innerHTML = `<div class="page-h"><h1>Ligas</h1><p class="mute">Temporada ${st.year} · ${st.sem}º semestre · 8 ligas com vagas fixas e o VPC (Valve Professional Circuit) de cada região.</p></div>

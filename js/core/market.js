@@ -107,6 +107,13 @@ const CSMarket = (() => {
     list.forEach((id, i) => out[id] = 1 - i / n);
     return out;
   }
+  // Como rankPct, mas com as equipes de elenco incompleto (a semana 0 da franquia: rankList só tem quem está com 5).
+  function boardPct(st, db, ctx) {
+    const list = st.teams.filter(id => db.teams[id] && !db.teams[id].disbanded && db.teams[id].active !== false).sort((a, b) => ctx.rv(st, b) - ctx.rv(st, a));
+    const n = Math.max(1, list.length - 1), out = {};
+    list.forEach((id, i) => out[id] = 1 - i / n);
+    return out;
+  }
   function seasonRating(st, pid) {
     const s = st.pstats && st.pstats[pid]; if (!s || !s.maps) return null;
     // Rating ajustado pelo nível dos adversários: contra oposição fraca o número infla (200 de ELO ≈ 0,05 de rating).
@@ -137,10 +144,27 @@ const CSMarket = (() => {
     return round(Math.max(5000, v));
   }
   function salaryFor(st, db, p, team, pct) {
+    if (st.fr && team.lg && st.fr.lg[team.lg]) return frOffer(st, db, p, team);
     const base = 9000 * Math.exp((E.ovr(p) - 65) * 0.105);
     const tier = 0.6 + 0.9 * (pct[team.id] ?? 0.3);
     const fin = clamp((team.budget || 0) / Math.max(1, targetBudget(pct[team.id] ?? 0.3, st, team)), 0.85, 1.2);
     return round(base * tier * fin, 500);
+  }
+  // Franquia (task 23): salário justo só pelo nível (sem o porte pelo ranking) e a oferta do time pelo espaço no teto.
+  // Oferta: o justo vezes a ambição (ambOf) e o caixa livre (em tetos), limitada pelo máximo por contrato (30% do teto
+  // na liga, 20% do teto do pool no VPC) e pelo espaço que sobra no teto guardando RESERVE do teto para cada vaga
+  // ainda aberta. Acima do máximo só a vaga de designado (franquia com vaga, sem designado, caixa para meio semestre do
+  // salário e espaço para os 30% que ele conta no teto). Sem espaço nem para CAP_MIN, a oferta é CAP_MIN (e não cabe).
+  const FAIR_K = 1.1, RESERVE = 0.05, DP_TOL = 8;
+  const fairSal = (st, p) => round(FAIR_K * 9000 * Math.exp((E.ovr(p) - 65) * 0.105), 500);
+  function frOffer(st, db, p, t) {
+    const LG = LGm(), cap = LG.capOf(st, t.lg, t), max = LG.maxSal(st, t), fair = fairSal(st, p);
+    const drop = p.team === t.id ? [p.id] : [], fc = freeCash(st, db, t);
+    const want = fair * (0.85 + 0.3 * ambOf(t)) * clamp(0.85 + 0.35 * fc / Math.max(1, cap), 0.85, 1.2);
+    const need = Math.max(1, 5 - t.players.filter(id => id !== p.id).length);
+    const room = cap - LG.capLoad(st, db, t, drop) - (need - 1) * RESERVE * cap;
+    const off = want > max && t.slot && !LG.dpOf(db, t, drop) && room >= max && fc >= want * 0.5 ? round(want, 500) : Math.floor(Math.min(want, max, room) / 500) * 500;
+    return Math.max(CAP_MIN, off);
   }
   const targetBudget = (pc, st, t) => (300000 + 4000000 * pc * pc) * (zMoney(st, t) ?? 1);   // caixa de referência pelo porte
   // Patrocínio que a posição da equipe atrai e estrutura da org (staff, gaming house, bootcamp), por semestre.
@@ -513,8 +537,8 @@ const CSMarket = (() => {
       if (f.feeMax && fee > f.feeMax) continue;
       const T = (st.gm && st.gm.pneg && st.gm.pneg[`oferta|${t.id}|${p.id}`]) ? playerTalk(st, db, t, p, pct, "oferta") : playerTerms(st, db, t, p, pct, "oferta");
       const ch = T.no ? 0 : 1;
-      if (!why && !capFits(st, db, t, p, pct, [], T.no ? sal : T.ask)) why = capMsg(st, t, p);   // franquia: o salário pedido passa do teto
-      out.push({ pid: p.id, nick: p.nick, team: p.team, bench: !!p.bench, country: p.country, role: p.role, igl: !!p.igl, age, ovr, pa: p.pa || ovr, sal: T.no ? sal : T.ask, len: T.len, lenMin: T.lenMin, lenMax: T.lenMax, no: !!T.no, noWhy: T.why || "", fee, clause: p.team ? clause(st, p) : 0, value: value(st, db, p, pct), chance: ch, chanceLabel: chanceLabel(ch), blocked: why, ctEnd: p.ct ? p.ct.end - S + 1 : 0 });
+      if (!why && !capFits(st, db, t, p, pct, [], T.no ? sal : T.ask)) why = capMsg(st, t, p, T.no ? sal : T.ask);   // franquia: o salário pedido passa do teto
+      out.push({ pid: p.id, nick: p.nick, team: p.team, bench: !!p.bench, country: p.country, role: p.role, igl: !!p.igl, age, ovr, pa: p.pa || ovr, sal: T.no ? sal : T.ask, len: T.len, lenMin: T.lenMin, lenMax: T.lenMax, no: !!T.no, noWhy: T.why || "", fee, clause: p.team ? clause(st, p) : 0, value: value(st, db, p, pct), chance: ch, chanceLabel: chanceLabel(ch), blocked: why, ctEnd: p.ct ? p.ct.end - S + 1 : 0, dp: !!(st.fr && t.lg && t.slot && (T.no ? sal : T.ask) > LGm().maxSal(st, t)) });
     }
     return out.sort((a, b) => b.ovr - a.ovr || b.pa - a.pa).slice(0, f.limit || 60);
   }
@@ -531,6 +555,7 @@ const CSMarket = (() => {
     sign(st, db, t, p, fee, kind, pct, null, len);
     st._win = prevWin;
     p.ct.sal = round(sal, 500);
+    if (st.fr) renewMark(st, db, t, p);
     if (place === "banco") { t.players = t.players.filter(x => x !== p.id); t.bench = [...(t.bench || []).filter(x => x !== p.id), p.id]; p.bench = true; p.benchSince = si(st); }
     checkRegion(st, db, t, CTXX); checkCore(st, db, t, CTXX);
     if (seller && !p.bench && seller.players.length < 5) fillGap(st, db, seller, pct, CTXX, p.role, 1);
@@ -596,7 +621,7 @@ const CSMarket = (() => {
     const len = clamp(Math.round(o.len || prefLen(st, p)[0]), 1, 10);
     if (!gmPlace(st, db, t, p) && t.lg && t.players.length < 5) return { ok: false, msg: `${importMsg(db, t, p, [...t.players, p.id])} O banco já está cheio.` };
     if (!gmPlace(st, db, t, p)) return { ok: false, msg: `Sem lugar: ${t.name} já tem 5 titulares e ${benchMax(st)} no banco. Dispense alguém antes.` };
-    if (!capFits(st, db, t, p, pct, [], sal)) return { ok: false, msg: capMsg(st, t, p) };
+    if (!capFits(st, db, t, p, pct, [], sal)) return { ok: false, msg: capMsg(st, t, p, sal) };
     const salNow = Math.round(sal * weeksLeft(st) / SEM), room = freeCash(st, db, t);
     if (salNow > room) return { ok: false, msg: `Sem dinheiro para o salário: até o fim do semestre ${p.nick} custaria ${money(salNow)} e sobram ${money(Math.max(0, room))} depois de reservar a folha atual e a estrutura.` };
     st.gm.block = st.gm.block || {};
@@ -738,11 +763,11 @@ const CSMarket = (() => {
     if (p.loan) return { ok: false, msg: `${p.nick} está emprestado: o contrato é com a ${(db.teams[p.loan.from] || {}).name || "equipe dona"}.` };
     if (p.ct.end - S > 1) return { ok: false, msg: `${p.nick} ainda tem ${p.ct.end - S + 1} semestres de contrato; a renovação abre no último ano.` };
     const sal = Math.max(1000, Math.round(o.sal || p.ct.sal)), len = clamp(Math.round(o.len || 2), 1, 10);
-    if (!renewOk(st, db, t, p, round(sal, 500))) return { ok: false, msg: `${capMsg(st, t, p)} Renovar com quem já é do elenco pode passar do teto com aumento de até 20% (${money(Math.floor(p.ct.sal * RENEW_UP / 500) * 500)}).` };
+    if (!renewOk(st, db, t, p, round(sal, 500))) return { ok: false, msg: capMsg(st, t, p, round(sal, 500), [p.id]) };
     const T = playerTalk(st, db, t, p, pct, "renova"), ans = playerAnswer(st, T, sal, len, p.nick);
     if (!ans.deal) { gmLog(st, t, `${p.nick} não aceitou renovar por ${money(sal)} por semestre.`, { pid }); return { ok: false, counterSal: ans.counterSal, msg: ans.msg }; }
     const base = inWindow(st) ? S + 1 : S;
-    p.ct.end = Math.max(p.ct.end, base + len - 1); p.ct.sal = round(sal, 500); p.ct.talk = "renewed"; delete p.capFill; renewMark(st, db, t);
+    p.ct.end = Math.max(p.ct.end, base + len - 1); p.ct.sal = round(sal, 500); p.ct.talk = "renewed"; renewMark(st, db, t, p);
     hist(st, p, "renova", tid, tid, 0);
     gmLog(st, t, `${t.name} renova com ${p.nick} até o fim de ${semLabel(p.ct.end)} (${money(p.ct.sal)} por semestre).`, { pid });
     return { ok: true, msg: `${p.nick} renovou até ${semLabel(p.ct.end)}.` };
@@ -1006,17 +1031,32 @@ const CSMarket = (() => {
     const f = foreignCount(db, t, after); return f <= (t.maxf != null && !t.intl ? t.maxf : 2) || f < foreignCount(db, t); };
   // Franquia: o salário de p na t (sal, ou o que ele pediria) cabe no teto da liga, sem os dropIds na folha.
   const capFits = (st, db, t, p, pct, dropIds, sal) => !st.fr || (!t.lg ? LGm().capOk(st, db, t, 0) : LGm().capOk(st, db, t, sal != null ? sal : salaryFor(st, db, p, t, pct || st._pct || {}), dropIds));   // franquia sem t.lg: erro de estado (CSLeague.stateErrors)
-  // Única exceção ao teto: o jogador local gerado para a equipe ter 5 (stock e gapFallback). Se o salário dele não
-  // cabe, ele assina pelo salário mínimo (CAP_MIN) e fica marcado com capFill.
+  // Salário mínimo de uma oferta (CAP_MIN). Na franquia o jogador do cenário local gerado para a equipe ter 5 assina pela
+  // oferta do time (frOffer); se nem o mínimo couber, assina pelo maior salário que cabe no teto (pode ser 0), sem
+  // exceção e sem marca: a folha nunca passa do teto por causa dele.
   const CAP_MIN = 1000;
-  const capLocal = (st, db, t, p) => { if (st.fr && !t.lg) LGm().stateError(t); if (st.fr && t.lg && !LGm().capOk(st, db, t, 0)) { p.ct.sal = CAP_MIN; p.capFill = true; } };
-  // Exceção do jogador da casa: renovar com quem já é do elenco pode passar do teto, com aumento de até 20% sobre o
-  // salário atual (IA e gestor). Contratação nova, empréstimo e o resto seguem o teto.
-  const RENEW_UP = 1.2;
-  const renewOk = (st, db, t, p, sal) => capFits(st, db, t, p, null, [p.id], sal) || (p.team === t.id && !p.loan && !!p.ct && sal <= p.ct.sal * RENEW_UP + 1e-6);
-  // Folha acima do teto depois da renovação pela exceção: marca capGrand (ver CSLeague.capMark).
-  const renewMark = (st, db, t) => { if (st.fr && !t.lg) LGm().stateError(t); if (st.fr && t.lg && !LGm().capOk(st, db, t, 0)) t.capGrand = true; };
-  const capMsg = (st, t, p) => { const LG = LGm(); return `Teto salarial: com ${p.nick} a folha da ${t.name} passaria do teto ${t.slot ? "da" : "do VPC, pela"} ${LG.LEAGUES[t.lg].name} (${money(LG.capOf(st, t.lg, t))}).`; };   // Ascend: 60% do teto da liga
+  const capLocal = (st, db, t, p) => {
+    if (st.fr && !t.lg) LGm().stateError(t);
+    if (!st.fr || !t.lg || !p.ct) return;
+    const LG = LGm(); if (LG.capOk(st, db, t, 0)) return;
+    const room = LG.capOf(st, t.lg, t) - LG.capLoad(st, db, t, [p.id]);
+    p.ct.sal = Math.max(0, Math.min(p.ct.sal, Math.floor(room / 500) * 500)); LG.dpMark(st, db, t, p);
+  };
+  // Renovação: segue o teto e o máximo por contrato como uma contratação (sem a exceção antiga de +20%). O designado
+  // renova acima de 30% porque a vaga de designado continua dele.
+  const renewOk = (st, db, t, p, sal) => capFits(st, db, t, p, null, [p.id], sal);
+  // Contrato novo ou renovado: marca (ou desmarca) o designado.
+  const renewMark = (st, db, t, p) => { if (st.fr && !t.lg) LGm().stateError(t); if (st.fr && t.lg) LGm().dpMark(st, db, t, p); };
+  // Mensagem do teto: máximo por contrato (VPC, ou designado já ocupado) ou folha acima do teto.
+  const capMsg = (st, t, p, sal, drop = []) => {
+    const LG = LGm(), db = st.db, max = LG.maxSal(st, t), liga = LG.LEAGUES[t.lg].name, pool = LG.POOLS[LG.poolOf(t.lg)];
+    if (sal != null && sal > max && db) {
+      if (!t.slot) return `Teto salarial: no ${pool.name} o contrato máximo é ${money(max)} (20% do teto do pool), e ${p.nick} custaria ${money(sal)}.`;
+      const d = LG.dpOf(db, t, drop);
+      if (d) return `Teto salarial: só o designado pode ganhar mais de ${money(max)} (30% do teto da ${liga}), e a ${t.name} já tem o dela (${db.players[d].nick}).`;
+    }
+    return `Teto salarial: com ${p.nick} a folha da ${t.name} passaria do teto ${t.slot ? `da ${liga}` : `do ${pool.name}`} (${money(LG.capOf(st, t.lg, t))}).`;
+  };
   function release(st, db, p, why, ctxNote) {
     if (p.loan && why !== "fim") { loanBack(st, db, p); return; }
     const t = p.team && db.teams[p.team];
@@ -1052,6 +1092,7 @@ const CSMarket = (() => {
     // Na janela de fim de semestre o contrato começa a contar no semestre seguinte.
     const base = forNext(st) ? si(st) + 1 : si(st);
     p.ct = { team: t.id, sal: salaryFor(st, db, p, t, pct), end: base + len - 1, since: base };
+    if (st.fr) renewMark(st, db, t, p);   // franquia: designado se o contrato passa do máximo
     // Franquia: quem estouraria o limite de imports entre os titulares assina para o banco.
     if (t.lg && t.players.length < 5 && !regionOk(db, t, [...t.players, p.id], st)) { t.bench = [...(t.bench || []).filter(x => x !== p.id), p.id]; p.bench = true; p.benchSince = si(st); }
     else t.players.push(p.id);
@@ -1084,7 +1125,15 @@ const CSMarket = (() => {
     const dest = pct[t.id] ?? 0.3;
     const curSal = p.ct ? p.ct.sal : 0, newSal = salaryFor(st, db, p, t, pct);
     const raise = curSal ? newSal / curSal : 1.5;
-    let a = 0.55 + (dest - cur) * 1.3 + clamp(raise - 1, -0.5, 1) * 0.5;
+    let a = 0.55 + (dest - cur) * 1.3 + clamp(raise - 1, -0.5, 1) * 0.5, dpTol = 0;
+    // Franquia: pesa a oferta contra o salário justo (só pelo nível), um pouco o aumento sobre o atual, a vaga de designado
+    // (paga acima de 30% do teto) e a vaga de titular; a força do time entra com peso menor (0,5 em vez de 1,3). Pela vaga
+    // de designado o craque tolera um elenco mais fraco (dpTol).
+    if (st.fr && t.lg && st.fr.lg[t.lg]) {
+      const dp = t.slot && newSal > LGm().maxSal(st, t);
+      a = 0.5 + (dest - cur) * 0.5 + clamp(newSal / fairSal(st, p) - 1, -0.6, 0.6) + (curSal ? clamp(raise - 1, -0.5, 0.5) * 0.3 : 0) + (dp ? 0.1 : 0) + (t.players.filter(x => x !== p.id).length < 5 ? 0.05 : 0);
+      if (dp) dpTol = DP_TOL;
+    }
     if (p.team && !p.bench && p.team !== t.id && dest - cur < 0.15) a -= 0.2;   // titular não troca de equipe por uma do mesmo nível
     if (p.team && !p.bench && p.team !== t.id) a -= 0.25 * hotOf(st, p.team);   // quem está ganhando quer ficar
     const shut = 1 - openAvg(st);
@@ -1095,7 +1144,7 @@ const CSMarket = (() => {
     if (p.bench) a += 0.25;
     if (p.wantsOut && p.team !== t.id) a += 0.2;              // pediu para sair: topa mais fácil
     if (p.team && !p.bench && p.team !== t.id && tenure(st, p) < MIN_STAY) a -= 0.2;   // acabou de chegar: quer ficar
-    const lo = levelOver(st, db, p, t, pct);
+    const lo = levelOver(st, db, p, t, pct) - dpTol;
     if (lo > 0) return 0.02;                                  // equipe fraca demais para ele: não aceita, nem por dinheiro
     if (lo > -3) a -= 0.15 * (lo + 3);
     return clamp(a + bonus, 0.04, 0.97);
@@ -1462,6 +1511,8 @@ const CSMarket = (() => {
   function renewP(st, db, p, t, pct, sal) {
     const lvl = pct[t.id] ?? 0.3, raise = p.ct && p.ct.sal ? sal / p.ct.sal : 1.2;
     let a = 0.45 + 0.45 * lvl + clamp(raise - 1, -0.5, 1) * 0.5 + 0.2 * hotOf(st, t.id);
+    // Franquia: a oferta contra o justo pesa mais e a força do time menos (como em acceptP).
+    if (st.fr && t.lg && st.fr.lg[t.lg]) a = 0.55 + 0.25 * lvl + clamp(sal / fairSal(st, p) - 1, -0.6, 0.6) * 0.6 + clamp(raise - 1, -0.5, 1) * 0.3 + 0.2 * hotOf(st, t.id);
     const gap = levelGap(db, p, t);
     if (gap > 3) a -= Math.min(0.3, 0.05 * (gap - 3)) * (1 - lvl);
     return clamp(a, 0.05, 0.97);
@@ -1492,26 +1543,24 @@ const CSMarket = (() => {
     const sign = (sal, cap) => {   // cap: renovação acima do teto (o feed avisa quando o salário cai)
       const len = age >= 32 ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * (age >= 29 ? 3 : 5));
       const old = p.ct.sal;
-      p.ct = { team: t.id, sal: prospect ? round(sal * 0.7, 500) : sal, end: S + len, since: p.ct.since }; delete p.capFill; renewMark(st, db, t);
+      p.ct = { team: t.id, sal: prospect ? round(sal * 0.7, 500) : sal, end: S + len, since: p.ct.since }; delete p.capFill; renewMark(st, db, t, p);
       hist(st, p, "renova", t.id, t.id, 0);
       if (cap && p.ct.sal < old) feed(st, "renova", `${p.nick} aceita reduzir o salário para ficar na ${t.name}: renova por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
       else feed(st, "renova", `${t.name} renova com ${p.nick} por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
     };
-    // Franquia: a renovação cabe no teto da liga ou usa a exceção do jogador da casa (até 20% acima do salário atual).
-    // Com folga de pelo menos metade do salário atual, a IA oferece antes a folga (pode ser corte); se o jogador recusar
-    // e a folga for menor que a exceção, vale a exceção. Sem essa folga, só a exceção. Chance de aceitar (stayP): renewP
-    // mais o desconto para ficar (+0,15 com o time entre os 2 primeiros da liga ou em fase vencedora, +0,1 com 28 anos
-    // ou mais) até o salário atual; acima dele, nunca menos que a chance no salário atual (oferta maior nunca tem chance
-    // menor). Teto de 0,97. Sem desconto, a chance da exceção é a de antes (renewP).
-    if (st.fr && t.lg && !renewOk(st, db, t, p, sal)) {
-      const cur = p.ct.sal, room = Math.floor((LGm().capOf(st, t.lg, t) - payroll(db, t) + cur) / 500) * 500, up = Math.floor(cur * RENEW_UP / 500) * 500;
-      const stay = (lgTop(st, t) || hotOf(st, t.id) >= 0.5 ? 0.15 : 0) + (age >= 28 ? 0.1 : 0);
-      const stayP = off => Math.min(0.97, off <= cur ? renewP(st, db, p, t, pct, off) + stay : Math.max(renewP(st, db, p, t, pct, off), renewP(st, db, p, t, pct, cur) + stay));
-      if (room >= cur * 0.5) {
-        if (r() < stayP(room)) { sign(room, true); return; }
-        if (room >= up) { refuse(); return; }   // a exceção seria uma oferta pior que a recusada
+    // Franquia: a oferta (frOffer) já sai do espaço no teto e do máximo por contrato; o designado pode renovar acima de 30%,
+    // o não designado não. Sem espaço nem para o salário mínimo, o contrato acaba. Chance de aceitar (stayP): renewP mais
+    // o desconto para ficar (+0,15 com o time entre os 2 primeiros da liga ou em fase vencedora, +0,1 com 28 anos ou mais)
+    // até o salário atual; acima dele, nunca menos que a chance no salário atual. Teto de 0,97.
+    if (st.fr && t.lg && st.fr.lg[t.lg]) {
+      if (!renewOk(st, db, t, p, sal)) {
+        p.ct.talk = "out";
+        feed(st, "fim", `${t.name} não tem espaço no teto salarial para renovar com ${p.nick}; o contrato acaba no fim do semestre.`, { teams: [t.id], pid: p.id });
+        return;
       }
-      if (r() < stayP(up)) sign(up, true); else refuse();
+      const cur = p.ct.sal, stay = (lgTop(st, t) || hotOf(st, t.id) >= 0.5 ? 0.15 : 0) + (age >= 28 ? 0.1 : 0);
+      const stayP = Math.min(0.97, sal <= cur ? renewP(st, db, p, t, pct, sal) + stay : Math.max(renewP(st, db, p, t, pct, sal), renewP(st, db, p, t, pct, cur) + stay));
+      if (r() < stayP) sign(sal, true); else refuse();
       return;
     }
     // O jogador topa mais fácil quando a equipe é boa ou o salário sobe; jogador valorizado em equipe fraca quer testar o mercado.
@@ -2218,6 +2267,7 @@ const CSMarket = (() => {
   function preseason(st, db, ctx) {
     if (!st.mkt) return;
     if (ctx) CTXX = ctx;
+    if (st.fr && st.fr.pre) preMarket(st, db, ctx);   // franquia, 1º semestre: mercado livre e preenchimento dos elencos
     const r = st._r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "mkt-pre"));
     st._win = true;
     const pct = st._pct = rankPct(st, db, ctx), locked = new Set();
@@ -2229,6 +2279,65 @@ const CSMarket = (() => {
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded) { CH.initTeam(st, db, t, si(st)); CH.prune(t); } }
     CO().windowStep(st, db, { feed, news: ctx.news, pct, pressOf: id => pressOf(st, id), managed: id => isManaged(st, id) });   // técnicos (sorteios próprios)
     delete st._r; delete st._pct; delete st._win;
+  }
+  // Franquia, semana 0 do 1º semestre (task 23): mercado livre antes da 1ª rodada, sem ordem de draft. A cada rodada, cada
+  // equipe com elenco incompleto (fora as geridas) olha os livres que mais quer (evalFor e perfil, um AWPer e um IGL
+  // quando faltam), fica com os que cabem no teto, no máximo por contrato e no limite de imports e faz uma oferta (frOffer)
+  // ao melhor deles, pesando a chance de ele aceitar. Cada livre fica com a proposta que mais o atrai (acceptP: a oferta
+  // contra o justo, a vaga de designado, a vaga de titular e, com peso menor, a força do time) se ela passar de PRE_MIN.
+  // Sem nenhuma oferta numa rodada, o mercado fecha e o preenchimento automático (fillTeam) completa quem tiver menos de 5.
+  // Quem começou vazio ganha o ELO pela força do elenco (eloFor), como no fillStart dos outros cenários.
+  const PRE_MIN = 0.25, PRE_ROUNDS = 40, PRE_LOOK = 8;
+  function preMarket(st, db, ctx) {
+    if (!st.fr || !st.fr.pre) return;
+    if (ctx) CTXX = ctx;
+    const pre = st.fr.pre; delete st.fr.pre;
+    const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "pre-mercado"));
+    const keep = [st._r, st._pct, st._win];
+    st._r = r; st._win = true;
+    const pct = st._pct = boardPct(st, db, ctx);
+    const live = t => t && t.lg && !t.disbanded && t.active !== false;
+    const open = () => st.teams.map(id => db.teams[id]).filter(t => live(t) && !isManaged(st, t.id) && t.players.length < 5);
+    for (let k = 0; k < PRE_ROUNDS; k++) {
+      const teams = open(); if (!teams.length) break;
+      for (let i = teams.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [teams[i], teams[j]] = [teams[j], teams[i]]; }
+      const fas = Object.values(db.players).filter(c => !c.team && !c.ret && ageOf(st, c) >= 17);
+      const offers = new Map();
+      for (const t of teams) {
+        const awp = hasRole(db, t.players, "AWPer"), igl = hasIgl(db, t.players);
+        const look = fas.filter(c => !(c.role === "AWPer" && awp))
+          .map(c => ({ c, u: evalFor(st, t, c) + recruitFit(db, t, c) + (!awp && c.role === "AWPer" ? 0.04 : 0) + (!igl && c.igl ? 0.04 : 0) }))
+          .sort((a, b) => b.u - a.u);
+        let best = null, n = 0;
+        for (const x of look) {
+          if (n >= PRE_LOOK) break;
+          if (!regionOk(db, t, [...t.players, x.c.id], st) || !capFits(st, db, t, x.c, pct)) continue;
+          n++;
+          const ap = acceptP(st, db, x.c, t, pct);
+          if (ap < PRE_MIN) continue;
+          const v = x.u + 0.1 * ap;
+          if (!best || v > best.v) best = { t, c: x.c, ap, v };
+        }
+        if (best) { const l = offers.get(best.c.id) || []; l.push(best); offers.set(best.c.id, l); }
+      }
+      if (!offers.size) break;
+      for (const l of offers.values()) {
+        const o = l.sort((a, b) => b.ap - a.ap || (pct[b.t.id] ?? 0) - (pct[a.t.id] ?? 0))[0], t = o.t, c = o.c;
+        const len = sign(st, db, t, c, 0, "livre", pct);
+        const dp = !!(c.ct && c.ct.dp), rivals = l.length - 1;
+        const txt = `${t.name} contrata o agente livre ${c.nick} na pré-temporada (${len} semestres, ${money(c.ct.sal)} por semestre${dp ? ", como jogador designado" : ""})${rivals ? `; ${rivals > 1 ? `outras ${rivals} equipes` : "outra equipe"} também ${rivals > 1 ? "fizeram" : "fez"} proposta` : ""}.`;
+        feed(st, "livre", txt, { teams: [t.id], pid: c.id });
+        if (ctx && (dp || E.ovr(c) >= 85)) ctx.news(st, 0, txt, "transfer");
+      }
+    }
+    [st._r, st._pct, st._win] = keep;
+    for (const id of st.teams) { const t = db.teams[id]; if (live(t) && t.players.length < 5 && !isManaged(st, id)) fillTeam(st, db, id, ctx); }
+    const empty = new Set(pre.empty || []);
+    for (const id of st.teams) {
+      const t = db.teams[id]; if (!live(t)) continue;
+      t.core = [...t.players];
+      if (empty.has(id) && t.players.length) { if (ctx) ctx.provisional(st, id, 16); st.elo[id] = eloFor(st, db, t); st.eloHist[id] = [st.elo[id]]; }
+    }
   }
   // ---------- Finanças da janela ----------
   // Patrocínio se aproxima do que a posição da equipe atrai; eventos de organização; a diretoria define o orçamento de
@@ -2992,6 +3101,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { fairSal, acceptP, preMarket, boardPct, eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

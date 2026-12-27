@@ -40,8 +40,10 @@ Antes de criar a temporada, `buildFranchise` transforma uma cópia da base:
 | Org inativa que volta | Isurus, OG, Monte, ENCE, HAVU, ECSTATIC, Copenhagen Wolves, Apeks, Fluxo, ODDIK, Bounty Hunters, Cloud9, Party Astronauts, ELV |
 | Org nova, sem elenco | HellRaisers (UA), AVANGAR (KZ), K23 (KZ), 00 Nation (SE) |
 
-Org sem elenco monta o time com livres e, se faltar gente, com jogadores do cenário local (o fluxo de `fillStart` e
-`addFranchise` que já existe).
+Na franquia não há `fillStart` na criação (task 23): os tetos saem da folha da base como veio (equipe vazia conta 0),
+depois vem o desmonte (`teardown`, seção Dinheiro), e a temporada começa na semana 0. Org sem elenco fica vazia até a
+semana 0, quando monta o time no mercado livre (`MK.preMarket`) e, se faltar gente, com o preenchimento automático
+(`fillTeam`: livres e jogadores do cenário local).
 
 ## Ligas
 
@@ -176,25 +178,41 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 - Teto salarial por liga sobre a folha de titulares e reservas (`payroll`). Valor de partida: 1,1 vez o percentil 90
   da folha das fundadoras daquela liga, arredondado para cima a 1000 (com 8 fundadoras, o p90 é a 2ª maior folha; com
   6, a maior). Contratação que passa do teto é recusada, para a IA e para o modo gestor, com o texto
-  "Teto salarial: ...". Contratos que já existem no começo continuam valendo até acabar (`capGrand`).
-- Equipe acima do teto nunca é obrigada a dispensar alguém para voltar a ele: só não pode somar salário.
-- Exceção do jogador da casa: renovar com quem já é do elenco pode passar do teto, com aumento de até 20% sobre o
-  salário atual. Vale para a IA e para o gestor. Contratação nova, empréstimo e o resto seguem barrados pelo teto.
-- Renovação da IA acima do teto: se a folga (teto menos a folha sem o jogador) for de pelo menos metade do salário
-  atual, a IA oferece primeiro a folga, que pode ser um corte. O jogador aceita com a chance normal de renovar mais um
-  desconto para ficar: +0,15 com o time entre os 2 primeiros da tabela da liga ou em fase vencedora, +0,1 com 28 anos
-  ou mais. Se recusar e a folga for menor que a exceção, ou com folga abaixo de metade, vale a exceção de até 20%. O
-  desconto vale para oferta até o salário atual; acima dele, a chance nunca é menor que a do salário atual com o
-  desconto (oferta maior nunca tem chance menor). Teto de 0,97. O feed registra quem aceita reduzir o salário.
+  "Teto salarial: ...".
+- Teto mínimo (task 23): nenhuma liga abaixo do 3º menor teto entre as 8 (`capMin`), recalculado a cada consulta, então
+  anda com o fator de dinheiro. O piso sobe na mesma proporção.
+- Jogador designado: até 1 por franquia com vaga, marcado no contrato (`p.ct.dp`). Conta 30% do teto na folha
+  (`capLoad`), qualquer que seja o salário. Nenhum outro contrato passa de 30% do teto (`maxSal`); acima disso, só na vaga
+  de designado livre (`capOk`, `dpMark` depois de cada contrato). Vale para assinatura e renovação, IA e gestor.
+- Sem exceções: acabaram `capGrand`, `capFill` e o +20% da renovação. Equipe acima do teto (o teto caiu ou a org perdeu a
+  vaga) nunca é obrigada a dispensar alguém: só não pode somar salário.
+- Oferta da franquia (`frOffer`, no lugar do porte pelo ranking em `salaryFor`): salário justo (`fairSal`, só pelo
+  nível, 1,1 vez a base) vezes a ambição (0,85 + 0,3 x `ambOf`) e o caixa livre em tetos (0,85 a 1,2). Limite: o
+  máximo por contrato e o espaço no teto guardando 5% do teto por vaga aberta. Acima do máximo, só na vaga de designado
+  (sem outro designado, espaço para os 30% e caixa para meio semestre do salário). Mínimo de $1.000.
+- Decisão do jogador (`acceptP`, `renewP` na franquia): a oferta contra o justo pesa mais que a força do time (0,5 em vez
+  de 1,3 na diferença de posição), mais um pouco o aumento sobre o atual, +0,1 pela vaga de designado e +0,05 pela vaga
+  de titular. Pela vaga de designado o craque tolera um elenco 8 pontos mais fraco.
+- Renovação da IA: a oferta já cabe no teto. Chance de aceitar: `renewP` mais o desconto para ficar (+0,15 com o time
+  entre os 2 primeiros da liga ou em fase vencedora, +0,1 com 28 anos ou mais) até o salário atual; acima dele, nunca
+  menos que a chance no salário atual. Sem espaço nem para o mínimo, o contrato acaba ("sem espaço no teto salarial").
 - O teto acompanha a receita da liga: a cada semestre, as 3 ligas mais bem colocadas no coeficiente ganham 5% e as 3
   piores perdem 5%, entre 0,6 e 1,6 vez o valor de partida.
 - Piso: metade da mediana da folha das fundadoras, vezes o mesmo fator de dinheiro. A franquia abaixo do piso paga a
   diferença como multa da liga no fim do semestre.
 - Cota da liga: cada franquia recebe 40% do teto da liga por semestre, na janela.
-- Org do Ascend (sem vaga) tem teto de 60% do teto da liga do seu `t.lg` (`ASC_CAP = 0.6`, arredondado a 1000; `capOf(st, lg, t)`),
-  sem piso, sem cota e sem `capGrand` na entrada: quem já começa acima do teto só contrata depois de voltar para baixo dele.
-  Org que ganha vaga usa o teto cheio na hora; org que perde a vaga vai ao teto de 60% e ganha `capGrand` se estiver acima
-  (não dispensa ninguém).
+- VPC: um teto por pool, 40% da média dos tetos das ligas que ele alimenta (`poolCap`, `capOf(st, lg, t)` com org sem
+  vaga). Máximo por contrato de 20% desse teto, sem designado, sem piso e sem cota. Org que ganha vaga usa o teto cheio
+  na hora; org que perde a vaga vai ao teto do pool e não dispensa ninguém.
+- Desmonte na fundação (`teardown`, depois de `capInit`): cada franquia fica com até 3 residentes pelo nível, no máximo
+  1 acima de 30% do teto (o designado; um 2º acima disso sai e entra o próximo residente), e a folha do núcleo cabe no
+  teto. Os outros saem livres, sem multa e sem corte de salário. No VPC sai quem ganha mais que o máximo do pool. Os
+  dispensados ficam em `st.fr.pre.out` até a semana 0. Opção interna `desmonte: false` (para testes de outras regras).
+- Semana 0 do 1º semestre (`MK.preMarket`, chamado por `preseason`): mercado livre sem ordem de draft. A cada rodada, cada
+  equipe incompleta olha os 8 livres que mais quer (`evalFor` e perfil) que cabem no teto, no máximo e no limite de
+  imports, e faz uma oferta ao melhor, pesando a chance de aceitar. Cada livre aceita a proposta com maior `acceptP`, se
+  passar de 0,25. Sem ofertas, `fillTeam` completa quem tiver menos de 5. A ordem das equipes vem do VRS (`boardPct`),
+  porque na semana 0 o ranking normal só tem quem está com 5.
 - Venda: uma franquia em crise (`orgWear`) ou com caixa negativo na janela coloca a vaga à venda. O preço é 1,5 vez o
   teto da liga. O desgaste da organização (`orgWear`), que hoje só roda no cenário do zero,
   passa a rodar também neste cenário. Aqui o semestre conta para o desgaste quando o time termina entre os 2 primeiros

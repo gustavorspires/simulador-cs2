@@ -107,22 +107,47 @@ que ela quer disputar.
 ## Dinheiro
 
 Cada liga tem um teto salarial sobre a folha de titulares e reservas. No começo, ele vale 1,1 vez a folha da 2ª
-equipe mais cara entre as fundadoras (em liga de 6, a da mais cara). Uma contratação que passa do teto é recusada, para
-a IA e para você, com a mensagem "Teto salarial: ...".
+equipe mais cara entre as fundadoras (em liga de 6, a da mais cara), com os elencos da base como vieram (equipe vazia
+conta zero). Nenhuma liga fica abaixo do teto mínimo: o 3º menor teto entre as 8 ligas. Na base de referência, a CSPL
+tem $253 mil e a PPL ($142 mil) e a LLCS ($237 mil) sobem para esse valor. Uma contratação que passa do teto é
+recusada, para a IA e para você, com a mensagem "Teto salarial: ...".
 
-Algumas exceções:
-
-- Quem já começa acima do teto mantém os contratos até o fim. Só não pode somar salário.
-- Renovar com um jogador do elenco pode passar do teto, com aumento de até 20%.
-- O jogador local criado para a equipe ter 5 assina pelo mínimo se o salário dele não couber.
+Jogador designado (como na MLS): cada franquia pode ter um. Ninguém mais pode ganhar mais de 30% do teto. O designado
+pode ganhar acima disso e conta só 30% do teto na folha, qualquer que seja o salário. Um contrato acima de 30% só
+cabe se a vaga de designado estiver livre. A renovação segue a mesma regra: o designado pode renovar acima de 30%, os
+outros não. Não há mais exceções: quem passou do teto (porque o teto caiu) não dispensa ninguém, só não soma salário.
+O elenco, o mercado e a tela Ligas mostram o Designado.
 
 O teto anda com a liga. A cada semestre, as 3 ligas mais bem colocadas no coeficiente ganham 5% e as 3 piores perdem
-5%. O fator fica entre 0,6 e 1,6 vez o valor de partida. Os prêmios da liga usam o mesmo fator.
+5%. O fator fica entre 0,6 e 1,6 vez o valor de partida, e o teto mínimo é recalculado a cada vez. Os prêmios da liga
+usam o mesmo fator.
 
 Cada equipe com vaga recebe uma cota de 40% do teto por semestre. Quem fecha o semestre com a folha abaixo do piso paga
-a diferença como multa. O piso é metade da folha mediana das fundadoras, vezes o fator.
+a diferença como multa. O piso é metade da folha mediana das fundadoras, vezes o fator, e sobe na mesma proporção
+quando o teto mínimo levanta o teto da liga.
 
-Org do VPC segue o teto da liga que ela quer disputar, mas não tem piso nem cota.
+O VPC tem um teto por pool: 40% da média dos tetos das ligas que o pool alimenta. O contrato máximo no VPC é 20% desse
+teto, e no VPC não há designado. Org do VPC não tem piso nem cota.
+
+### Fundação e semana 0
+
+A temporada começa na semana 0, com os elencos da base como vieram. Primeiro saem os tetos, depois o desmonte: cada
+franquia fica com o núcleo da casa, até 3 residentes da liga escolhidos pelo nível. Só um deles pode ganhar mais de 30%
+do teto (vira o designado; um segundo acima disso sai e entra o próximo residente), e a folha do núcleo cabe no teto.
+Os outros saem livres, sem multa e sem corte de salário, e negociam no mercado. No VPC sai quem ganha mais que o
+máximo do pool. Equipe sem elenco na base fica vazia até a semana 0.
+
+Na semana 0 abre o mercado livre, sem ordem de draft. A cada rodada, cada equipe incompleta faz uma proposta ao livre
+que mais quer e que cabe no teto, no máximo por contrato e no limite de imports. Cada jogador fica com a proposta que
+mais o atrai. Depois disso o preenchimento automático completa quem ainda tiver menos de 5.
+
+### Negociação de salário
+
+A oferta do time não depende mais do ranking. Ela parte do salário justo do jogador (só pelo nível), muda um pouco com
+a ambição da org e com o caixa livre, e fica limitada pelo espaço no teto (guardando 5% do teto para cada vaga ainda
+aberta) e pelo máximo por contrato. Só a vaga de designado paga acima de 30% do teto. O jogador compara a oferta com o
+salário justo, pesa a vaga de titular e a vaga de designado, e a força do time conta menos que antes. Assim um craque
+pode preferir ser designado num time menor a uma vaga limitada pelo teto num time grande. Fora da franquia nada muda.
 
 ## Vagas que mudam de dono
 
@@ -142,7 +167,8 @@ mensagem do motivo. A tela Ligas mostra o teto e o piso da sua liga.
 
 ## Medições
 
-Dez anos (20 semestres) com as sementes 3, 7 e 11, a partir de `tests/fixtures/franquia-db.json`, em 26/12/2026.
+Dez anos (20 semestres) com as sementes 3, 7 e 11, a partir de `tests/fixtures/franquia-db.json`, em 26/12/2026. As seções de campeões a imports são
+dessas rodadas, com as regras de dinheiro antigas. A seção "Regras de dinheiro novas" compara antes e depois.
 
 ### Campeões
 
@@ -184,8 +210,42 @@ EPL e VLCS ganham a expansão no 4º semestre nas três sementes. Nenhuma liga p
 
 O fator de dinheiro separa as ligas rápido. Do 6º ano em diante, EPL e VLCS ficam em 1,6 e LLCS,
 CSPL e PPL ficam em 0,6. No 10º ano, a folha média das equipes com vaga é de 39% a 55% do teto na
-EPL e na VLCS, e de 94% a 108% do teto nas três ligas de baixo. De 6 a 12 equipes ficam com `capGrand` a cada
-semestre, e de 0 a 18 jogadores locais assinam pelo mínimo (`capFill`).
+EPL e na VLCS, e de 94% a 108% do teto nas três ligas de baixo. Essas rodadas ainda tinham `capGrand` (de 6 a 12
+equipes por semestre) e `capFill` (de 0 a 18 locais pelo mínimo). As duas exceções saíram com as regras novas.
+
+### Regras de dinheiro novas
+
+Regras de 27/12/2026: teto mínimo (o 3º menor teto das 8 ligas), teto do VPC em 40% da média das ligas que ele
+alimenta, contrato máximo de 30% do teto (20% do teto do VPC), um designado por equipe com vaga contando 30% do
+teto, desmonte na fundação (núcleo de até 3 locais) e mercado livre na semana 0. O jogador local gerado para fechar
+o elenco assina pelo maior salário que cabe no teto. Média das sementes 3, 7 e 11 em dez anos, com
+`node tools/medir-equilibrio.js --cenario franquia --compare`:
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Folha do topo sobre a do fundo (mundo) | 2,07 | 1,90 |
+| Folha do topo sobre a do fundo (na liga) | 1,95 | 1,71 |
+| Salário sobre o valor justo, 20% de cima | 0,81 | 1,30 |
+| Salário sobre o valor justo, 20% de baixo | 1,60 | 1,33 |
+| Craques que trocam de equipe para cima | 85% | 62% |
+| Craques que trocam de equipe para baixo | 5% | 23% |
+| Campeões diferentes de Major | 9,7 | 8,3 |
+| Campeões diferentes nas finais | 51,7 | 45,0 |
+| Gini dos títulos | 0,59 | 0,63 |
+| Distância de força, mundo | 6,0 | 6,2 |
+| Distância de força, liga | 6,9 | 6,6 |
+| Inflação da folha | 38% | 23% |
+| Dos 60 melhores, nas 2 equipes mais ricas (média) | 19,4 | 20,8 |
+| Dos 60 melhores, nas 2 equipes mais ricas (1º ano) | 28,3 | 24,7 |
+| Campeões diferentes por liga | 6,5 | 5,6 |
+
+Distância de força por região, antes e depois: eu 7,9 e 8,5, ru 11,0 e 11,1, lat 5,0 e 2,6, na 5,5 e 6,0, apac
+5,2 e 4,8. No 10º ano, os 60 melhores em equipe com vaga passam de 48 para 44 na semente 3 e de 55 para 53 na 7.
+
+O dinheiro ficou mais igual: a folha do fundo chega mais perto da do topo, o craque ganha perto do valor justo dos
+dois lados e um em cada quatro desce para uma equipe menor como designado. Os títulos não acompanharam: há menos
+campeões diferentes e o Gini subiu. Com o mercado aberto na semana 0, os craques escolhem cedo e as equipes que
+juntam um designado e um bom núcleo ficam fortes por muitos semestres.
 
 ### Os 60 melhores jogadores
 
