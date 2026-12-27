@@ -332,7 +332,7 @@ const CSSeason = (() => {
       st.events = LG.plan(st, db);
       // Ligas e Ascend: quem tem menos de 5 completa o elenco antes da 1ª rodada (o mesmo caminho do runPhase).
       for (const e of st.events) if (e.kind === "liga") for (const id of e.teams) if (db.teams[id] && db.teams[id].players.length < 5) MK.fillTeam(st, db, id, CTX);
-      news(st, 1, `Começa o ${sem}º semestre de ${year}: ligas em turno e returno, copa do turno, MSI, playoffs finais e o Major no fim.`);
+      news(st, 1, `Começa o ${sem}º semestre de ${year}: ligas em turno e returno, copa do turno, Valve Premier Cup, Finals das ligas e o Valve Major no fim.`);
       return;
     }
     const r = E.rngFrom(hash(st.seedBase, year, sem, "cal"));
@@ -596,6 +596,9 @@ const CSSeason = (() => {
     return x * VISA_SCALE;
   }
   const inPerson = e => e.cc && e.city !== "Online" && TP(e).inPerson === true;
+  // Série em LAN (VRS, recortes contra o top 20): o evento e a sede da fase (primeira fase ou playoffs) fora do online.
+  // Estúdio (studio: true) é LAN sem público. Franquia: copa do turno e Finals em LAN; liga e VPC online.
+  function isLan(e, ko) { const vv = e.venue ? (ko ? e.venue.p : e.venue.g) : null; return e.city !== "Online" && !(vv && vv.city === "Online"); }
   // Substituto: um reserva do banco (que também precisa do visto) ou um agente livre, de preferência da mesma
   // nacionalidade do elenco. Nenhum stand-in joga por duas equipes no mesmo evento.
   function pickStandin(st, db, e, t, out, r) {
@@ -735,7 +738,7 @@ const CSSeason = (() => {
     }
     // Estatísticas
     const big = st.topSet || [], ko = po;
-    const vv = e.venue ? (ko ? e.venue.p : e.venue.g) : null, lan = e.city !== "Online" && !(vv && vv.city === "Online");
+    const lan = isLan(e, ko);
     VR.logMatch(st, e, a, b, A.players, B.players, wi, lan);   // VRS: série no histórico de 6 meses
     for (const m of res.maps) for (const [pid, s] of Object.entries(m.stats)) {
       for (const bag of [st.pstats, e.pstats]) {
@@ -1703,6 +1706,6 @@ const CSSeason = (() => {
   }
 
   const CTX = { rankList, rv, news, regionOf, provisional: (st, id, n) => { st.prov[id] = Math.min(16, Math.max(st.prov[id] || 0, n)); } };
-  return { R, setupSemester, blocksOf, majorInvited, poolFor, gridFmt, scaleQ, rmrSlots, CTX, visaRisk, absencesFor, mapCandidates, mapVote, setMapVote, myVote, autoVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, RMR, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays, ligaTable };
+  return { R, isLan, setupSemester, blocksOf, majorInvited, poolFor, gridFmt, scaleQ, rmrSlots, CTX, visaRisk, absencesFor, mapCandidates, mapVote, setMapVote, myVote, autoVote, stakes, majorDirect, MAJOR_ROT, GRID, BQ, ensureWorld, MK, QUAL, RMR, REGIONS, TIERS, newSeason, advanceWeek, weekGen, endSemester, rankBoard, rankList, weekDates, swissStandings, topPlayers, rebuildSeries, regionOf, mapPlays, ligaTable };
 })();
 if (typeof module !== "undefined") module.exports = CSSeason;

@@ -9,7 +9,7 @@ const CSPress = (() => {
   const T = id => `[[t:${id}]]`, P = id => `[[p:${id}]]`;
   const mapName = id => { const m = (D.maps || []).find(x => x.id === id); return m ? m.name : id; };
   const money = v => { if (v < 995000) return `US$ ${Math.round(v / 1000)} mil`; const m = Math.round(v / 1e5) / 10; return `US$ ${String(m).replace(".", ",")} ${m >= 2 ? "milhões" : "milhão"}`; };
-  const TIER = { t1: "tier 1", t2: "tier 2", t3: "tier 3", t4: "tier 4", major: "Major", rmr: "RMR", liga: "campeonato da liga", msi: "MSI", asc: "Ascend" };
+  const TIER = { t1: "tier 1", t2: "tier 2", t3: "tier 3", t4: "tier 4", major: "Major", rmr: "RMR", liga: "campeonato da liga", msi: "Valve Premier Cup", asc: "VPC" };
   const SHARE0 = 0.40;
   const list = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1];
   const rf = r => r.toFixed(2).replace(".", ",");

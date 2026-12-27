@@ -93,8 +93,8 @@ const CSRules = (() => {
   };
   // Cenário franquia: liga fechada (online, uma rodada por semana), MSI no meio do ano e Ascend em segundo plano.
   TIERS.liga = { ...TIERS.t1, label: "Liga", k: 28, w: 6, rank: 4, fill: false, lock: false, invites: false, inPerson: false, travel: 0, group: "liga" };
-  TIERS.msi = { ...TIERS.major, label: "MSI", k: 36, w: 8, rank: 4.5, invites: false };
-  TIERS.asc = { ...TIERS.t4, label: "Ascend", rank: 1, invites: false, inPerson: false, travel: 0, quiet: true };
+  TIERS.msi = { ...TIERS.major, label: "Premier Cup", k: 36, w: 8, rank: 4.5, invites: false };
+  TIERS.asc = { ...TIERS.t4, label: "VPC", rank: 1, invites: false, inPerson: false, travel: 0, quiet: true };
   // Evento a que um classificatório ou RMR dá vaga.
   const parentOf = (st, e) => e && e.parent ? ((st && st.events) || []).find(x => x.id === e.parent) || null : null;
   const isMajor = e => !!e && (e.tier || e) === "major";
