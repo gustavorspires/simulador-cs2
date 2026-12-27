@@ -166,7 +166,10 @@ const CSSeason = (() => {
     MK.ensureStyles(db);
     for (const m of st.pool) if (!E.defaultPool().includes(m)) CH.newMap(st, db, m, st.pool, (year * 2) * SEM + 1);   // mapa fora da pool padrão: equipes começam do zero nele
     // Quem começa num time do top 20 já tem carreira de alto nível fora do simulador (critério da revelação).
-    st.vet0 = rankList(st, db).slice(0, 20).flatMap(id => [...db.teams[id].players, ...((st.fr && st.fr.pre && st.fr.pre.out[id]) || [])]);   // franquia: quem saiu no desmonte também
+    // Franquia: o desmonte deixa as equipes com menos de 5 (fora do rankList), então a ordem é a do VRS de todas as equipes e
+    // o elenco é o da base (quem ficou e quem saiu no desmonte, em st.fr.pre.out). Equipe vazia não conta.
+    const vetTop = fran ? st.teams.filter(id => db.teams[id] && (db.teams[id].players.length || ((st.fr.pre || {}).out || {})[id])).sort((a, b) => rv(st, b) - rv(st, a)).slice(0, 20) : rankList(st, db).slice(0, 20);
+    st.vet0 = vetTop.flatMap(id => [...db.teams[id].players, ...((st.fr && st.fr.pre && st.fr.pre.out[id]) || [])]);
     CO.ensure(st, db);   // técnicos: um por equipe no cenário atual, nenhum no do zero
     setupSemester(st, db);
     // Franquia: começa na semana 0. Os tetos saem da folha da base como veio, o desmonte já foi feito (CSLeague.initState)

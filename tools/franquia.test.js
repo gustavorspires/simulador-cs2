@@ -854,37 +854,49 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const vbad = vpcT.flatMap(t => roster(t).filter(p => sal(p) > LG.maxSal(st, t)).map(p => `${t.id}:${p.nick}`));
   ok(!vbad.length, `desmonte do VPC: ninguém acima de 20% do teto do pool (${vbad.join(", ")})`);
   ok(Object.values(db.teams).every(t => !t.capGrand), "sem capGrand");
+  // Veteranos de partida (revelação, awards.js): os craques da base contam mesmo com os elencos desmontados.
+  { const v = new Set(st.vet0), top = Object.values(base.players).filter(p => p.team && base.teams[p.team] && base.teams[p.team].active !== false).sort((a, b) => E.ovr(b) - E.ovr(a)).slice(0, 10);
+    ok(top.every(p => v.has(p.id)), `vet0 tem os 10 melhores da base (${top.filter(p => !v.has(p.id)).map(p => p.nick).join(", ")})`); }
+  // Jogador do cenário local gerado para fechar o elenco cabe no teto (o maior salário que cabe, mesmo abaixo do mínimo).
+  {
+    const w = JSON.parse(JSON.stringify(st)), wd = w.db, t = wd.teams[slotT.find(x => x.players.length === 3 && !x.players.some(id => db.players[id].ct.dp)).id];
+    for (const p of Object.values(wd.players)) if (!p.team && !p.ret) p.ret = true;   // nenhum livre: só o cenário local
+    const cap = LG.capOf(w, t.lg), [a, b2, c3] = t.players.map(id => wd.players[id]);
+    a.ct.sal = b2.ct.sal = Math.floor(0.3 * cap / 1000) * 1000; c3.ct.sal = cap - a.ct.sal - b2.ct.sal - 500;   // sobram $500
+    S.MK.fillTeam(w, wd, t.id, S.CTX);
+    const gen = t.players.map(id => wd.players[id]).filter(p => p.gen);
+    ok(t.players.length === 5 && LG.capOk(w, wd, t, 0) && gen.length === 2, `local gerado cabe no teto (${t.players.length}, ${LG.capLoad(w, wd, t)}/${cap}, ${gen.map(p => p.ct.sal).join(", ")})`);
+  }
   // Designado conta 30% do teto; não designado nunca passa de 30%.
   {
-    const t = slotT.find(x => roster(x).length === 3 && !roster(x).some(p => p.ct.dp)), cap = LG.capOf(st, t.lg), max = LG.maxSal(st, t), [a, b2] = roster(t);
-    const load0 = LG.capLoad(st, db, t);
+    const w = JSON.parse(JSON.stringify(st)), wd = w.db, wT = slotT.map(t => wd.teams[t.id]), wr = t => [...t.players, ...(t.bench || [])].map(id => wd.players[id]).filter(Boolean);   // cópia: o estado mexido aqui não vaza
+    const t = wT.find(x => wr(x).length === 3 && !wr(x).some(p => p.ct.dp)), cap = LG.capOf(w, t.lg), max = LG.maxSal(w, t), [a, b2] = wr(t);
+    const load0 = LG.capLoad(w, wd, t);
     a.ct.sal = Math.round(cap * 0.9); a.ct.dp = true;
-    ok(LG.capLoad(st, db, t) === max + roster(t).filter(p => p !== a).reduce((s, p) => s + sal(p), 0), `designado conta 30% do teto (${LG.capLoad(st, db, t)}, antes ${load0})`);
-    ok(!LG.capOk(st, db, t, max + 1000), "com designado, contrato acima de 30% não cabe");
-    ok(LG.capOk(st, db, t, max + 1000, [a.id]), "sem o designado, a vaga de designado abre");
-    ok(!S.MK.renewOk(st, db, t, b2, max + 1000), "renovação de não designado acima de 30%: não");
-    ok(S.MK.renewOk(st, db, t, a, Math.round(cap * 0.95)), "renovação do designado pode passar de 30%");
-    const c3 = roster(t).find(p => p !== a && p !== b2), keep = [b2.ct.sal, c3.ct.sal];
+    ok(LG.capLoad(w, wd, t) === max + wr(t).filter(p => p !== a).reduce((s, p) => s + sal(p), 0), `designado conta 30% do teto (${LG.capLoad(w, wd, t)}, antes ${load0})`);
+    ok(!LG.capOk(w, wd, t, max + 1000), "com designado, contrato acima de 30% não cabe");
+    ok(LG.capOk(w, wd, t, max + 1000, [a.id]), "sem o designado, a vaga de designado abre");
+    ok(!S.MK.renewOk(w, wd, t, b2, max + 1000), "renovação de não designado acima de 30%: não");
+    ok(S.MK.renewOk(w, wd, t, a, Math.round(cap * 0.95)), "renovação do designado pode passar de 30%");
+    const c3 = wr(t).find(p => p !== a && p !== b2), keep = [b2.ct.sal, c3.ct.sal];
     b2.ct.sal = Math.round(0.25 * cap); c3.ct.sal = cap - max - b2.ct.sal;   // folha (designado a 30%) exatamente no teto
-    ok(LG.capLoad(st, db, t) === cap && !S.MK.renewOk(st, db, t, b2, Math.round(b2.ct.sal * 1.2)), "sem a exceção de +20% na renovação");
-    [b2.ct.sal, c3.ct.sal] = keep; a.ct.dp = false; a.ct.sal = Math.round(max / 2);
+    ok(LG.capLoad(w, wd, t) === cap && !S.MK.renewOk(w, wd, t, b2, Math.round(b2.ct.sal * 1.2)), "sem a exceção de +20% na renovação");
   }
   // Oferta pelo espaço no teto: um time do fundo com a vaga de designado livre bate a oferta do topo pelo mesmo craque.
   {
-    const pct = S.MK.boardPct(st, db, S.CTX), lg = "apac", ap = slotT.filter(t => t.lg === lg).sort((x, y) => (pct[y.id] ?? 0) - (pct[x.id] ?? 0));
-    const top = ap.find(t => roster(t).some(p => p.ct.dp));
-    const star = Object.values(db.players).find(p => !p.team && !p.ret && LG.resident(p, lg) && E.ovr(p) >= 70);
+    const w = JSON.parse(JSON.stringify(st)), wd = w.db, wT = slotT.map(t => wd.teams[t.id]), wr = t => [...t.players, ...(t.bench || [])].map(id => wd.players[id]).filter(Boolean);   // cópia: o estado mexido aqui não vaza
+    const pct = S.MK.boardPct(w, wd, S.CTX), lg = "apac", ap = wT.filter(t => t.lg === lg).sort((x, y) => (pct[y.id] ?? 0) - (pct[x.id] ?? 0));
+    const top = ap.find(t => wr(t).some(p => p.ct.dp));
+    const star = Object.values(wd.players).find(p => !p.team && !p.ret && LG.resident(p, lg) && E.ovr(p) >= 70);
     const at0 = { ...star.attrs };
-    while (S.MK.fairSal(st, star) < 1.4 * LG.maxSal(st, top)) for (const a of Object.keys(star.attrs)) star.attrs[a] = Math.min(99, star.attrs[a] + 1);
-    star.born = st.year - 24;
-    const bottoms = ap.slice(Math.floor(ap.length / 2)).filter(t => !roster(t).some(p => p.ct.dp)); for (const t of bottoms) t.budget = 5e6;
-    const fair = S.MK.fairSal(st, star), so = t => S.MK.salaryFor(st, db, star, t, pct), aP = t => S.MK.acceptP(st, db, star, t, pct);
-    ok(fair > LG.maxSal(st, top), `craque vale mais que 30% do teto (${fair}/${LG.maxSal(st, top)})`);
-    ok(top && so(top) <= LG.maxSal(st, top), `topo com designado oferece no máximo 30% (${top && top.id} ${top && so(top)})`);
+    while (S.MK.fairSal(w, star) < 1.4 * LG.maxSal(w, top)) for (const a of Object.keys(star.attrs)) star.attrs[a] = Math.min(99, star.attrs[a] + 1);
+    star.born = w.year - 24;
+    const bottoms = ap.slice(Math.floor(ap.length / 2)).filter(t => !wr(t).some(p => p.ct.dp)); for (const t of bottoms) t.budget = 5e6;
+    const fair = S.MK.fairSal(w, star), so = t => S.MK.salaryFor(w, wd, star, t, pct), aP = t => S.MK.acceptP(w, wd, star, t, pct);
+    ok(fair > LG.maxSal(w, top), `craque vale mais que 30% do teto (${fair}/${LG.maxSal(w, top)})`);
+    ok(top && so(top) <= LG.maxSal(w, top), `topo com designado oferece no máximo 30% (${top && top.id} ${top && so(top)})`);
     const win = bottoms.find(t => so(t) > so(top) && aP(t) > aP(top));
     ok(win, `um time do fundo (OVR ${E.ovr(star)}) bate a oferta do topo (${bottoms.map(t => `${t.id} ${so(t)} ${aP(t).toFixed(2)}`).join(", ")} x ${top.id} ${so(top)} ${aP(top).toFixed(2)})`);
-    star.team = null;
-    star.attrs = at0;
   }
   // Semana 0: mercado livre e preenchimento. Todo time com vaga fecha com 5 e respeita as regras.
   const nFeed = st.mkt.feed.length;

@@ -393,7 +393,7 @@ const CSMarket = (() => {
       p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k: "surge", from: null, to: null, fee: 0 }];
       pick.push(p); gen.add(p);
     }
-    for (const c of pick) { sign(st, db, t, c, 0, "livre", pct); if (gen.has(c)) capLocal(st, db, t); }
+    for (const c of pick) { sign(st, db, t, c, 0, "livre", pct); if (gen.has(c)) capLocal(st, db, t, c); }
     if (!hasIgl(db, t.players)) { const l = t.players.map(id => db.players[id]).sort((a, b) => (b.attrs.leadership || 0) - (a.attrs.leadership || 0))[0]; l.igl = true; }
     return pick;
   }
@@ -1032,9 +1032,16 @@ const CSMarket = (() => {
   // Franquia: o salário de p na t (sal, ou o que ele pediria) cabe no teto da liga, sem os dropIds na folha.
   const capFits = (st, db, t, p, pct, dropIds, sal) => !st.fr || (!t.lg ? LGm().capOk(st, db, t, 0) : LGm().capOk(st, db, t, sal != null ? sal : salaryFor(st, db, p, t, pct || st._pct || {}), dropIds));   // franquia sem t.lg: erro de estado (CSLeague.stateErrors)
   // Salário mínimo de uma oferta (CAP_MIN). Na franquia o jogador do cenário local gerado para a equipe ter 5 assina pela
-  // oferta do time (frOffer), que já cabe no teto; sem a exceção antiga (capFill).
+  // oferta do time (frOffer); se nem o mínimo couber, assina pelo maior salário que cabe no teto (pode ser 0), sem
+  // exceção e sem marca: a folha nunca passa do teto por causa dele.
   const CAP_MIN = 1000;
-  const capLocal = (st, db, t) => { if (st.fr && !t.lg) LGm().stateError(t); };
+  const capLocal = (st, db, t, p) => {
+    if (st.fr && !t.lg) LGm().stateError(t);
+    if (!st.fr || !t.lg || !p.ct) return;
+    const LG = LGm(); if (LG.capOk(st, db, t, 0)) return;
+    const room = LG.capOf(st, t.lg, t) - LG.capLoad(st, db, t, [p.id]);
+    p.ct.sal = Math.max(0, Math.min(p.ct.sal, Math.floor(room / 500) * 500)); LG.dpMark(st, db, t, p);
+  };
   // Renovação: segue o teto e o máximo por contrato como uma contratação (sem a exceção antiga de +20%). O designado
   // renova acima de 30% porque a vaga de designado continua dele.
   const renewOk = (st, db, t, p, sal) => capFits(st, db, t, p, null, [p.id], sal);
@@ -1206,7 +1213,7 @@ const CSMarket = (() => {
       const lcc = t.lg ? LGm().homeCC(t.lg, t.country || homeCountry(db, t) || null) : st.scene ? t.country || homeCountry(db, t) || null : null;
       const p = scouted(st, Y.replacement(st, db, COUNTRIES, t.home || t.region, lcc, `${st.seedBase}|${st.year}|${st.sem}|${st.week}|local|${t.id}|${t.players.length}`, { means: regionMeans(st, db), force: !!st.scene || !!t.lg }));
       p.born -= 3; p.faSince = si(st); p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k: "surge", from: null, to: null, fee: 0 }];
-      sign(st, db, t, p, 0, "livre", pct); capLocal(st, db, t);
+      sign(st, db, t, p, 0, "livre", pct); capLocal(st, db, t, p);
       feed(st, "livre", `${t.name} não acha ninguém da região no mercado e traz ${p.nick} (${p.country}, ${ageOf(st, p)} anos), do cenário local, para fechar o elenco.`, { teams: [t.id], pid: p.id });
       if (log) log.res = { pid: p.id, how: "fora" };
       return true;

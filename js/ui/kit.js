@@ -20,5 +20,8 @@ const K = (() => {
   const empty = (text, actionHtml) => `<div class="empty"><p>${esc(text)}</p>${actionHtml || ""}</div>`;
   // Estrelas de 0,5 a 5 (potencial). O número exato fica no title.
   function stars(n, title) { const v = Math.max(0, Math.min(5, n)); const txt = String(v).replace(".", ","); return `<span class="stars" style="--v:${v * 20}%" role="img" aria-label="${txt} de 5 estrelas"${title ? ` title="${title}"` : ""}></span>`; }
-  return { team, player, tier, elo, tabs, seg, pager, drawer, empty, inkOn, stars };
+  // Selo de jogador designado (cenário franquia): contrato marcado (p.ct.dp) ou, no mercado, a vaga que a oferta exigiria.
+  const DP_TIP = { ct: "Jogador designado: pode ganhar acima de 30% do teto e conta 30% do teto na folha", offer: "Acima de 30% do teto: só cabe na vaga de jogador designado" };
+  const dp = (on, kind = "ct") => on ? ` <span class="chip" title="${DP_TIP[kind]}">Designado</span>` : "";
+  return { team, player, tier, elo, tabs, seg, pager, drawer, empty, inkOn, stars, dp };
 })();
