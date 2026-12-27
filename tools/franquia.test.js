@@ -92,7 +92,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(r && r.ok && ru.team === "fur" && fur.bench.includes(ru.id) && !fur.players.includes(ru.id), "gestor: import contratado vai para o banco");
   const antes = JSON.stringify(fur.players), brOut = fur.players.find(id => hb.players[id].country === "BR");
   const r2 = S.MK.GM.swap(h, hb, "fur", brOut, ru.id, S.CTX);
-  ok(r2 && r2.ok === false && /Limite de imports: com .+ a FURIA teria 3 titulares de fora da Liga Brasileira/.test(r2.msg), "gestor: subir o 3º import é recusado com mensagem");
+  ok(r2 && r2.ok === false && /Limite de imports: com .+ a FURIA teria 3 titulares de fora da CBCS/.test(r2.msg), "gestor: subir o 3º import é recusado com mensagem");
   ok(JSON.stringify(fur.players) === antes && fur.bench.includes(ru.id), "gestor: recusa não muda nada");
   // Residência: credita na abertura da janela (semana 26), titulares e reservas; quem chega na janela não conta.
   const k = hb.players[fur.players[0]], n0 = (k.res || {}).br || 0;
@@ -163,8 +163,10 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const xi = JSON.stringify(gal.players), xb = JSON.stringify(gal.bench || []);
   while (v.week <= 26) S.advanceWeek(v, vb);
   S.endSemester(v, vb);
-  const solto = ids.map(id => vb.players[id]).filter(p => p.team !== "gal");
-  ok(!solto.length && JSON.stringify(gal.players) === xi && JSON.stringify(gal.bench || []) === xb, `quem cai não dispensa ninguém: mesmos titulares e banco (${solto.map(p => `${p.nick}->${p.team}`).join(", ")})`);
+  // Venda paga (o caixa negativo do teste leva a org a vender) não é dispensa: fica de fora da conta e do elenco comparado.
+  const sold = new Set(v.mkt.feed.filter(x => x.k === "contrata" && x.fee > 0 && (x.teams || []).includes("gal") && x.teams[0] !== "gal").map(x => x.pid));
+  const solto = ids.map(id => vb.players[id]).filter(p => p.team !== "gal" && !sold.has(p.id)), keep = l => JSON.stringify(JSON.parse(l).filter(id => !sold.has(id)));
+  ok(!solto.length && JSON.stringify(gal.players.filter(id => !sold.has(id))) === keep(xi) && JSON.stringify((gal.bench || []).filter(id => !sold.has(id))) === keep(xb), `quem cai não dispensa ninguém: mesmos titulares e banco (${solto.map(p => `${p.nick}->${p.team}`).join(", ")})`);
   ok(gal.capGrand === true && !LG.capOk(v, vb, gal, 1000), "quem cai acima do teto de 60%: contratação que soma salário recusada");
 }
 // C1: a venda forçada respeita o limite de imports do comprador.
@@ -201,7 +203,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const br = ev.find(e => e.lg === "br" && e.kind === "liga"), eu = ev.find(e => e.lg === "eu" && e.kind === "liga");
   ok(eu.phases.map(p => p.week).join() === "1,2,3,4,5,6,7,8,9,13,14,15,16,17,18,19,20,21", "liga de 10: semanas 1 a 9 e 13 a 21");
   ok(br.phases.map(p => p.week).join() === "1,2,3,4,5,6,7,13,14,15,16,17,18,19", "liga de 8: folga no fim de cada metade");
-  ok(ev.find(e => e.kind === "copa" && e.lg === "br").name === "Copa do turno · Liga Brasileira 2027.1" && br.name === "Liga Brasileira 2027.1", "nomes");
+  ok(ev.find(e => e.kind === "copa" && e.lg === "br").name === "Copa CBCS 2027.1" && br.name === "CBCS 2027.1", "nomes");
   ok(of("major")[0].phases.map(p => p.week).join() === "24,25,26" && of("msi")[0].phases.map(p => p.week).join() === "11,12", "semanas do MSI e do Major");
   while (f.week <= 12) S.advanceWeek(f, f.db);
   const msi = of("msi")[0];
@@ -247,11 +249,59 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   }
   // Virada: o semestre 2 também usa o calendário da franquia.
   while (f.sem === 1) S.advanceWeek(f, f.db);
-  ok(f.events.filter(e => e.tier === "liga").length === 24 && f.events.some(e => e.name === "Major 2027.2"), "2º semestre com o calendário da franquia");
+  ok(f.events.filter(e => e.tier === "liga").length === 24 && f.events.some(e => e.tier === "major" && e.name === `Valve Major ${e.city} 2027`), "2º semestre com o calendário da franquia");
   // Sem st.fr, plan e entrants não fazem nada.
   const s0 = { teams: [], events: [] };
   ok(!LG.plan(s0, f.db).length && !LG.entrants(s0, f.db, { src: { type: "msi" } }).length, "sem st.fr, plan e entrants vazios");
   ok(!LG.leagueOrder(s0, f.db, "br").length && !LG.majorField(s0, f.db, { br: ["fur"] }).length && !Object.keys(LG.majorSlots(s0)).length, "sem st.fr, leagueOrder, majorField e majorSlots vazios");
+}
+// Task 18: nomes dos campeonatos, cidades em inglês e LAN na copa e nos Finals.
+{
+  const { S } = require("./world.js");
+  const f = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" }), ev = f.events;
+  const want = { eu: ["EPL", "European Premier League", "EPL Cup"], ru: ["VLCS", "Vysshaya Liga po Counter-Strike", "Kubok VLCS"], cei: ["SPL", "SND Premier-liha", "Kubok SPL"],
+    nor: ["NMCS", "Nordiska Mästerskapsserien i Counter-Strike", "NMCS-cupen"], br: ["CBCS", "Campeonato Brasileiro de Counter-Strike", "Copa CBCS"],
+    lat: ["LLCS", "Liga Latinoamericana de Counter-Strike", "Copa LLCS"], na: ["CSPL", "Counter-Strike Professional League", "CSPL Cup"], apac: ["PPL", "Pacific Professional League", "PPL Cup"] };
+  for (const [lg, [sig, full, cup]] of Object.entries(want)) {
+    ok(LG.LEAGUES[lg].name === sig && LG.LEAGUES[lg].full === full, `liga ${lg}: ${LG.LEAGUES[lg].name} / ${LG.LEAGUES[lg].full}`);
+    const L = ev.find(e => e.kind === "liga" && e.lg === lg), C = ev.find(e => e.kind === "copa" && e.lg === lg), P = ev.find(e => e.kind === "playoffs" && e.lg === lg);
+    ok(L.name === `${sig} 2027.1` && L.short === sig, `evento da liga ${lg}: ${L.name}`);
+    ok(C.name === `${cup} 2027.1` && C.short === cup, `copa ${lg}: ${C.name}`);
+    ok(P.name === `${sig} Finals 2027.1` && P.short === `${sig} Finals`, `Finals ${lg}: ${P.name}`);
+  }
+  const pools = { eu: "Europe", ruc: "CIS", nor: "Nordic", brl: "LatAm", na: "North America", apac: "APAC" };
+  for (const [k, r] of Object.entries(pools)) {
+    ok(LG.POOLS[k].name === `VPC ${r}` && LG.POOLS[k].full === `Valve Professional Circuit - ${r}`, `pool ${k}: ${LG.POOLS[k].name}`);
+    const e = ev.find(x => x.tier === "asc" && x.pool === k);
+    ok(e && e.name === `VPC ${r} 2027.1` && e.org === "VPC", `evento do VPC ${k}: ${e && e.name}`);
+  }
+  const msi = ev.find(e => e.tier === "msi"), mj = ev.find(e => e.tier === "major");
+  ok(msi.name === `Valve Premier Cup ${msi.city} 2027` && msi.short === `Valve Premier Cup ${msi.city}` && msi.org === "Valve" && msi.city === "Seoul", `Premier Cup: ${msi.name}`);
+  ok(mj.name === `Valve Major ${mj.city} 2027` && mj.short === `Valve Major ${mj.city}` && mj.org === "Valve" && mj.city === "Cologne", `Major: ${mj.name}`);
+  // Rodízio: 10 semestres de Major passam por 10 sedes (Moscow inclusa); o Premier Cup passa pelas 6.
+  const at = (y, s) => LG.plan({ ...f, year: y, sem: s, firstYear: 2027 }, f.db);
+  const sems = Array.from({ length: 10 }, (_, i) => at(2027 + Math.floor(i / 2), 1 + i % 2));
+  const mjc = sems.map(l => l.find(e => e.tier === "major").city), msc = sems.map(l => l.find(e => e.tier === "msi").city);
+  ok(new Set(mjc).size === 10 && mjc.includes("Moscow"), `Major: 10 sedes em 10 semestres, com Moscow (${mjc.join(", ")})`);
+  ok(new Set(msc.slice(0, 6)).size === 6 && ["Seoul", "Berlin", "São Paulo", "Los Angeles", "Almaty", "Singapore"].every(c => msc.includes(c)), `Premier Cup: 6 sedes (${msc.join(", ")})`);
+  ok(sems.flat().filter(e => e.tier === "msi" || e.tier === "major").every(e => !/[ÀÁÂÃÇÉÊÍÓÔÕÚ]/.test(e.city.replace("São Paulo", "")) && !["Seul", "Berlim", "Colônia", "Moscou", "Xangai"].includes(e.city)), "cidades em inglês");
+  // Copa e Finals em LAN na cidade da liga; liga e VPC online.
+  const home = { eu: "Berlin", ru: "Moscow", cei: "Almaty", nor: "Stockholm", br: "São Paulo", lat: "Buenos Aires", na: "New York", apac: "Shanghai" };
+  for (const [lg, city] of Object.entries(home)) {
+    const C = ev.find(e => e.kind === "copa" && e.lg === lg), P = ev.find(e => e.kind === "playoffs" && e.lg === lg);
+    ok(C.city === city && C.cc && C.venue.p.city === city && C.venue.p.studio && C.venue.p.name === `${want[lg][0]} Studio` && C.venue.g.city === city, `copa ${lg} em estúdio LAN em ${city} (${C.city}, ${C.venue.p.name})`);
+    ok(P.city === city && P.venue.p.city === city && !P.venue.p.studio && P.venue.p.cap >= 3500 && P.venue.g.city === city, `Finals ${lg} em arena em ${city} (${P.venue.p.name})`);
+    ok(S.isLan(C, true) && S.isLan(P, true), `copa e Finals de ${lg} contam como LAN`);
+  }
+  ok(ev.filter(e => e.kind === "liga").every(e => e.city === "Online" && !S.isLan(e, false)), "liga e VPC continuam online");
+  // CSTV: a parte LAN não conta evento online (liga e VPC); copa e Finals contam.
+  while (f.week <= 23) S.advanceWeek(f, f.db);
+  const onl = f.hl.log.filter(x => x.on), n = f.events.filter(e => e.kind === "liga" && e.status === "done").reduce((a, e) => a + e.order.length, 0);
+  ok(n > 0 && onl.length === n, `CSTV: entradas online = times das ligas e do VPC (${onl.length}/${n})`);
+  ok(f.hl.log.filter(x => !x.on && x.tier === "liga").length === 8 * 4 * 2, "CSTV: copa e Finals como LAN");
+  // Notícias e textos do semestre sem "Ascend" nem "MSI".
+  const texts = [...f.news.map(x => x.text), ...f.press.map(a => [a.title, a.lead, ...(a.body || [])].join(" "))];
+  ok(!texts.some(t => /Ascend|\bMSI\b|Liga Europeia|Liga Brasileira/.test(t)), "noticiário sem Ascend nem MSI: " + (texts.find(t => /Ascend|\bMSI\b|Liga Europeia|Liga Brasileira/.test(t)) || "").slice(0, 160));
 }
 // Coeficiente das ligas e vagas do Major.
 {
@@ -440,7 +490,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const antes = JSON.stringify(vit.players) + JSON.stringify(vit.bench || []);
   const r = S.MK.GM.offer(c, cb, "vit", star.id, { fee: 0, sal: LG.capOf(c, "eu"), len: 2 }, S.CTX);
   ok(r && r.ok === false && /teto/i.test(r.msg), "gestor: acima do teto recusado com mensagem");
-  ok(r && r.msg === `Teto salarial: com ${star.nick} a folha da ${vit.name} passaria do teto da Liga Europeia ($${LG.capOf(c, "eu").toLocaleString("pt-BR")}).`, "gestor: texto da mensagem do teto");
+  ok(r && r.msg === `Teto salarial: com ${star.nick} a folha da ${vit.name} passaria do teto da EPL ($${LG.capOf(c, "eu").toLocaleString("pt-BR")}).`, "gestor: texto da mensagem do teto");
   ok(!star.team && JSON.stringify(vit.players) + JSON.stringify(vit.bench || []) === antes, "gestor: recusa do teto não muda nada");
   // busca do gestor: quem passaria do teto aparece bloqueado com a mensagem
   const busca = S.MK.GM.filter(c, cb, "vit", { status: "livre" });

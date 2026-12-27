@@ -1,4 +1,4 @@
-// Cenário franquia: ligas com vagas fixas e um Ascend por liga. Aqui ficam as tabelas do cenário e a transformação
+// Cenário franquia: ligas com vagas fixas e um VPC (Valve Professional Circuit, a segunda divisão) por região. Aqui ficam as tabelas do cenário e a transformação
 // da base. Puro: funciona no navegador (CSLeague) e no Node (module.exports).
 const CSLeague = (() => {
   const MK = (typeof CSMarket !== "undefined") ? CSMarket : require("./market.js");   // os países vêm de MK.setCountries
@@ -6,25 +6,29 @@ const CSLeague = (() => {
   // VRS e temporada carregam depois deste módulo (ver js/boot.js): a referência só é pedida na hora de usar.
   const SS = () => (typeof CSSeason !== "undefined") ? CSSeason : require("./season.js");
   const vrs = (st, id) => ((typeof CSVrs !== "undefined") ? CSVrs : require("./vrs.js")).pts(st, id);
-  // Ligas: região, número de vagas e residentes (lista de países; "eu" e "apac" são regras, ver leagueOfCountry).
+  // Ligas: sigla (name, o que listas e tabelas mostram), nome completo (full), região, número de vagas e residentes
+  // (lista de países; "eu" e "apac" são regras, ver leagueOfCountry).
   const LEAGUES = {
-    eu: { name: "Liga Europeia", region: "Europa", slots: 10, res: "eu" },
-    ru: { name: "Liga Russa", region: "Europa", slots: 8, res: ["RU"] },
-    cei: { name: "Liga CEI", region: "Europa", slots: 6, res: ["UA", "KZ", "BY", "UZ", "KG", "TJ", "TM", "AM", "GE", "AZ", "MD"] },
-    nor: { name: "Liga Nórdica", region: "Europa", slots: 8, res: ["DK", "SE", "NO", "FI", "IS"] },
-    br: { name: "Liga Brasileira", region: "Américas", slots: 8, res: ["BR"] },
-    lat: { name: "Liga Latina", region: "Américas", slots: 6, res: ["AR", "CL", "UY", "MX", "PE", "CO", "VE", "EC", "BO", "PY", "GT", "CR"] },
-    na: { name: "Liga Norte-americana", region: "Américas", slots: 8, res: ["US", "CA"] },
-    apac: { name: "Liga Ásia-Pacífico", region: "Ásia", slots: 8, res: "apac" }
+    eu: { name: "EPL", full: "European Premier League", region: "Europa", slots: 10, res: "eu" },
+    ru: { name: "VLCS", full: "Vysshaya Liga po Counter-Strike", region: "Europa", slots: 8, res: ["RU"] },
+    cei: { name: "SPL", full: "SND Premier-liha", region: "Europa", slots: 6, res: ["UA", "KZ", "BY", "UZ", "KG", "TJ", "TM", "AM", "GE", "AZ", "MD"] },
+    nor: { name: "NMCS", full: "Nordiska Mästerskapsserien i Counter-Strike", region: "Europa", slots: 8, res: ["DK", "SE", "NO", "FI", "IS"] },
+    br: { name: "CBCS", full: "Campeonato Brasileiro de Counter-Strike", region: "Américas", slots: 8, res: ["BR"] },
+    lat: { name: "LLCS", full: "Liga Latinoamericana de Counter-Strike", region: "Américas", slots: 6, res: ["AR", "CL", "UY", "MX", "PE", "CO", "VE", "EC", "BO", "PY", "GT", "CR"] },
+    na: { name: "CSPL", full: "Counter-Strike Professional League", region: "Américas", slots: 8, res: ["US", "CA"] },
+    apac: { name: "PPL", full: "Pacific Professional League", region: "Ásia", slots: 8, res: "apac" }
   };
-  // Pools de Ascend e as ligas que cada um alimenta.
+  // Copa do turno de cada liga, no idioma da região.
+  const CUP_NAME = { eu: "EPL Cup", ru: "Kubok VLCS", cei: "Kubok SPL", nor: "NMCS-cupen", br: "Copa CBCS", lat: "Copa LLCS", na: "CSPL Cup", apac: "PPL Cup" };
+  // Pools do VPC (Valve Professional Circuit, a segunda divisão) e as ligas que cada um alimenta.
+  const VPC = r => ({ name: `VPC ${r}`, full: `Valve Professional Circuit - ${r}` });
   const POOLS = {
-    eu: { name: "Ascend Europeu", feeds: ["eu"] },
-    ruc: { name: "Ascend Russo e CEI", feeds: ["ru", "cei"] },
-    nor: { name: "Ascend Nórdico", feeds: ["nor"] },
-    brl: { name: "Ascend Brasileiro e Latino", feeds: ["br", "lat"] },
-    na: { name: "Ascend Norte-americano", feeds: ["na"] },
-    apac: { name: "Ascend Ásia-Pacífico", feeds: ["apac"] }
+    eu: { ...VPC("Europe"), feeds: ["eu"] },
+    ruc: { ...VPC("CIS"), feeds: ["ru", "cei"] },
+    nor: { ...VPC("Nordic"), feeds: ["nor"] },
+    brl: { ...VPC("LatAm"), feeds: ["br", "lat"] },
+    na: { ...VPC("North America"), feeds: ["na"] },
+    apac: { ...VPC("APAC"), feeds: ["apac"] }
   };
   const FOUNDING = {
     eu: ["mouz", "vit", "aur", "flc", "fut", "g2", "ef", "big", "sin", "jjh"],
@@ -248,12 +252,29 @@ const CSLeague = (() => {
 
 
   // ---------- Calendário do semestre ----------
-  // Sedes do MSI e do Major, em rodízio por semestre: [cidade, país, arena, lugares].
+  // Sedes do Valve Premier Cup (tier msi) e do Major, em rodízio por semestre: [cidade, país, arena, lugares].
+  // Cidades em inglês; o Major alterna regiões.
   const HOSTS = {
-    msi: [["Seul", "KR", "Jamsil Arena", 12000], ["Berlim", "DE", "Uber Arena", 17000], ["São Paulo", "BR", "Ginásio do Ibirapuera", 10000], ["Los Angeles", "US", "Crypto.com Arena", 19000]],
-    major: [["Colônia", "DE", "LANXESS Arena", 18500], ["Rio de Janeiro", "BR", "Farmasi Arena", 19000], ["Austin", "US", "Moody Center", 16000], ["Sydney", "AU", "Qudos Bank Arena", 21000]]
+    msi: [["Seoul", "KR", "Jamsil Arena", 12000], ["Berlin", "DE", "Uber Arena", 17000], ["São Paulo", "BR", "Ginásio do Ibirapuera", 10000],
+      ["Los Angeles", "US", "Crypto.com Arena", 19000], ["Almaty", "KZ", "Almaty Arena", 12000], ["Singapore", "SG", "Singapore Indoor Stadium", 12000]],
+    major: [["Cologne", "DE", "LANXESS Arena", 18500], ["Rio de Janeiro", "BR", "Farmasi Arena", 19000], ["Moscow", "RU", "VTB Arena", 12000],
+      ["Austin", "US", "Moody Center", 16000], ["Copenhagen", "DK", "Royal Arena", 15000], ["Shanghai", "CN", "Mercedes-Benz Arena", 18000],
+      ["Paris", "FR", "Accor Arena", 20000], ["Sydney", "AU", "Qudos Bank Arena", 21000], ["Stockholm", "SE", "Avicii Arena", 16000],
+      ["Buenos Aires", "AR", "Movistar Arena", 15000]]
   };
-  const ONLINE = () => ({ g: { name: "Online", city: "Online", cc: "" }, p: { name: "Estúdio da liga", city: "Online", cc: "", studio: true } });
+  // Sede fixa de cada liga, para a copa do turno (estúdio) e os Finals (arena): [cidade, país, arena dos Finals, lugares].
+  const LG_HOME = {
+    eu: ["Berlin", "DE", "Max-Schmeling-Halle", 8500], ru: ["Moscow", "RU", "Megasport Arena", 13000], cei: ["Almaty", "KZ", "Almaty Arena", 12000],
+    nor: ["Stockholm", "SE", "Hovet", 8000], br: ["São Paulo", "BR", "Ginásio do Ibirapuera", 10000], lat: ["Buenos Aires", "AR", "Movistar Arena", 15000],
+    na: ["New York", "US", "Hammerstein Ballroom", 3500], apac: ["Shanghai", "CN", "Oriental Sports Center", 18000]
+  };
+  // Online: city "Online". studio: true só diz que é estúdio (sem público); a copa é estúdio e LAN.
+  const ONLINE = () => ({ g: { name: "Online", city: "Online", cc: "" }, p: { name: "Online", city: "Online", cc: "" } });
+  const lanAt = (lg, kind) => {
+    const [city, cc, arena, cap] = LG_HOME[lg];
+    const p = kind === "copa" ? { name: `${LEAGUES[lg].name} Studio`, city, cc, cap: 500, studio: true } : { name: arena, city, cc, cap };
+    return { city, cc, venue: { g: { ...p }, p } };
+  };
   // Semanas das rodadas de uma liga de n times: turno a partir da 1, returno a partir da 13. Liga menor folga no fim de
   // cada metade; mais de 9 rodadas por turno dividem as 9 semanas (duas rodadas numa semana).
   function ligaWeeks(n) {
@@ -286,20 +307,23 @@ const CSLeague = (() => {
     for (const k of Object.keys(POOLS)) {
       const teams = poolTeams(st, db, k);
       if (teams.length < 2) continue;
-      ligaEv({ name: `${POOLS[k].name} ${tag}`, short: POOLS[k].name, tier: "asc", pool: k, org: "Ascend", prize: Math.round(50000 * wp), src: { type: "liga", pool: k } }, teams);
+      ligaEv({ name: `${POOLS[k].name} ${tag}`, short: POOLS[k].name, tier: "asc", pool: k, org: "VPC", prize: Math.round(50000 * wp), src: { type: "liga", pool: k } }, teams);
     }
-    const mata = (o, lg, week, from, prize) => add({ ...o, tier: "liga", lg, org: LEAGUES[lg].name, size: 4, city: "Online", cc: "", venue: ONLINE(), inviteWeek: -1,
+    // Copa do turno e Finals: LAN na sede da liga (lanAt).
+    const mata = (o, lg, week, from, prize) => add({ ...o, tier: "liga", lg, org: LEAGUES[lg].name, size: 4, ...lanAt(lg, o.kind), inviteWeek: -1,
       prize: Math.round(prize * money(lg) * wp), fmt: { stages: [], po: { n: 4, bo: 3, final: 5 } }, phases: [{ week, run: "po" }], src: { type: "tabela", lg, from, n: 4 } });
-    for (const lg of lgs) mata({ name: `Copa do turno · ${LEAGUES[lg].name} ${tag}`, short: `Copa do turno · ${LEAGUES[lg].name}`, kind: "copa" }, lg, 10, "turno", 100000);
+    for (const lg of lgs) mata({ name: `${CUP_NAME[lg]} ${tag}`, short: CUP_NAME[lg], kind: "copa" }, lg, 10, "turno", 100000);
+    // Internacionais: "Valve Premier Cup Seoul 2027", "Valve Major Cologne 2027" (o ano sem o semestre).
     const host = (k, label) => {
       const h = HOSTS[k][nSem % HOSTS[k].length];
-      return { city: h[0], cc: h[1], venue: { g: { name: "Centro de eventos (fases iniciais)", city: h[0], cc: h[1], cap: 2000 }, p: { name: h[2], city: h[0], cc: h[1], cap: h[3] } }, short: `${label} ${h[0]}` };
+      return { name: `${label} ${h[0]} ${year}`, short: `${label} ${h[0]}`, city: h[0], cc: h[1],
+        venue: { g: { name: "Centro de eventos (fases iniciais)", city: h[0], cc: h[1], cap: 2000 }, p: { name: h[2], city: h[0], cc: h[1], cap: h[3] } } };
     };
-    add({ name: `MSI ${tag}`, ...host("msi", "MSI"), tier: "msi", kind: "msi", org: "MSI", size: 16, prize: Math.round(1000000 * wp), inviteWeek: -1,
+    add({ ...host("msi", "Valve Premier Cup"), tier: "msi", kind: "msi", org: "Valve", size: 16, prize: Math.round(1000000 * wp), inviteWeek: -1,
       fmt: { stages: [{ type: "suico", n: 16, bo: 3, inv: 0 }], po: { n: 8, bo: 3, final: 5 } }, phases: [{ week: 11, run: "stage", k: 0 }, { week: 12, run: "po" }], src: { type: "msi" } });
-    for (const lg of lgs) mata({ name: `Playoffs · ${LEAGUES[lg].name} ${tag}`, short: `Playoffs · ${LEAGUES[lg].name}`, kind: "playoffs" }, lg, 22, "total", 300000);
+    for (const lg of lgs) mata({ name: `${LEAGUES[lg].name} Finals ${tag}`, short: `${LEAGUES[lg].name} Finals`, kind: "playoffs" }, lg, 22, "total", 300000);
     const fmt = RU.clone(RU.PRESETS.major.find(p => p.id === "duas").r);
-    add({ name: `Major ${tag}`, ...host("major", "Major"), tier: "major", kind: "major", org: "Major", size: 24, invSize: 8, keepOrder: true, prize: Math.round(2000000 * wp), inviteWeek: -1,
+    add({ ...host("major", "Valve Major"), tier: "major", kind: "major", org: "Valve", size: 24, invSize: 8, keepOrder: true, prize: Math.round(2000000 * wp), inviteWeek: -1,
       fmt, phases: [{ week: 24, run: "stage", k: 0 }, { week: 25, run: "stage", k: 1 }, { week: 26, run: "po" }], src: { type: "franquia" } });
     return ev;
   }
@@ -490,9 +514,9 @@ const CSLeague = (() => {
         log.push({ lg, from: id, to: b.id, fee: buyer ? price : 0, inv, gone: !!(gone || orgless) });
         const how = inv ? `Um investidor assume e entrega a vaga para a ${b.name}.` : `A ${b.name} compra a vaga por $${price.toLocaleString("pt-BR")}.`;
         say(gone ? `A ${name} fechou e deixa a vaga na ${liga}. ${how}`
-          : orgless ? `A ${name} saiu do CS e perde a vaga na ${liga}. ${how} O elenco, como ${t.name}, vai para o Ascend.`
-          : inv ? `A ${name} vende a vaga na ${liga}. ${how} A ${name} vai para o Ascend.`
-          : `A ${b.name} compra a vaga da ${name} na ${liga} por $${price.toLocaleString("pt-BR")}. A ${name} vai para o Ascend.`);
+          : orgless ? `A ${name} saiu do CS e perde a vaga na ${liga}. ${how} O elenco, como ${t.name}, vai para o VPC.`
+          : inv ? `A ${name} vende a vaga na ${liga}. ${how} A ${name} vai para o VPC.`
+          : `A ${b.name} compra a vaga da ${name} na ${liga} por $${price.toLocaleString("pt-BR")}. A ${name} vai para o VPC.`);
       }
     }
     // Expansão: 4 semestres seguidos no top 2 do coeficiente dão 2 vagas, até 12, para as 2 primeiras da fila.
@@ -509,7 +533,7 @@ const CSLeague = (() => {
     capMark(st, db);
   }
 
-  return { LEAGUES, POOLS, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
+  return { LEAGUES, POOLS, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
     plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, capMark, money, RES_AGE, RES_SEM, ASC_CAP, queue, semesterEnd, adopt, stateErrors, stateError };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

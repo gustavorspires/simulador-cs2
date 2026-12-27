@@ -11,7 +11,7 @@ const CSHltv = (() => {
     achWeeks: 52, achHalf: 17,
     lanWeeks: 13, lanN: 10,
     formWeeks: 8, formMin: 6,
-    tier: { major: 2.0, t1: 1.0, t2: 0.4, rmr: 0.25, t3: 0.15, t4: 0.04, liga: 1.0, msi: 2.0, asc: 0.04 },   // franquia: liga como tier 1, MSI como Major, Ascend como tier 4
+    tier: { major: 2.0, t1: 1.0, t2: 0.4, rmr: 0.25, t3: 0.15, t4: 0.04, liga: 1.0, msi: 2.0, asc: 0.04 },   // franquia: liga como tier 1, Premier Cup (msi) como Major, VPC (asc) como tier 4
     pf: [1, 0.5, 0.3, 0.15, 0.05, 0.02],         // 1º, 2º, 3º-4º, 5º-8º, 9º-16º, resto
     keep: [0, 0, 0, 0.9, 1, 1],                  // fração mantida por titulares do núcleo que continuam (0 a 5)
     coreMaps: 20,                                // mapas pela equipe para entrar no núcleo
@@ -48,7 +48,9 @@ const CSHltv = (() => {
     const fs = fieldOf(st, e), n = e.order.length;
     e.order.forEach((id, i) => {
       const t = db.teams[id]; if (!t) return;
-      st.hl.log.push({ t: id, aw, tier: e.tier, pl: place(e, id, i), n, fs, ro: coreOf(st, t) });
+      const x = { t: id, aw, tier: e.tier, pl: place(e, id, i), n, fs, ro: coreOf(st, t) };
+      if (e.city === "Online") x.on = 1;   // online (franquia: liga e VPC): conta nas conquistas, não na parte LAN
+      st.hl.log.push(x);
     });
   }
   function logSeries(st, c, aw) {
@@ -73,7 +75,7 @@ const CSHltv = (() => {
       const v = TIER[x.tier] * x.fs * PF(x.pl) * keepOf(x, t), age = now - x.aw;
       if (age >= P.achWeeks) continue;
       A[x.t] = (A[x.t] || 0) + v * Math.pow(0.5, age / P.achHalf);
-      if (age < P.lanWeeks) (lanList[x.t] = lanList[x.t] || []).push({ v, aw: x.aw });
+      if (age < P.lanWeeks && !x.on) (lanList[x.t] = lanList[x.t] || []).push({ v, aw: x.aw });
     }
     for (const [id, l] of Object.entries(lanList)) L[id] = l.sort((a, b) => b.aw - a.aw).slice(0, P.lanN).reduce((s, x) => s + x.v, 0);
     const fs = {};

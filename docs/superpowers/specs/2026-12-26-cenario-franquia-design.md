@@ -3,6 +3,28 @@
 Terceiro cenário de temporada, ao lado de "atual" e "do zero". O circuito aberto de organizadoras dá lugar a ligas
 nacionais e regionais com vagas fixas, no molde do LoL, e a um Ascend por liga que roda em segundo plano.
 
+
+## Nomes (task 18)
+
+Os ids internos não mudam (ligas eu, ru, cei, nor, br, lat, na, apac; pools eu, ruc, nor, brl, na, apac; tiers liga,
+msi, asc, major). O que o jogador vê:
+
+| Id | Sigla | Nome completo | Copa do turno | Sede da copa e dos Finals |
+|---|---|---|---|---|
+| eu | EPL | European Premier League | EPL Cup | Berlin (Max-Schmeling-Halle) |
+| ru | VLCS | Vysshaya Liga po Counter-Strike | Kubok VLCS | Moscow (Megasport Arena) |
+| cei | SPL | SND Premier-liha | Kubok SPL | Almaty (Almaty Arena) |
+| nor | NMCS | Nordiska Mästerskapsserien i Counter-Strike | NMCS-cupen | Stockholm (Hovet) |
+| br | CBCS | Campeonato Brasileiro de Counter-Strike | Copa CBCS | São Paulo (Ginásio do Ibirapuera) |
+| lat | LLCS | Liga Latinoamericana de Counter-Strike | Copa LLCS | Buenos Aires (Movistar Arena) |
+| na | CSPL | Counter-Strike Professional League | CSPL Cup | New York (Hammerstein Ballroom) |
+| apac | PPL | Pacific Professional League | PPL Cup | Shanghai (Oriental Sports Center) |
+
+Os playoffs finais se chamam Finals ("EPL Finals 2027.1"). O Ascend virou VPC (Valve Professional Circuit): VPC Europe,
+VPC CIS, VPC Nordic, VPC LatAm, VPC North America e VPC APAC. O MSI virou Valve Premier Cup e o Major virou Valve Major,
+os dois com cidade em inglês e ano no nome. A copa do turno é em LAN num estúdio na cidade da liga e os Finals são em
+LAN numa arena; a liga e o VPC seguem online. Nas seções abaixo, Ascend, MSI e playoffs finais são esses eventos.
+
 ## Base de partida
 
 O cenário parte da base do usuário (a base salva do editor, ou a padrão). A referência dos números abaixo é a base

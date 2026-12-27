@@ -4,13 +4,13 @@ function matchBox(m, evId) {
   return `<div class="m${m.played ? " done" : ""}" data-id="${esc(m.id)}"${m.next ? ` data-next="${esc(m.next)}"` : ""}${m.series != null ? ` data-ser="${m.series}" data-ev="${esc(evId)}" tabindex="0" role="button"` : ""}>${row(m.a, m.wa, m.wb)}${row(m.b, m.wb, m.wa)}</div>`;
 }
 // Tabela de liga a partir de CSFormats.ligaRows. Usada na tela das ligas, na página do torneio e na tela inicial.
-// compact: só #, Equipe, J, Pts e Saldo; a completa tem também V, D, o saldo de rounds e a regra dos pontos. turno: coluna dos pontos no turno. legend: quem vai à copa, ao MSI e aos playoffs.
+// compact: só #, Equipe, J, Pts e Saldo; a completa tem também V, D, o saldo de rounds e a regra dos pontos. turno: coluna dos pontos no turno. legend: quem vai à copa, ao Valve Premier Cup e aos Finals.
 function ligaTableHtml(rows, opts = {}) {
   const c = opts.compact, turno = !c && opts.turno !== false, sgn = v => v > 0 ? `+${v}` : `${v}`;
   const th = (t, tip) => `<th class="n"${tip ? ` title="${tip}"` : ""}>${t}</th>`;
   const head = `<th class="n">#</th><th>Equipe</th>${th("J", "Jogos")}${c ? "" : th("V", "Vitórias") + th("D", "Derrotas")}${th("Pts", "Pontos")}${th("Saldo", "Saldo de mapas")}${c ? "" : th("Rounds", "Saldo de rounds")}${turno ? th("Turno", "Pontos no turno") : ""}`;
-  const tr = ({ id, r, po, cup, msi }, i) => `<tr data-id="${esc(id)}"${po ? ' class="lg-po"' : ""}><td class="n">${i + 1}</td><td>${K.team(id)}${msi ? ' <span class="chip major" title="Vaga no MSI pela copa do turno">MSI</span>' : ""}</td><td class="n j">${r.j}</td>${c ? "" : `<td class="n">${r.w}</td><td class="n">${r.l}</td>`}<td class="n"><b>${r.pts}</b></td><td class="n">${sgn(r.rd)}</td>${c ? "" : `<td class="n rr">${sgn(r.rr || 0)}</td>`}${turno ? `<td class="n${cup ? " lg-cup" : ""}">${r.t.pts}</td>` : ""}</tr>`;
-  const leg = opts.legend ? `<p class="mute small lg-leg">${c ? "Os 4 primeiros vão aos playoffs." : "Os 4 primeiros vão aos playoffs. Os 4 melhores do turno, em destaque, jogam a copa do turno. Os finalistas da copa vão ao MSI."}</p>` : "";
+  const tr = ({ id, r, po, cup, msi }, i) => `<tr data-id="${esc(id)}"${po ? ' class="lg-po"' : ""}><td class="n">${i + 1}</td><td>${K.team(id)}${msi ? ' <span class="chip major" title="Vaga no Valve Premier Cup pela copa do turno">Premier Cup</span>' : ""}</td><td class="n j">${r.j}</td>${c ? "" : `<td class="n">${r.w}</td><td class="n">${r.l}</td>`}<td class="n"><b>${r.pts}</b></td><td class="n">${sgn(r.rd)}</td>${c ? "" : `<td class="n rr">${sgn(r.rr || 0)}</td>`}${turno ? `<td class="n${cup ? " lg-cup" : ""}">${r.t.pts}</td>` : ""}</tr>`;
+  const leg = opts.legend ? `<p class="mute small lg-leg">${c ? "Os 4 primeiros vão aos Finals." : "Os 4 primeiros vão aos Finals. Os 4 melhores do turno, em destaque, jogam a copa do turno. Os finalistas da copa vão ao Valve Premier Cup."}</p>` : "";
   const pts = c ? "" : '<p class="mute small lg-pts">2-0 vale 3 pontos, 2-1 vale 2 e o perdedor leva 1.</p>';
   return `<div class="scroll"><table class="table compact lg-table"><thead><tr>${head}</tr></thead><tbody>${rows.map(tr).join("")}</tbody></table></div>${pts}${leg}`;
 }

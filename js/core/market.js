@@ -1016,7 +1016,7 @@ const CSMarket = (() => {
   const renewOk = (st, db, t, p, sal) => capFits(st, db, t, p, null, [p.id], sal) || (p.team === t.id && !p.loan && !!p.ct && sal <= p.ct.sal * RENEW_UP + 1e-6);
   // Folha acima do teto depois da renovação pela exceção: marca capGrand (ver CSLeague.capMark).
   const renewMark = (st, db, t) => { if (st.fr && !t.lg) LGm().stateError(t); if (st.fr && t.lg && !LGm().capOk(st, db, t, 0)) t.capGrand = true; };
-  const capMsg = (st, t, p) => { const LG = LGm(); return `Teto salarial: com ${p.nick} a folha da ${t.name} passaria do teto ${t.slot ? "da" : "do Ascend da"} ${LG.LEAGUES[t.lg].name} (${money(LG.capOf(st, t.lg, t))}).`; };   // Ascend: 60% do teto da liga
+  const capMsg = (st, t, p) => { const LG = LGm(); return `Teto salarial: com ${p.nick} a folha da ${t.name} passaria do teto ${t.slot ? "da" : "do VPC, pela"} ${LG.LEAGUES[t.lg].name} (${money(LG.capOf(st, t.lg, t))}).`; };   // Ascend: 60% do teto da liga
   function release(st, db, p, why, ctxNote) {
     if (p.loan && why !== "fim") { loanBack(st, db, p); return; }
     const t = p.team && db.teams[p.team];
