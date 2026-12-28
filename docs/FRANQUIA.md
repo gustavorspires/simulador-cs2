@@ -26,8 +26,9 @@ São 8 ligas e 62 vagas no começo.
 
 As listas e tabelas mostram a sigla; o nome completo aparece no título da liga e ao passar o mouse. Cada liga tem a
 copa do turno com nome no idioma da região (EPL Cup, Kubok VLCS, Kubok SPL, NMCS-cupen, Copa CBCS, Copa LLCS, CSPL Cup e
-PPL Cup) e os playoffs do fim do semestre, os Finals (EPL Finals, CBCS Finals e assim por diante). Os eventos levam o
-semestre no nome: "EPL 2027.1", "Copa CBCS 2027.1", "EPL Finals 2027.1".
+PPL Cup), os playoffs do fim do semestre, os Finals (EPL Finals, CBCS Finals e assim por diante), e o Last Chance, o
+quadrangular das últimas vagas do Major (EPL Last Chance, VLCS Last Chance...). Os eventos levam o semestre no nome:
+"EPL 2027.1", "Copa CBCS 2027.1", "EPL Finals 2027.1", "EPL Last Chance 2027.1".
 
 A segunda divisão é o VPC (Valve Professional Circuit). São 6: VPC Europe, VPC CIS, VPC Nordic, VPC LatAm,
 VPC North America e VPC APAC. Os internacionais são da Valve: o Valve Premier Cup no meio do semestre e o Valve Major no
@@ -59,7 +60,7 @@ ou pela tela Mundo → Ligas. A tabela final do VPC é a fila para as vagas da l
 | 11 e 12 | Valve Premier Cup: os dois finalistas de cada copa do turno, 16 equipes. Suíço e depois playoffs de 8 |
 | 13 a 21 | Metade 2, no mesmo formato da metade 1 |
 | 22 | Finals da liga: os 4 primeiros da tabela somada |
-| 23 | Sem jogos |
+| 23 | Last Chance da liga: quadrangular de 4, todos contra todos em MD3, por 1 ou 2 vagas no Major |
 | 24 a 26 | Major de 24 equipes, em três fases |
 | 27 | Janela de transferências |
 
@@ -69,9 +70,9 @@ e 21. As séries de liga e do VPC são MD1 e a tabela conta vitórias; o desempa
 de rounds e o VRS. Não há torneios de organizadora, classificatórios nem RMR. A Copa
 das Nações continua no fim do ano.
 
-A liga e o VPC são online, sem viagem e sem visto. A copa do turno e os Finals são em LAN, na sede fixa da liga: a copa
-num estúdio sem público e os Finals numa arena (EPL em Berlin, VLCS em Moscow, SPL em Almaty, NMCS em Stockholm, CBCS em
-São Paulo, LLCS em Buenos Aires, CSPL em New York e PPL em Shanghai). A copa e os Finals não têm custo de viagem nem
+A liga e o VPC são online, sem viagem e sem visto. A copa do turno, os Finals e o Last Chance são em LAN, na sede fixa
+da liga: a copa e o Last Chance num estúdio sem público e os Finals numa arena (EPL em Berlin, VLCS em Moscow, SPL em Almaty, NMCS em Stockholm, CBCS em
+São Paulo, LLCS em Buenos Aires, CSPL em New York e PPL em Shanghai). A copa, os Finals e o Last Chance não têm custo de viagem nem
 de visto para as equipes. LAN conta no
 fator LAN do VRS e na parte LAN do CSTV; os jogos online não. O Premier Cup e o Major são presenciais.
 
@@ -79,7 +80,7 @@ fator LAN do VRS e na parte LAN do CSTV; os jogos online não. O Premier Cup e o
 
 Na franquia, a tela inicial mostra a tabela da liga ao lado dos jogos da semana. O seletor troca entre as 8 ligas. Sem
 escolha, aparece a liga da sua equipe no modo gestor. Na semana de copa, Finals, Premier Cup ou Major, a chave aparece no
-lugar da tabela.
+lugar da tabela. Na semana 23, aparece a tabela do Last Chance da liga.
 
 A tela Mundo → Ligas mostra todas as tabelas, o teto e o piso de cada liga, o coeficiente e a fila de cada VPC.
 
@@ -96,8 +97,26 @@ semestre.
 |---|---|---|---|---|---|
 | Vagas no Major | 6 | 4 | 3 | 3 | 2 |
 
-Dentro da liga, as vagas vão para o campeão dos playoffs, o vice, os semifinalistas e depois a tabela. Os campeões das
-8 ligas entram direto na fase 2 do Major.
+A ordem da liga é o campeão dos Finals, o vice, os semifinalistas e depois a tabela. Com N vagas, o Last Chance vale 2
+delas se N for 4 ou mais, e 1 nas outras. As outras vão direto, pela ordem da liga. Os 4 seguintes na ordem jogam o
+Last Chance na semana 23. Os primeiros dele ficam com as últimas vagas da liga, na ordem do quadrangular.
+
+| Vagas no Major | Direto | Last Chance | Vagas do Last Chance |
+|---|---|---|---|
+| 6 | Os 4 do Finals | Do 5º ao 8º da tabela | 2 |
+| 4 | Os 2 finalistas | Os 2 semifinalistas, o 5º e o 6º | 2 |
+| 3 | Os 2 finalistas | Os 2 semifinalistas, o 5º e o 6º | 1 |
+| 2 | O campeão | O vice, os 2 semifinalistas e o 5º | 1 |
+
+O Last Chance é todos contra todos entre os 4, em MD3 (como os playoffs, mesmo com a liga em MD1), numa semana. A tabela
+usa a pontuação e o desempate da liga em MD3: 2-0 vale 3, 2-1 vale 2 e o perdedor do 2-1 leva 1; depois confronto
+direto, saldo de mapas, saldo de rounds e VRS. O prêmio é pequeno (100 mil vezes o fator da liga). O Last Chance é um
+qualificatório: não conta no coeficiente e não dá título, MVP nem EVPs. Liga sem 4 equipes depois das diretas joga com as que houver. Com menos de 2,
+não há quadrangular e as vagas vão pela ordem da liga. Save antigo, sem o Last Chance no calendário, também usa a ordem
+da liga.
+
+A tabela da liga explica quem vai direto e quem joga o Last Chance (chip "Last Chance" nas linhas). Os campeões das 8
+ligas entram direto na fase 2 do Major.
 
 ## Imports
 

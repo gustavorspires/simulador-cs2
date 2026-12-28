@@ -206,7 +206,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const { S } = require("./world.js");
   const f = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" });
   const ev = f.events, of = t => ev.filter(e => e.tier === t);
-  ok(of("liga").length === 24 && of("asc").length === 6 && of("msi").length === 1 && of("major").length === 1, "eventos do semestre");
+  ok(of("liga").length === 32 && of("asc").length === 6 && of("msi").length === 1 && of("major").length === 1, "eventos do semestre");
   ok(!ev.some(e => ["t1", "t2", "t3", "t4", "qual", "rmr"].includes(e.tier)), "sem organizadoras nem RMR");
   ok(ev.filter(e => e.kind === "liga" && e.lg).every(e => JSON.stringify(e.teams) === JSON.stringify(f.fr.lg[e.lg].slots)), "times da liga = vagas");
   const br = ev.find(e => e.lg === "br" && e.kind === "liga"), eu = ev.find(e => e.lg === "eu" && e.kind === "liga");
@@ -260,7 +260,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   }
   // Virada: o semestre 2 também usa o calendário da franquia.
   while (f.sem === 1) S.advanceWeek(f, f.db);
-  ok(f.events.filter(e => e.tier === "liga").length === 24 && f.events.some(e => e.tier === "major" && e.name === `Valve Major ${e.city} 2027`), "2º semestre com o calendário da franquia");
+  ok(f.events.filter(e => e.tier === "liga").length === 32 && f.events.some(e => e.tier === "major" && e.name === `Valve Major ${e.city} 2027`), "2º semestre com o calendário da franquia");
   // Sem st.fr, plan e entrants não fazem nada.
   const s0 = { teams: [], events: [] };
   ok(!LG.plan(s0, f.db).length && !LG.entrants(s0, f.db, { src: { type: "msi" } }).length, "sem st.fr, plan e entrants vazios");
@@ -309,7 +309,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   while (f.week <= 23) S.advanceWeek(f, f.db);
   const onl = f.hl.log.filter(x => x.on), n = f.events.filter(e => e.kind === "liga" && e.status === "done").reduce((a, e) => a + e.order.length, 0);
   ok(n > 0 && onl.length === n, `CSTV: entradas online = times das ligas e do VPC (${onl.length}/${n})`);
-  ok(f.hl.log.filter(x => !x.on && x.tier === "liga").length === 8 * 4 * 2, "CSTV: copa e Finals como LAN");
+  ok(f.hl.log.filter(x => !x.on && x.tier === "liga").length === 8 * 4 * 3, "CSTV: copa, Finals e Last Chance como LAN");
   // Notícias e textos do semestre sem "Ascend" nem "MSI".
   const texts = [...f.news.map(x => x.text), ...f.press.map(a => [a.title, a.lead, ...(a.body || [])].join(" "))];
   ok(!texts.some(t => /Ascend|\bMSI\b|Liga Europeia|Liga Brasileira/.test(t)), "noticiário sem Ascend nem MSI: " + (texts.find(t => /Ascend|\bMSI\b|Liga Europeia|Liga Brasileira/.test(t)) || "").slice(0, 160));
@@ -797,8 +797,8 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
       }
     }
     if (bo === 1) {
-      const fin = st.events.filter(x => x.kind === "playoffs" || x.kind === "copa" || x.tier === "msi");
-      ok(fin.every(x => x.series.every(c => Math.max(...c.w) >= 2)), "MD1: copa, Finals e Premier Cup seguem MD3/MD5");
+      const fin = st.events.filter(x => x.kind === "playoffs" || x.kind === "copa" || x.kind === "lc" || x.tier === "msi");
+      ok(fin.every(x => x.series.every(c => Math.max(...c.w) >= 2)), "MD1: copa, Finals, Last Chance e Premier Cup seguem MD3/MD5");
     }
   }
   // MD1, desempate: vitórias, confronto direto, saldo de rounds (o saldo de mapas não conta), VRS.
@@ -969,6 +969,86 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     }
   }
   console.log(`  preMarket por semestre (seed 3): ${per.join("; ")}`);
+}
+// Task 25: Last Chance de cada liga (quadrangular na semana 23, 1 ou 2 vagas do Major).
+{
+  const { S } = require("./world.js");
+  ok(JSON.stringify([6, 4, 3, 2].map(n => LG.lcSplit(n))) === JSON.stringify([{ d: 4, q: 2 }, { d: 2, q: 2 }, { d: 2, q: 1 }, { d: 1, q: 1 }]), "Last Chance: diretas e vagas do quadrangular por N");
+  const f = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = f.db;
+  const lcs = f.events.filter(e => e.kind === "lc");
+  ok(lcs.length === 8 && lcs.every(e => e.tier === "liga" && e.name === `${LG.LEAGUES[e.lg].name} Last Chance 2027.1` && e.short === `${LG.LEAGUES[e.lg].name} Last Chance`), "Last Chance: um por liga, nome com a sigla");
+  ok(lcs.every(e => e.phases.length === 3 && e.phases.every(p => p.week === 23) && e.fmt.stages[0].type === "liga" && e.fmt.stages[0].bo === 3 && e.fmt.stages[0].legs === 1), "Last Chance: 3 rodadas na semana 23, MD3, turno único");
+  ok(lcs.every(e => S.isLan(e, true) && S.isLan(e, false) && e.venue.p.studio && e.city === LG.LG_HOME[e.lg][0]), "Last Chance: LAN em estúdio na sede da liga");
+  ok(lcs.every(e => e.prize === Math.round(100000 * f.fr.lg[e.lg].k * S.R(f).world.prize)), "Last Chance: prêmio pequeno");
+  while (f.week <= 22) S.advanceWeek(f, db);
+  const N = LG.majorSlots(f), pre = {};
+  for (const lg of Object.keys(LG.LEAGUES)) {
+    const o = LG.leagueOrder(f, db, lg), { d, q } = LG.lcSplit(N[lg]), po = f.events.find(e => e.kind === "playoffs" && e.lg === lg);
+    const L = LG.lastChance(f, db, lg);
+    pre[lg] = { o, d, q };
+    // Esperado montado à mão: finalistas, semifinalistas pela tabela somada, depois a tabela.
+    const tab = S.ligaTable(f.events.find(e => e.kind === "liga" && e.lg === lg), "total"), semis = po.order.slice(2, 4).sort((a, b) => tab.indexOf(a) - tab.indexOf(b));
+    const exp = [...po.order.slice(0, 2), ...semis, ...tab.filter(id => !po.order.includes(id))];
+    ok(L.n === N[lg] && L.d === d && L.q === q && JSON.stringify(L.teams) === JSON.stringify(exp.slice(d, d + 4)), `Last Chance ${lg} (N=${N[lg]}): os 4 seguintes aos ${d} diretos`);
+    if (N[lg] === 6) ok(o.slice(0, 4).every(id => po.teams.includes(id)) && L.teams.every(id => !po.teams.includes(id)), `N=6 (${lg}): os 4 do Finals diretos, 5º a 8º no quadrangular`);
+    if (N[lg] === 4 || N[lg] === 3) ok(po.order.slice(2, 4).every(id => L.teams.includes(id)) && po.order.slice(0, 2).every(id => !L.teams.includes(id)), `N=${N[lg]} (${lg}): finalistas diretos, semifinalistas no quadrangular`);
+    if (N[lg] === 2) ok(L.teams[0] === po.order[1] && po.order.slice(1, 4).every(id => L.teams.includes(id)) && !L.teams.includes(po.order[0]), `N=2 (${lg}): campeão direto, vice e semifinalistas no quadrangular`);
+  }
+  const titles0 = JSON.stringify(f.titles), honors0 = JSON.stringify(f.honors), earn0 = { ...f.earnings };
+  S.advanceWeek(f, db);   // semana 23
+  // Classificatório: sem título, sem MVP/EVPs, sem "é campeã"; o prêmio paga e a notícia fala da vaga.
+  ok(JSON.stringify(f.titles) === titles0 && JSON.stringify(f.honors) === honors0, "Last Chance não dá título nem honrarias");
+  ok(lcs.every(e => !e.winner && !e.mvp && !(e.evps || []).length), "Last Chance sem campeã, MVP nem EVPs");
+  ok(!f.news.some(n => n.w === 23 && /é campeã/.test(n.text)), "Last Chance sem notícia de campeã");
+  ok(lcs.every(e => f.news.some(n => n.w === 23 && n.text.includes(`para o Valve Major pelo ${e.short}`))), "notícia das vagas do Last Chance");
+  ok(lcs.every(e => e.order.every(id => (f.earnings[id] || 0) > (earn0[id] || 0))), "Last Chance paga o prêmio");
+  for (const e of lcs) {
+    const p = pre[e.lg];
+    ok(e.status === "done" && e.teams.length === 4 && e.series.length === 6 && e.series.every(c => Math.max(...c.w) === 2), `Last Chance ${e.lg}: 6 séries MD3`);
+    const pairs = new Set(e.series.map(c => [c.a, c.b].sort().join()));
+    ok(pairs.size === 6 && JSON.stringify([...e.teams].sort()) === JSON.stringify(p.o.slice(p.d, p.d + 4).sort()), `Last Chance ${e.lg}: todos contra todos entre os 4`);
+    ok(JSON.stringify(e.qualified) === JSON.stringify(e.order.slice(0, p.q)), `Last Chance ${e.lg}: os ${p.q} primeiros classificados`);
+  }
+  // Direto que sai do CS entre a semana 23 e a 24: a vaga vai ao seguinte do Last Chance, não a um time dele que virou "direto".
+  {
+    const c = JSON.parse(JSON.stringify(f)), lg = Object.keys(N).find(k => pre[k].q === 1), e = c.events.find(x => x.kind === "lc" && x.lg === lg);
+    c.db.teams[pre[lg].o[0]].active = false;
+    const pk = LG.majorPicks(c, c.db, lg), want = [...pre[lg].o.slice(1, pre[lg].d), e.order[0], e.order[1]];
+    ok(JSON.stringify(pk) === JSON.stringify(want), `direto fora do CS (${lg}): vaga para o 2º do Last Chance (${pk} / ${want})`);
+  }
+  // Legenda: posições limitadas ao tamanho da liga.
+  {
+    const c = JSON.parse(JSON.stringify(f)), lg = Object.keys(N).find(k => N[k] === 6);
+    ok(LG.lcLegend(c, lg) === "Os 4 primeiros do Finals vão ao Major; do 5º ao 8º jogam o Last Chance por 2 vagas.", `legenda N=6: ${LG.lcLegend(c, lg)}`);
+    c.fr.lg[lg].slots = c.fr.lg[lg].slots.slice(0, 6);
+    ok(LG.lcLegend(c, lg) === "Os 4 primeiros do Finals vão ao Major; o 5º e o 6º jogam o Last Chance por 2 vagas.", `legenda N=6 em liga de 6: ${LG.lcLegend(c, lg)}`);
+    c.fr.lg[lg].slots = c.fr.lg[lg].slots.slice(0, 5);
+    ok(LG.lcLegend(c, lg) === "As 6 vagas no Major vão pela ordem da liga.", `legenda N=6 em liga de 5: ${LG.lcLegend(c, lg)}`);
+    const l2 = Object.keys(N).find(k => N[k] === 2), l4 = Object.keys(N).find(k => N[k] === 4);
+    ok(LG.lcLegend(c, l2) === "O campeão do Finals vai ao Major; o vice, os 2 semifinalistas e o 5º jogam o Last Chance por 1 vaga." && LG.lcLegend(c, l4) === "Os 2 finalistas do Finals vão ao Major; os 2 semifinalistas, o 5º e o 6º jogam o Last Chance por 2 vagas.", "legenda N=2 e N=4");
+  }
+  // Save antigo (sem Last Chance): a cópia sem os quadrangulares cai na ordem da liga.
+  const old = JSON.parse(JSON.stringify(f)); old.events = old.events.filter(e => e.kind !== "lc");
+  const oldIn = LG.entrants(old, old.db, { src: { type: "franquia" } });
+  ok(Object.keys(LG.LEAGUES).every(lg => { const mine = oldIn.filter(id => old.db.teams[id].lg === lg); return mine.length === N[lg] && mine.every(id => pre[lg].o.slice(0, N[lg]).includes(id)); }), "save antigo sem Last Chance: Major pela ordem da liga");
+  S.advanceWeek(f, db);   // semana 24: Major monta os times
+  const mj = f.events.find(e => e.tier === "major");
+  ok(mj.teams.length === 24, `Major com 24 (${mj.teams.length})`);
+  for (const lg of Object.keys(LG.LEAGUES)) {
+    const p = pre[lg], e = lcs.find(x => x.lg === lg), mine = mj.teams.filter(id => db.teams[id].lg === lg), want = [...p.o.slice(0, p.d), ...e.qualified];
+    ok(mine.length === p.d + p.q && want.every(id => mine.includes(id)), `Major: ${lg} com ${p.d} diretos e ${p.q} do Last Chance`);
+  }
+  ok(!f.fr.coef.hist[0] || Object.values(f.fr.coef.hist[0]).every(x => x.n === 2), "Last Chance não conta no coeficiente");
+  // Liga pequena: menos de D+4 vivos joga com os que houver; com menos de 2, sem quadrangular e o Major pela ordem.
+  const g = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), gd = g.db, lg6 = Object.keys(N).find(k => LG.majorSlots(g)[k] === 6), sl = g.fr.lg[lg6].slots;
+  for (const id of sl.slice(6)) gd.teams[id].active = false;
+  const L6 = LG.lastChance(g, gd, lg6), E6 = g.events.find(e => e.kind === "lc" && e.lg === lg6);
+  ok(L6.teams.length === 2 && JSON.stringify(LG.entrants(g, gd, E6)) === JSON.stringify(L6.teams), `liga com 6 vivos e N=6: quadrangular com 2 (${L6.teams.length})`);
+  gd.teams[sl[5]].active = false;
+  ok(!LG.lastChance(g, gd, lg6).teams.length && !LG.entrants(g, gd, E6).length, "liga com 5 vivos e N=6: sem quadrangular");
+  const gi = LG.entrants(g, gd, { src: { type: "franquia" } }).filter(id => gd.teams[id].lg === lg6);
+  ok(gi.length === 5, `sem quadrangular: as vagas vão pela ordem (${gi.length})`);
+  ok(!LG.lastChance({ teams: [] }, gd, "br").teams.length, "sem st.fr, lastChance vazio");
 }
 Promise.all(dez).then(rs => {
   for (const r of rs) {

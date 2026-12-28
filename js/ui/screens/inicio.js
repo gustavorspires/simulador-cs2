@@ -111,6 +111,7 @@ function homeLg(st, groups) {
   return g ? g.e.lg : Object.keys(L).find(ok);
 }
 // Na semana da copa, dos playoffs, da Premier Cup ou do Major, a chave do evento no lugar da tabela (quando a chave já existe).
+// Na semana 23, a tabela do Last Chance da liga.
 function ligaSide(st, w, groups) {
   const L = CSLeague.LEAGUES, lg = homeLg(st, groups); if (!lg) return "";
   const ev = ligaEvOf(st, lg), plays = e => (e.phases || []).some(p => p.week === w);
@@ -118,8 +119,11 @@ function ligaSide(st, w, groups) {
   const ko = cand.map(e => ({ e, secs: CSFormats.layoutEvent(e, st).sections.filter(s => s.tab === "playoffs") })).find(x => x.secs.length);
   const link = (e, t) => e ? `<a href="#/torneios/${esc(e.id)}">${esc(t)}</a>` : esc(t);
   const sel = `<select id="home-lg" aria-label="Liga da tabela">${Object.keys(L).filter(k => st.fr.lg[k]).map(k => `<option value="${esc(k)}" title="${esc(L[k].full)}"${k === lg ? " selected" : ""}>${esc(L[k].name)}</option>`).join("")}</select>`;
-  const body = ko ? renderLayout({ sections: ko.secs }, ko.e.id) : ligaTableHtml(CSFormats.ligaRows(ev, st.fr.lg[lg].slots, st), { compact: true, legend: true });
-  return `<div class="home-lg" data-lg="${esc(lg)}"><div class="row sp"><h2 title="${esc(ko ? ko.e.name : L[lg].full)}">${ko ? link(ko.e, ko.e.short || ko.e.name) : link(ev, L[lg].name)}</h2>${sel}</div>${body}</div>`;
+  const lc = !ko && cand.find(e => e.kind === "lc" && e.lg === lg && !e.cancelled), top = ko ? ko.e : lc;
+  const body = ko ? renderLayout({ sections: ko.secs }, ko.e.id)
+    : lc ? ligaTableHtml(CSFormats.ligaRows(lc, lc.teams.length ? null : CSLeague.lastChance(st, st.db, lg).teams, st), { compact: true, turno: false, lc: CSFormats.lcText(lc, st) })
+    : ligaTableHtml(CSFormats.ligaRows(ev, st.fr.lg[lg].slots, st), { compact: true, legend: true, lc: CSFormats.lcText(ev || { tier: "liga", kind: "liga", lg }, st) });
+  return `<div class="home-lg${lc ? " home-lc" : ""}" data-lg="${esc(lg)}"><div class="row sp"><h2 title="${esc(top ? top.name : L[lg].full)}">${top ? link(top, top.short || top.name) : link(ev, L[lg].name)}</h2>${sel}</div>${body}</div>`;
 }
 function rankSide(st) {
   const ids = S.rankBoard(st, SD()).slice(0, 20);

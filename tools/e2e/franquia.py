@@ -191,6 +191,30 @@ async def main(p, base):
     check(c and c[0] == 10 and c[2] and c[3] == c[4], f"semana da copa: a chave da copa da liga {c}")
     check("VPC" not in await pg.evaluate("()=>document.querySelector('#v-page').innerText"), "semana da copa sem o VPC")
     await no_old(pg, "#/inicio na semana da copa")
+    # Task 25: semana 23, o Last Chance da liga na tela inicial; depois dela, em Torneios, na página do evento e nas ligas.
+    while await pg.evaluate("()=>SS.st.week<23"):
+        await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
+    await pg.evaluate("()=>{SS.hold=null; HLG.lg='eu'; navigate('/inicio')}"); await pg.wait_for_timeout(200)
+    c = await pg.evaluate("""()=>{const b=document.querySelector('#v-page .home-lg'); return b && [SS.st.week, b.dataset.lg, (b.querySelector('h2')||{}).innerText, b.querySelectorAll('tbody tr').length, (b.querySelector('.lg-lc-leg')||{}).innerText, CSFormats.lcText(SS.st.events.find(e=>e.kind==='lc'&&e.lg==='eu'), SS.st)]}""")
+    check(c and c[0] == 23 and c[2] == "EPL Last Chance" and c[3] == 4 and c[4] == c[5] and "Major" in c[4], f"semana 23: tabela do Last Chance na tela inicial {c}")
+    await pg.evaluate("()=>{HLG.lg=null; document.querySelector('#sb-week').click()}"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
+    await timed(pg, "/torneios"); await pg.wait_for_timeout(150)
+    t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
+    check(all(f"{x} Last Chance" in t for x in ["EPL", "VLCS", "SPL", "NMCS", "CBCS", "LLCS", "CSPL", "PPL"]), "torneios lista os 8 Last Chance")
+    lc = await pg.evaluate("()=>SS.st.events.find(e=>e.kind==='lc'&&e.lg==='eu').id")
+    await timed(pg, f"/torneios/{lc}?aba=grupos"); await pg.wait_for_timeout(150)
+    tb = await pg.evaluate("""id=>{const e=SS.st.events.find(x=>x.id===id), s=document.querySelector('#v-page .fmt-liga'); if(!s) return null;
+      return {ids:[...s.querySelectorAll('tbody tr')].map(r=>r.dataset.id), want:CSSeason.ligaTable(e,'total'), q:[...s.querySelectorAll('tbody tr .chip.major')].length, head:s.querySelector('thead').innerText,
+        want_q:CSLeague.lcSplit(CSLeague.majorSlots(SS.st).eu).q, n:e.series.length, games:document.querySelectorAll('#v-page .fmt-list .m').length}}""", lc)
+    check(tb and len(tb["ids"]) == 4 and tb["ids"] == tb["want"] and tb["q"] == tb["want_q"] and tb["n"] == 6 and tb["games"] == 6 and "Pts" in tb["head"], f"página do Last Chance: tabela de 4, as vagas e 6 séries MD3 {tb}")
+    await timed(pg, f"/torneios/{lc}"); await pg.wait_for_timeout(100)
+    t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
+    check("EPL Studio" in t and "Classificadas" in t, "Last Chance: estúdio LAN e classificadas na visão geral")
+    await timed(pg, "/ligas"); await pg.wait_for_timeout(150)
+    lgd = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .lg-liga .lg-lc-leg')].map(p=>p.innerText)")
+    check(len(lgd) == 8 and all("o Last Chance por" in x for x in lgd) and await pg.evaluate("()=>document.querySelectorAll('#v-page .lg-liga .chip.lg-lc').length") == 32, f"ligas: legenda e chip do Last Chance ({lgd[:1]})")
+    await timed(pg, "/calendario"); await pg.wait_for_timeout(100)
+    check(await pg.evaluate("()=>[...document.querySelectorAll('#v-page .cal-bar .nm')].filter(x=>/Last Chance$/.test(x.textContent)).length") == 8, "calendário: os 8 Last Chance")
     s0 = await pg.evaluate("()=>SS.st.year*2+SS.st.sem")
     for i in range(3):
         if await pg.evaluate("()=>SS.st.year*2+SS.st.sem") > s0: break

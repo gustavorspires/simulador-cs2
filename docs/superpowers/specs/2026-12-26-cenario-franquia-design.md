@@ -116,7 +116,7 @@ semestre é a fila de compra de vagas da liga.
 | 11 e 12 | MSI: 16 equipes, os dois finalistas da copa do turno de cada liga. Suíço na 11, playoffs de 8 na 12 |
 | 13 a 21 | Returno, uma rodada por semana |
 | 22 | Playoffs finais: top 4 da tabela somada, semifinais MD3 e final MD5 |
-| 23 | Sem jogos (viagem e preparação para o Major) |
+| 23 | Last Chance de cada liga: quadrangular de 4 em MD3, todos contra todos, por 1 ou 2 vagas no Major |
 | 24 a 26 | Major: 24 equipes. Fase 1 na 24 (suíço de 16), fase 2 na 25 (suíço de 16: as 8 da fase 1 e 8 convidadas direto), playoffs de 8 na 26 |
 | 27 | Janela de transferências |
 
@@ -133,6 +133,7 @@ Do 5º lugar em diante, vale a tabela.
 | Liga (tabela somada) | 300 mil, vezes o fator de dinheiro da liga |
 | Copa do turno | 100 mil, vezes o fator |
 | Playoffs finais | 300 mil, vezes o fator |
+| Last Chance | 100 mil, vezes o fator |
 | MSI | 1 milhão |
 | Major | 2 milhões |
 | Ascend | 50 mil |
@@ -157,7 +158,9 @@ Vagas no Major pela posição no coeficiente:
 | Vagas | 6 | 4 | 3 | 3 | 2 | 2 | 2 | 2 |
 
 Dentro da liga, as vagas vão nesta ordem: campeão dos playoffs finais, vice, os dois semifinalistas pela tabela e
-depois a tabela. O coeficiente também monta os potes do Major: os 8 primeiros dos potes (os campeões das 8 ligas, na
+depois a tabela. Com N vagas, Q = 2 se N >= 4, senão 1, saem do Last Chance da semana 23; as D = N - Q primeiras
+da ordem vão direto. O Last Chance junta as 4 seguintes na ordem (todos contra todos em MD3, LAN no estúdio da sede) e
+os Q primeiros dele entram depois das diretas. Ele é qualificatório: não conta no coeficiente. O coeficiente também monta os potes do Major: os 8 primeiros dos potes (os campeões das 8 ligas, na
 ordem do coeficiente) entram direto na fase 2, e os outros 16 jogam a fase 1.
 
 No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs finais), 4.

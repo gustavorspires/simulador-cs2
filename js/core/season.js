@@ -1314,8 +1314,18 @@ const CSSeason = (() => {
     if (!quiet) yield { type: "round", ev: e.id, label: `${e.name}: rodada ${rd + 1} concluída` };
     if (rd === L.sched.length - 1) {
       const o = ligaTable(e, "total");
-      finish(st, db, e, [[o[0]], [o[1]]], o.slice(2), o.slice(2).map((_, i) => `${i + 3}º`), { table: true, quiet });
+      if (e.kind === "lc") lcClose(st, db, e, o);
+      else finish(st, db, e, [[o[0]], [o[1]]], o.slice(2), o.slice(2).map((_, i) => `${i + 3}º`), { table: true, quiet });
     }
+  }
+  // Fechamento do Last Chance: é classificatório, como o RMR. Os Q primeiros vão ao Major (CSLeague.majorPicks); paga o
+  // prêmio pela ordem da tabela, sem título, MVP nem EVPs.
+  function lcClose(st, db, e, o) {
+    const SHARE = RU.SHARES[R(st).world.share], q = o.slice(0, LG.lcOf(st, e.lg).q);
+    o.forEach((id, i) => { const amt = Math.round(e.prize * (SHARE[i] || 0)); st.earnings[id] = (st.earnings[id] || 0) + amt; MK.prize(st, db, id, amt, e.name); VR.logPrize(st, db, id, amt); });
+    e.qualified = q; e.order = [...o]; e.status = "done";
+    e.place = {}; o.forEach((id, i) => e.place[id] = q.includes(id) ? "Classificada" : `${i + 1}º`);
+    news(st, st.week, `${q.map(id => db.teams[id].name).join(" e ")} ${q.length > 1 ? "se classificam" : "se classifica"} para o Valve Major pelo ${e.short || e.name}.`, "major");
   }
   // Playoffs da receita (ou a tabela, sem playoffs). Eliminados: da última fase para a primeira.
   function* runPo(st, db, e) {
@@ -1392,7 +1402,7 @@ const CSSeason = (() => {
   function* runPhase(st, db, e, ph) {
     if (st.fr) {
       // Franquia: copa, playoffs, Premier Cup e Major descobrem os times na primeira fase, pelo que as ligas já jogaram.
-      if (ph === e.phases[0] && !e.teams.length && e.src && ["tabela", "msi", "franquia"].includes(e.src.type)) {
+      if (ph === e.phases[0] && !e.teams.length && e.src && ["tabela", "msi", "franquia", "lc"].includes(e.src.type)) {
         e.teams = LG.entrants(st, db, e);
         if (e.teams.length < 2) { e.status = "done"; e.cancelled = true; e.prize = 0; e.phases = []; return; }
         if (e.status === "upcoming") e.status = "live";
