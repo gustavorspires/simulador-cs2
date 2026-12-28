@@ -1315,6 +1315,11 @@ const CSSeason = (() => {
     if (rd === L.sched.length - 1) {
       const o = ligaTable(e, "total");
       finish(st, db, e, [[o[0]], [o[1]]], o.slice(2), o.slice(2).map((_, i) => `${i + 3}º`), { table: true, quiet });
+      // Last Chance: os Q primeiros vão ao Major (CSLeague.majorPicks).
+      if (e.kind === "lc") {
+        e.qualified = o.slice(0, LG.lcSplit(LG.majorSlots(st)[e.lg] || 0).q);
+        news(st, st.week, `${e.name}: ${e.qualified.map(id => db.teams[id].name).join(" e ")} ${e.qualified.length > 1 ? "garantem" : "garante"} vaga no Major.`, "major");
+      }
     }
   }
   // Playoffs da receita (ou a tabela, sem playoffs). Eliminados: da última fase para a primeira.
@@ -1392,7 +1397,7 @@ const CSSeason = (() => {
   function* runPhase(st, db, e, ph) {
     if (st.fr) {
       // Franquia: copa, playoffs, Premier Cup e Major descobrem os times na primeira fase, pelo que as ligas já jogaram.
-      if (ph === e.phases[0] && !e.teams.length && e.src && ["tabela", "msi", "franquia"].includes(e.src.type)) {
+      if (ph === e.phases[0] && !e.teams.length && e.src && ["tabela", "msi", "franquia", "lc"].includes(e.src.type)) {
         e.teams = LG.entrants(st, db, e);
         if (e.teams.length < 2) { e.status = "done"; e.cancelled = true; e.prize = 0; e.phases = []; return; }
         if (e.status === "upcoming") e.status = "live";

@@ -409,6 +409,11 @@ const CSLeague = (() => {
     const fmt = RU.clone(RU.PRESETS.major.find(p => p.id === "duas").r);
     add({ ...host("major", "Valve Major"), tier: "major", kind: "major", org: "Valve", size: 24, invSize: 8, keepOrder: true, prize: Math.round(2000000 * wp), inviteWeek: -1,
       fmt, phases: [{ week: 24, run: "stage", k: 0 }, { week: 25, run: "stage", k: 1 }, { week: 26, run: "po" }], src: { type: "franquia" } });
+    // Last Chance: quadrangular de cada liga na semana 23, LAN no estúdio da sede (como a copa), todos contra todos em MD3.
+    // Vem no fim da lista para não mudar o id dos outros eventos.
+    for (const lg of lgs) add({ name: `${LEAGUES[lg].name} Last Chance ${tag}`, short: `${LEAGUES[lg].name} Last Chance`, kind: "lc", tier: "liga", lg, org: LEAGUES[lg].name, size: 4,
+      ...lanAt(lg, "copa"), inviteWeek: -1, prize: Math.round(100000 * money(lg) * wp), fmt: { stages: [{ type: "liga", n: 4, bo: 3, legs: 1 }], po: { n: 0 } },
+      phases: [0, 1, 2].map(rd => ({ week: 23, run: "stage", k: 0, rd })), src: { type: "lc", lg } });
     return ev;
   }
   // ---------- Coeficiente das ligas e vagas do Major ----------
@@ -481,6 +486,34 @@ const CSLeague = (() => {
     const top = [...po.order.slice(0, 2), ...semis].filter(id => alive(db, id));
     return [...top, ...table.filter(id => !top.includes(id))];
   }
+  // Last Chance: com N vagas no Major, Q = 2 se N >= 4, senão 1; D = N - Q vão direto, na ordem da liga.
+  const lcSplit = n => { const q = n >= 4 ? 2 : n > 0 ? 1 : 0; return { d: n - q, q }; };
+  // Quem joga o Last Chance de uma liga: os 4 seguintes aos D diretos na ordem da liga (os que houver; com menos de 2,
+  // ninguém, e as vagas vão pela ordem).
+  function lastChance(st, db, lg) {
+    if (!st.fr) return { n: 0, d: 0, q: 0, teams: [] };
+    const n = majorSlots(st)[lg] || 0, { d, q } = lcSplit(n), t = q ? leagueOrder(st, db, lg).slice(d, d + 4) : [];
+    return { n, d, q, teams: t.length >= 2 ? t : [] };
+  }
+  // Vagas da liga no Major: os D diretos e os Q primeiros do Last Chance. Sem quadrangular jogado (save antigo, quadrangular
+  // cancelado), a ordem da liga. Quem saiu do CS no meio do caminho dá a vaga ao seguinte (do quadrangular, depois da liga).
+  function majorPicks(st, db, lg) {
+    const n = majorSlots(st)[lg] || 0, o = leagueOrder(st, db, lg);
+    const e = (st.events || []).find(x => x.kind === "lc" && x.lg === lg);
+    if (!e || e.status !== "done" || e.cancelled || !e.order) return o.slice(0, n);
+    const { d, q } = lcSplit(n), out = o.slice(0, d), lc = e.qualified || e.order.slice(0, q);
+    for (const id of [...lc, ...e.order, ...o]) if (out.length < n && alive(db, id) && !out.includes(id)) out.push(id);
+    return out;
+  }
+  // Legenda da tabela da liga: quem vai direto ao Major e quem joga o Last Chance, conforme as vagas.
+  const LC_DIRECT = { 1: "O campeão do Finals vai", 2: "Os 2 finalistas do Finals vão", 3: "O campeão, o vice e o melhor semifinalista do Finals vão", 4: "Os 4 primeiros do Finals vão" };
+  const LC_WHO = { 0: "os 4 do Finals jogam", 1: "o vice, os 2 semifinalistas e o 5º jogam", 2: "os 2 semifinalistas, o 5º e o 6º jogam", 3: "o outro semifinalista e do 5º ao 7º jogam", 4: "do 5º ao 8º jogam" };
+  function lcLegend(st, lg) {
+    if (!st.fr || !st.fr.lg[lg]) return "";
+    const n = majorSlots(st)[lg] || 0, { d, q } = lcSplit(n); if (!q) return "";
+    const who = LC_WHO[d] || `do ${d + 1}º ao ${d + 4}º jogam`;
+    return `${d ? `${LC_DIRECT[d] || `Os ${d} primeiros vão`} ao Major; ` : ""}${d ? who : who[0].toUpperCase() + who.slice(1)} o Last Chance por ${q} ${q > 1 ? "vagas" : "vaga"}.`;
+  }
   // Quem joga um evento que sai das ligas: "tabela" (top n do turno ou da tabela somada), "msi" (os dois finalistas da
   // copa do turno de cada liga) e "franquia" (o Major, pelas vagas de cada liga).
   function entrants(st, db, e) {
@@ -492,13 +525,14 @@ const CSLeague = (() => {
       return (L ? SS().ligaTable(L, from) : ((st.fr.lg[lg] || {}).slots || [])).filter(id => alive(db, id));
     };
     if (src.type === "tabela") return table(src.lg, src.from).slice(0, src.n);
+    if (src.type === "lc") return lastChance(st, db, src.lg).teams;
     if (src.type === "msi") return byV(Object.keys(LEAGUES).flatMap(lg => {
       const c = evs.find(x => x.kind === "copa" && x.lg === lg);
       return (c && c.status === "done" && c.order && c.order.length >= 2 ? c.order.slice(0, 2) : table(lg, "turno").slice(0, 2)).filter(id => alive(db, id));
     }));
     if (src.type === "franquia") {
-      const n = majorSlots(st), picks = {};
-      for (const lg of Object.keys(LEAGUES)) picks[lg] = leagueOrder(st, db, lg).slice(0, n[lg] || 0);
+      const picks = {};
+      for (const lg of Object.keys(LEAGUES)) picks[lg] = majorPicks(st, db, lg);
       return majorField(st, db, picks);
     }
     return [];
@@ -616,7 +650,7 @@ const CSLeague = (() => {
   }
 
   return { LEAGUES, POOLS, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
-    plan, entrants, majorSlots, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, money, RES_AGE, RES_SEM, queue,
+    plan, entrants, majorSlots, lcSplit, lastChance, majorPicks, lcLegend, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, money, RES_AGE, RES_SEM, queue,
     capMin, poolCap, maxSal, dpOf, capLoad, dpMark, dpRefresh, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

@@ -2,6 +2,8 @@
 // Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
 (() => {
 const CAL_ROWS = [["t1", "Tier 1"], ["t2", "Tier 2"], ["t3", "Tier 3"], ["t4", "Tier 4"], ["rmr", "RMR"], ["major", "Major"]];
+// Franquia: ligas, os eventos de cada liga em LAN (copa, Finals e Last Chance), Premier Cup e Major.
+const CAL_FR = [["liga", "Ligas", e => e.kind === "liga"], ["liga", "Copas, Finals e Last Chance", e => e.kind !== "liga"], ["msi", "Premier Cup"], ["major", "Major"]];
 // Distribui barras em sublinhas para não se sobreporem.
 function calLanes(evs) {
   const lanes = [];
@@ -15,8 +17,8 @@ function renderCalendario(el) {
   if (!st) { el.innerHTML = `<h1>Calendário</h1>${K.empty("Comece uma temporada para ver o calendário.", '<a class="btn primary" href="#/inicio">Ir para o início</a>')}`; return; }
   const now = st.week > SEMW ? null : st.week;
   const head = `<div class="cal-row cal-head"><div class="cal-lab"></div><div class="cal-track">${Array.from({ length: SEMW }, (_, i) => `<span class="cal-wk${now === i + 1 ? " on" : ""}" style="grid-column:${i + 1}">${i + 1}</span>`).join("")}</div></div>`;
-  const rows = CAL_ROWS.map(([tier, label]) => {
-    const evs = st.events.filter(e => e.tier === tier && !CSRules.T(e).quiet).map(e => {
+  const rows = (st.fr ? CAL_FR : CAL_ROWS).map(([tier, label, only]) => {
+    const evs = st.events.filter(e => e.tier === tier && !CSRules.T(e).quiet && (!only || only(e))).map(e => {
       // Torneios de bloco ocupam as 3 semanas do bloco (a 1ª é a dos classificatórios).
       if (e.block) return { e, w0: 3 * (e.block - 1) + 1, w1: 3 * e.block };
       const ws = (e.phases || []).map(p => p.week).filter(Boolean); return { e, w0: Math.min(...ws), w1: Math.max(...ws) };

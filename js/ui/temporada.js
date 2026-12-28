@@ -145,6 +145,7 @@ const REGN = r => r === "Ásia" ? "Ásia-Pacífico" : r;
 const FORMAT_TXT = {
   ascend: "Tier 4 para quem ficou fora dos tiers 1 a 3 no bloco. Na 1ª semana, grupos online por região (todos contra todos, MD1), com o tamanho ajustado ao número de equipes; quando há mais grupos que vagas, os primeiros colocados fazem uma chave regional ainda na mesma semana. Na 2ª semana, playoff de 8 em estúdio em Belgrado: 4 vagas da Europa, 2 das Américas e 2 da Ásia-Pacífico.",
   qual: "Classificatório regional online.",
+  lc: "Last Chance da liga: quadrangular em LAN no estúdio da sede, na semana 23. Todos contra todos em MD3, com a pontuação e o desempate da liga. Os primeiros ficam com as últimas vagas da liga no Valve Major (2 vagas na liga com 4 ou mais vagas no Major, 1 nas outras).",
   gsl16: "4 grupos de 4 no formato GSL (MD3, dupla eliminação dentro do grupo). Os 2 primeiros de cada grupo vão para playoffs de 8 em eliminação simples (MD3, final MD5).",
   de16: "2 grupos de 8 em eliminação dupla, como no IEM (tudo em MD3), com as equipes sorteadas por potes do ranking. O vencedor da final da chave superior vai direto à semifinal; o vice da superior e o vencedor da inferior vão às quartas. Playoffs de 6: quartas 2º A x 3º B e 2º B x 3º A, semifinais contra os primeiros de grupo (MD3) e final MD5.",
   gsl8: "2 grupos de 4 no formato GSL (MD3), sorteados por potes do ranking. Os 2 primeiros de cada grupo vão para semifinais (MD3) e final (MD5).",

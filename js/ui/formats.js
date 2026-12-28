@@ -72,23 +72,35 @@ const CSFormats = (() => {
   // ---------- liga (pontos corridos em duas metades; cenário franquia) ----------
   const SEA = () => (typeof CSSeason !== "undefined") ? CSSeason : require("../core/season.js");
   const ZERO = () => ({ j: 0, w: 0, l: 0, pts: 0, rd: 0, rr: 0, t: { j: 0, w: 0, pts: 0, rd: 0, rr: 0 } });
-  // Linhas da tabela na ordem de CSSeason.ligaTable: { id, r (linha de e.liga.table), po, cup, msi, md1 }.
+  const LGU = () => (typeof CSLeague !== "undefined") ? CSLeague : require("../core/league.js");
+  // Linhas da tabela na ordem de CSSeason.ligaTable: { id, r (linha de e.liga.table), po, cup, msi, lc, q, md1 }.
   // Antes da 1ª rodada, ids (ou e.teams) na ordem das vagas, tudo zerado. Só nas ligas (não no VPC):
   // po = playoffs, cup = copa do turno, msi = finalistas da copa (vagas da Premier Cup). Com o evento já montado, valem os
   // times dele; antes, o top 4 da tabela (po) e do turno (cup). O desempate pelo VRS muda depois, o evento não.
+  // lc = joga o Last Chance (os times do quadrangular, ou os que iriam pela ordem da liga de agora). No próprio Last Chance,
+  // q = classificada ao Major.
   function ligaRows(e, ids, st) {
     const md1 = !!e && SEA().ligaBo(e) === 1;   // liga em MD1: a tabela mostra V e D
     if (!e || !e.liga) return (ids || (e && e.teams) || []).map(id => ({ id, r: ZERO(), md1 }));
-    const zone = e.tier === "liga", order = SEA().ligaTable(e, "total");
+    const order = SEA().ligaTable(e, "total");
+    if (e.kind === "lc") { const q = e.qualified || []; return order.map(id => ({ id, r: e.liga.table[id] || ZERO(), q: q.includes(id), md1 })); }
+    const zone = e.tier === "liga";
     const ev = k => zone && st && (st.events || []).find(x => x.tier === "liga" && x.kind === k && x.lg === e.lg);
     const has = x => x && x.teams && x.teams.length ? x.teams : null, copa = ev("copa"), pof = ev("playoffs");
     const cup = !zone ? [] : has(copa) || SEA().ligaTable(e, "turno").slice(0, 4), po = !zone ? [] : has(pof) || order.slice(0, 4);
     const msi = copa && copa.status === "done" && copa.order ? copa.order.slice(0, 2) : [];
-    return order.map(id => ({ id, r: e.liga.table[id] || ZERO(), po: po.includes(id), cup: cup.includes(id), msi: msi.includes(id), md1 }));
+    const lcE = ev("lc"), lc = !zone ? [] : has(lcE) || (st && st.db ? LGU().lastChance(st, st.db, e.lg).teams : []);
+    return order.map(id => ({ id, r: e.liga.table[id] || ZERO(), po: po.includes(id), cup: cup.includes(id), msi: msi.includes(id), lc: lc.includes(id), md1 }));
+  }
+  // Legenda do Last Chance: na liga, quem vai direto e quem joga o quadrangular; no quadrangular, quantos vão ao Major.
+  function lcText(e, st) {
+    if (!e || e.tier !== "liga" || !st || !st.fr) return "";
+    if (e.kind === "lc") { const q = LGU().lcSplit((LGU().majorSlots(st) || {})[e.lg] || 0).q; return q > 1 ? `Os ${q} primeiros vão ao Major.` : "O 1º vai ao Major."; }
+    return e.kind === "liga" ? LGU().lcLegend(st, e.lg) : "";
   }
   // Tabela e rodadas (as já abertas com as séries; as seguintes, do calendário da liga, a jogar).
   function ligaSections(e, rs, used, st) {
-    const out = [{ title: "Classificação", kind: "liga", liga: { rows: ligaRows(e, null, st), zones: e.tier === "liga" } }];
+    const out = [{ title: "Classificação", kind: "liga", liga: { rows: ligaRows(e, null, st), zones: e.tier === "liga" && e.kind !== "lc", turno: e.kind !== "lc", lc: lcText(e, st) } }];
     const sched = (e.liga && e.liga.sched) || [];
     for (let rd = 0; rd < Math.max(sched.length, rs.length); rd++) {
       const title = `Rodada ${rd + 1}`, r = rs.find(x => x.label === title);
@@ -144,6 +156,6 @@ const CSFormats = (() => {
     if (rd && (rd.tipo === "chave" || rd.tipo === "regional") && rd.col) return rd.col;
     return String(roundLabel || "");
   }
-  return { layoutEvent, winnerOf, phaseLabel, ligaRows };
+  return { layoutEvent, winnerOf, phaseLabel, ligaRows, lcText };
 })();
 if (typeof module !== "undefined") module.exports = CSFormats;

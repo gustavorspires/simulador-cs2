@@ -33,7 +33,7 @@ function renderLigas(el) {
     const e = ligaEv(st, lg), ids = st.fr.lg[lg].slots.filter(alive);
     const rd = e && e.liga ? Math.max(0, ...Object.values(e.liga.table).map(r => r.j)) : 0;
     return `<section class="cen-sec lg-liga" data-lg="${esc(lg)}"><h2 title="${esc(L.LEAGUES[lg].full)}">${e ? `<a href="#/torneios/${esc(e.id)}">${esc(L.LEAGUES[lg].name)}</a>` : esc(L.LEAGUES[lg].name)} <span class="mute small">${esc(L.LEAGUES[lg].full)}</span></h2>
-      <p class="mute small">${ids.length} vagas · ${rd ? `${rd} ${rd > 1 ? "rodadas jogadas" : "rodada jogada"}` : "nenhuma rodada jogada"}</p>${capLine(st, lg)}${ligaTableHtml(rows(st, e, ids), { legend: true })}</section>`;
+      <p class="mute small">${ids.length} vagas · ${rd ? `${rd} ${rd > 1 ? "rodadas jogadas" : "rodada jogada"}` : "nenhuma rodada jogada"}</p>${capLine(st, lg)}${ligaTableHtml(rows(st, e, ids), { legend: true, lc: CSFormats.lcText(e || { tier: "liga", kind: "liga", lg }, st) })}</section>`;
   }).join("");
   const slots = L.majorSlots(st);
   const coef = `<section class="cen-sec lg-coef"><h2>Coeficiente das ligas</h2><p class="mute small">Pontos por participante no Valve Premier Cup e no Valve Major dos últimos 4 semestres. A posição define as vagas de cada liga no Major.</p>
