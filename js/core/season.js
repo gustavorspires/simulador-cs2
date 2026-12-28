@@ -716,7 +716,7 @@ const CSSeason = (() => {
     const tally = RL.world.meta && st.meta ? { awp: 0, rifle: 0, smg: 0, pistol: 0 } : undefined, mt = tally ? st.meta.id : null;
     if (R(st).world.churn) [a, b].forEach((id, i) => { const z = MK.satOf(st, id); if (z) mods[i] = Math.round((mods[i] - 0.5 * z * (1 - CO.satShield(db, db.teams[id]))) * 1000) / 1000; });   // saciedade de quem ganhou demais (a gestão do técnico ameniza)
     if (tally) [A, B].forEach((T, i) => { const sm = ME.styleMod(st, db, T.players); mods[i] = Math.round((mods[i] + (sm < 0 ? sm * (1 - CO.metaShield(db, i ? T1 : T0)) : sm)) * 1000) / 1000; });   // estilo do elenco contra o meta (a leitura do técnico ameniza)
-    const res = E.simulateSeries(A, B, MK.deltaView(db.players, mv), plan, { seed, mods, lite: true, rules: defM ? undefined : mr, skill: sk, meta: tally ? ME.at(st, mt) : undefined, tally });
+    const res = E.simulateSeries(A, B, MK.deltaView(db.players, mv), plan, { seed, mods, lite: true, rules: defM ? undefined : mr, skill: sk, meta: tally ? ME.at(st, mt) : undefined, tally, ...(slot && slot.start ? { start: slot.start } : {}) });
     const wi = res.winner, draw = wi === -1, win = draw ? null : wi === 0 ? a : b, lose = draw ? null : wi === 0 ? b : a;
     // ELO (empate de MD2 vale 0,5)
     const ra = st.elo[a], rb = st.elo[b];
@@ -1616,12 +1616,13 @@ const CSSeason = (() => {
   // Acesso e descenso (estudo; só com st.fr.promo): na semana 27, depois do Major e antes do mercado, o último de cada
   // liga joga contra o melhor da região no VPC (CSLeague.promoPair), em MD3 (ou MD5) na LAN da sede. A vaga troca de dono
   // em CSLeague.semesterEnd. A semente da série sai de hash(seedBase, id do evento, índice), como em toda série.
+  // st.fr.promo.adv: a franquia começa a série 1-0 (o mapa de vantagem não é jogado). st.fr.promo.anual: só no semestre 2.
   function promoPlay(st, db) {
     for (const lg of Object.keys(LG.LEAGUES)) {
       const x = LG.promoPair(st, db, lg); if (!x) continue;
       if (x.susp || x.wo) { LG.promoRecord(st, { ...x, win: x.susp ? null : x.up }); continue; }
       const e = LG.promoEvent(st, lg), bo = st.fr.promo.bo;
-      const r = playSeries(st, db, e, x.down, x.up, bo, 0, { tp: "playoffs", fin: 1 });
+      const r = playSeries(st, db, e, x.down, x.up, bo, 0, { tp: "playoffs", fin: 1, ...(st.fr.promo.adv ? { start: [1, 0] } : {}) });   // adv: a franquia começa 1-0
       LG.promoRecord(st, { ...x, win: r.win, w: r.c.w, bo });
       news(st, SEM + 1, `Playoff de acesso da ${LG.LEAGUES[lg].name}: ${db.teams[r.win].name} vence ${db.teams[r.lose].name} por ${Math.max(...r.c.w)}-${Math.min(...r.c.w)}.`, "info");
     }

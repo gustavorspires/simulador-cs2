@@ -126,9 +126,10 @@ const CSLeague = (() => {
     const pools = {};
     for (const [k, p] of Object.entries(POOLS)) pools[k] = st.teams.filter(id => { const t = db.teams[id]; return t && !t.slot && p.feeds.includes(t.lg); });
     st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {}, bo: opts.ligaBo === 3 ? 3 : 1 };
-    // Acesso e descenso (estudo, desligado por padrão): opts.promo = true ou { bo: 3 | 5, bonus, para } liga o playoff.
+    // Acesso e descenso (estudo, desligado por padrão): opts.promo = true ou { bo: 3 | 5, bonus, para, adv, anual } liga o
+    // playoff. adv: a franquia começa 1-0. anual: playoff só no fim do semestre 2.
     // bonus e para: fração do teto da liga paga ao promovido (bônus de acesso) e ao rebaixado (paraquedas).
-    if (opts.promo) { const o = typeof opts.promo === "object" ? opts.promo : {}; st.fr.promo = { bo: o.bo === 5 ? 5 : 3, bonus: o.bonus || 0, para: o.para || 0, res: {}, hist: [] }; }
+    if (opts.promo) { const o = typeof opts.promo === "object" ? opts.promo : {}; st.fr.promo = { bo: o.bo === 5 ? 5 : 3, bonus: o.bonus || 0, para: o.para || 0, adv: !!o.adv, anual: !!o.anual, res: {}, hist: [] }; }
     capInit(st, db);
     teardown(st, db, opts.desmonte === false);
   }
@@ -593,7 +594,7 @@ const CSLeague = (() => {
   // anunciada (L.expAt), o playoff fica suspenso. Sem confronto possível: null.
   function promoPair(st, db, lg) {
     const P = st.fr && st.fr.promo, L = st.fr && st.fr.lg[lg];
-    if (!P || !L) return null;
+    if (!P || !L || (P.anual && st.sem !== 2)) return null;
     if (L.expAt === keyOf(st)) return { lg, susp: true };
     const ev = (st.events || []).find(x => x.tier === "liga" && x.kind === "liga" && x.lg === lg && x.status === "done");
     const pe = (st.events || []).find(x => x.tier === "asc" && x.pool === poolOf(lg));

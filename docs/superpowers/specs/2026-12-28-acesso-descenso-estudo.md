@@ -7,26 +7,34 @@ Perguntas do usuário:
 
 - (a) O time que sobe se mantém viável financeiramente na franquia?
 - (b) O time rebaixado domina o VPC e impede a subida de outros?
+- (c) As finanças do rebaixado se adaptam às regras do VPC ou ficam sempre na exceção? Por quanto tempo?
+
+Revisão 2: medição com 15 seeds, duas variantes novas (vantagem de 1 mapa para a franquia e playoff anual) e a seção
+"Finanças do rebaixado".
 
 ## Resumo
 
-- O dinheiro não é problema. O promovido fecha o semestre seguinte com caixa mediano de 1,47 mi e folha em 45% do
-  teto. Ninguém entra em crise nem vende a vaga em 4 semestres. Caixa negativo: 1%.
-- O problema é esportivo. O lado do VPC vence 60% dos playoffs (58% sem os W.O.). Isso dá cerca de 4 trocas de vaga
-  por semestre nas 8 ligas. O promovido cai de novo em 29% dos casos em 2 semestres e em 40% em 4.
-- O rebaixado não domina o VPC. Ganha o pool no semestre seguinte em 31% dos casos e termina em 2,8º de 6,5 em média.
-  O melhor do resto do pool tem 73% de vitórias; o rebaixado, 60%.
-- Mas o vaivém é forte. 32% dos rebaixados voltam em 1 semestre e 46% em 2. Cerca de 5 times por corrida sobem 3 vezes
-  ou mais em 10 anos.
-- O título fica um pouco menos concentrado no VPC e quase igual nas ligas.
-- Recomendação: playoff só uma vez por ano, com vantagem para a franquia (MD5 com 1 mapa de vantagem, ou escolha de
-  mapas). Sem bônus nem paraquedas por ora. O rebaixado mantém os contratos.
+- O dinheiro não é problema para quem sobe. O promovido fecha o 1º semestre com caixa mediano de 1,1 a 1,3 mi e folha
+  em 46% do teto. Crise e venda de vaga em 4 semestres: 0% em todas as variantes.
+- O problema é esportivo. Em MD3 a cada semestre, o VPC vence 57% dos playoffs. São cerca de 78 trocas de vaga em 10
+  anos, e 36% dos promovidos caem de novo em 4 semestres.
+- MD5 sozinho não muda nada (59%). A vantagem de 1 mapa para a franquia muda (45%). O playoff anual corta as trocas
+  pela metade e derruba o vaivém.
+- O rebaixado não domina o VPC. Ganha o pool no semestre seguinte em 24% a 32% dos casos. O melhor do resto do pool
+  vence mais que ele (73% contra 60% das séries).
+- Finanças do rebaixado: não há regra especial. Vale a regra geral do VPC, com a tolerância de sempre para quem passa
+  do teto. Metade cai acima do teto do pool. Desses, a mediana leva 2 semestres para caber e o p90 leva 3. No 4º
+  semestre, 6% a 8% dos que seguem no VPC ainda estão acima.
+- Recomendação: playoff anual, em MD5, com a franquia começando 1-0 (variante `anualv`). O VPC vence 50%, cerca de 33
+  trocas em 10 anos. Só 16% dos promovidos caem em 4 semestres. Sem bônus nem paraquedas. Finanças do rebaixado como
+  estão.
 
 ## O protótipo
 
-Opção interna, só para o Node: `S.newSeason(base, 2027, seed, undefined, { cenario: "franquia", promo: true })` ou
-`promo: { bo: 3 | 5, bonus, para }`. Ela cria `st.fr.promo`. Sem a opção, `st.fr.promo` não existe e nenhum caminho
-novo roda. Não há interface.
+Opção interna, só para o Node:
+`S.newSeason(base, 2027, seed, undefined, { cenario: "franquia", promo: { bo, adv, anual, bonus, para } })`
+(ou `promo: true`). Ela cria `st.fr.promo`. Sem a opção, `st.fr.promo` não existe e nenhum caminho novo roda. Não há
+interface.
 
 ### Quem joga
 
@@ -34,19 +42,22 @@ novo roda. Não há interface.
 - VPC: a 1ª org de `queue(st, lg)` que jogou o pool neste semestre e tem 5 titulares. A fila já é a tabela final do
   pool, filtrada pela liga de casa (`t.lg`). No pool que alimenta duas ligas (CIS e LatAm), cada liga recebe o melhor
   dos seus. Em média, o desafiante foi o 1,5º colocado do pool.
-- Franquia com menos de 5 titulares perde por W.O. (7 casos por corrida, 5% dos playoffs).
+- Franquia com menos de 5 titulares perde por W.O. (2 a 7 casos por corrida).
 
 ### Quando e como
 
 - Na semana 27: dentro de `endSemester` (`js/core/season.js`), depois do Major (semana 26) e antes do mercado
   (`MK.semesterEnd`). Os elencos são os do fim da temporada.
-- Série com `playSeries`, a mesma das ligas: MD3 por padrão, MD5 com `bo: 5`. O evento (`CSLeague.promoEvent`) fica
-  fora de `st.events`, com id `ano-sem-acesso-liga`. A semente da série sai de `hash(seedBase, id do evento, índice)`,
-  como em toda série. LAN no estúdio da sede da liga. Conta ELO, VRS e estatísticas como qualquer série.
+- Série com `playSeries`, a mesma das ligas. `bo`: 3 ou 5. O evento (`CSLeague.promoEvent`) fica fora de `st.events`,
+  com id `ano-sem-acesso-liga`. A semente da série sai de `hash(seedBase, id do evento, índice)`, como em toda série.
+  LAN no estúdio da sede da liga. Conta ELO, VRS e estatísticas como qualquer série.
+- `adv`: a franquia começa a série 1-0. O mapa de vantagem não é jogado. No motor, `simulateSeries` aceita
+  `opts.start` (placar de partida); sem ele, nada muda.
+- `anual`: o playoff só acontece no fim do semestre 2.
 - O resultado vai para `st.fr.promo.res[chave]`. A troca de vaga acontece em `CSLeague.semesterEnd`, antes das vendas:
   o vencedor do VPC herda a posição da vaga, sem custo; o perdedor vai ao pool com o elenco e os contratos. Nenhum dos
   dois pode comprar ou herdar outra vaga na mesma virada.
-- Opções `bonus` e `para`: fração do teto da liga paga ao promovido (bônus de acesso) e ao rebaixado (paraquedas).
+- `bonus` e `para`: fração do teto da liga paga ao promovido (bônus de acesso) e ao rebaixado (paraquedas).
 
 ### Expansão anunciada
 
@@ -56,119 +67,214 @@ novo roda. Não há interface.
 
 ## Medição
 
-Ferramenta: `node tools/medir-acesso.js --seeds 3,7,11,19 --sems 20 --cfg off,md3,md5,md3b`. Base:
-`tests/fixtures/franquia-db.json`. 4 seeds, 20 semestres (10 anos) cada, 4 configurações: sem playoff (off), MD3, MD5
-e MD3 com bônus de 0,3 teto e paraquedas de 0,3 teto (md3b). Tempo: 9 minutos em 4 núcleos. Números por corrida são
-médias das 4 seeds.
+Ferramenta: `node tools/medir-acesso.js --seeds 3,7,11,19,23,29,31,37,41,43,47,53,59,61,67 --sems 20 --cfg
+off,md3,md5,md5v,anual,anualv`. Base: `tests/fixtures/franquia-db.json`. 15 seeds, 20 semestres (10 anos) cada. Tempo:
+34 minutos em 4 núcleos. `--relatorio arquivo.json` refaz as tabelas de uma corrida gravada.
+
+Variantes:
+
+| Nome | Formato | Frequência |
+|---|---|---|
+| off | sem playoff | - |
+| md3 | MD3 | todo semestre |
+| md5 | MD5 | todo semestre |
+| md5v | MD5, franquia começa 1-0 | todo semestre |
+| anual | MD3 | só no semestre 2 |
+| anualv | MD5, franquia começa 1-0 | só no semestre 2 |
+
+Cada número é a média entre as 15 seeds ± a meia largura do intervalo de confiança de 95% (t de Student, 14 graus de
+liberdade). Uma diferença é real quando os intervalos não se cruzam. Exemplo: o VPC vence 57 ± 3% em md3 e 45 ± 2% em
+md5v, diferença real; 57 ± 3% em md3 e 59 ± 2% em md5, ruído.
 
 ### Playoffs
 
-| Config | Playoffs | VPC vence | Suspensos | W.O. | Promovidos distintos | Entradas distintas na liga |
-|---|---|---|---|---|---|---|
-| off | 0 | - | 0 | 0 | 0 | 25,8 |
-| md3 | 143,3 | 60% | 3,8 | 7,3 | 61,5 | 73,3 |
-| md5 | 142,5 | 58% | 5,3 | 8,3 | 59,8 | 70,8 |
-| md3b | 138,3 | 59% | 4,0 | 6,3 | 62,0 | 71,8 |
+Por corrida de 10 anos.
 
-- Máximo possível: 160 (8 ligas, 20 semestres). Faltam os suspensos e os semestres sem desafiante.
-- Expansão suspende 3,8 playoffs por corrida, 2,4% das ligas-semestre. Há cerca de 3 expansões por corrida.
+| Config | Playoffs | VPC vence (%) | Suspensos | W.O. | Promovidos distintos | Entradas distintas na liga |
+|---|---|---|---|---|---|---|
+| off | 0 | - | 0 | 0 | 0 | 28,3 ± 3,0 |
+| md3 | 136,7 ± 5,5 | 57 ± 3 | 4,3 ± 0,6 | 5,3 ± 1,2 | 58,4 ± 3,3 | 72,7 ± 2,3 |
+| md5 | 138,8 ± 3,7 | 59 ± 2 | 4,5 ± 0,7 | 6,6 ± 1,5 | 60,6 ± 2,1 | 73,2 ± 2,2 |
+| md5v | 136,5 ± 3,9 | 45 ± 2 | 4,6 ± 0,7 | 5,8 ± 1,0 | 51,6 ± 2,0 | 68,1 ± 3,1 |
+| anual | 66,9 ± 2,1 | 62 ± 4 | 4,4 ± 0,7 | 2,2 ± 0,8 | 37,1 ± 2,1 | 58,1 ± 2,7 |
+| anualv | 65,9 ± 1,8 | 50 ± 3 | 4,5 ± 0,6 | 3,1 ± 0,7 | 30,5 ± 2,3 | 52,4 ± 3,1 |
+
+- Trocas de vaga em 10 anos (playoffs vezes a taxa do VPC): md3 78, md5 82, md5v 61, anual 41, anualv 33.
+- Expansão suspende 4,3 a 4,6 playoffs por corrida.
 - "Entradas distintas" conta toda org que ganhou vaga fora da expansão. Sem o playoff, quase todas vêm de org que
-  fechou ou saiu do CS. Vendas por crise ou caixa negativo quase não acontecem (0,3 por corrida).
-- VPC vence por liga, em MD3: EPL 74%, NMCS 69%, SPL 61%, VLCS 60%, CSPL 59%, PPL 57%, CBCS 55%, LLCS 45%.
-- MD5 não muda o quadro: 58% contra 60%.
+  fechou ou saiu do CS.
+- MD5 contra MD3: sem diferença real. A vantagem de 1 mapa tira 12 a 14 pontos do VPC.
 
 ### (a) O promovido
 
-Entradas na liga, no fim do semestre +1, +2 e +4 depois da entrada. Caixa: mediana. Folha/teto: média da folha que
-conta no teto sobre o teto da liga. "Compra" é quem herdou ou comprou uma vaga (quase sempre de org que fechou).
+Caixa: mediana entre os promovidos de cada seed. Folha/teto: média da folha que conta no teto sobre o teto da liga.
++k é o fim do k-ésimo semestre depois da entrada.
 
-| Config | Via | n | Caixa +1 | +2 | +4 | Folha/teto +1 | +2 | +4 | Caixa < 0 em +2 | Crise em 4 | Vende em 4 | Rebaixado em 2 | em 4 | Perde a vaga em 4 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| off | compra | 106 | 1,20 mi | 1,73 mi | 2,32 mi | 0,35 | 0,42 | 0,52 | 0% | 0% | 0% | - | - | 11% |
-| md3 | promo | 346 | 1,47 mi | 1,66 mi | 2,21 mi | 0,45 | 0,51 | 0,56 | 1% | 0% | 0% | 29% | 40% | 46% |
-| md3 | compra | 92 | 1,39 mi | 1,50 mi | 1,83 mi | 0,39 | 0,48 | 0,50 | 2% | 0% | 1% | 38% | 49% | 51% |
-| md5 | promo | 333 | 1,47 mi | 1,65 mi | 2,05 mi | 0,47 | 0,53 | 0,59 | 1% | 0% | 0% | 38% | 43% | 49% |
-| md3b | promo | 328 | 1,57 mi | 1,76 mi | 2,35 mi | 0,47 | 0,55 | 0,60 | 1% | 0% | 0% | 28% | 38% | 43% |
+| Config | Caixa +1 (mi) | Caixa +4 (mi) | Folha/teto +1 | Folha/teto +4 | Caixa < 0 em +2 (%) | Crise em 4 (%) | Vende em 4 (%) | Rebaixado em 2 (%) | Rebaixado em 4 (%) |
+|---|---|---|---|---|---|---|---|---|---|
+| md3 | 1,33 ± 0,14 | 2,13 ± 0,19 | 0,47 ± 0,02 | 0,59 ± 0,03 | 1 ± 1 | 0 | 0 | 27 ± 2 | 36 ± 3 |
+| md5 | 1,28 ± 0,12 | 1,97 ± 0,11 | 0,47 ± 0,01 | 0,58 ± 0,02 | 1 ± 1 | 0 | 0 | 31 ± 3 | 40 ± 3 |
+| md5v | 1,18 ± 0,11 | 2,09 ± 0,18 | 0,45 ± 0,01 | 0,59 ± 0,02 | 0 | 0 | 0 | 21 ± 3 | 28 ± 3 |
+| anual | 1,20 ± 0,11 | 2,11 ± 0,16 | 0,46 ± 0,02 | 0,65 ± 0,03 | 2 ± 1 | 0 | 0 | 14 ± 3 | 19 ± 3 |
+| anualv | 1,10 ± 0,10 | 2,06 ± 0,16 | 0,46 ± 0,02 | 0,63 ± 0,03 | 2 ± 2 | 0 | 0 | 10 ± 2 | 16 ± 3 |
 
-Referência, toda franquia com vaga no fim de cada semestre: caixa mediano de 4,2 a 4,6 mi, folha/teto 0,66, caixa
-negativo 0%.
+Referência, toda franquia com vaga no fim de cada semestre: caixa mediano de 4,1 a 4,4 mi, folha/teto 0,67.
 
 Leitura:
 
 - O caixa do promovido sobe a cada semestre. A cota da liga (40% do teto) paga a folha com folga.
-- A folha fica bem abaixo do teto (0,45 a 0,56 contra 0,66 da média). O teto não aperta quem sobe. O promovido não
-  consegue gastar o que ganha porque o mercado não o põe como destino.
-- Crise e venda de vaga: zero em 4 semestres. A crise vem do desgaste no topo (`orgWear`), que o promovido não atinge.
-- O que derruba o promovido é a tabela: 29% caem de novo em 2 semestres e 40% em 4. Ele sobe com o elenco do VPC
-  e enfrenta franquias com folha 50% maior.
-- Bônus de acesso de 0,3 teto: caixa +4 de 2,35 mi contra 2,21 mi e rebaixamento em 4 de 38% contra 40%. Efeito
-  pequeno, dentro do ruído.
+- A folha fica abaixo do teto (0,46 no 1º semestre contra 0,67 da média). O teto não aperta quem sobe.
+- Crise e venda de vaga: zero. A crise vem do desgaste no topo (`orgWear`), que o promovido não atinge.
+- O que derruba o promovido é a tabela. A frequência pesa mais que o formato: no anual, quem sobe tem um ano inteiro
+  para se firmar antes do próximo playoff. Por isso "rebaixado em 4" cai de 36% (md3) para 19% (anual) e 16% (anualv).
+- Na rodada de 4 seeds, um bônus de acesso de 0,3 teto e um paraquedas de 0,3 teto não mudaram a permanência de forma
+  visível (38% contra 40% de rebaixados em 4). Essa variante não foi repetida com 15 seeds.
 
-### (b) O rebaixado
+### (b) O rebaixado no VPC
 
-Semestre seguinte ao rebaixamento, no pool do VPC.
+Semestre seguinte à queda, no pool do VPC.
 
-| Config | n | Título do pool | Posição média | Vitórias | Média do resto | Melhor do resto | Volta em 1 | Volta em 2 | Volta pelo playoff em 2 |
-|---|---|---|---|---|---|---|---|---|---|
-| md3 | 346 | 31% | 2,8 de 6,5 | 60% | 48% | 73% | 32% | 46% | 36% |
-| md5 | 333 | 34% | 2,7 de 6,4 | 61% | 47% | 71% | 33% | 47% | 38% |
-| md3b | 328 | 30% | 2,8 de 6,5 | 60% | 48% | 74% | 30% | 42% | 32% |
+| Config | Título do pool (%) | Posição média | Vitórias (%) | Melhor do resto (%) | Volta em 1 (%) | Volta em 2 (%) | Volta pelo playoff em 2 (%) |
+|---|---|---|---|---|---|---|---|
+| md3 | 31 ± 4 | 2,8 ± 0,1 | 60 ± 2 | 73 ± 1 | 31 ± 3 | 44 ± 3 | 34 ± 3 |
+| md5 | 32 ± 3 | 2,8 ± 0,1 | 60 ± 1 | 73 ± 1 | 32 ± 2 | 44 ± 3 | 34 ± 3 |
+| md5v | 28 ± 4 | 3,0 ± 0,2 | 58 ± 2 | 74 ± 1 | 26 ± 3 | 34 ± 3 | 23 ± 3 |
+| anual | 30 ± 4 | 2,9 ± 0,2 | 59 ± 2 | 73 ± 2 | 11 ± 3 | 32 ± 4 | 15 ± 3 |
+| anualv | 24 ± 6 | 3,0 ± 0,3 | 58 ± 3 | 75 ± 2 | 8 ± 3 | 24 ± 5 | 10 ± 3 |
 
-- O rebaixado fica acima da média do pool, mas não é o mais forte. O 1º do resto tem 73% de vitórias.
-- Ele mantém os contratos. A folha dele fica em 1,24 vez o teto do pool. Sem cota da liga, o caixa mediano para em
-  2,3 mi e não cai em 4 semestres. Caixa negativo em +2: 0%.
-- "Volta em 1" conta qualquer vaga; "pelo playoff" só a volta pela série. A diferença vem de vagas que reabrem
-  (org que fecha) e da expansão, que vão à fila do VPC, onde o rebaixado está no topo.
-- Ninguém fica bloqueado de vez: 61 promovidos distintos em 10 anos por corrida. Mas cerca de 5 times por corrida
-  sobem 3 vezes ou mais (3,3 no md3b). É vaivém, não domínio.
+- O rebaixado fica acima da média do pool, mas não é o mais forte. O 1º do resto vence 73% a 75% das séries.
+- "Volta em 1" e "volta em 2" contam qualquer vaga. "Pelo playoff" conta só a volta pela série. A diferença vem de
+  vagas que reabrem (org que fecha) e da expansão, que vão à fila do VPC, onde o rebaixado costuma estar no topo.
+- No anual, "volta em 1" é baixo porque não há playoff no semestre 1.
+- Ninguém fica bloqueado de vez: 30 a 60 promovidos distintos em 10 anos. O vaivém é o efeito colateral, e o playoff
+  anual com vantagem para a franquia é o que mais o reduz (volta pelo playoff em 2: 10% contra 34% em md3).
 
 ### Efeitos na liga
 
 | Config | Gini dos Finals | Campeões distintos de Finals por liga | Campeões distintos de Major | Top 60 em times com vaga | Máx. de títulos de um time por pool | Campeões distintos por pool |
 |---|---|---|---|---|---|---|
-| off | 0,68 | 6,0 | 9,8 | 54,9 | 5,1 | 8,7 |
-| md3 | 0,72 | 6,3 | 10,3 | 56,5 | 4,3 | 11,5 |
-| md5 | 0,72 | 6,3 | 9,0 | 56,1 | 4,4 | 11,2 |
-| md3b | 0,73 | 6,0 | 8,8 | 56,3 | 3,7 | 11,7 |
+| off | 0,67 ± 0,01 | 6,0 ± 0,2 | 9,7 ± 0,9 | 55,2 ± 0,3 | 5,1 ± 0,3 | 8,8 ± 0,4 |
+| md3 | 0,72 ± 0,01 | 6,3 ± 0,2 | 9,5 ± 1,3 | 56,2 ± 0,3 | 4,1 ± 0,2 | 11,5 ± 0,3 |
+| md5 | 0,74 ± 0,01 | 6,2 ± 0,2 | 8,9 ± 0,9 | 56,0 ± 0,4 | 3,8 ± 0,3 | 11,6 ± 0,4 |
+| md5v | 0,72 ± 0,02 | 6,3 ± 0,4 | 9,3 ± 1,0 | 56,4 ± 0,3 | 4,1 ± 0,2 | 11,3 ± 0,5 |
+| anual | 0,70 ± 0,01 | 6,5 ± 0,3 | 9,7 ± 0,9 | 55,2 ± 0,5 | 4,2 ± 0,2 | 10,6 ± 0,4 |
+| anualv | 0,71 ± 0,01 | 6,1 ± 0,2 | 9,0 ± 1,1 | 55,8 ± 0,4 | 4,4 ± 0,3 | 10,3 ± 0,3 |
 
-- O Gini dos Finals sobe de 0,68 para 0,72. Cuidado: ele conta todo time que teve vaga em algum momento, com zero
-  títulos. Com o playoff, entram muitos times que não ganham nada, e o Gini sobe por isso. Os campeões distintos por
-  liga quase não mudam (6,0 para 6,3).
-- Campeões distintos de Major: 9,8 sem playoff, de 8,8 a 10,3 com. Ruído; o topo das ligas não é afetado.
-- Top 60 em times com vaga: 54,9 para 56,5. O talento fica um pouco mais dentro das ligas, porque o VPC perde seus
-  melhores times e recebe os piores da liga.
-- No VPC, a concentração cai: o maior colecionador de títulos de um pool tem 4,3 em vez de 5,1, e o pool tem 11,5
-  campeões distintos em 20 semestres em vez de 8,7.
+- O Gini dos Finals sobe com o playoff, mas é efeito de conta: ele inclui todo time que teve vaga em algum momento, com
+  zero títulos, e o playoff põe mais times na lista. Os campeões distintos por liga quase não mudam (6,0 para 6,1 a
+  6,5).
+- Campeões distintos de Major: sem diferença real.
+- Top 60 em times com vaga: sobe 1 jogador nas variantes semestrais. No anual, igual ao off.
+- No VPC, a concentração cai de forma real: o maior colecionador de títulos de um pool tem cerca de 4 em vez de 5,1,
+  e o pool tem 10 a 12 campeões distintos em 20 semestres em vez de 8,8.
+
+## Finanças do rebaixado
+
+### A regra, no código
+
+Não existe regra especial para o rebaixado. Ele cai na regra geral do VPC, com a mesma tolerância que já vale para
+qualquer time acima do teto. Leitura do código, conferida:
+
+- Na queda, `dpRefresh` tira a marca de designado. Sem vaga, ninguém é designado (`max = Infinity` em `dpRefresh`). O
+  ex-designado passa a contar o salário inteiro na folha.
+- O teto do rebaixado vira o teto do pool (`capOf` com `team.slot` falso): 40% da média dos tetos das ligas que o pool
+  alimenta. O máximo por contrato vira 20% desse teto (`maxSal`).
+- Ninguém é forçado a sair. `capOk` só bloqueia contrato novo que passe do máximo ou que leve a folha acima do teto.
+- Renovação é uma contratação: a oferta (`frOffer`) é no máximo o menor entre o desejo do time, o máximo do VPC e o
+  espaço no teto (`renewOk`). Sem espaço nem para o mínimo, o contrato acaba.
+- A única exceção é a de emergência: o jogador local que completa o elenco assina por $500 (`LOCAL_MIN`), mesmo com a
+  folha acima do teto (`capLocal`).
+- O rebaixado perde a cota da liga. Não há multa do piso no VPC.
+
+Então a exceção dura enquanto durarem os contratos de quem ganha acima do que o VPC permite, ou até alguém vendê-los.
+
+### Quanto tempo, na medição
+
+Os rebaixados foram seguidos por até 7 semestres. A contagem para quando o time volta a ter vaga, fecha, ou a corrida
+acaba. Folha/teto do pool no começo de cada semestre depois da queda (k = 0 é logo depois da virada):
+
+| Config | k=0 | k=1 | k=2 | k=4 | k=6 | % acima k=0 | k=1 | k=2 | k=4 | k=6 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| md3 | 1,31 ± 0,09 | 0,99 ± 0,07 | 0,74 ± 0,05 | 0,62 ± 0,03 | 0,62 ± 0,03 | 51 ± 4 | 33 ± 5 | 18 ± 3 | 6 ± 3 | 6 ± 3 |
+| md5 | 1,26 ± 0,04 | 0,93 ± 0,06 | 0,74 ± 0,05 | 0,63 ± 0,03 | 0,63 ± 0,03 | 50 ± 3 | 30 ± 4 | 15 ± 4 | 5 ± 2 | 4 ± 2 |
+| md5v | 1,27 ± 0,05 | 0,97 ± 0,04 | 0,78 ± 0,04 | 0,62 ± 0,04 | 0,60 ± 0,04 | 49 ± 4 | 32 ± 4 | 21 ± 4 | 8 ± 4 | 4 ± 4 |
+| anual | 1,36 ± 0,05 | 1,03 ± 0,06 | 0,83 ± 0,05 | 0,62 ± 0,04 | 0,64 ± 0,04 | 54 ± 3 | 36 ± 3 | 27 ± 5 | 8 ± 3 | 3 ± 2 |
+| anualv | 1,34 ± 0,06 | 1,03 ± 0,07 | 0,83 ± 0,06 | 0,67 ± 0,05 | 0,62 ± 0,04 | 54 ± 4 | 37 ± 5 | 23 ± 6 | 7 ± 4 | 5 ± 3 |
+
+- Metade dos rebaixados já cabe no teto do pool logo na queda. A outra metade fica acima: em média 1,3 vez o teto, e
+  o p90 passa de 2,5 vezes.
+- Dos que caem acima do teto (md3, 589 casos somando as seeds): 249 chegam abaixo dele ainda no VPC. Semestres até
+  caber: mediana 2, p90 3, máximo 7. Distribuição: 1 semestre 124, 2 em 70, 3 em 33, 4 em 13, 5 ou mais em 9.
+- Os outros 340 não chegam a caber enquanto estão no VPC. 253 voltam à franquia antes (por playoff, vaga que reabre
+  ou expansão), 56 chegam ao fim da corrida e 30 fecham. Só 1 passa dos 7 semestres acima do teto.
+- No anualv o quadro é o mesmo: mediana 2, p90 4, máximo 6. Mas só 40 de 260 voltam à franquia antes de caber.
+- Resposta curta: o rebaixado se adapta às regras do VPC, mas devagar. A exceção dura em geral 1 a 3 semestres e
+  quase nunca passa de 4. No 4º semestre, 5% a 8% dos que seguem no VPC ainda estão acima do teto.
+
+### Os contratos na queda
+
+- Tempo restante de contrato na queda (md3, 6.386 jogadores): mediana de 3 semestres. 22% têm 1 semestre, 22% têm 2,
+  16% têm 3, 13% têm 4 e 28% têm 5 ou mais.
+- Acima do máximo do VPC (20% do teto do pool): 2,2 jogadores por rebaixado (2.510 no total). O tempo restante deles
+  é o mesmo dos outros.
+- O que acontece com esses 2.510 jogadores, em md3:
+  - 959 saem: 661 no fim do contrato e 298 antes, vendidos ou dispensados (na contagem do último registro: venda 184,
+    contratado como livre depois de dispensa 185, dispensa 43, aposentadoria 28, fim do elenco 20).
+  - 221 renovam. 198 deles aceitam um corte, ficando com a mediana de 67% do salário antigo. Isso é o que o máximo do
+    VPC obriga.
+  - 1.411 seguem sob contrato quando a contagem para, a maioria porque o time voltou à franquia.
+
+### Contratações acima do teto
+
+- Os rebaixados fizeram 3.425 contratações no período seguido (md3). 418 delas (12%) aconteceram com a folha acima do
+  teto.
+- Dessas 418, 322 foram pelo salário mínimo de emergência ($500). Mediana do salário: $500, contra $16 mil das
+  contratações abaixo do teto.
+- As outras 96 pagam mais de $500 (38 "apostas" em jovens, 10 compras, 48 livres). Parte delas pode vir de um time que
+  caiu abaixo do teto na mesma semana, por venda ou fim de contrato; a medição lê a folha da semana anterior. Vale
+  conferir se nenhum caminho do mercado pula o `capOk`.
+
+### A folha explica a força no VPC?
+
+Em parte. Vitórias no VPC por semestre, pelo estado da folha no começo do semestre (md3):
+
+- Acima do teto: 60% das séries.
+- Abaixo do teto: 49% das séries.
+- Mesmo time, nos dois estados (257 times): +7 pontos acima do teto. Nas outras variantes, +5 a +9.
+
+A comparação mistura o efeito da folha com o tempo: o time acima do teto é o recém-rebaixado, com o elenco ainda
+inteiro. Mesmo assim, a vantagem some junto com os contratos. O rebaixado forte é o rebaixado caro, e isso dura 1 a 3
+semestres.
 
 ## Escolhas de desenho que os números sugerem
 
-1. Frequência. Um playoff por semestre gera 4 trocas por semestre. É rotatividade demais para uma liga de franquias.
-   Proposta: playoff só no fim do ano (semestre 2). Fica 1 troca por liga por ano, no máximo.
-2. Vantagem da franquia. O VPC vence 60%, e MD5 puro não muda isso (58%). Proposta: MD5 com 1 mapa de vantagem para a
-   franquia (começa 1-0), ou a franquia escolhe o 1º mapa e o lado do decisivo. Meta: o VPC vencer perto de 40%.
-3. Quem é o melhor do VPC. Manter a regra do protótipo: o 1º da fila da liga (tabela final do pool, liga de casa).
-   No pool que alimenta duas ligas, cada liga recebe o melhor dos seus. A LLCS mostra o custo: o desafiante latino é
-   fraco (VPC vence 45%), mas isso é o esperado para uma liga com poucos times no VPC. Pedir 5 titulares e pool jogado.
-   Alternativa a estudar: exigir top 3 do pool; o desafiante já é, em média, o 1,5º.
-4. Teto do promovido. Não precisa de regra especial. A folha dele fica bem abaixo do teto. Se a meta for dar chance de
-   ficar, o que falta é contratar. Uma janela de prioridade no mercado para o promovido ajudaria mais que dinheiro.
-5. Bônus de acesso e paraquedas. Não são necessários para a viabilidade financeira. O bônus de 0,3 teto quase não muda
-   a permanência. O paraquedas só engorda o caixa do rebaixado, que já é bom. Proposta: sem os dois por ora.
-6. Contratos do rebaixado. Manter os contratos (como na venda de vaga). O rebaixado fica forte no VPC, mas não domina.
-   Se o vaivém incomodar, a alternativa é soltar sem multa quem passa do máximo do VPC, ou proibir o rebaixado de ser o
-   desafiante no semestre seguinte (carência de 1 semestre).
-7. MD3 ou MD5. MD5 só faz sentido junto com a vantagem do item 2. Sozinho, não muda o resultado.
-8. Mando. O motor não tem mando de campo. O playoff já é LAN no estúdio da sede da liga. A vantagem deve vir do
-   formato (item 2), não de um modificador novo no motor.
-9. Expansão. O anúncio com `top2` = 3 funciona. Suspende 3,8 playoffs por corrida (2,4%). Com o playoff anual, a
-   suspensão só importa quando a expansão cai no fim do ano.
+1. Frequência. Playoff anual, no fim do semestre 2. Corta as trocas pela metade, dá ao promovido um ano para se firmar
+   (rebaixado em 4: 19% contra 36%) e corta a volta imediata do rebaixado.
+2. Vantagem da franquia. MD5 com a franquia começando 1-0. MD5 puro não muda nada. Com a vantagem, o VPC vence perto de
+   50% no anual e 45% no semestral. Com a frequência anual, 50% parece justo: o desafiante é o melhor da região depois
+   de um ano.
+3. Quem é o melhor do VPC. Manter a regra do protótipo: o 1º da fila da liga (tabela final do pool, liga de casa). No
+   pool que alimenta duas ligas, cada liga recebe o melhor dos seus. Pedir 5 titulares e pool jogado. Com o playoff
+   anual, a tabela é a do semestre 2; somar os dois semestres do ano é uma alternativa a testar.
+4. Teto do promovido. Sem regra especial. A folha dele fica bem abaixo do teto.
+5. Bônus de acesso e paraquedas. Não são necessários. O promovido tem caixa; o rebaixado também (sem cota, mas com
+   folha que só cai).
+6. Contratos do rebaixado. Manter como está: sem regra especial, com a tolerância de sempre acima do teto. A exceção
+   dura 1 a 3 semestres e se resolve sozinha. Se o rebaixado caro incomodar, a opção mais simples é deixá-lo soltar,
+   sem multa, quem ganha acima do máximo do VPC na virada da queda.
+7. Mando. O motor não tem mando de campo. A vantagem vem do formato (item 2), não de um modificador novo no motor.
+8. Expansão. O anúncio com `top2` = 3 funciona. Suspende 4,3 a 4,6 playoffs por corrida. No anual, a suspensão só pesa
+   quando a expansão cai no fim do ano.
 
 ## Riscos e limites
 
-- O protótipo conta ELO, VRS e estatísticas da série. Isso muda o ranking de quem joga, como qualquer série real.
-- O W.O. da franquia sem 5 titulares conta como vitória do VPC (5% dos playoffs). Talvez devesse completar o elenco antes.
-- 4 seeds e uma base só. As diferenças entre MD3, MD5 e md3b estão dentro do ruído entre seeds.
+- O protótipo conta ELO, VRS e estatísticas da série, como qualquer série real.
+- O W.O. da franquia sem 5 titulares conta como vitória do VPC. Talvez devesse completar o elenco antes.
+- Uma base só (`franquia-db.json`).
 - O playoff fica fora de `st.events`. Para ir à interface, ele precisa de evento próprio no calendário (semana 27 ou
   junto ao Last Chance) e de notícia.
 - A expansão anunciada muda a regra antiga só com a opção ligada: a liga expande mesmo que saia do top 2 no semestre
   do anúncio.
+- Na medição do rebaixado, a corrida gravada tinha um erro na ferramenta: o retrato de um rebaixamento antigo seguia
+  depois de o mesmo time cair de novo. O relatório corta esses retratos (`clean` em `tools/medir-acesso.js`), e a
+  ferramenta já está corrigida.
