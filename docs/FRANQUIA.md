@@ -171,6 +171,10 @@ entra um jogador de emergência.
 Quando nada cabe no teto (a folha já passou dele), o local de emergência assina por $500 mesmo assim. O contrato conta
 na folha, e a equipe aparece acima do teto na Gestão e na página dela.
 
+A Gestão e a aba Mercado da página de cada equipe mostram o espaço que sobra no teto, com o teto embaixo, e o maior
+salário que um jogador pode ter sem ser designado (30% do teto; no VPC, o máximo por jogador, 20% do teto do pool).
+Acima do teto, o espaço sai negativo e em vermelho.
+
 ### Negociação de salário
 
 A oferta do time não depende mais do ranking. Ela parte do salário justo do jogador (só pelo nível), muda um pouco com
