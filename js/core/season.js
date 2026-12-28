@@ -158,7 +158,7 @@ const CSSeason = (() => {
       MK.eraHiring(st, db);
       // Sem histórico, o ranking inicial sai da força dos elencos (senão todos empatam e a ordem do catálogo decide os convites).
       for (const id of teams) { const t = db.teams[id], o = t.players.slice(0, 5).map(p => E.ovr(db.players[p])); st.elo[id] = st.eloHist[id][0] = Math.round(1400 + 15 * (o.reduce((a, b) => a + b, 0) / (o.length || 1) - 67)); }
-    } else if (fran) LG.initState(st, db, { ligaBo: opts.ligaBo, desmonte: opts.desmonte });   // as orgs são as das tabelas: nenhuma org nova do mercado
+    } else if (fran) LG.initState(st, db, { ligaBo: opts.ligaBo, desmonte: opts.desmonte, promo: opts.promo });   // as orgs são as das tabelas: nenhuma org nova do mercado
     else MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
     if (fran) LG.coefSeed(st, db);   // semente do coeficiente das ligas: precisa do VRS inicial
@@ -1613,7 +1613,21 @@ const CSSeason = (() => {
     const how = vote ? ` e ${nm(inn)} entra: venceu a votação das equipes contra a ${nm(cands.find(m => m !== inn))} por ${vote.votes[inn]} a ${vote.votes[cands.find(m => m !== inn)]}${major && db.teams[major] ? ` (o voto da ${db.teams[major].name}, campeã do Major, valeu dois; ela escolheu a ${nm(vote.by[major])})` : ""}${Object.keys(vote.gm).length ? `. ${Object.keys(vote.gm).filter(id => db.teams[id]).map(id => `${db.teams[id].name} votou na ${nm(vote.gm[id])}`).join("; ")}` : ""}` : ` e ${nm(inn)} entra`;
     news(st, 1, `Rotação de mapas: ${nm(out)} sai da pool${known ? ` (o menos jogado do semestre, ${count[out] || 0} mapas)` : ""}${how}. Pool do semestre: ${st.pool.map(nm).join(", ")}.`, "info");
   }
+  // Acesso e descenso (estudo; só com st.fr.promo): na semana 27, depois do Major e antes do mercado, o último de cada
+  // liga joga contra o melhor da região no VPC (CSLeague.promoPair), em MD3 (ou MD5) na LAN da sede. A vaga troca de dono
+  // em CSLeague.semesterEnd. A semente da série sai de hash(seedBase, id do evento, índice), como em toda série.
+  function promoPlay(st, db) {
+    for (const lg of Object.keys(LG.LEAGUES)) {
+      const x = LG.promoPair(st, db, lg); if (!x) continue;
+      if (x.susp || x.wo) { LG.promoRecord(st, { ...x, win: x.susp ? null : x.up }); continue; }
+      const e = LG.promoEvent(st, lg), bo = st.fr.promo.bo;
+      const r = playSeries(st, db, e, x.down, x.up, bo, 0, { tp: "playoffs", fin: 1 });
+      LG.promoRecord(st, { ...x, win: r.win, w: r.c.w, bo });
+      news(st, SEM + 1, `Playoff de acesso da ${LG.LEAGUES[lg].name}: ${db.teams[r.win].name} vence ${db.teams[r.lose].name} por ${Math.max(...r.c.w)}-${Math.min(...r.c.w)}.`, "info");
+    }
+  }
   function endSemester(st, db) {
+    if (st.fr && st.fr.promo) promoPlay(st, db);
     const semSnap = PR.semesterSnapshot(st, db);         // antes de os eventos e as estatísticas do semestre saírem
     st.alog = [];                                        // registro de evolução vale só para as séries do semestre
     const major = st.events.find(RU.isMajor);
