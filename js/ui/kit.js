@@ -25,5 +25,13 @@ const K = (() => {
   const dpPct = () => Math.round(100 * ((typeof CSLeague !== "undefined" && CSLeague.DP_SHARE) || 0.3)) + "%";
   const DP_TIP = { ct: () => `Jogador designado: pode ganhar acima de ${dpPct()} do teto e conta ${dpPct()} do teto na folha`, offer: () => `Acima de ${dpPct()} do teto: só cabe na vaga de jogador designado` };
   const dp = (on, kind = "ct") => on ? ` <span class="chip" title="${DP_TIP[kind]()}">Designado</span>` : "";
-  return { team, player, tier, elo, tabs, seg, pager, drawer, empty, inkOn, stars, dp };
+  // Franquia: espaço que sobra no teto (folha que conta no teto, com o designado a DP_SHARE), com o teto embaixo, e o maior
+  // salário que um contrato não designado pode ter. Acima do teto (local de emergência ou teto que caiu), sai em vermelho.
+  const cap = (st, W, t) => {
+    if (!st.fr || !t.lg || typeof CSLeague === "undefined") return [];
+    const c = CSLeague.capOf(st, t.lg, t), room = c - CSLeague.capLoad(st, W, t), max = CSLeague.maxSal(st, t);
+    return [[`<span class="${room < 0 ? "bad" : ""}">${room < 0 ? "-" : ""}${fmt$(Math.abs(room))}</span>`, `${room < 0 ? "acima do teto" : "espaço no teto"}<br>teto de ${fmt$(c)}`],
+      [fmt$(max), t.slot ? "salário máximo sem ser designado" : "salário máximo por jogador"]];
+  };
+  return { team, player, tier, elo, tabs, seg, pager, drawer, empty, inkOn, stars, dp, cap };
 })();

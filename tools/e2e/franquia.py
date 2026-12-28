@@ -87,6 +87,13 @@ async def main(p, base):
     await timed(pg, f"/equipe/{dpt}"); await pg.wait_for_timeout(100)
     await pg.click("[data-tmtab='elenco']"); await pg.wait_for_timeout(150)
     check("Designado" in await pg.evaluate("()=>document.querySelector('#v-temporada').innerText"), f"elenco mostra o Designado ({dpt})")
+    # Espaço no teto (com o teto embaixo) e salário máximo sem ser designado, na página da equipe e na gestão.
+    await pg.click("[data-tmtab='mercado']"); await pg.wait_for_timeout(150)
+    t = await pg.evaluate("()=>document.querySelector('#v-temporada').innerText")
+    check(("espaço no teto" in t or "acima do teto" in t) and "teto de" in t and "salário máximo sem ser designado" in t, f"página da equipe mostra espaço no teto, teto e salário máximo ({dpt})")
+    g = await pg.evaluate("""(id)=>{const t=SD().teams[id], k=K.cap(SS.st, SD(), t), cap=CSLeague.capOf(SS.st, t.lg, t);
+      return [k.length, k[0][1].includes('teto de'), cap - CSLeague.capLoad(SS.st, SD(), t), k[1][0] === fmt$(CSLeague.maxSal(SS.st, t)), CSLeague.maxSal(SS.st, t) === Math.round(0.3 * cap)]}""", dpt)
+    check(g[0] == 2 and g[1] and g[3] and g[4], f"gestão: espaço no teto com o teto embaixo e máximo de 30% do teto {g}")
     await pg.evaluate("()=>{SS.teamTab='visao'}")
     await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(200)
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
