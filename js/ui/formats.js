@@ -95,7 +95,7 @@ const CSFormats = (() => {
   // Legenda do Last Chance: na liga, quem vai direto e quem joga o quadrangular; no quadrangular, quantos vão ao Major.
   function lcText(e, st) {
     if (!e || e.tier !== "liga" || !st || !st.fr) return "";
-    if (e.kind === "lc") { const q = LGU().lcSplit((LGU().majorSlots(st) || {})[e.lg] || 0).q; return q > 1 ? `Os ${q} primeiros vão ao Major.` : "O 1º vai ao Major."; }
+    if (e.kind === "lc") { const q = LGU().lcOf(st, e.lg).q; return q > 1 ? `Os ${q} primeiros vão ao Major.` : "O 1º vai ao Major."; }
     return e.kind === "liga" ? LGU().lcLegend(st, e.lg) : "";
   }
   // Tabela e rodadas (as já abertas com as séries; as seguintes, do calendário da liga, a jogar).

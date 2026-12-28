@@ -488,31 +488,40 @@ const CSLeague = (() => {
   }
   // Last Chance: com N vagas no Major, Q = 2 se N >= 4, senão 1; D = N - Q vão direto, na ordem da liga.
   const lcSplit = n => { const q = n >= 4 ? 2 : n > 0 ? 1 : 0; return { d: n - q, q }; };
+  // N, D e Q de uma liga agora (as vagas do Major pelo coeficiente).
+  const lcOf = (st, lg) => { const n = (st.fr && majorSlots(st)[lg]) || 0; return { n, ...lcSplit(n) }; };
   // Quem joga o Last Chance de uma liga: os 4 seguintes aos D diretos na ordem da liga (os que houver; com menos de 2,
   // ninguém, e as vagas vão pela ordem).
   function lastChance(st, db, lg) {
     if (!st.fr) return { n: 0, d: 0, q: 0, teams: [] };
-    const n = majorSlots(st)[lg] || 0, { d, q } = lcSplit(n), t = q ? leagueOrder(st, db, lg).slice(d, d + 4) : [];
+    const { n, d, q } = lcOf(st, lg), t = q ? leagueOrder(st, db, lg).slice(d, d + 4) : [];
     return { n, d, q, teams: t.length >= 2 ? t : [] };
   }
   // Vagas da liga no Major: os D diretos e os Q primeiros do Last Chance. Sem quadrangular jogado (save antigo, quadrangular
-  // cancelado), a ordem da liga. Quem saiu do CS no meio do caminho dá a vaga ao seguinte (do quadrangular, depois da liga).
+  // cancelado), a ordem da liga. Quem saiu do CS no meio do caminho dá a vaga ao seguinte na ordem do quadrangular (time
+  // do quadrangular nunca vira direto); sem ninguém lá, ao seguinte da liga.
   function majorPicks(st, db, lg) {
-    const n = majorSlots(st)[lg] || 0, o = leagueOrder(st, db, lg);
+    const { n, d, q } = lcOf(st, lg), o = leagueOrder(st, db, lg);
     const e = (st.events || []).find(x => x.kind === "lc" && x.lg === lg);
     if (!e || e.status !== "done" || e.cancelled || !e.order) return o.slice(0, n);
-    const { d, q } = lcSplit(n), out = o.slice(0, d), lc = e.qualified || e.order.slice(0, q);
+    const out = o.slice(0, d).filter(id => !e.order.includes(id)), lc = e.qualified || e.order.slice(0, q);
     for (const id of [...lc, ...e.order, ...o]) if (out.length < n && alive(db, id) && !out.includes(id)) out.push(id);
     return out;
   }
-  // Legenda da tabela da liga: quem vai direto ao Major e quem joga o Last Chance, conforme as vagas.
+  // Legenda da tabela da liga: quem vai direto ao Major e quem joga o Last Chance, conforme as vagas e o tamanho da liga
+  // (posições que não existem não entram).
   const LC_DIRECT = { 1: "O campeão do Finals vai", 2: "Os 2 finalistas do Finals vão", 3: "O campeão, o vice e o melhor semifinalista do Finals vão", 4: "Os 4 primeiros do Finals vão" };
-  const LC_WHO = { 0: "os 4 do Finals jogam", 1: "o vice, os 2 semifinalistas e o 5º jogam", 2: "os 2 semifinalistas, o 5º e o 6º jogam", 3: "o outro semifinalista e do 5º ao 7º jogam", 4: "do 5º ao 8º jogam" };
   function lcLegend(st, lg) {
     if (!st.fr || !st.fr.lg[lg]) return "";
-    const n = majorSlots(st)[lg] || 0, { d, q } = lcSplit(n); if (!q) return "";
-    const who = LC_WHO[d] || `do ${d + 1}º ao ${d + 4}º jogam`;
-    return `${d ? `${LC_DIRECT[d] || `Os ${d} primeiros vão`} ao Major; ` : ""}${d ? who : who[0].toUpperCase() + who.slice(1)} o Last Chance por ${q} ${q > 1 ? "vagas" : "vaga"}.`;
+    const { n, d, q } = lcOf(st, lg); if (!q) return "";
+    const size = st.db ? st.fr.lg[lg].slots.filter(id => alive(st.db, id)).length : st.fr.lg[lg].slots.length, m = Math.min(4, size - d);
+    if (m < 2) return `As ${n} vagas no Major vão pela ordem da liga.`;
+    const pos = Array.from({ length: m }, (_, i) => d + 1 + i), semis = pos.filter(p => p === 3 || p === 4).length, tab = pos.filter(p => p >= 5), who = [];
+    if (pos.includes(2)) who.push("o vice");
+    if (semis) who.push(semis > 1 ? "os 2 semifinalistas" : "o outro semifinalista");
+    if (tab.length >= 3) who.push(`do ${tab[0]}º ao ${tab[tab.length - 1]}º`); else who.push(...tab.map(p => `o ${p}º`));
+    const list = who.length > 1 ? `${who.slice(0, -1).join(", ")} e ${who[who.length - 1]}` : who[0];
+    return `${d ? `${LC_DIRECT[d] || `Os ${d} primeiros vão`} ao Major; ` : ""}${d ? list : list[0].toUpperCase() + list.slice(1)} jogam o Last Chance por ${q} ${q > 1 ? "vagas" : "vaga"}.`;
   }
   // Quem joga um evento que sai das ligas: "tabela" (top n do turno ou da tabela somada), "msi" (os dois finalistas da
   // copa do turno de cada liga) e "franquia" (o Major, pelas vagas de cada liga).
@@ -650,7 +659,7 @@ const CSLeague = (() => {
   }
 
   return { LEAGUES, POOLS, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
-    plan, entrants, majorSlots, lcSplit, lastChance, majorPicks, lcLegend, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, money, RES_AGE, RES_SEM, queue,
+    plan, entrants, majorSlots, lcSplit, lcOf, lastChance, majorPicks, lcLegend, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, money, RES_AGE, RES_SEM, queue,
     capMin, poolCap, maxSal, dpOf, capLoad, dpMark, dpRefresh, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

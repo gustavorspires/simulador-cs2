@@ -111,7 +111,7 @@ Last Chance na semana 23. Os primeiros dele ficam com as últimas vagas da liga,
 O Last Chance é todos contra todos entre os 4, em MD3 (como os playoffs, mesmo com a liga em MD1), numa semana. A tabela
 usa a pontuação e o desempate da liga em MD3: 2-0 vale 3, 2-1 vale 2 e o perdedor do 2-1 leva 1; depois confronto
 direto, saldo de mapas, saldo de rounds e VRS. O prêmio é pequeno (100 mil vezes o fator da liga). O Last Chance é um
-qualificatório: não conta no coeficiente. Liga sem 4 equipes depois das diretas joga com as que houver. Com menos de 2,
+qualificatório: não conta no coeficiente e não dá título, MVP nem EVPs. Liga sem 4 equipes depois das diretas joga com as que houver. Com menos de 2,
 não há quadrangular e as vagas vão pela ordem da liga. Save antigo, sem o Last Chance no calendário, também usa a ordem
 da liga.
 
