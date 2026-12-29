@@ -23,6 +23,7 @@ if (process.argv[2] === "--dez") {
     week();
     if (st.sem === sem) continue;
     week();   // semana 0: o mercado livre fecha os elencos antes da 1ª rodada
+    for (const id of st.teams) { const t = db.teams[id]; if (t && t.lg && (t.bench || []).length > 1 && bad.length < 20) bad.push(`${st.year}.${st.sem} ${id} com ${t.bench.length} no banco depois da semana 0`); }
     sem = st.sem; n++;
     const tag = `${st.year}.${st.sem}`;
     for (const id of st.teams) { const t = db.teams[id]; if (t && t.players.length && !t.lg) bad.push(`${tag} sem liga: ${id}`); }

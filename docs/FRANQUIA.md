@@ -230,6 +230,24 @@ aberta) e pelo máximo por contrato. Só a vaga de designado paga acima de 30% d
 salário justo, pesa a vaga de titular e a vaga de designado, e a força do time conta menos que antes. Assim um craque
 pode preferir ser designado num time menor a uma vaga limitada pelo teto num time grande. Fora da franquia nada muda.
 
+## Banco e venda
+
+Na franquia cada equipe tem 1 vaga no banco. O reserva continua na folha e no teto.
+
+O gestor pode pôr um jogador do elenco à venda (painel do jogador na Gestão). Ele ganha o selo "à venda", pode receber
+propostas da IA, sempre 10% abaixo do valor, e o preço que o clube pede por ele também cai 10%. A IA faz o mesmo com o
+excedente do banco: quem vale menos é anunciado, as outras equipes podem comprar durante o semestre ou na janela, e
+quem sobra é vendido a uma equipe que ele reforce.
+
+O limite é flexível na janela. Uma contratação com o banco cheio passa: o titular que perde a vaga desce e fica no
+elenco, na folha e no teto. O prazo é o fim da semana 0. Sem comprador até lá, o anunciado é dispensado, do menor valor
+ao maior, com a rescisão de sempre (30% do salário que falta). Se o gestor não anunciou nem dispensou ninguém, sai o
+reserva de maior salário. Um reserva que entra no meio do semestre acima do limite (pelo limite de imports) também vai à
+venda e espera o mesmo prazo.
+
+A venda por falta de caixa continua como antes, com 30% de desconto. Save antigo com 2 ou 3 no banco fica assim até a
+próxima janela, quando o excedente é anunciado, e termina a semana 0 com no máximo 1.
+
 ## Vagas que mudam de dono
 
 Uma franquia em crise ou com caixa negativo na janela põe a vaga à venda. O preço é 1,5 vez o teto da liga. A primeira

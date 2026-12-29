@@ -39,8 +39,9 @@ const CSMarket = (() => {
 
   // ---------- Parâmetros ----------
   const BENCH_MAX = 3;
+  const FR_BENCH = 1, SALE_OFF = 0.1;   // franquia: banco de 1 vaga; desconto de quem está posto à venda
   // Regras da temporada (st.rules.world): reservas por equipe e ritmo de evolução (1, 0,5 ou 0).
-  const benchMax = st => st && st.rules && st.rules.world && st.rules.world.bench != null ? st.rules.world.bench : BENCH_MAX;
+  const benchMax = st => st && st.fr ? FR_BENCH : st && st.rules && st.rules.world && st.rules.world.bench != null ? st.rules.world.bench : BENCH_MAX;
   const growth = st => st && st.rules && st.rules.world && st.rules.world.growth != null ? st.rules.world.growth : 1;
   const ORG_PRIZE_SHARE = 0.25;           // parte da premiação que fica com a organização
   const STICKERS = [1600000, 1100000, 800000, 800000, 550000, 550000, 550000, 550000]; // Major: 1º ao 8º; depois por fase
@@ -434,7 +435,7 @@ const CSMarket = (() => {
     while (t.players.length < 5 && guard++ < 5) {
       const ok = c => regionOk(db, t, [...t.players, c.id], st) && (c.role !== "AWPer" || !hasRole(db, t.players, "AWPer") || guard > 2);
       const b = (t.bench || []).map(id => db.players[id]).filter(c => c && !c.pause && ok(c)).sort((x, y) => E.ovr(y) - E.ovr(x))[0];
-      if (b) { t.bench = t.bench.filter(x => x !== b.id); t.players.push(b.id); b.bench = false; hist(st, b, "promovido", t.id, t.id, 0); gmLog(st, t, `Elenco incompleto: ${b.nick} sobe do banco automaticamente.`, { pid: b.id }); continue; }
+      if (b) { t.bench = t.bench.filter(x => x !== b.id); t.players.push(b.id); b.bench = false; unlistExcess(b); hist(st, b, "promovido", t.id, t.id, 0); gmLog(st, t, `Elenco incompleto: ${b.nick} sobe do banco automaticamente.`, { pid: b.id }); continue; }
       const fa = Object.values(db.players).filter(c => !c.team && !c.ret && ok(c) && capFits(st, db, t, c, pct) && ageOf(st, c) >= 17 && !tooGood(st, db, c, t, pct)).sort((x, y) => E.ovr(y) - E.ovr(x) - (salaryFor(st, db, y, t, pct) - salaryFor(st, db, x, t, pct)) / 20000)[0];
       if (!fa) break;
       const len = sign(st, db, t, fa, 0, "livre", pct, null, 1);
@@ -549,9 +550,12 @@ const CSMarket = (() => {
   // Onde o contratado entra: titular se houver vaga (respeitando a trava de região), senão banco.
   function gmPlace(st, db, t, p) {
     if (t.players.length < 5 && regionOk(db, t, [...t.players, p.id], st)) return "titular";
-    if ((t.bench || []).length < benchMax(st)) return "banco";
+    // Franquia, na janela: o limite do banco é flexível até o fim da semana 0 (saleDeadline).
+    if ((t.bench || []).length < benchMax(st) || (st.fr && inWindow(st))) return "banco";
     return null;
   }
+  const overBench = (st, t) => !!st.fr && (t.bench || []).length > benchMax(st);
+  const overMsg = (st, t) => overBench(st, t) ? ` O banco passa do limite (${benchMax(st)}): resolva até o fim da semana 0, senão alguém sai.` : "";
   function gmSignCommon(st, db, t, p, fee, kind, sal, len, pct) {
     const place = gmPlace(st, db, t, p);
     const seller = p.team && db.teams[p.team];
@@ -661,7 +665,7 @@ const CSMarket = (() => {
         : `${t.name} compra ${p.nick} da ${from} por ${money(fee)}. Contrato de ${len} semestres; vai para ${place === "banco" ? "o banco" : "os titulares"}.`;
     gmLog(st, t, txt, { pid, fee });
     if (ctx && (fee >= 250000 || kind === "livre" && E.ovr(p) >= 85)) ctx.news(st, Math.min(st.week, SEM), txt, "transfer");
-    return { ok: true, msg: txt };
+    return { ok: true, msg: txt + overMsg(st, t) };
   }
   // ---------- Empréstimos (um semestre) ----------
   // O jogador joga o semestre seguinte pela equipe que pegou emprestado, que paga o salário inteiro e uma taxa ao
@@ -677,6 +681,7 @@ const CSMarket = (() => {
     if (!loanOk(st, p)) return null;
     const wasStarter = from.players.includes(p.id);
     from.players = from.players.filter(x => x !== p.id); from.bench = (from.bench || []).filter(x => x !== p.id);
+    unlist(p);
     if (fee) { ledger(st, to, -fee, `Empréstimo de ${p.nick}`); if (to.tb != null) to.tb = Math.max(0, to.tb - fee); ledger(st, from, fee, `Empréstimo de ${p.nick}`); }
     capAuditStart(st, db, to, p, "emprestimo"); capAuditCt(p);
     p.team = to.id; p.loan = { from: from.id, to: to.id, until: si(st) + 1, fee: fee || 0 }; loansDirty();
@@ -736,7 +741,7 @@ const CSMarket = (() => {
     checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
     const txt = `${t.name} pega ${p.nick} emprestado da ${seller.name} até o fim de ${semLabel(p.loan.until)} (${money(fee)}); vai para ${place === "banco" ? "o banco" : "os titulares"}.`;
     gmLog(st, t, txt, { pid, fee });
-    return { ok: true, msg: txt };
+    return { ok: true, msg: txt + overMsg(st, t) };
   }
   // Gestor empresta um reserva: vai para a equipe da IA a quem ele mais serve (vaga aberta ou melhor que o titular
   // mais fraco da função), de preferência da mesma região.
@@ -812,7 +817,7 @@ const CSMarket = (() => {
     if (inn && !regionOk(db, t, after, st)) return { ok: false, msg: t.lg ? importMsg(db, t, inn, after) : `Trava de região: com ${inn.nick} a equipe teria 3 ou mais titulares de fora de ${t.home || t.region}.` };
     if (inn && after.length > 5) return { ok: false, msg: "Já são 5 titulares: escolha quem desce." };
     if (out) { t.players = t.players.filter(x => x !== outPid); t.bench = [...(t.bench || []), outPid]; out.bench = true; out.benchSince = si(st); hist(st, out, "banco", tid, tid, 0); }
-    if (inn) { t.bench = t.bench.filter(x => x !== inPid); t.players.push(inPid); inn.bench = false; delete inn.benchSince; hist(st, inn, "promovido", tid, tid, 0); }
+    if (inn) { t.bench = t.bench.filter(x => x !== inPid); t.players.push(inPid); inn.bench = false; delete inn.benchSince; unlistExcess(inn); hist(st, inn, "promovido", tid, tid, 0); }
     checkCore(st, db, t, ctx);
     const txt = out && inn ? `${inn.nick} sobe para os titulares no lugar de ${out.nick}, que vai para o banco.` : out ? `${out.nick} vai para o banco.` : `${inn.nick} sobe para os titulares.`;
     gmLog(st, t, txt, { pid: (inn || out).id });
@@ -859,12 +864,27 @@ const CSMarket = (() => {
     gmSignCommon(st, db, B, p, Math.round(fee || 0), "transfer", salB, len || 2, pct);
     const txt = `${B.name} compra ${p.nick} da ${A.name} por ${money(fee || 0)} (acerto entre gestores).`;
     gmLog(st, B, txt, { pid, fee }); gmLog(st, A, txt, { pid, fee });
-    return { ok: true, msg: txt };
+    return { ok: true, msg: txt + overMsg(st, B) };
   }
   function gmSetTeam(st, db, tid, who, on) {
     st.gm = st.gm || { teams: {} };
     if (on) { delete db.teams[tid].maxf; st.gm.teams[tid] = { who: who || "Gestor", since: { y: st.year, s: st.sem } }; }
-    else delete st.gm.teams[tid];
+    else {
+      delete st.gm.teams[tid];
+      const t = db.teams[tid]; if (t) for (const id of [...t.players, ...(t.bench || [])]) if (db.players[id] && db.players[id].sale && db.players[id].sale.k === "gestor") unlist(db.players[id]);
+    }
+  }
+  // Franquia: o gestor põe um jogador do elenco à venda (10% de desconto) ou tira da venda.
+  function gmSell(st, db, tid, pid, on, ctx) {
+    CTXX = ctx;
+    const t = db.teams[tid], p = db.players[pid];
+    if (!st.fr) return { ok: false, msg: "Pôr à venda só existe no cenário franquia." };
+    if (!t || !p || !isManaged(st, tid) || !(t.players.includes(pid) || (t.bench || []).includes(pid))) return { ok: false, msg: "Jogador fora do elenco." };
+    if (p.loan) return { ok: false, msg: `${p.nick} está emprestado e não pode ser vendido.` };
+    if (on) listSale(st, db, t, p, "gestor"); else unlist(p);
+    const txt = on ? `${t.name} põe ${p.nick} à venda.` : `${t.name} tira ${p.nick} da venda.`;
+    gmLog(st, t, txt, { pid });
+    return { ok: true, msg: txt };
   }
   // ---------- Propostas recebidas pelas equipes geridas ----------
   // Na abertura da janela (fim da semana 26), equipes da IA avaliam os jogadores das geridas com a lógica do mercado:
@@ -881,22 +901,23 @@ const CSMarket = (() => {
     const buyers = st.teams.filter(id => !isManaged(st, id) && db.teams[id] && !db.teams[id].disbanded).sort((a, b) => hash(st.seedBase, S, "gmb", a) - hash(st.seedBase, S, "gmb", b));
     for (const bid of buyers) {
       const t = db.teams[bid]; if (t.players.length < 5 || spendable(st, db, t) <= 0) continue;
-      if (r() > 0.35) continue;                                   // nem toda equipe vai ao mercado atrás de gerido
+      const pool = r() > 0.35 ? targets.filter(c => c.sale) : targets;   // nem toda equipe vai ao mercado atrás de gerido (mas vê quem está à venda)
+      if (!pool.length) continue;
       const ord = [...t.players].sort((a, b) => evalFor(st, t, db.players[a]) - evalFor(st, t, db.players[b])).slice(0, 2);
       let best = null;
-      for (const c of targets) {
-        if (!c.bench && tenure(st, c) < MIN_STAY && !irresistible(st, db, t, c, pct)) continue;
+      for (const c of pool) {
+        if (!c.sale && !c.bench && tenure(st, c) < MIN_STAY && !irresistible(st, db, t, c, pct)) continue;
         for (const outId of ord) {
           if (!fits(db, t, outId, c)) continue;
           const after = [...t.players.filter(x => x !== outId), c.id];
           if (!regionOk(db, t, after, st) || !capFits(st, db, t, c, pct)) continue;
           const gain = evalFor(st, t, c) - evalFor(st, t, db.players[outId]);
-          if (gain < 0.045) continue;
+          if (gain < (c.sale ? 0 : 0.045)) continue;
           if (recruitFit(db, t, c) < -0.1) continue;
           const ap = acceptP(st, db, c, t, pct); if (ap < 0.25) continue;
           const v = value(st, db, c, pct);
-          let fee = round(v * (0.95 + r() * 0.35));
-          if (!c.bench && tenure(st, c) < MIN_STAY) fee = round(fee * 2);
+          let fee = c.sale ? round(v * (1 - SALE_OFF)) : round(v * (0.95 + r() * 0.35));
+          if (!c.sale && !c.bench && tenure(st, c) < MIN_STAY) fee = round(fee * 2);
           const maxPay = Math.min(spendable(st, db, t), v * 2.4);
           if (fee > maxPay) continue;
           const u = gain + 0.05 * (ap - 0.5) + recruitFit(db, t, c);
@@ -909,7 +930,7 @@ const CSMarket = (() => {
       perTeam[owner.id] = (perTeam[owner.id] || 0) + 1;
       const multa = clause(st, c);
       // Multa barata para o nível do jogador: a equipe rica paga direto, sem negociar (o jogador ainda precisa topar).
-      if (multa && multa <= best.maxPay && multa <= value(st, db, c, pct) * 1.3 && r() < 0.4) {
+      if (!c.sale && multa && multa <= best.maxPay && multa <= value(st, db, c, pct) * 1.3 && r() < 0.4) {
         const ok = r() < best.ap;
         const o = { id: `${S}-${bid}-${c.id}`, si: S, y: st.year, s: st.sem, from: bid, to: owner.id, pid: c.id, nick: c.nick, fee: multa, kind: "multa", status: ok ? "multa paga" : "jogador recusou a multa" };
         st.gm.inbox.push(o);
@@ -968,7 +989,7 @@ const CSMarket = (() => {
 
   // Aviso da semana 0 para a equipe gerida com elenco incompleto.
   const shortMsg = (t, n) => `${t.name}: seu elenco tem ${n} jogador${n === 1 ? "" : "es"}. Contrate na semana 0 ou um jogador de emergência entra quando a semana 1 começar.`;
-  const GM = { shortMsg, incoming: gmIncoming, respond: gmRespond, expire: gmExpire, ensure: (st, db, t, ctx) => gmEmergency(st, db, t, gmPct(st, db), ctx), isManaged, inWindow, filter: gmFilter, offer: gmOffer, loan: gmLoan, lendOut: gmLendOut, renew: gmRenew, renewTerms: (st, db, tid, pid) => { st.gm = st.gm || {}; const t = db.teams[tid], p = db.players[pid]; if (!t || !p) return null; const T = playerTalk(st, db, t, p, gmPct(st, db), "renova"); return { ...T, sal: T.ask }; }, release: gmRelease, swap: gmSwap, setIgl: gmSetIgl, setRole: gmSetRole, transfer: gmTransfer, setTeam: gmSetTeam, chanceLabel };
+  const GM = { shortMsg, sell: gmSell, incoming: gmIncoming, respond: gmRespond, expire: gmExpire, ensure: (st, db, t, ctx) => gmEmergency(st, db, t, gmPct(st, db), ctx), isManaged, inWindow, filter: gmFilter, offer: gmOffer, loan: gmLoan, lendOut: gmLendOut, renew: gmRenew, renewTerms: (st, db, tid, pid) => { st.gm = st.gm || {}; const t = db.teams[tid], p = db.players[pid]; if (!t || !p) return null; const T = playerTalk(st, db, t, p, gmPct(st, db), "renova"); return { ...T, sal: T.ask }; }, release: gmRelease, swap: gmSwap, setIgl: gmSetIgl, setRole: gmSetRole, transfer: gmTransfer, setTeam: gmSetTeam, chanceLabel };
 
   // ---------- Início ----------
   function init(st, db, ctx) {
@@ -1113,6 +1134,7 @@ const CSMarket = (() => {
     return `Teto salarial: com ${p.nick} a folha da ${t.name} passaria do teto ${t.slot ? `da ${liga}` : `do ${pool.name}`} (${money(LG.capOf(st, t.lg, t))}).`;
   };
   function release(st, db, p, why, ctxNote) {
+    unlist(p);
     if (p.loan && why !== "fim") { loanBack(st, db, p); return; }
     const t = p.team && db.teams[p.team];
     if (t) {
@@ -1122,6 +1144,89 @@ const CSMarket = (() => {
     hist(st, p, why, t ? t.id : null, null, 0);
     p.team = null; p.ct = null; p.bench = false; p.faSince = si(st);
   }
+  // ---------- Venda (franquia) ----------
+  // p.sale = { si, k }: k "gestor" (posto à venda pelo gestor) ou "excesso" (passou do limite do banco).
+  function listSale(st, db, t, p, k) {
+    if (p.sale) { if (k === "gestor") p.sale.k = k; return; }
+    p.sale = { si: si(st), k };
+    feed(st, "venda", `${t.name} põe ${p.nick} à venda.`, { teams: [t.id], pid: p.id });
+  }
+  const unlist = p => { delete p.sale; };
+  const unlistExcess = p => { if (p.sale && p.sale.k === "excesso") delete p.sale; };
+  const benchPlayers = (db, t) => (t.bench || []).map(x => db.players[x]).filter(Boolean);
+  // Banco acima do limite: quem vale menos vai à venda até o excedente estar todo anunciado (afastado não se vende).
+  function listExcess(st, db, t, pct) {
+    let over = (t.bench || []).length - benchMax(st);
+    if (over <= 0) return;
+    const b = benchPlayers(db, t).filter(p => p.pause == null && !p.loan);
+    over -= b.filter(p => p.sale).length;
+    for (const p of b.filter(p => !p.sale).sort((x, y) => value(st, db, x, pct) - value(st, db, y, pct)).slice(0, Math.max(0, over))) listSale(st, db, t, p, "excesso");
+  }
+  const franTeams = (st, db) => st.teams.map(id => db.teams[id]).filter(t => t && t.lg && !t.disbanded && t.active !== false);
+  // Abertura da janela: equipe da IA anuncia o excedente; a gerida só é avisada do prazo.
+  function benchExcess(st, db, ctx) {
+    if (!st.fr) return;
+    if (ctx) CTXX = ctx;
+    const pct = st._pct || rankPct(st, db, ctx);
+    for (const t of franTeams(st, db)) {
+      if (!overBench(st, t)) continue;
+      if (isManaged(st, t.id)) gmLog(st, t, `O banco tem ${t.bench.length} jogadores e o limite é ${benchMax(st)}: venda ou dispense até o fim da semana 0, senão alguém sai.`);
+      else listExcess(st, db, t, pct);
+    }
+  }
+  // Janela: as equipes da IA vendem quem está anunciado nelas, com 10% de desconto. Devolve quantas vendas saíram.
+  function saleWindow(st, db, pct, ctx) {
+    if (!st.fr) return 0;
+    if (ctx) CTXX = ctx;
+    const listed = [];
+    for (const t of franTeams(st, db)) {
+      if (isManaged(st, t.id)) continue;
+      // Banco de volta ao limite: o anúncio por excesso cai.
+      if (!overBench(st, t)) for (const p of benchPlayers(db, t)) unlistExcess(p);
+      else listExcess(st, db, t, pct);
+      for (const id of [...t.players, ...(t.bench || [])]) { const p = db.players[id]; if (p && p.sale && !p.loan && p.pause == null) listed.push([t, p]); }
+    }
+    const locked = lockedTeams(st);
+    let n = 0;
+    for (const [t, p] of listed) {
+      if (p.team !== t.id || !p.sale) continue;
+      const fee = round(value(st, db, p, pct) * (1 - SALE_OFF), 5000);
+      const best = findBuyer(st, db, t, p, fee, pct, locked); if (!best) continue;
+      const { b, out } = best, starter = t.players.includes(p.id), role = p.role;
+      toBench(st, db, b, out);
+      sign(st, db, b, p, fee, "compra", pct, t.id);
+      const txt = `${b.name} compra ${p.nick}, posto à venda pela ${t.name}, por ${money(fee)}.`;
+      feed(st, "venda", txt, { teams: [t.id, b.id], pid: p.id, fee });
+      if (ctx && fee >= 250000) ctx.news(st, Math.min(st.week, SEM), txt, "transfer");
+      checkRegion(st, db, b, ctx); checkCore(st, db, b, ctx);
+      if (starter) fillGap(st, db, t, pct, ctx, role);
+      checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
+      n++;
+    }
+    return n;
+  }
+  // Fim da semana 0: quem ainda passa do limite dispensa (com a rescisão de sempre) os anunciados, do menor valor ao
+  // maior. Sem anunciado, sai o de maior salário (a gerida em que o gestor não agiu).
+  function saleDeadline(st, db, ctx) {
+    if (!st.fr) return;
+    if (ctx) CTXX = ctx;
+    const pct = st._pct || rankPct(st, db, ctx);
+    for (const t of franTeams(st, db)) {
+      const gm = isManaged(st, t.id);
+      if (overBench(st, t) && !gm) listExcess(st, db, t, pct);
+      while (overBench(st, t)) {
+        // Afastado não sai; emprestado só se não houver outro (ele voltaria para o dono).
+        const all = benchPlayers(db, t).filter(p => p.pause == null), own = all.filter(p => !p.loan), b = own.length ? own : all;
+        if (!b.length) break;
+        let p = b.filter(x => x.sale).sort((x, y) => value(st, db, x, pct) - value(st, db, y, pct))[0];
+        if (!p) { p = b.sort((x, y) => ((y.ct && y.ct.sal) || 0) - ((x.ct && x.ct.sal) || 0))[0]; if (!p.loan) listSale(st, db, t, p, "excesso"); }
+        const txt = `${t.name} dispensa ${p.nick}: o banco passou do limite e o prazo da pré-temporada acabou.`;
+        if (gm) gmLog(st, t, txt, { pid: p.id }); else feed(st, "dispensa", txt, { teams: [t.id], pid: p.id });
+        release(st, db, p, "dispensa");
+      }
+      if (!gm) for (const p of benchPlayers(db, t)) unlistExcess(p);
+    }
+  }
   function toBench(st, db, t, p) {
     t.players = t.players.filter(x => x !== p.id);
     t.bench = t.bench || [];
@@ -1129,6 +1234,11 @@ const CSMarket = (() => {
     p.bench = true; p.benchSince = si(st);
     hist(st, p, "banco", t.id, t.id, 0);
     if (t.bench.length > benchMax(st)) {
+      // Franquia: ninguém sai na hora; o excedente vai à venda e o prazo é o fim da semana 0.
+      if (st.fr) {
+        if (p.pause == null && !p.loan) listSale(st, db, t, p, "excesso"); else listExcess(st, db, t, st._pct || rankPct(st, db, CTXX));
+        return;
+      }
       // Banco cheio: dispensa quem vale menos.
       const pct = st._pct || {};
       const worst = [...t.bench].filter(x => !(db.players[x] && db.players[x].pause != null)).sort((a, b) => value(st, db, db.players[a], pct) - value(st, db, db.players[b], pct))[0];
@@ -1172,13 +1282,16 @@ const CSMarket = (() => {
     const age = ageOf(st, p), maxLen = age >= 32 ? 3 : age >= 29 ? 5 : 10;
     const len = fixedLen != null ? fixedLen : 2 + Math.floor(((st._r || E.rngFrom(hash(st.seedBase, si(st), st.week, p.id)))() ** 1.3) * (maxLen - 1));
     capAuditStart(st, db, t, p, kind);
-    p.team = t.id; p.bench = false; delete p.benchSince; delete p.faSince; delete p.exTeam; delete p.capFill;
+    p.team = t.id; p.bench = false; delete p.benchSince; delete p.faSince; delete p.exTeam; delete p.capFill; unlist(p);
     // Na janela de fim de semestre o contrato começa a contar no semestre seguinte.
     const base = forNext(st) ? si(st) + 1 : si(st);
     p.ct = { team: t.id, sal: salaryFor(st, db, p, t, pct), end: base + len - 1, since: base }; capAuditCt(p);
     if (st.fr) renewMark(st, db, t, p);   // franquia: designado se o contrato passa do máximo
     // Franquia: quem estouraria o limite de imports entre os titulares assina para o banco.
-    if (t.lg && t.players.length < 5 && !regionOk(db, t, [...t.players, p.id], st)) { t.bench = [...(t.bench || []).filter(x => x !== p.id), p.id]; p.bench = true; p.benchSince = si(st); }
+    if (t.lg && t.players.length < 5 && !regionOk(db, t, [...t.players, p.id], st)) {
+      t.bench = [...(t.bench || []).filter(x => x !== p.id), p.id]; p.bench = true; p.benchSince = si(st);
+      if (overBench(st, t) && !isManaged(st, t.id) && !p.loan) listSale(st, db, t, p, "excesso");
+    }
     else t.players.push(p.id);
     if (fee > 0) { ledger(st, t, -fee, `Compra de ${p.nick}`); if (t.tb != null) t.tb = Math.max(0, t.tb - fee); if (old) { ledger(st, old, fee, `Venda de ${p.nick}`); if (old.tb != null) old.tb += Math.round(fee * 0.5); } }
     t.signed = t.signed || {}; t.signed[si(st)] = (t.signed[si(st)] || 0) + 1;
@@ -1285,7 +1398,7 @@ const CSMarket = (() => {
     const okRole = c => okRole0(c) && regionOk(db, t, [...t.players, c.id], st);
     const benchC = (t.bench || []).map(id => db.players[id]).filter(c => c && !c.pause && okRole(c)).sort((a, b) => evalFor(st, t, b) - evalFor(st, t, a))[0];
     if (benchC) {
-      t.bench = t.bench.filter(x => x !== benchC.id); t.players.push(benchC.id); benchC.bench = false; delete benchC.benchSince;
+      t.bench = t.bench.filter(x => x !== benchC.id); t.players.push(benchC.id); benchC.bench = false; delete benchC.benchSince; unlistExcess(benchC);
       hist(st, benchC, "promovido", t.id, t.id, 0);
       feed(st, "banco", `${t.name} sobe ${benchC.nick} do banco para os titulares${log && log.tries ? ` depois de ${log.tries} ${log.tries > 1 ? "tentativas" : "tentativa"} no mercado` : ""}.`, { teams: [t.id], pid: benchC.id });
       if (log) log.res = { pid: benchC.id, how: "banco" };
@@ -1402,7 +1515,7 @@ const CSMarket = (() => {
     for (const c of Object.values(db.players)) {
       if (c.ret || (c.team === t.id && !c.bench)) continue;
       const own = c.team === t.id, contracted = !!c.team && !own;
-      const forSale = contracted && db.teams[c.team].forSale && db.teams[c.team].forSale.pid === c.id;
+      const forSale = contracted && (!!c.sale || (db.teams[c.team].forSale && db.teams[c.team].forSale.pid === c.id));
       if (contracted && !st._win && !forSale) continue;           // durante o semestre: só livres, banco e quem está à venda; compras só na troca de semestre
       if (t.rebuild && S <= t.rebuild.until && !own && E.ovr(c) > t.rebuild.max && ageOf(st, c) > 20) continue;   // em reconstrução: elenco mais barato
       if (contracted && isManaged(st, c.team)) continue;          // a IA não mexe em jogadores das equipes geridas
@@ -1487,7 +1600,8 @@ const CSMarket = (() => {
     if (p.wantsOut) ask *= 0.8;                               // pediu para sair: o clube aceita menos
     const sel = p.team && db.teams[p.team];
     if (sel && sel.forSale && sel.forSale.pid === p.id && sel.forSale.si === si(st)) ask *= 0.7;   // à venda por falta de caixa
-    return round(Math.min(ask, clause(st, p) || ask));
+    ask = round(Math.min(ask, clause(st, p) || ask));
+    return p.sale ? round(ask * (1 - SALE_OFF)) : ask;   // posto à venda (franquia)
   }
   function attempt(st, db, t, c, out, pct, locked, ctx, r, pot, eye, o = {}) {
     const potTxt = pot ? ` Aposta no potencial: ${c.nick} tem ${ageOf(st, c)} anos.` : eye ? ` O rating de ${c.nick} no ano é menor que o de ${out.nick}, mas a comissão técnica vê nele um jogador melhor${c.igl ? " (e um IGL)" : c.role === "Suporte" ? " (o trabalho de suporte não aparece nos números)" : ""}.` : "";
@@ -1497,7 +1611,7 @@ const CSMarket = (() => {
     const outTxt = out ? ` ${out.nick} vai para o banco.` : "";
     if (c.team === t.id && c.bench && c.pause) { note("está afastado por burnout"); return "refused"; }
     if (c.team === t.id && c.bench) {
-      t.bench = t.bench.filter(x => x !== c.id); t.players.push(c.id); c.bench = false; delete c.benchSince;
+      t.bench = t.bench.filter(x => x !== c.id); t.players.push(c.id); c.bench = false; delete c.benchSince; unlistExcess(c);
       hist(st, c, "promovido", t.id, t.id, 0);
       if (out) toBench(st, db, t, out);
       feed(st, pot ? "aposta" : "banco", pot ? `${t.name} sobe o jovem ${c.nick} (${ageOf(st, c)} anos) do banco para os titulares${out ? ` no lugar de ${out.nick}` : ""}, de olho no potencial.` : `${t.name} promove ${c.nick} do banco${out ? ` no lugar de ${out.nick}` : " para fechar o elenco"}.${potTxt}`, { teams: [t.id], pid: c.id });
@@ -2364,6 +2478,7 @@ const CSMarket = (() => {
     }
     for (const id of st.teams) { const t = db.teams[id]; if (t && t.proj && !t.disbanded && !isManaged(st, id)) for (let k = 0; k < 3; k++) tryUpgrade(st, db, t, pct, locked, ctx, r, true); }
     for (let pass = 0; pass < 2; pass++) for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded && !isManaged(st, id) && r() < 0.25 + 0.2 * Math.min(pressOf(st, id), 2)) tryUpgrade(st, db, t, pct, locked, ctx, r, true); }
+    saleWindow(st, db, pct, ctx);
     // Bootcamp da janela: o elenco que vai jogar o próximo semestre treina junto; duplas antigas são esquecidas.
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded) { CH.initTeam(st, db, t, si(st)); CH.weekly(st, db, t, p => ageOf(st, p), 6 + 7 * CO().chemExtra(db, t)); CH.prune(t); } }
     roleChecks(st, db, ctx);
@@ -2385,6 +2500,8 @@ const CSMarket = (() => {
       if (t.players.length < 5) fillGap(st, db, t, pct, ctx, null);
     }
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded && !isManaged(st, id) && r() < 0.12 + 0.1 * Math.min(pressOf(st, id), 2)) tryUpgrade(st, db, t, pct, locked, ctx, r, true); }
+    saleWindow(st, db, pct, ctx);
+    saleDeadline(st, db, ctx);   // franquia: o banco fecha a semana 0 dentro do limite
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded) { CH.initTeam(st, db, t, si(st)); CH.prune(t); } }
     CO().windowStep(st, db, { feed, news: ctx.news, pct, pressOf: id => pressOf(st, id), managed: id => isManaged(st, id) });   // técnicos (sorteios próprios)
     delete st._r; delete st._pct; delete st._win;
@@ -2510,6 +2627,7 @@ const CSMarket = (() => {
     financeWindow(st, db, pct, ctx, E.rngFrom(hash(st.seedBase, st.year, st.sem, "financas")));
     bootcamps(st, db);
     debtWindow(st, db, pct, ctx);
+    benchExcess(st, db, ctx);
     eraHiring(st, db);
     markIntl(st, db, ctx);
     const gaps = [];
@@ -2718,7 +2836,7 @@ const CSMarket = (() => {
     // Equipes com caixa e vaga no banco apostam em jovens de alto potencial, de preferência da mesma língua.
     const ids = [...st.teams].sort((a, b) => hash(st.seedBase, st.year, st.sem, "bet", a) - hash(st.seedBase, st.year, st.sem, "bet", b));
     for (const id of ids) {
-      const t = db.teams[id]; if (!t || t.disbanded || isManaged(st, id) || (t.bench || []).length >= 2) continue;
+      const t = db.teams[id]; if (!t || t.disbanded || isManaged(st, id) || (t.bench || []).length >= (st.fr ? benchMax(st) : 2)) continue;
       const pc = pct[id] ?? 0.3;
       if (freeCash(st, db, t) < targetBudget(pc, st, t) * 0.3 || r() > 0.12 + 0.5 * youthOf(t)) continue;
       const cul = culture(db, t.players);
@@ -2767,21 +2885,27 @@ const CSMarket = (() => {
       else if (t.debt >= 2) forcedSale(st, db, t, pct, ctx);
     }
   }
+  // Comprador da IA para um jogador vendido: caixa, teto, limite de imports e reforço na função. out: quem perde a vaga.
+  function findBuyer(st, db, seller, p, fee, pct, locked) {
+    return st.teams.map(x => db.teams[x]).filter(b => b && b !== seller && !b.disbanded && !isManaged(st, b.id) && !locked.has(b.id)
+      && b.players.length >= 5 && freeCash(st, db, b) >= fee && (b.lg || regionOk(db, b, [...b.players, p.id], st)) && capFits(st, db, b, p, pct) && recruitFit(db, b, p) > -1)
+      .map(b => { const same = b.players.map(x => db.players[x]).filter(q => q && q.role === p.role).sort((a2, b2) => E.ovr(a2) - E.ovr(b2))[0]; return { b, out: same, gain: same ? E.ovr(p) - E.ovr(same) : -99 }; })
+      .filter(x => x.out && x.gain >= 1 && (!x.b.lg || regionOk(db, x.b, [...x.b.players.filter(y => y !== x.out.id), p.id], st))).sort((x, y) => (pct[y.b.id] ?? 0) - (pct[x.b.id] ?? 0) || y.gain - x.gain)[0] || null;
+  }
   function forcedSale(st, db, t, pct, ctx, why) {
     const locked = lockedTeams(st);
     const order = t.players.map(x => db.players[x]).filter(p => p && !p.loan).sort((a, b) => value(st, db, b, pct) - value(st, db, a, pct));
     for (const p of order.slice(0, 2)) {
       const fee = round(value(st, db, p, pct) * 0.75, 5000);
-      const buyers = st.teams.map(x => db.teams[x]).filter(b => b && b !== t && !b.disbanded && !isManaged(st, b.id) && !locked.has(b.id)
-        && b.players.length >= 5 && freeCash(st, db, b) >= fee && (b.lg || regionOk(db, b, [...b.players, p.id], st)) && capFits(st, db, b, p, pct) && recruitFit(db, b, p) > -1)
-        .map(b => { const same = b.players.map(x => db.players[x]).filter(q => q && q.role === p.role).sort((a2, b2) => E.ovr(a2) - E.ovr(b2))[0]; return { b, out: same, gain: same ? E.ovr(p) - E.ovr(same) : -99 }; })
-        .filter(x => x.out && x.gain >= 1 && (!x.b.lg || regionOk(db, x.b, [...x.b.players.filter(y => y !== x.out.id), p.id], st))).sort((x, y) => (pct[y.b.id] ?? 0) - (pct[x.b.id] ?? 0) || y.gain - x.gain);
-      const best = buyers[0]; if (!best) continue;
+      const best = findBuyer(st, db, t, p, fee, pct, locked); if (!best) continue;
       const { b, out } = best, role = p.role;
       // o comprador manda o pior da função para o banco (ou dispensa, se o banco estiver cheio)
-      b.players = b.players.filter(x => x !== out.id);
-      if ((b.bench || []).length < benchMax(st)) { (b.bench = b.bench || []).push(out.id); out.bench = true; out.benchSince = si(st); }
-      else release(st, db, out, "dispensa");
+      if (st.fr) toBench(st, db, b, out);
+      else {
+        b.players = b.players.filter(x => x !== out.id);
+        if ((b.bench || []).length < benchMax(st)) { (b.bench = b.bench || []).push(out.id); out.bench = true; out.benchSince = si(st); }
+        else release(st, db, out, "dispensa");
+      }
       sign(st, db, b, p, fee, "compra", pct, t.id);
       if (why === "crise") {
         feed(st, "venda", `Em crise, ${t.name} vende ${p.nick} para a ${b.name} por ${money(fee)}.`, { teams: [t.id, b.id], pid: p.id });
@@ -3261,6 +3385,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { enlist, shelve, capAudit, capAuditFlush, rosterFix, loansDirty, loanRes, capLoadR, capOkR, goldFits, fairSal, acceptP, preMarket, boardPct, eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { benchMax, listSale, unlist, saleWindow, saleDeadline, benchExcess, toBench, sign, enlist, shelve, capAudit, capAuditFlush, rosterFix, loansDirty, loanRes, capLoadR, capOkR, goldFits, fairSal, acceptP, preMarket, boardPct, eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;
