@@ -167,7 +167,8 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 
 ## Imports e residência
 
-- Até 2 não residentes entre os titulares, por liga.
+- Até 2 não residentes entre os titulares, por liga. Quem não é da região da liga não é residente: a regra "eu" exclui os
+  países das listas das outras ligas, nórdicos inclusos (task 28); a "apac" exclui os da SPL.
 - Residente é quem tem nacionalidade de um país da liga, ou o "formado em casa": chegou na liga com até 20 anos (idade no
   1º semestre creditado, `p.resAge`) e jogou 6 semestres por times dela (`RES_AGE = 20`, `RES_SEM = 6`). Quem chegou com
   21 ou mais é import para sempre naquela liga. Save antigo sem `resAge`: idade atual menos metade dos semestres, gravada
@@ -182,8 +183,9 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
   da folha das fundadoras daquela liga, arredondado para cima a 1000 (com 8 fundadoras, o p90 é a 2ª maior folha; com
   6, a maior). Contratação que passa do teto é recusada, para a IA e para o modo gestor, com o texto
   "Teto salarial: ...".
-- Teto mínimo (task 23): nenhuma liga abaixo do 3º menor teto entre as 8 (`capMin`), recalculado a cada consulta, então
-  anda com o fator de dinheiro. O piso sobe na mesma proporção.
+- Faixa de teto (task 28, no lugar do teto mínimo da task 23): todo teto entre 60% e 130% da média dos tetos brutos das 8
+  ligas, recalculada a cada consulta; fator de ±3% por semestre; teto de partida na metade do caminho para a média. O
+  piso acompanha o teto. Bônus de casa de 15% na liga de residência (`acceptP`, `renewP`).
 - Jogador designado: até 1 por franquia com vaga, marcado no contrato (`p.ct.dp`). Conta 30% do teto na folha
   (`capLoad`), qualquer que seja o salário. Nenhum outro contrato passa de 30% do teto (`maxSal`); acima disso, só na vaga
   de designado livre (`capOk`, `dpMark` depois de cada contrato). Vale para assinatura e renovação, IA e gestor.

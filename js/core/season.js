@@ -158,7 +158,7 @@ const CSSeason = (() => {
       MK.eraHiring(st, db);
       // Sem histórico, o ranking inicial sai da força dos elencos (senão todos empatam e a ordem do catálogo decide os convites).
       for (const id of teams) { const t = db.teams[id], o = t.players.slice(0, 5).map(p => E.ovr(db.players[p])); st.elo[id] = st.eloHist[id][0] = Math.round(1400 + 15 * (o.reduce((a, b) => a + b, 0) / (o.length || 1) - 67)); }
-    } else if (fran) LG.initState(st, db, { ligaBo: opts.ligaBo, desmonte: opts.desmonte, promo: opts.promo });   // as orgs são as das tabelas: nenhuma org nova do mercado
+    } else if (fran) LG.initState(st, db, { ligaBo: opts.ligaBo, desmonte: opts.desmonte, promo: opts.promo, band: opts.band, home: opts.home });   // as orgs são as das tabelas: nenhuma org nova do mercado
     else MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
     if (fran) LG.coefSeed(st, db);   // semente do coeficiente das ligas: precisa do VRS inicial

@@ -121,7 +121,10 @@ ligas entram direto na fase 2 do Major.
 
 ## Imports
 
-Cada equipe pode ter até 2 titulares de fora da liga. Quem joga 6 semestres numa liga, tendo chegado a ela com até 20
+Cada equipe pode ter até 2 titulares de fora da liga. Quem não é da região da liga não é residente e conta como import.
+A EPL vale para a Europa, menos os países das outras ligas: russos (VLCS), países da SPL e nórdicos (NMCS) são imports
+na EPL. A PPL vale para a Ásia, menos os países da SPL. Equipe da EPL que já tinha nórdicos titulares quando a regra
+mudou (task 28) mantém os contratos, mas não põe outro import. Quem joga 6 semestres numa liga, tendo chegado a ela com até 20
 anos, passa a ser da casa nela. Quem chega com mais de 20 é import nela para sempre. Equipe
 que já começa com mais de 2 mantém os contratos, mas não contrata outro import. Org do VPC segue o limite da liga
 que ela quer disputar.
@@ -130,9 +133,10 @@ que ela quer disputar.
 
 Cada liga tem um teto salarial sobre a folha de titulares e reservas. No começo, ele vale 1,1 vez a folha da 2ª
 equipe mais cara entre as fundadoras (em liga de 6, a da mais cara), com os elencos da base como vieram (equipe vazia
-conta zero). Nenhuma liga fica abaixo do teto mínimo: o 3º menor teto entre as 8 ligas. Na base de referência, a CSPL
-tem $253 mil e a PPL ($142 mil) e a LLCS ($237 mil) sobem para esse valor. Uma contratação que passa do teto é
-recusada, para a IA e para você, com a mensagem "Teto salarial: ...".
+conta zero). Esse valor vai até a metade do caminho para a média das 8 ligas. Depois, todo teto fica numa faixa entre
+60% e 130% da média dos tetos das 8 ligas (faixa de teto, task 28). Na base de referência (seed 3), a média é $457 mil.
+A EPL fica presa em $594 mil e a PPL começa em $300 mil. Uma contratação que passa do teto é recusada, para a IA e
+para você, com a mensagem "Teto salarial: ...".
 
 Jogador designado (como na MLS): cada franquia pode ter um. Ninguém mais pode ganhar mais de 30% do teto. O designado
 pode ganhar acima disso e conta só 30% do teto na folha, qualquer que seja o salário. Um contrato acima de 30% só
@@ -140,13 +144,18 @@ cabe se a vaga de designado estiver livre. A renovação segue a mesma regra: o 
 outros não. Não há mais exceções: quem passou do teto (porque o teto caiu) não dispensa ninguém, só não soma salário.
 O elenco, o mercado e a tela Ligas mostram o Designado.
 
-O teto anda com a liga. A cada semestre, as 3 ligas mais bem colocadas no coeficiente ganham 5% e as 3 piores perdem
-5%. O fator fica entre 0,6 e 1,6 vez o valor de partida, e o teto mínimo é recalculado a cada vez. Os prêmios da liga
-usam o mesmo fator.
+O teto anda com a liga. A cada semestre, as 3 ligas mais bem colocadas no coeficiente ganham 3% e as 3 piores perdem
+3%. O fator fica entre 0,6 e 1,6 vez o valor de partida, e a faixa é recalculada a cada vez. Os prêmios da liga
+usam o mesmo fator. Save de antes da faixa ganha a faixa e o passo de 3% ao carregar, valendo da virada seguinte, com
+uma notícia na virada ("Novo regulamento financeiro"). O teto de partida dele não é refeito.
+
+Bônus de casa: na liga em que é residente, o jogador avalia a oferta como se ela fosse 15% maior. Vale para contratar,
+para a escolha do livre na pré-temporada e para renovar. Fora da liga de residência, nada muda. Save antigo ganha o
+bônus ao carregar.
 
 Cada equipe com vaga recebe uma cota de 40% do teto por semestre. Quem fecha o semestre com a folha abaixo do piso paga
 a diferença como multa. O piso é metade da folha mediana das fundadoras, vezes o fator, e sobe na mesma proporção
-quando o teto mínimo levanta o teto da liga.
+quando a faixa levanta o teto da liga (e cai quando a faixa o segura).
 
 O VPC tem um teto por pool: 40% da média dos tetos das ligas que o pool alimenta. O contrato máximo no VPC é 20% desse
 teto, e no VPC não há designado. Org do VPC não tem piso nem cota.
@@ -279,7 +288,7 @@ equipes por semestre) e `capFill` (de 0 a 18 locais pelo mínimo). As duas exce�
 
 ### Regras de dinheiro novas
 
-Regras de 27/12/2026: teto mínimo (o 3º menor teto das 8 ligas), teto do VPC em 40% da média das ligas que ele
+Regras de 27/12/2026 (o teto mínimo saiu na task 28, trocado pela faixa de teto): teto mínimo (o 3º menor teto das 8 ligas), teto do VPC em 40% da média das ligas que ele
 alimenta, contrato máximo de 30% do teto (20% do teto do VPC), um designado por equipe com vaga contando 30% do
 teto, desmonte na fundação (núcleo de até 3 locais) e mercado livre na semana 0. O jogador local gerado para fechar
 o elenco assina pelo maior salário que cabe no teto, nunca abaixo de $500 (se nem isso couber, assina por $500 acima

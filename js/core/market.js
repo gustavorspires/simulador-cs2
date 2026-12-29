@@ -1215,7 +1215,7 @@ const CSMarket = (() => {
     // de designado o craque tolera um elenco mais fraco (dpTol).
     if (st.fr && t.lg && st.fr.lg[t.lg]) {
       const dp = t.slot && newSal > LGm().maxSal(st, t);
-      a = 0.5 + (dest - cur) * 0.5 + clamp(newSal / fairSal(st, p) - 1, -0.6, 0.6) + (curSal ? clamp(raise - 1, -0.5, 0.5) * 0.3 : 0) + (dp ? 0.1 : 0) + (t.players.filter(x => x !== p.id).length < 5 ? 0.05 : 0);
+      a = 0.5 + (dest - cur) * 0.5 + clamp(newSal * homeK(st, p, t) / fairSal(st, p) - 1, -0.6, 0.6) + (curSal ? clamp(raise - 1, -0.5, 0.5) * 0.3 : 0) + (dp ? 0.1 : 0) + (t.players.filter(x => x !== p.id).length < 5 ? 0.05 : 0);
       if (dp) dpTol = DP_TOL;
     }
     if (p.team && !p.bench && p.team !== t.id && dest - cur < 0.15) a -= 0.2;   // titular não troca de equipe por uma do mesmo nível
@@ -1596,11 +1596,14 @@ const CSMarket = (() => {
   // transferência, com origem e destino iguais, anulava o peso do nível da equipe e metade dos titulares saía livre).
   // Pesam o nível da equipe, o salário e a fase vencedora; um titular bem acima do resto do elenco numa equipe fraca
   // prefere testar o mercado.
+  // Bônus de casa (st.fr.home, 15% por padrão; home: false desliga): na liga em que é residente, a oferta conta
+  // 1 + home vezes mais (acceptP, escolha da pré-temporada e renewP).
+  const homeK = (st, p, t) => st.fr && st.fr.home && LGm().resident(p, t.lg) ? 1 + st.fr.home : 1;
   function renewP(st, db, p, t, pct, sal) {
     const lvl = pct[t.id] ?? 0.3, raise = p.ct && p.ct.sal ? sal / p.ct.sal : 1.2;
     let a = 0.45 + 0.45 * lvl + clamp(raise - 1, -0.5, 1) * 0.5 + 0.2 * hotOf(st, t.id);
     // Franquia: a oferta contra o justo pesa mais e a força do time menos (como em acceptP).
-    if (st.fr && t.lg && st.fr.lg[t.lg]) a = 0.55 + 0.25 * lvl + clamp(sal / fairSal(st, p) - 1, -0.6, 0.6) * 0.6 + clamp(raise - 1, -0.5, 1) * 0.3 + 0.2 * hotOf(st, t.id);
+    if (st.fr && t.lg && st.fr.lg[t.lg]) a = 0.55 + 0.25 * lvl + clamp(sal * homeK(st, p, t) / fairSal(st, p) - 1, -0.6, 0.6) * 0.6 + clamp(raise - 1, -0.5, 1) * 0.3 + 0.2 * hotOf(st, t.id);
     const gap = levelGap(db, p, t);
     if (gap > 3) a -= Math.min(0.3, 0.05 * (gap - 3)) * (1 - lvl);
     return clamp(a, 0.05, 0.97);
