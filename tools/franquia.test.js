@@ -1672,10 +1672,13 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // Corte: VPC com 9 na virada perde um para a fila e volta a 8.
   const extra = db.teams[st.fr.wait.nor[0]];
   MK.enlist(st, db, extra, S.CTX); st.fr.wait.nor = st.fr.wait.nor.filter(x => x !== extra.id); st.fr.pools.nor.push(extra.id);
-  const before = [...st.fr.pools.nor], w0 = st.fr.wait.nor.length;
+  // Só o corte: sem expansão da liga nesta virada (quem sobe por expansão também sai do VPC, sem ir para a fila).
+  delete st.fr.lg.nor.expAt; st.fr.lg.nor.expRun = 0;
+  const before = [...st.fr.pools.nor], w0 = st.fr.wait.nor.length, sl0 = JSON.stringify(st.fr.lg.nor.slots);
   ok(before.length === 9, `pirâmide: VPC Nordic com 9 antes do corte (${before.length})`);
   LG.semesterEnd(st, db, S.CTX);
   const out = before.filter(id => !st.fr.pools.nor.includes(id));
+  ok(JSON.stringify(st.fr.lg.nor.slots) === sl0, "pirâmide: as vagas da liga Nordic não mudam na virada do corte");
   ok(st.fr.pools.nor.length === 8 && out.length === 1 && st.fr.wait.nor[st.fr.wait.nor.length - 1] === out[0] && st.fr.wait.nor.length === w0 + 1, `pirâmide: corte acima de 8 manda um para o fim da fila (${st.fr.pools.nor.length}, ${out.join(", ")})`);
 }
 // Pirâmide na base real (tools/world.js, não a fixture): nenhuma org da lista vira duplicata de uma equipe da base.

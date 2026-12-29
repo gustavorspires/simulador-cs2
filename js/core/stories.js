@@ -13,7 +13,8 @@ const CSStories = (() => {
   const quiet = e => !!RU.T(e).quiet;
   function quietTeams(st) {
     const q = new Set(), loud = new Set();
-    for (const e of st.events || []) for (const id of e.teams || []) (quiet(e) ? q : loud).add(id);
+    // O playoff de acesso não tira o desafiante do VPC do segundo plano: a série aparece, mas os números do ano dele vêm do VPC.
+    for (const e of st.events || []) if (e.kind !== "promo") for (const id of e.teams || []) (quiet(e) ? q : loud).add(id);
     for (const id of loud) q.delete(id);
     return q;
   }

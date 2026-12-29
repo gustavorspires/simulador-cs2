@@ -90,7 +90,7 @@ VPC da liga dela.
 |---|---|
 | 1 a 9 | Metade 1 da liga e do VPC: todos contra todos completo (1 a 4 turnos, pelo tamanho), 1 ou 2 rodadas MD1 por semana |
 | 10 | Copa do turno: os 4 primeiros da metade 1, semifinais MD3 e final MD5 |
-| 11 e 12 | Valve Premier Cup, 16 equipes: os dois finalistas de cada copa do turno (na pirâmide, mais o 3º da copa das 2 primeiras ligas do coeficiente). Suíço e depois playoffs de 8 |
+| 11 e 12 | Valve Premier Cup, 16 equipes: os dois finalistas de cada copa do turno (na pirâmide, mais o 3º da copa das 2 primeiras ligas do coeficiente). 4 grupos GSL de 4 (dupla eliminação, avançam 2 por grupo) e depois playoffs de 8 |
 | 13 a 21 | Metade 2, no mesmo formato da metade 1 |
 | 22 | Finals da liga: os 4 primeiros da tabela somada |
 | 23 | Last Chance da liga: quadrangular de 4, todos contra todos em MD3, por 1 ou 2 vagas no Major |

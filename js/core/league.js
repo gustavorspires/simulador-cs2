@@ -583,7 +583,7 @@ const CSLeague = (() => {
         venue: { g: { name: "Centro de eventos (fases iniciais)", city: h[0], cc: h[1], cap: 2000 }, p: { name: h[2], city: h[0], cc: h[1], cap: h[3] } } };
     };
     add({ ...host("msi", "Valve Premier Cup"), tier: "msi", kind: "msi", org: "Valve", size: 16, prize: Math.round(1000000 * wp), inviteWeek: -1,
-      fmt: { stages: [{ type: "suico", n: 16, bo: 3, inv: 0 }], po: { n: 8, bo: 3, final: 5 } }, phases: [{ week: 11, run: "stage", k: 0 }, { week: 12, run: "po" }], src: { type: "msi" } });
+      fmt: { stages: [{ type: "gsl", n: 16, bo: 3, inv: 0 }], po: { n: 8, bo: 3, final: 5 } }, phases: [{ week: 11, run: "stage", k: 0 }, { week: 12, run: "po" }], src: { type: "msi" } });
     for (const lg of on) mata({ name: `${LEAGUES[lg].name} Finals ${tag}`, short: `${LEAGUES[lg].name} Finals`, kind: "playoffs" }, lg, 22, "total", 300000);
     const fmt = RU.clone(RU.PRESETS.major.find(p => p.id === "duas").r);
     add({ ...host("major", "Valve Major"), tier: "major", kind: "major", org: "Valve", size: 24, invSize: 8, keepOrder: true, prize: Math.round(2000000 * wp), inviteWeek: -1,
