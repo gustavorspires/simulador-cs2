@@ -512,7 +512,7 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   `toBench` e `sign` não dispensam: `listSale` marca `p.sale = { si, k }` (`"gestor"` ou `"excesso"`) e anuncia no feed.
   `askPrice` e as propostas da IA pelos jogadores de equipes geridas (`gmIncoming`) descontam 10% (`SALE_OFF`); quem
   está à venda na IA entra na busca mesmo durante o semestre. `windowOpen` chama `benchExcess` (anuncia o excedente da
-  IA, avisa o gestor), `semesterEnd` e `preseason` chamam `saleWindow` (comprador pela mesma regra da venda forçada,
+  IA, avisa o gestor), `GM.sell` na janela e a virada chamam `saleOffers` (propostas pelos anunciados das geridas), `semesterEnd` e `preseason` chamam `saleWindow` (comprador pela mesma regra da venda forçada,
   `findBuyer`) e `preseason` termina em `saleDeadline` (dispensa o que passou do limite).
 
 ### Convites e vagas

@@ -1737,6 +1737,7 @@ const CSSeason = (() => {
     PR.push(st, PR.windowArticle(st, db, py, ps));   // começo do semestre: resumo da janela
     PR.push(st, PR.semesterArticle(st, db, semSnap, rankList(st, db)));   // balanço do semestre e panorama do próximo
     ST.afterTurnover(st, db, lineup0, news);
+    if (st.fr) MK.GM.saleOffers(st, db, CTX);   // semana 0: propostas por quem as equipes geridas seguem vendendo
     return { semesterEnded: summary };
   }
 

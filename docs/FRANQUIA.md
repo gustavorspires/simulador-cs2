@@ -235,7 +235,9 @@ pode preferir ser designado num time menor a uma vaga limitada pelo teto num tim
 Na franquia cada equipe tem 1 vaga no banco. O reserva continua na folha e no teto.
 
 O gestor pode pôr um jogador do elenco à venda (painel do jogador na Gestão). Ele ganha o selo "à venda", pode receber
-propostas da IA, sempre 10% abaixo do valor, e o preço que o clube pede por ele também cai 10%. A IA faz o mesmo com o
+propostas da IA, sempre 10% abaixo do valor, e o preço que o clube pede por ele também cai 10%. As propostas chegam
+quando a janela abre, na hora em que ele é anunciado com a janela aberta (semana 27 ou semana 0) e de novo na semana 0
+se ele seguir à venda. Só faz proposta quem tem vaga entre os titulares ou melhora um deles; pode não vir nenhuma. A IA faz o mesmo com o
 excedente do banco: quem vale menos é anunciado, as outras equipes podem comprar durante o semestre ou na janela, e
 quem sobra é vendido a uma equipe que ele reforce.
 

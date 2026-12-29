@@ -811,7 +811,7 @@ const CSMarket = (() => {
     const t = db.teams[tid], out = outPid && db.players[outPid], inn = inPid && db.players[inPid];
     if (inn && !(t.bench || []).includes(inPid)) return { ok: false, msg: "Esse jogador não está no banco." };
     if (out && !t.players.includes(outPid)) return { ok: false, msg: "Esse jogador não é titular." };
-    if (out && !inn && (t.bench || []).length >= benchMax(st)) return { ok: false, msg: `O banco já tem ${benchMax(st)}.` };
+    if (out && !inn && (t.bench || []).length >= benchMax(st) && !(st.fr && inWindow(st))) return { ok: false, msg: `O banco já tem ${benchMax(st)}.` };
     const after = [...t.players.filter(x => x !== outPid), ...(inn ? [inPid] : [])];
     if (inn && t.lg && after.length > 5) return { ok: false, msg: "Já são 5 titulares: escolha quem desce." };
     if (inn && !regionOk(db, t, after, st)) return { ok: false, msg: t.lg ? importMsg(db, t, inn, after) : `Trava de região: com ${inn.nick} a equipe teria 3 ou mais titulares de fora de ${t.home || t.region}.` };
@@ -821,7 +821,7 @@ const CSMarket = (() => {
     checkCore(st, db, t, ctx);
     const txt = out && inn ? `${inn.nick} sobe para os titulares no lugar de ${out.nick}, que vai para o banco.` : out ? `${out.nick} vai para o banco.` : `${inn.nick} sobe para os titulares.`;
     gmLog(st, t, txt, { pid: (inn || out).id });
-    return { ok: true, msg: txt + (t.players.length < 5 ? " Atenção: a equipe está com menos de 5 titulares." : "") };
+    return { ok: true, msg: txt + (t.players.length < 5 ? " Atenção: a equipe está com menos de 5 titulares." : "") + overMsg(st, t) };
   }
   // Gestor escolhe quem faz a call. Só um IGL por equipe: os outros perdem a marca.
   function gmSetIgl(st, db, tid, pid, ctx) {
@@ -884,7 +884,9 @@ const CSMarket = (() => {
     if (on) listSale(st, db, t, p, "gestor"); else unlist(p);
     const txt = on ? `${t.name} põe ${p.nick} à venda.` : `${t.name} tira ${p.nick} da venda.`;
     gmLog(st, t, txt, { pid });
-    return { ok: true, msg: txt };
+    if (!on || !inWindow(st)) return { ok: true, msg: txt };
+    const n = saleOffers(st, db, ctx, [pid]);
+    return { ok: true, msg: `${txt} ${n ? `${n === 1 ? "Chegou 1 proposta" : `Chegaram ${n} propostas`}.` : "Nenhuma equipe fez proposta agora."}` };
   }
   // ---------- Propostas recebidas pelas equipes geridas ----------
   // Na abertura da janela (fim da semana 26), equipes da IA avaliam os jogadores das geridas com a lógica do mercado:
@@ -943,6 +945,40 @@ const CSMarket = (() => {
       if (best.fee >= 120000 && ctx) ctx.news(st, 26, `${t.name} oferece ${money(best.fee)} à ${owner.name} por ${c.nick}.`, best.fee >= 250000 ? "transfer" : "mercado");
     }
   }
+  // Franquia: propostas pelos jogadores das geridas postos à venda, para quem foi anunciado com a janela aberta (GM.sell)
+  // ou segue à venda na semana 0 (as propostas da semana 27 expiram na virada). Sem sorteio: até SALE_OFFERS compradores,
+  // os que mais querem, sempre a valor menos 10%. Serve quem tem vaga entre os titulares ou melhora um dos dois piores.
+  const SALE_OFFERS = 3;
+  function saleOffers(st, db, ctx, pids) {
+    if (!st.fr || !st.gm || !st.gm.teams || !inWindow(st)) return 0;
+    CTXX = ctx;
+    const pct = gmPct(st, db), S = si(st);
+    st.gm.inbox = (st.gm.inbox || []).filter(o => o.status !== "pendente" || o.si === S);
+    const listed = Object.keys(st.gm.teams).flatMap(tid => { const t = db.teams[tid]; return t ? [...t.players, ...(t.bench || [])] : []; })
+      .filter(id => (!pids || pids.includes(id)) && db.players[id] && db.players[id].sale);
+    let made = 0;
+    for (const pid of listed) {
+      const c = db.players[pid], owner = db.teams[c.team], fee = round(value(st, db, c, pct) * (1 - SALE_OFF)), cands = [];
+      for (const bid of st.teams) {
+        const t = db.teams[bid];
+        if (isManaged(st, bid) || !t || t.disbanded || fee > spendable(st, db, t)) continue;
+        const open = t.players.length < 5;
+        const gain = open ? 0.1 : Math.max(-9, ...[...t.players].sort((a, b) => evalFor(st, t, db.players[a]) - evalFor(st, t, db.players[b])).slice(0, 2)
+          .filter(out => fits(db, t, out, c) && regionOk(db, t, [...t.players.filter(x => x !== out), pid], st)).map(out => evalFor(st, t, c) - evalFor(st, t, db.players[out])));
+        if (gain < 0 || (open && !regionOk(db, t, [...t.players, pid], st)) || !capFits(st, db, t, c, pct) || recruitFit(db, t, c) < -0.1) continue;
+        const ap = acceptP(st, db, c, t, pct); if (ap < 0.25) continue;
+        cands.push({ t, ap, u: gain + 0.05 * (ap - 0.5) + recruitFit(db, t, c) });
+      }
+      for (const { t, ap } of cands.sort((a, b) => b.u - a.u || (a.t.id < b.t.id ? -1 : 1)).slice(0, SALE_OFFERS)) {
+        const id = `${S}-${t.id}-${pid}`;
+        if (st.gm.inbox.some(o => o.id === id)) continue;   // a mesma proposta não volta ao tirar e pôr à venda
+        st.gm.inbox.push({ id, si: S, y: st.year, s: st.sem, from: t.id, to: owner.id, pid, nick: c.nick, fee, maxPay: Math.round(Math.min(spendable(st, db, t), value(st, db, c, pct) * 2.4)), sal: salaryFor(st, db, c, t, pct), interest: chanceLabel(ap), ap, kind: "proposta", status: "pendente" });
+        gmLog(st, owner, `${t.name} faz uma proposta de ${money(fee)} por ${c.nick}.`, { pid, fee });
+        made++;
+      }
+    }
+    return made;
+  }
   // Fecha a venda: o comprador da IA assina, o titular dele que perde a vaga vai para o banco.
   function gmExecute(st, db, o, pct, viaClause) {
     const buyer = db.teams[o.from], seller = db.teams[o.to], p = db.players[o.pid];
@@ -989,7 +1025,7 @@ const CSMarket = (() => {
 
   // Aviso da semana 0 para a equipe gerida com elenco incompleto.
   const shortMsg = (t, n) => `${t.name}: seu elenco tem ${n} jogador${n === 1 ? "" : "es"}. Contrate na semana 0 ou um jogador de emergência entra quando a semana 1 começar.`;
-  const GM = { shortMsg, sell: gmSell, incoming: gmIncoming, respond: gmRespond, expire: gmExpire, ensure: (st, db, t, ctx) => gmEmergency(st, db, t, gmPct(st, db), ctx), isManaged, inWindow, filter: gmFilter, offer: gmOffer, loan: gmLoan, lendOut: gmLendOut, renew: gmRenew, renewTerms: (st, db, tid, pid) => { st.gm = st.gm || {}; const t = db.teams[tid], p = db.players[pid]; if (!t || !p) return null; const T = playerTalk(st, db, t, p, gmPct(st, db), "renova"); return { ...T, sal: T.ask }; }, release: gmRelease, swap: gmSwap, setIgl: gmSetIgl, setRole: gmSetRole, transfer: gmTransfer, setTeam: gmSetTeam, chanceLabel };
+  const GM = { shortMsg, saleOffers, sell: gmSell, incoming: gmIncoming, respond: gmRespond, expire: gmExpire, ensure: (st, db, t, ctx) => gmEmergency(st, db, t, gmPct(st, db), ctx), isManaged, inWindow, filter: gmFilter, offer: gmOffer, loan: gmLoan, lendOut: gmLendOut, renew: gmRenew, renewTerms: (st, db, tid, pid) => { st.gm = st.gm || {}; const t = db.teams[tid], p = db.players[pid]; if (!t || !p) return null; const T = playerTalk(st, db, t, p, gmPct(st, db), "renova"); return { ...T, sal: T.ask }; }, release: gmRelease, swap: gmSwap, setIgl: gmSetIgl, setRole: gmSetRole, transfer: gmTransfer, setTeam: gmSetTeam, chanceLabel };
 
   // ---------- Início ----------
   function init(st, db, ctx) {
@@ -1211,7 +1247,8 @@ const CSMarket = (() => {
     if (!st.fr) return;
     if (ctx) CTXX = ctx;
     const pct = st._pct || rankPct(st, db, ctx);
-    for (const t of franTeams(st, db)) {
+    // Duas passadas: um emprestado dispensado volta para o banco do dono, que pode já ter passado.
+    for (const t of [...franTeams(st, db), ...franTeams(st, db)]) {
       const gm = isManaged(st, t.id);
       if (overBench(st, t) && !gm) listExcess(st, db, t, pct);
       while (overBench(st, t)) {
@@ -1818,6 +1855,7 @@ const CSMarket = (() => {
       }
       if (freeCash(st, db, t) < 0 && !isManaged(st, t.id) && r() < 0.35) sellForCash(st, db, t, pct, ctx, r);
     }
+    if (st.fr) for (const t of franTeams(st, db)) if (!overBench(st, t)) for (const p of benchPlayers(db, t)) unlistExcess(p);
     roleChecks(st, db, ctx);
     if (st.week === SEM - 5 || st.week === SEM - 3 || st.week === SEM - 1) rumors(st, db, pct, ctx);
     delete st._r; delete st._pct;
@@ -2502,6 +2540,7 @@ const CSMarket = (() => {
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded && !isManaged(st, id) && r() < 0.12 + 0.1 * Math.min(pressOf(st, id), 2)) tryUpgrade(st, db, t, pct, locked, ctx, r, true); }
     saleWindow(st, db, pct, ctx);
     saleDeadline(st, db, ctx);   // franquia: o banco fecha a semana 0 dentro do limite
+    if (st.fr) gmExpire(st);      // e as propostas da semana 0 acabam com ela
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded) { CH.initTeam(st, db, t, si(st)); CH.prune(t); } }
     CO().windowStep(st, db, { feed, news: ctx.news, pct, pressOf: id => pressOf(st, id), managed: id => isManaged(st, id) });   // técnicos (sorteios próprios)
     delete st._r; delete st._pct; delete st._win;

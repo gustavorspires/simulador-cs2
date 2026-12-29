@@ -145,6 +145,36 @@ step("venda pelo gestor", () => {
   ok(hit, "jogador à venda de equipe gerida recebe proposta em 1 ano");
 });
 
+// Anunciado com a janela já aberta (semana 27 ou semana 0): a proposta chega antes do prazo do banco.
+step("venda com a janela aberta", () => {
+  for (const when of ["27", "0", "antes"]) {
+    const st = fran(3); to(st, when === "antes" ? 20 : 26);
+    const db = st.db, t = aiTeam(st);
+    GM.setTeam(st, db, t.id, "teste", true);
+    t.budget = 5e8;
+    if (when === "antes") for (const id of t.players) GM.sell(st, db, t.id, id, true, S.CTX);
+    to(st, when === "0" || when === "antes" ? 0 : 27);
+    const S0 = st.year * 2 + st.sem - 1;
+    if (when !== "antes") for (const id of [...t.players, ...(t.bench || [])]) GM.sell(st, db, t.id, id, true, S.CTX);
+    const offers = () => (st.gm.inbox || []).filter(o => o.to === t.id && o.si === S0 && o.status === "pendente");
+    const list = offers();
+    ok(list.length > 0, `semana ${when}: proposta antes do prazo (${list.length})`);
+    ok(new Set(list.map(o => o.id)).size === list.length, `semana ${when}: sem proposta repetida`);
+    for (const id of t.players) { GM.sell(st, db, t.id, id, false, S.CTX); GM.sell(st, db, t.id, id, true, S.CTX); }
+    ok(new Set(offers().map(o => o.id)).size === offers().length, `semana ${when}: tirar e pôr à venda não repete`);
+    if (when === "0") { to(st, 1); ok(!(st.gm.inbox || []).some(o => o.status === "pendente"), "propostas da semana 0 acabam com ela"); }
+  }
+});
+
+step("marca de excesso cai no meio do semestre", () => {
+  const st = fran(3); to(st, 5);
+  const db = st.db, t = aiTeam(st);
+  t.bench = []; t.budget = 5e8;
+  const p = addBench(st, t, frees(st)[0]); p.sale = { si: MK.si(st), k: "excesso" };
+  S.advanceWeek(st, db);
+  ok(!p.sale, "reserva dentro do limite sai da venda");
+});
+
 step("save antigo de banco", () => {
   const st = fran(3); to(st, 10);
   const db = st.db, ai = aiTeam(st), gm = aiTeam(st, [ai.id]);
