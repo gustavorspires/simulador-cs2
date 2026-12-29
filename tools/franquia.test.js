@@ -1210,6 +1210,65 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(LG.capLoad(st, db, pa) <= cap && LG.capOk(st, db, pa, 0), `empréstimo: na volta a pa fica dentro do teto (${LG.capLoad(st, db, pa)} de ${cap})`);
   ok(MK.loanRes(st, db, pa).v === 0, "empréstimo: depois da volta não há reserva");
 }
+// Task 27, revisão 2: o contrato do emprestado é do dono. Quem pegou emprestado não renova; o dono renova no teto dele;
+// sem renovação o jogador sai livre na virada e o empréstimo acaba.
+{
+  const { S } = require("./world.js"), MK = S.MK;
+  const setup = () => {
+    const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = st.db;
+    S.advanceWeek(st, db); st.week = 0;
+    const v = db.teams.vks, k = db.players.kye;
+    MK.GM.setTeam(st, db, "vks", "teste", true);
+    v.players = v.players.filter(x => x !== k.id); v.bench = [...(v.bench || []), k.id]; k.bench = true;
+    k.ct.end = MK.si(st) + 1; k.ct.sal = 2000;
+    const r = MK.GM.lendOut(st, db, "vks", k.id, S.CTX);
+    k.ct.end = MK.si(st);   // o contrato acaba no semestre do empréstimo (o empréstimo vai até o seguinte)
+    return { st, db, v, k, r };
+  };
+  {
+    const { st, db, v, k, r } = setup();
+    ok(r.ok && k.loan && k.loan.from === "vks", `renovação do emprestado: kye emprestado (${r.msg})`);
+    const by = k.team, ct0 = JSON.stringify(k.ct);
+    st.week = 22; MK.weekly(st, db, S.CTX);
+    ok(JSON.stringify(k.ct) === ct0 && k.team === by, "renovação do emprestado: quem pegou emprestado não conversa nem renova");
+    MK.GM.setTeam(st, db, by, "outro", true);
+    const rb = MK.GM.renew(st, db, by, k.id, { sal: 3000, len: 2 }, S.CTX);
+    ok(!rb.ok && k.ct.end === MK.si(st), `renovação do emprestado: gestor de quem pegou emprestado não renova (${rb.msg})`);
+    MK.GM.setTeam(st, db, by, "outro", false);
+    st.week = 27; MK.semesterEnd(st, db, S.CTX);
+    ok(!k.team && !k.ct && !k.loan && ![...db.teams[by].players, ...(db.teams[by].bench || [])].includes(k.id), "renovação do emprestado: sem renovação do dono, sai livre e o empréstimo acaba");
+    ok(MK.capLoadR(st, db, v) <= LG.capOf(st, v.lg, v), "renovação do emprestado: o dono fica dentro do teto");
+  }
+  {
+    const { st, db, v, k } = setup(), cap = LG.capOf(st, v.lg, v);
+    const big = cap - MK.capLoadR(st, db, v, [k.id]) + 1000;
+    const r1 = MK.GM.renew(st, db, "vks", k.id, { sal: big, len: 2 }, S.CTX);
+    ok(!r1.ok && /^Teto salarial: /.test(r1.msg), `renovação do emprestado: o dono não renova acima do teto dele (${r1.msg})`);
+    const T = MK.GM.renewTerms(st, db, "vks", k.id), fits = MK.capOkR(st, db, v, T.sal, [k.id]);
+    const r2 = MK.GM.renew(st, db, "vks", k.id, { sal: T.sal, len: T.len }, S.CTX);
+    ok(r2.ok === fits && (!fits || (k.ct.end > MK.si(st) && k.ct.team === "vks" && MK.capLoadR(st, db, v) <= cap)), `renovação do emprestado: o dono renova no teto dele (${r2.msg})`);
+  }
+}
+// Reserva do designado só quando a vaga está livre (ninguém do elenco é designado), e a mensagem cita o emprestado.
+{
+  const { S } = require("./world.js"), MK = S.MK;
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = st.db;
+  S.advanceWeek(st, db); st.week = 0;
+  const t = Object.values(db.teams).find(x => x.slot && x.lg && LG.dpOf(db, x) && x.players.length === 5), max = LG.maxSal(st, t);
+  const q = t.players.map(id => db.players[id]).find(p => !p.ct.dp), to = Object.values(db.teams).find(x => x.lg && x !== t);
+  q.ct.sal = max + 20000;
+  t.players = t.players.filter(x => x !== q.id); q.team = to.id; q.bench = true; to.bench = [...(to.bench || []), q.id];
+  q.loan = { from: t.id, to: to.id, until: MK.si(st) + 1, fee: 0 }; MK.loansDirty();
+  const R1 = MK.loanRes(st, db, t);
+  ok(R1.v === q.ct.sal && !R1.dp, `designado no elenco: o emprestado acima do máximo reserva o salário inteiro (${R1.v} de ${q.ct.sal})`);
+  const d = db.players[LG.dpOf(db, t)]; delete d.ct.dp; d.ct.sal = Math.min(d.ct.sal, max);
+  const R2 = MK.loanRes(st, db, t);
+  ok(R2.v === max && R2.dp && R2.pid === q.id, `vaga de designado livre: o emprestado a reserva e conta o máximo (${R2.v})`);
+  MK.GM.setTeam(st, db, t.id, "teste", true); t.budget = 9e9;
+  const fa = Object.values(db.players).find(p => !p.team && !p.ret && LG.resident(p, t.lg)) || Object.values(db.players).find(p => !p.team && !p.ret);
+  const r = MK.GM.offer(st, db, t.id, fa.id, { sal: max + 1000, len: 2 }, S.CTX);
+  ok(!r.ok && r.msg.includes(q.nick) && /reservada/.test(r.msg), `mensagem do teto cita o designado emprestado (${r.msg})`);
+}
 Promise.all(dez).then(rs => {
   for (const r of rs) {
     ok(!r.bad.length, `seed ${r.seed}, 10 anos: ${r.bad.slice(0, 8).join("; ")}${r.bad.length > 8 ? ` (+${r.bad.length - 8})` : ""}`);
