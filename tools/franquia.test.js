@@ -53,7 +53,7 @@ if (process.argv[2] === "--emp") {
   const gm = "fur"; MK.GM.setTeam(st, db, gm, "teste", true);
   MK.capAudit(audit);
   let sem = st.sem, n = 0, tried = 0, refused = 0, lent = 0, wkWin = null;
-  const check = () => { for (const p of Object.values(db.players)) if (p.loan && !(p.ct && p.ct.end >= p.loan.until)) bad.push(`${st.year}.${st.sem} sem ${st.week}: ${p.id} emprestado até ${p.loan.until} com contrato até ${p.ct ? p.ct.end : "nenhum"}`); };
+  const check = () => { for (const p of Object.values(db.players)) if (p.loan && !(p.ct && p.ct.end > p.loan.until)) bad.push(`${st.year}.${st.sem} sem ${st.week}: ${p.id} emprestado até ${p.loan.until} com contrato até ${p.ct ? p.ct.end : "nenhum"}`); };
   while (n < sems) {
     S.advanceWeek(st, db); MK.capAuditFlush(); check();
     if (st.sem !== sem) { sem = st.sem; n++; }
@@ -62,13 +62,13 @@ if (process.argv[2] === "--emp") {
     const t = db.teams[gm]; t.budget = 9e9;
     const cands = Object.values(db.players).filter(p => p.team && p.team !== gm && p.bench && !p.loan && p.ct && !p.ret && !MK.GM.isManaged(st, p.team)).slice(0, 4);
     for (const p of cands) {
-      const short = p.ct.end < MK.si(st) + 1;
+      const short = p.ct.end <= MK.si(st) + 1;
       let r; for (let i = 0; i < 4 && !(r && r.ok); i++) { r = MK.GM.loan(st, db, gm, p.id, { fee: 5e6 }, S.CTX); if (st.gm.block) delete st.gm.block["loan|" + gm + "|" + p.id]; }
       tried++; if (short && r.ok) bad.push(`empréstimo com contrato curto aceito: ${p.id}`); if (!r.ok && short) refused++;
     }
-    let mine = (t.bench || []).map(id => db.players[id]).find(p => p && !p.loan && p.ct && p.ct.end >= MK.si(st) + 1);
+    let mine = (t.bench || []).map(id => db.players[id]).find(p => p && !p.loan && p.ct && p.ct.end > MK.si(st) + 1);
     if (!mine && t.players.length >= 5) {   // sem reserva da casa: o titular mais fraco vai para o banco e é emprestado
-      const q = t.players.map(id => db.players[id]).filter(p => !p.loan && p.ct && p.ct.end >= MK.si(st) + 1).sort((a, b) => a.level - b.level)[0];
+      const q = t.players.map(id => db.players[id]).filter(p => !p.loan && p.ct && p.ct.end > MK.si(st) + 1).sort((a, b) => a.level - b.level)[0];
       if (q) { t.players = t.players.filter(x => x !== q.id); t.bench = [...(t.bench || []), q.id]; q.bench = true; mine = q; }
     }
     if (mine) { const r = MK.GM.lendOut(st, db, gm, mine.id, S.CTX); if (r.ok) lent++; }
@@ -76,7 +76,7 @@ if (process.argv[2] === "--emp") {
   }
   MK.capAudit(null);
   const loans = audit.filter(r => r.kind === "emprestimo");
-  for (const r of loans) if (!(r.until != null && r.end >= r.until)) bad.push(`auditoria: empréstimo ${r.pid} com contrato até ${r.end}, empréstimo até ${r.until}`);
+  for (const r of loans) if (!(r.until != null && r.end > r.until)) bad.push(`auditoria: empréstimo ${r.pid} com contrato até ${r.end}, empréstimo até ${r.until}`);
   for (const r of audit.filter(r => (r.overCap || r.overMax) && !r.emerg).slice(0, 5)) bad.push(`teto: ${r.kind} ${r.pid} na ${r.tid}: salário ${r.sal}, folha ${r.pre}, teto ${r.cap}, máximo ${r.max}`);
   if (loans.length < 10) bad.push(`só ${loans.length} empréstimos em 10 anos`);
   console.log(JSON.stringify({ seed, bad: bad.slice(0, 10), loans: loans.length, tried, refused, lent }));
@@ -1237,7 +1237,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const fa = Object.values(db.players).find(p => !p.team && !p.ret && p.ct == null);
   pa.bench = [...(pa.bench || []), fa.id]; fa.team = "pa"; fa.bench = true; fa.pause = 1; fa.ct = { team: "pa", sal: 500, end: MK.si(st) + 3, since: MK.si(st) };
   for (const id of pa.bench) db.players[id].pause = 1;
-  const lp = db.players.deem0 && db.players.deem0.team === "pa" ? db.players.deem0 : pa.players.map(id => db.players[id]).find(p => p.ct && p.ct.end >= MK.si(st) + 1);
+  const lp = db.players.deem0 && db.players.deem0.team === "pa" ? db.players.deem0 : pa.players.map(id => db.players[id]).find(p => p.ct && p.ct.end > MK.si(st) + 1);
   const audit = []; MK.capAudit(audit);
   let r; for (let i = 0; i < 8 && !(r && r.ok); i++) { r = MK.GM.loan(st, db, "wc", lp.id, { fee: 5e6 }, S.CTX); if (st.gm.block) delete st.gm.block["loan|wc|" + lp.id]; }
   MK.capAuditFlush();
@@ -1264,14 +1264,17 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     v.players = v.players.filter(x => x !== k.id); v.bench = [...(v.bench || []), k.id]; k.bench = true;
     k.ct.end = MK.si(st); k.ct.sal = 2000;
     const r0 = MK.GM.lendOut(st, db, "vks", k.id, S.CTX);
-    k.ct.end = MK.si(st) + 1;
+    k.ct.end = MK.si(st) + 1;   // acaba junto com o empréstimo: também recusado (o dono não teria quando renovar)
+    const rEq = MK.GM.lendOut(st, db, "vks", k.id, S.CTX);
+    k.ct.end = MK.si(st) + 2;
     const r = MK.GM.lendOut(st, db, "vks", k.id, S.CTX);
-    return { st, db, v, k, r0, r };
+    return { st, db, v, k, r0, rEq, r };
   };
   {
-    const { st, db, v, k, r0, r } = setup();
+    const { st, db, v, k, r0, rEq, r } = setup();
     ok(!r0.ok, `empréstimo: contrato que acaba antes do fim do empréstimo é recusado (${r0.msg})`);
-    ok(r.ok && k.loan && k.loan.from === "vks" && k.ct.end >= k.loan.until, `renovação do emprestado: kye emprestado (${r.msg})`);
+    ok(!rEq.ok && /junto com ele/.test(rEq.msg), `empréstimo: contrato que acaba junto com o empréstimo é recusado (${rEq.msg})`);
+    ok(r.ok && k.loan && k.loan.from === "vks" && k.ct.end > k.loan.until, `renovação do emprestado: kye emprestado (${r.msg})`);
     k.ct.end = MK.si(st);   // estado forçado: o contrato acaba no semestre do empréstimo (o empréstimo vai até o seguinte)
     const by = k.team, ct0 = JSON.stringify(k.ct);
     st.week = 22; MK.weekly(st, db, S.CTX);

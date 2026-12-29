@@ -670,9 +670,9 @@ const CSMarket = (() => {
     if (t.players.length < 5) { t.players.push(p.id); p.bench = false; delete p.benchSince; return "titular"; }
     t.bench = [...(t.bench || []).filter(x => x !== p.id), p.id]; p.bench = true; p.benchSince = si(st); return "banco";
   }
-  // Regra do empréstimo: o contrato dura pelo menos até o fim do empréstimo (until), então o jogador sempre volta antes de
-  // o contrato acabar, e ninguém renova enquanto ele está fora. Sem isso, o empréstimo não acontece (null).
-  const loanOk = (st, p) => !!(p && p.ct && !p.loan && p.ct.end >= si(st) + 1);
+  // Regra do empréstimo: o contrato dura mais que o empréstimo (passa do until), então o jogador volta com contrato e o
+  // dono renova depois, como sempre. Ninguém renova enquanto ele está fora. Sem isso, o empréstimo não acontece (null).
+  const loanOk = (st, p) => !!(p && p.ct && !p.loan && p.ct.end > si(st) + 1);
   function moveOnLoan(st, db, p, from, to, fee, pct) {
     if (!loanOk(st, p)) return null;
     const wasStarter = from.players.includes(p.id);
@@ -717,7 +717,7 @@ const CSMarket = (() => {
     if (!inWindow(st)) return { ok: false, msg: "Empréstimos só nas janelas: semana 27 (depois do Major) e semana 0 (pré-temporada)." };
     if (isManaged(st, seller.id)) return { ok: false, msg: `${seller.name} também é gerida: combinem entre os gestores.` };
     if (p.loan) return { ok: false, msg: `${p.nick} já está emprestado.` };
-    if (p.ct && p.ct.end < si(st) + 1) return { ok: false, msg: `O contrato de ${p.nick} acaba antes do fim do empréstimo: contrate-o como livre na virada.` };
+    if (p.ct && p.ct.end <= si(st) + 1) return { ok: false, msg: `O contrato de ${p.nick} acaba antes do fim do empréstimo ou junto com ele: contrate-o como livre na virada.` };
     if (!gmPlace(st, db, t, p) && t.lg && t.players.length < 5) return { ok: false, msg: `${importMsg(db, t, p, [...t.players, p.id])} O banco já está cheio.` };
     if (!gmPlace(st, db, t, p)) return { ok: false, msg: `Sem lugar: ${t.name} já tem 5 titulares e ${benchMax(st)} no banco.` };
     const pct = gmPct(st, db), S = si(st);
@@ -746,7 +746,7 @@ const CSMarket = (() => {
     if (!t || !p || !(t.bench || []).includes(pid)) return { ok: false, msg: "Só dá para emprestar quem está no banco." };
     if (p.loan) return { ok: false, msg: `${p.nick} já está emprestado.` };
     if (!inWindow(st)) return { ok: false, msg: "Empréstimos só nas janelas: semana 27 (depois do Major) e semana 0 (pré-temporada)." };
-    if (p.ct && p.ct.end < si(st) + 1) return { ok: false, msg: `O contrato de ${p.nick} acaba neste semestre: não dá para emprestar.` };
+    if (p.ct && p.ct.end <= si(st) + 1) return { ok: false, msg: `O contrato de ${p.nick} acaba antes do fim do empréstimo ou junto com ele: renove antes de emprestar.` };
     const pct = gmPct(st, db), o = E.ovr(p), reg = bigOf(p.country);
     let best = null;
     for (const id of st.teams) {
@@ -3017,7 +3017,7 @@ const CSMarket = (() => {
         for (const a of Object.keys(p.attrs)) if (a !== "leadership" && a !== "aggression") p.attrs[a] = Math.max(p.attrs[a], Math.min(97, Math.round((p.attrs[a] + up) * 10) / 10));
         d.tal = Math.min(CEIL_MAX, Math.max(d.tal || 0, E.ovr(p) + 2));
         p.pa = Math.min(CEIL_MAX, Math.max(p.pa || 0, E.ovr(p)));
-        if (p.ct && !isManaged(st, t.id)) p.ct.end = Math.max(p.ct.end, S + 2);   // a organização segura o elenco por mais um ano
+        if (p.ct && !p.loan && !isManaged(st, t.id)) p.ct.end = Math.max(p.ct.end, S + 2);   // a organização segura o elenco por mais um ano (o emprestado não: o contrato é do dono)
       }
       t.burst = S;
       const nicks = t.players.map(x => db.players[x].nick).join(", "), d1 = Math.round(E.teamOvr(t, db.players) - o0);
