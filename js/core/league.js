@@ -690,11 +690,13 @@ const CSLeague = (() => {
     // Quem não pode herdar vaga: quem já ganhou uma nesta virada, quem vendeu a sua nesta virada, org em crise e org com
     // caixa negativo.
     const sold = new Set(), crisis = t => !!t.crisis && typeof t.crisis === "object" && t.crisis.until >= S;
-    const fit = id => { const t = db.teams[id]; return !!t && !used.has(id) && !sold.has(id) && !crisis(t) && (t.budget || 0) >= 0; };
-    const next = lg => queue(st, lg).filter(id => !used.has(id));
+    const fit = id => { const t = db.teams[id]; return !!t && !used.has(id) && !sold.has(id) && !down.has(id) && !crisis(t) && (t.budget || 0) >= 0; };
+    // Rebaixado pelo playoff de acesso nesta virada (down): não entra em liga nenhuma nesta virada, nem herdando, nem
+    // comprando, nem pela expansão.
+    const down = new Set(), next = lg => queue(st, lg).filter(id => !used.has(id) && !down.has(id));
     if (st.fr.promo) {
       promoTurn(st, db, ctx);   // normalmente já aplicado antes do mercado (CSSeason.endSemester)
-      for (const x of (st.fr.promo.done || {})[key] || []) { log.push(x); used.add(x.to); sold.add(x.from); }
+      for (const x of (st.fr.promo.done || {})[key] || []) { log.push(x); used.add(x.to); sold.add(x.from); down.add(x.from); }
     }
     // Vaga que reabre (org que fechou ou saiu do CS, vaga aberta): a 1ª da fila do VPC que pode herdar; sem fila, a org
     // sem vaga mais bem ranqueada (VRS) da mesma região (fb: veio dessa regra).

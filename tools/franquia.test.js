@@ -1122,6 +1122,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     ok(!stay || load <= pcap + slack, `rebaixado ${t.id}: renovação de ${p.nick} cabe no teto do pool (folha ${load}, teto ${pcap})`);
   }
   console.log(`  rebaixados: ${renewed} de ${down.length} titulares no fim do contrato renovaram`);
+  ok(renewed > 0, `rebaixados: algum titular no fim do contrato renovou (${renewed} de ${down.length})`);
   for (const e of played) {
     const L = a.fr.lg[e.lg], lose = e.teams.find(id => id !== e.winner);
     ok(L.slots.includes(e.winner) && ad.teams[e.winner].slot && !L.slots.includes(lose) && !ad.teams[lose].slot && a.fr.pools[LG.poolOf(e.lg)].includes(lose), `acesso ${e.lg}: vencedor com a vaga, perdedor no VPC`);
@@ -1142,6 +1143,23 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(old.fr.promo && old.fr.promo.bo === 5 && old.fr.promo.adv && old.fr.promo.from === old.year * 2 + old.sem, `save antigo: st.fr.promo ao carregar (from ${old.fr.promo && old.fr.promo.from})`);
   ok(!LG.promoPair(old, old.db, "br"), "save antigo: sem playoff no semestre em que carregou");
   ok(/LG\.ensure\(st\)/.test(require("fs").readFileSync(require("path").join(__dirname, "../js/core/season.js"), "utf8")), "ensureWorld chama LG.ensure");
+}
+// Rebaixado pelo playoff não volta a uma liga na mesma virada: com caixa de sobra e uma vaga à venda na própria liga,
+// ele não compra nem herda.
+{
+  const { S } = require("./world.js");
+  const a = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), ad = a.db;
+  while (a.week < 27) S.advanceWeek(a, ad);
+  const e = a.events.find(x => x.kind === "promo" && !x.cancelled && x.winner === x.teams[1]);
+  const lg = e.lg, R = e.teams[0], L = a.fr.lg[lg];
+  const F = L.slots.find(id => id !== R && ad.teams[id] && !ad.teams[id].disbanded);
+  ad.teams[R].budget = 1e9;
+  for (const id of LG.queue(a, lg)) if (id !== R) ad.teams[id].budget = 0;
+  ad.teams[F].budget = -1e8;
+  S.advanceWeek(a, ad);   // virada
+  const sale = (a.fr.sale[`2027-1`] || []).find(x => x.lg === lg && x.from === F);
+  ok(sale, `rebaixado na virada: a vaga da ${F} na ${lg} foi vendida`);
+  ok(!ad.teams[R].slot && !Object.values(a.fr.lg).some(x => x.slots.includes(R)) && (!sale || sale.to !== R), `rebaixado na virada: ${R} não compra nem herda vaga (foi para ${sale && sale.to})`);
 }
 Promise.all(dez).then(rs => {
   for (const r of rs) {
