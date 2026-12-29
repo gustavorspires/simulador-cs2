@@ -12,7 +12,7 @@ inteira, o garoto que a org perde para o rival). Com a academia como reserva, o 
 - Toda equipe da franquia (com vaga em uma liga) tem uma academia de 5 jogadores.
 - Uma liga de academia por liga da franquia, em segundo plano, e uma copa final das academias, visível.
 - A leva de jovens do jogo entra direto nas academias, mais nova (14 e 15 anos) e mais crua.
-- O jovem sai da academia no ano em que faz 19. Sem time em 2 semestres, aposenta e sai do save.
+- O jovem sai da academia no ano em que faz 19. Sem time, segue a regra de aposentadoria dos livres; quem nunca jogou pela franquia sai do save.
 - Gerações de ouro continuam, agora de preferência dentro de uma academia.
 - Banco com no máximo 1 jogador e opção de pôr jogador à venda.
 - O save não cresce sem controle.
@@ -107,7 +107,8 @@ inteira, o garoto que a org perde para o rival). Com a academia como reserva, o 
   geração. Qualquer academia da região pode puxar dessa lista de graça, dentro do teto, antes de gerar jovem novo; a
   academia de quem acabou de entrar escolhe primeiro, pelo perfil. Com 16 ou mais, qualquer equipe (inclusive do VPC)
   pode contratar da lista como um livre. Menor de 16 só vai para academia.
-- 2 semestres na lista sem academia nem time: aposenta. Se nunca jogou pela franquia (liga, copa, Premier Cup, Major,
+- Quem está na lista segue a mesma regra de aposentadoria dos livres de hoje (`windowOpen` em market.js: tempo parado,
+  idade e OVR), contando o tempo parado desde que saiu da academia. Se nunca jogou pela franquia (liga, copa, Premier Cup, Major,
   Finals, Last Chance, VPC) nem pela copa das academias, sai do save inteiro, com os registros dele. Quem jogou vira
   aposentado enxuto, como hoje.
 
@@ -162,7 +163,7 @@ inteira, o garoto que a org perde para o rival). Com a academia como reserva, o 
 - Liga de academia por região com copa final.
 - Toda franquia tem academia, obrigatória, como custo da vaga.
 - Time do VPC não tem academia.
-- Jovens entram com 14 ou 15, saem aos 19, aposentam depois de 2 semestres sem time.
+- Jovens entram com 14 ou 15, saem aos 19; sem time, seguem a regra de aposentadoria dos livres.
 - A leva de jovens vai direto para as academias.
 - Banco de 1 vaga e opção de pôr à venda.
 - IA sobe jovens comparando com os alvos do mercado em toda janela.
