@@ -324,7 +324,12 @@ const CSStories = (() => {
   }
   // Fim do ano: os números do ano entram na carreira (antes de zerar as estatísticas do ano).
   function archiveYear(st, db, top20) {
-    for (const [pid, x] of Object.entries(st.pstats || {})) { const c = car(st, pid); c.maps += x.maps; c.t1m = (c.t1m || 0) + (x.t1m || 0); E.addStats(c.s, x.s);
+    for (const [pid, x] of Object.entries(st.pstats || {})) { const c = car(st, pid);
+      // Ano de estreia na franquia (revelação): o primeiro com 20 mapas ou mais na liga. Save antigo: quem já tinha 20
+      // mapas de tier 1 na carreira estreou antes.
+      if (!c.lgy) { if ((c.t1m || 0) >= 20 && c.fy == null) c.fy = st.year - 1; c.lgy = true; }
+      if ((x.lgm || 0) >= 20 && c.fy == null) c.fy = st.year;
+      c.maps += x.maps; c.t1m = (c.t1m || 0) + (x.t1m || 0); E.addStats(c.s, x.s);
       // Critério de estreante da HLTV: vs top 20, vs top 20 em LAN, playoffs de grande evento, playoffs de Major.
       c.vt = (c.vt || 0) + (x.big ? x.big.maps : 0); c.vtl = (c.vtl || 0) + (x.bl || 0); c.bp = (c.bp || 0) + (x.bp || 0); c.mp = (c.mp || 0) + (x.mp || 0); }
     for (const x of top20 || []) car(st, x.pid).top20.push({ y: st.year, rank: x.rank });
