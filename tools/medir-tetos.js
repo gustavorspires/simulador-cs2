@@ -21,7 +21,7 @@ if (process.argv[2] === "--filho") {
   const { S, MK, E } = require("./world.js"), LG = require("../js/core/league.js");
   const seed = +process.argv[3], sems = +process.argv[4], file = process.argv[5], name = process.argv[6];
   const base = require("../tests/fixtures/franquia-db.json");
-  const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia", ...cfgOf(name) }), db = st.db;
+  const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia", layout: "classico", ...cfgOf(name) }), db = st.db;
   const SW = require("../js/core/rules.js").SEM_WEEKS;
   const out = { seed, cfg: name, snap: [], turn: [], finals: [], major: [], start: null };
   const alive = t => t && t.active !== false && !t.disbanded;
@@ -78,7 +78,7 @@ if (process.argv[2] === "--filho") {
         T[id] = [t.slot ? 1 : 0, t.lg, Math.round(t.budget || 0), LG.capLoad(st, db, t), LG.capOf(st, t.lg, t)];
       }
       const caps = Object.fromEntries(Object.keys(st.fr.lg).map(lg => [lg, LG.capOf(st, lg)]));
-      const pools = Object.fromEntries(Object.keys(LG.POOLS).map(k => [k, LG.poolCap(st, k)]));
+      const pools = Object.fromEntries(LG.pools(st).map(k => [k, LG.poolCap(st, k)]));
       const mj = st.events.find(e => e.tier === "major");
       // Imports da EPL: titulares não residentes nas franquias com vaga; quantos deles são nórdicos.
       const epl = st.teams.map(id => db.teams[id]).filter(t => alive(t) && t.slot && t.lg === "eu");

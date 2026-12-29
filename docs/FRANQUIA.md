@@ -7,31 +7,42 @@ tem vaga joga o VPC e espera a sua chance.
 Para jogar, escolha "Franquia" na tela inicial antes de começar a temporada. O cenário parte da sua base (a que você
 salvou no editor, ou a padrão). As regras de detalhe estão no design, em
 [superpowers/specs/2026-12-26-cenario-franquia-design.md](superpowers/specs/2026-12-26-cenario-franquia-design.md).
-O código fica em `js/core/league.js`.
+O código fica em `js/core/league.js`. A pirâmide (o layout das temporadas novas) tem o design em
+[superpowers/specs/2026-12-29-piramide-design.md](superpowers/specs/2026-12-29-piramide-design.md) e a lista de orgs em
+[superpowers/specs/2026-12-29-piramide-lista.json](superpowers/specs/2026-12-29-piramide-lista.json).
 
 ## As ligas
 
-São 8 ligas e 62 vagas no começo.
+Temporada nova começa na pirâmide: 7 ligas e 58 vagas. Cada liga tem a franquia (até 12 vagas), o seu VPC (até 8 orgs)
+e uma fila de orgs em espera, que não joga nada.
 
-| Sigla | Nome completo | Idioma do nome | Vagas | Quem é da casa |
-|---|---|---|---|---|
-| EPL | European Premier League | inglês | 10 | Europa fora da Rússia e da CEI |
-| VLCS | Vysshaya Liga po Counter-Strike | russo | 8 | Rússia |
-| SPL | SND Premier-liha | ucraniano | 6 | Ucrânia, Cazaquistão, Belarus e vizinhos |
-| NMCS | Nordiska Mästerskapsserien i Counter-Strike | sueco | 8 | Dinamarca, Suécia, Noruega, Finlândia e Islândia |
-| CBCS | Campeonato Brasileiro de Counter-Strike | português | 8 | Brasil |
-| LLCS | Liga Latinoamericana de Counter-Strike | espanhol | 6 | América hispânica |
-| CSPL | Counter-Strike Professional League | inglês | 8 | Estados Unidos e Canadá |
-| PPL | Pacific Professional League | inglês | 8 | Resto da Ásia e Oceania |
+| Sigla | Nome completo | Idioma do nome | Vagas | VPC | Fila | Quem é da casa |
+|---|---|---|---|---|---|---|
+| EPL | European Premier League | inglês | 10 | 8 | 15 | Europa fora da Rússia, da CEI e dos nórdicos |
+| VLCS | Vysshaya Liga po Counter-Strike | russo | 8 | 8 | 6 | Rússia |
+| SPL | SND Premier-liha | ucraniano | 6 | 8 | 4 | Ucrânia, Cazaquistão, Belarus e vizinhos |
+| NMCS | Nordiska Mästerskapsserien i Counter-Strike | sueco | 8 | 8 | 9 | Dinamarca, Suécia, Noruega, Finlândia e Islândia |
+| CBCS | Campeonato Brasileiro de Counter-Strike | português | 10 | 8 | 14 | Brasil, Argentina, Chile, Uruguai, Paraguai, Bolívia, Peru, Colômbia, Venezuela e Equador |
+| CSPL | Counter-Strike Professional League | inglês | 8 | 5 | 8 | Estados Unidos, Canadá, México, Guatemala, América Central e Caribe |
+| PPL | Pacific Professional League | inglês | 8 | 8 | 11 | Resto da Ásia e Oceania |
+
+A CBCS da pirâmide é a fusão da CBCS com a LLCS, com o nome CBCS: 6 orgs brasileiras e 4 argentinas na franquia, e
+KRÜ, Leviatán, LOUD e Galorys no VPC. O México e a América Central passam para a CSPL. A VLCS e a SPL continuam
+separadas. No código, a CBCS fundida é a liga `sa` e a CSPL nova é a `nam`; as chaves antigas (`br`, `lat`, `na`)
+ficam para os saves do layout clássico.
+
+Save de antes da pirâmide continua no layout clássico, sem migração: 8 ligas e 62 vagas, com a CBCS só do Brasil (8),
+a LLCS da América hispânica (6) e a CSPL só dos Estados Unidos e do Canadá.
 
 As listas e tabelas mostram a sigla; o nome completo aparece no título da liga e ao passar o mouse. Cada liga tem a
-copa do turno com nome no idioma da região (EPL Cup, Kubok VLCS, Kubok SPL, NMCS-cupen, Copa CBCS, Copa LLCS, CSPL Cup e
-PPL Cup), os playoffs do fim do semestre, os Finals (EPL Finals, CBCS Finals e assim por diante), e o Last Chance, o
+copa do turno com nome no idioma da região (EPL Cup, Kubok VLCS, Kubok SPL, NMCS-cupen, Copa CBCS, CSPL Cup e
+PPL Cup; a Copa LLCS só no clássico), os playoffs do fim do semestre, os Finals (EPL Finals, CBCS Finals e assim por diante), e o Last Chance, o
 quadrangular das últimas vagas do Major (EPL Last Chance, VLCS Last Chance...). Os eventos levam o semestre no nome:
 "EPL 2027.1", "Copa CBCS 2027.1", "EPL Finals 2027.1", "EPL Last Chance 2027.1".
 
-A segunda divisão é o VPC (Valve Professional Circuit). São 6: VPC Europe, VPC CIS, VPC Nordic, VPC LatAm,
-VPC North America e VPC APAC. Os internacionais são da Valve: o Valve Premier Cup no meio do semestre e o Valve Major no
+A segunda divisão é o VPC (Valve Professional Circuit). Na pirâmide são 7, um por liga: VPC Europe, VPC Russia,
+VPC CIS, VPC Nordic, VPC South America, VPC North America e VPC APAC. No clássico são 6: VPC Europe, VPC CIS, VPC
+Nordic, VPC LatAm, VPC North America e VPC APAC. Os internacionais são da Valve: o Valve Premier Cup no meio do semestre e o Valve Major no
 fim, com a cidade e o ano no nome ("Valve Premier Cup Seoul 2027", "Valve Major Cologne 2027"). As cidades ficam em
 inglês. O Premier Cup roda por 6 sedes (Seoul, Berlin, São Paulo, Los Angeles, Almaty e Singapore) e o Major por 10,
 alternando regiões (Cologne, Rio de Janeiro, Moscow, Austin, Copenhagen, Shanghai, Paris, Sydney, Stockholm e
@@ -41,15 +52,37 @@ Algumas orgs mudam ao entrar no cenário. A FlipSid3 vira PARIVISION, a Winstrik
 Gambit vira BetBoom Team. A FaZe vai para as Américas. Algumas orgs inativas voltam, e quatro orgs novas nascem sem
 elenco e montam o time com quem estiver livre.
 
-Se uma org fundadora não existe na sua base, a vaga vai para a primeira org do VPC daquela liga.
+Na pirâmide, a fundação é a lista do corte final da planilha: quem está na franquia, no VPC e na fila de cada liga. Cada
+org da lista é procurada na sua base pelo nome (sem acento nem maiúsculas) e por apelidos conhecidos (Rebels Gaming é
+a Rebels, Sharks Esports é a Sharks, 2GAME Esports é a 2GAME). A que não existe na base nasce sem elenco, com sigla,
+país e cor. A franquia e o VPC entram ativos e montam o elenco na semana 0. A fila fica inativa e sem jogadores: quem
+estava nela na base vira agente livre, e o mesmo vale para as equipes da base que ficaram fora da lista. A JiJieHao
+entra na franquia da PPL, dispensa o elenco europeu e passa a contratar na China; a Luminosity entra na franquia da EPL
+e a Team Secret começa no VPC da PPL.
+
+No clássico, se uma org fundadora não existe na sua base, a vaga vai para a primeira org do VPC daquela liga.
 
 ## O VPC
 
-As 44 orgs sem vaga ficam em 6 VPCs. Alguns alimentam duas ligas: o da Rússia e da CEI, e o do Brasil e da LLCS.
-Nesses, cada org disputa a vaga da própria liga.
-
 O VPC roda em segundo plano. Ele não aparece nas notícias nem na tela inicial. Você acompanha pela aba de torneios
 ou pela tela Mundo → Ligas. A tabela final do VPC é a fila para as vagas da liga.
+
+Na pirâmide, cada liga tem o seu VPC, com no máximo 8 orgs, e ele funciona como uma mini franquia: saiu uma org,
+entra uma org. Na virada do semestre, cada org que deixou o VPC (subiu pelo playoff de acesso, comprou uma vaga, entrou
+pela expansão, fechou ou ficou sem organização, e aí o elenco se desfaz) é reposta por sorteio na fila daquela liga.
+O sorteio usa a semente da temporada, então a mesma seed sorteia a mesma org. A sorteada fica ativa, entra no VPC e
+monta o elenco no mercado da semana 0. Com a fila vazia, nasce uma org fictícia da região, com nome no idioma dela e
+que não repete nenhuma equipe que já existe (acabando a lista de nomes, o nome ganha um número).
+
+Quem cai da franquia (playoff de acesso ou venda da vaga) vai para o VPC. Se com isso o VPC passar de 8, o último da
+tabela final do VPC no semestre volta para o fim da fila e o elenco dele fica livre. O VPC pode ficar abaixo de 8: a
+CSPL começa com 5, e a fila só repõe quem sai. Org que o mercado criaria ou reativaria no meio da corrida não entra
+direto no VPC: o mercado não cria orgs na pirâmide, e uma equipe nova (do editor, por exemplo) vai para o fim da fila,
+sem elenco. A tela Mundo → Ligas mostra a fila de cada liga em "Em espera".
+
+No clássico, as 44 orgs sem vaga ficam em 6 VPCs de até 12, pelo VRS. Alguns alimentam duas ligas: o da Rússia e da
+CEI, e o do Brasil e da LLCS. Nesses, cada org disputa a vaga da própria liga. Org criada pelo mercado entra no fim do
+VPC da liga dela.
 
 ## O semestre
 
@@ -57,7 +90,7 @@ ou pela tela Mundo → Ligas. A tabela final do VPC é a fila para as vagas da l
 |---|---|
 | 1 a 9 | Metade 1 da liga e do VPC: todos contra todos completo (1 a 4 turnos, pelo tamanho), 1 ou 2 rodadas MD1 por semana |
 | 10 | Copa do turno: os 4 primeiros da metade 1, semifinais MD3 e final MD5 |
-| 11 e 12 | Valve Premier Cup: os dois finalistas de cada copa do turno, 16 equipes. Suíço e depois playoffs de 8 |
+| 11 e 12 | Valve Premier Cup, 16 equipes: os dois finalistas de cada copa do turno (na pirâmide, mais o 3º da copa das 2 primeiras ligas do coeficiente). Suíço e depois playoffs de 8 |
 | 13 a 21 | Metade 2, no mesmo formato da metade 1 |
 | 22 | Finals da liga: os 4 primeiros da tabela somada |
 | 23 | Last Chance da liga: quadrangular de 4, todos contra todos em MD3, por 1 ou 2 vagas no Major |
@@ -73,17 +106,18 @@ das Nações continua no fim do ano.
 
 A liga e o VPC são online, sem viagem e sem visto. A copa do turno, os Finals e o Last Chance são em LAN, na sede fixa
 da liga: a copa e o Last Chance num estúdio sem público e os Finals numa arena (EPL em Berlin, VLCS em Moscow, SPL em Almaty, NMCS em Stockholm, CBCS em
-São Paulo, LLCS em Buenos Aires, CSPL em New York e PPL em Shanghai). A copa, os Finals e o Last Chance não têm custo de viagem nem
+São Paulo, CSPL em New York e PPL em Shanghai; no clássico, a LLCS em Buenos Aires). A copa, os Finals e o Last Chance não têm custo de viagem nem
 de visto para as equipes. LAN conta no
 fator LAN do VRS e na parte LAN do CSTV; os jogos online não. O Premier Cup e o Major são presenciais.
 
 ## A tela inicial
 
-Na franquia, a tela inicial mostra a tabela da liga ao lado dos jogos da semana. O seletor troca entre as 8 ligas. Sem
+Na franquia, a tela inicial mostra a tabela da liga ao lado dos jogos da semana. O seletor troca entre as ligas (7 na pirâmide, 8 no clássico). Sem
 escolha, aparece a liga da sua equipe no modo gestor. Na semana de copa, Finals, Premier Cup ou Major, a chave aparece no
 lugar da tabela. Na semana 23, aparece a tabela do Last Chance da liga.
 
-A tela Mundo → Ligas mostra todas as tabelas, o teto e o piso de cada liga, o coeficiente e a fila de cada VPC.
+A tela Mundo → Ligas mostra todas as tabelas, o teto e o piso de cada liga, o coeficiente, o VPC de cada liga e, na
+pirâmide, as orgs em espera na fila.
 
 ## Vagas no Major
 
@@ -94,9 +128,12 @@ dá bônus, e o título dá mais. O Premier Cup vale 75% do Major.
 No começo, o coeficiente sai do VRS das 4 melhores equipes de cada liga. Essa semente some aos poucos até o 5º
 semestre.
 
-| Posição no coeficiente | 1º | 2º | 3º | 4º | 5º a 8º |
-|---|---|---|---|---|---|
-| Vagas no Major | 6 | 4 | 3 | 3 | 2 |
+| Posição no coeficiente | 1º | 2º | 3º | 4º | 5º | 6º | 7º | 8º |
+|---|---|---|---|---|---|---|---|---|
+| Pirâmide (7 ligas) | 6 | 4 | 4 | 3 | 3 | 2 | 2 | |
+| Clássico (8 ligas) | 6 | 4 | 3 | 3 | 2 | 2 | 2 | 2 |
+
+As duas somam 24.
 
 A ordem da liga é o campeão dos Finals, o vice, os semifinalistas e depois a tabela. Com N vagas, o Last Chance vale 2
 delas se N for 4 ou mais, e 1 nas outras. As outras vão direto, pela ordem da liga. Os 4 seguintes na ordem jogam o
@@ -117,7 +154,7 @@ não há quadrangular e as vagas vão pela ordem da liga. Save antigo, sem o Las
 da liga.
 
 A tabela da liga explica quem vai direto e quem joga o Last Chance (chip "Last Chance" nas linhas). Os campeões das 8
-ligas entram direto na fase 2 do Major.
+ligas entram direto na fase 2 do Major. Na pirâmide, os 8 diretos são os 7 campeões e o vice da 1ª liga do coeficiente.
 
 ## Imports
 
@@ -133,8 +170,8 @@ que ela quer disputar.
 
 Cada liga tem um teto salarial sobre a folha de titulares e reservas. No começo, ele vale 1,1 vez a folha da 2ª
 equipe mais cara entre as fundadoras (em liga de 6, a da mais cara), com os elencos da base como vieram (equipe vazia
-conta zero). Esse valor vai até a metade do caminho para a média das 8 ligas. Depois, todo teto fica numa faixa entre
-60% e 130% da média dos tetos das 8 ligas (faixa de teto, task 28). Na base de referência (seed 3), a média é $457 mil.
+conta zero). Esse valor vai até a metade do caminho para a média das ligas. Depois, todo teto fica numa faixa entre
+60% e 130% da média dos tetos das ligas (faixa de teto, task 28). Na base de referência (seed 3, layout clássico), a média é $457 mil.
 A EPL fica presa em $594 mil e a PPL começa em $300 mil. Uma contratação que passa do teto é recusada, para a IA e
 para você, com a mensagem "Teto salarial: ...".
 
@@ -240,8 +277,16 @@ mensagem do motivo. A tela Ligas mostra o teto e o piso da sua liga.
 
 ## Medições
 
-Dez anos (20 semestres) com as sementes 3, 7 e 11, a partir de `tests/fixtures/franquia-db.json`, em 26/12/2026. As seções de campeões a imports são
+Dez anos (20 semestres) com as sementes 3, 7 e 11, a partir de `tests/fixtures/franquia-db.json`, em 26/12/2026, no
+layout clássico (8 ligas; as medições são de antes da pirâmide). As seções de campeões a imports são
 dessas rodadas, com as regras de dinheiro antigas. A seção "Regras de dinheiro novas" compara antes e depois.
+
+### Pirâmide
+
+Dez anos com as sementes 3 e 7 no layout pirâmide (`node tools/franquia.test.js`, 29/12/2026): nenhuma franquia passou
+de 12 nem nenhum VPC de 8 em semestre algum, e todo time do VPC veio do VPC, da franquia ou da fila no semestre
+anterior. A fila sorteou 106 e 102 orgs (contando cada semestre em que a sorteada estava no VPC), gerou 17 e 14 orgs
+fictícias quando a fila de alguma liga esvaziou, e 57 e 46 orgs voltaram à fila.
 
 ### Campeões
 

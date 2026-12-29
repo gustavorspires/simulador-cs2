@@ -131,13 +131,16 @@ const CSSeason = (() => {
   // A temporada tem um mundo próprio (elencos, contratos, dinheiro): o mercado mexe nele, nunca na base global.
   const cloneWorld = db => JSON.parse(JSON.stringify({ players: db.players, teams: db.teams }));
   // opts.cenario: "atual" (a base de dados como está), "zero" (cenário fictício do começo; ver docs/CENARIO.md) ou
-  // "franquia" (ligas com vagas fixas e VPC; ver js/core/league.js).
+  // "franquia" (ligas com vagas fixas e VPC; ver js/core/league.js). opts.layout: "piramide" (padrão) ou "classico".
   function newSeason(gdb, year = 2027, seedBase, rules, opts = {}) {
     const zero = opts.cenario === "zero", fran = opts.cenario === "franquia";
     seedBase = seedBase ?? Math.floor(Math.random() * 1e9);
     const auto = zero && !rules;   // sem regras escolhidas, a "Valve" do cenário do zero muda as regras com o tempo
     if (zero) { gdb = SC.buildZero(gdb, D.countries || {}, seedBase, year); if (!rules) rules = SC.startRules(); }
-    if (fran) gdb = LG.buildFranchise(gdb);
+    // Franquia: temporada nova na pirâmide (7 ligas, VPC por liga e fila); opts.layout = "classico" (opção interna, para os
+    // testes das regras antigas) monta as 8 ligas de antes.
+    const layout = opts.layout === "classico" ? "classico" : "piramide";
+    if (fran) gdb = LG.buildFranchise(gdb, layout);
     const db = cloneWorld(gdb);
     const teams = Object.values(db.teams).filter(t => t.active !== false).map(t => t.id);   // inativas ficam de fora (reservas)
     const st = {
@@ -158,7 +161,7 @@ const CSSeason = (() => {
       MK.eraHiring(st, db);
       // Sem histórico, o ranking inicial sai da força dos elencos (senão todos empatam e a ordem do catálogo decide os convites).
       for (const id of teams) { const t = db.teams[id], o = t.players.slice(0, 5).map(p => E.ovr(db.players[p])); st.elo[id] = st.eloHist[id][0] = Math.round(1400 + 15 * (o.reduce((a, b) => a + b, 0) / (o.length || 1) - 67)); }
-    } else if (fran) LG.initState(st, db, { ligaBo: opts.ligaBo, desmonte: opts.desmonte, promo: opts.promo, band: opts.band, home: opts.home });   // as orgs são as das tabelas: nenhuma org nova do mercado
+    } else if (fran) LG.initState(st, db, { layout, ligaBo: opts.ligaBo, desmonte: opts.desmonte, promo: opts.promo, band: opts.band, home: opts.home });   // as orgs são as das tabelas: nenhuma org nova do mercado
     else MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
     if (fran) LG.coefSeed(st, db);   // semente do coeficiente das ligas: precisa do VRS inicial
