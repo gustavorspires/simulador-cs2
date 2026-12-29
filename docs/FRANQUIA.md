@@ -239,8 +239,8 @@ vende vai para o VPC com o elenco.
 Se uma org fecha ou sai do CS, a vaga vai para a primeira da fila, sem custo. A troca acontece na virada do semestre.
 
 A liga expande pelo próprio nível; o coeficiente não conta (ele só decide as vagas do Major e da Valve Premier Cup). Em
-toda virada, cada liga confere se as 2 melhores do VPC dela, pelo VRS, têm VRS igual ou acima da mediana do VRS das
-franquias. No clássico, o VPC da liga são as orgs do pool que a têm como liga de casa. Org que ainda não tem pontos no ranking não conta. Condição cumprida soma 1 no
+toda virada, cada liga confere se as 2 melhores do VPC dela, pelo VRS, têm VRS igual ou acima de 60% da mediana do VRS das
+franquias (o VPC só joga o VPC e soma menos VRS). No clássico, o VPC da liga são as orgs do pool que a têm como liga de casa. Org que ainda não tem pontos no ranking não conta. Condição cumprida soma 1 no
 contador da liga; não cumprida, o contador volta a zero.
 
 Na 3ª virada seguida a liga anuncia a expansão com um semestre de antecedência: "A EPL terá 12 vagas a partir de 2029.1.

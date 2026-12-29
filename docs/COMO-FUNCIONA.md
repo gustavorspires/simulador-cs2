@@ -493,7 +493,7 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
 - Vagas (`semesterEnd`, na virada): franquia em crise ou com caixa negativo vende a vaga por 1,5 vez o teto; org que
   fechou ou saiu do CS libera a vaga. A 1ª da fila com caixa compra; sem ninguém, um investidor entrega a vaga.
 - Expansão (`semesterEnd`, `expReady`): não depende do coeficiente. `L.expRun` conta as viradas seguidas em que as 2
-  melhores do VPC (VRS) alcançam a mediana do VRS das franquias da liga. Com 3 (playoff de acesso ligado) a liga anuncia
+  melhores do VPC (VRS) alcançam 60% da mediana do VRS das franquias da liga. Com 3 (playoff de acesso ligado) a liga anuncia
   (`L.expAt`) e no fim do semestre seguinte ganha 2 vagas, até 12; sem playoff, expande na 4ª. Cada entrante, na ordem de
   `queue`, paga a taxa (`slotPrice`, o preço da venda de vaga), dividida entre os donos das vagas; quem não tem caixa
   (`freeCash`) é pulado. `L.top2` de save antigo não é lido.

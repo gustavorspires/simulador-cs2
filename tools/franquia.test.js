@@ -678,7 +678,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(vb.teams.gal.slot === false && v.fr.pools.brl.includes("gal") && !v.fr.pools.brl.includes(q0), "quem vende vai para o Ascend");
   ok(v.news.some(n => n.w === 27 && /vaga/i.test(n.text) && n.text.includes(vb.teams.gal.name)), "notícia da venda");
   ok(v.events.some(e => e.tier === "liga" && e.kind === "liga" && e.lg === "br" && e.teams.includes(q0) && !e.teams.includes("gal")), "calendário novo com o comprador");
-  // Expansão pelo nível da liga: as 2 melhores do VPC com VRS >= mediana da franquia, 3 viradas seguidas (com playoff),
+  // Expansão pelo nível da liga: as 2 melhores do VPC com VRS >= 60% da mediana da franquia, 3 viradas seguidas (com playoff),
   // anunciam; a virada seguinte dá +2 vagas, mesmo com a liga fora do top 2 do coeficiente.
   const strong = lg => { const P = v.vrs.pts; for (const id of v.fr.lg[lg].slots) P[id] = 1000; for (const id of LG.queue(v, lg)) P[id] = 500; for (const id of LG.queue(v, lg).slice(-2)) P[id] = 1500; };
   v.fr.lg.nor.expRun = 2;
@@ -1519,12 +1519,12 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     // Liga fora do top 2 do coeficiente: a última.
     const lg = LG.coefTable(st).slice(-1)[0].lg, L = st.fr.lg[lg], news = [];
     const vpc = () => LG.queue(st, lg);
-    // Um semestre: hold diz se as 2 melhores do VPC alcançam a mediana da franquia. money: caixa de cada org do VPC.
+    // Um semestre: hold diz se as 2 melhores do VPC alcançam 60% da mediana da franquia. money: caixa de cada org do VPC.
     const turn = (hold, money = () => 1e8, after) => {
       const q = vpc();
       for (const id of L.slots) { st.vrs.pts[id] = 1000; db.teams[id].budget = 1e8; db.teams[id].crisis = null; }
       for (const id of q) { st.vrs.pts[id] = 500; db.teams[id].budget = money(id); }
-      if (hold) for (const id of q.slice(-2)) st.vrs.pts[id] = 1000;   // igual à mediana: vale
+      if (hold) for (const id of q.slice(-2)) st.vrs.pts[id] = 600;   // 60% da mediana: vale
       if (after) after();
       const r = { q, slots: [...L.slots], budget: Object.fromEntries([...L.slots, ...q].map(id => [id, db.teams[id].budget])) };
       news.length = 0;
@@ -1537,6 +1537,14 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   };
   const taxa = (db, id, lg) => (db.teams[id].ledger || []).filter(x => x.txt === `Taxa de expansão da ${LG.LEAGUES[lg].name}`);
   const cotaDe = (db, id, lg) => (db.teams[id].ledger || []).filter(x => x.txt === `Cota da expansão da ${LG.LEAGUES[lg].name}`);
+  {
+    // Logo abaixo de 60% da mediana: não conta.
+    const { L, turn, vpc, st } = make();
+    turn(true, undefined, () => { for (const id of vpc().slice(-2)) st.vrs.pts[id] = 599; });
+    ok(L.expRun === 0, `expansão: 59,9% da mediana não soma (${L.expRun})`);
+    turn(true);
+    ok(L.expRun === 1, `expansão: 60% da mediana soma (${L.expRun})`);
+  }
   {
     const { st, db, lg, L, news, turn } = make(), sig = LG.LEAGUES[lg].name, n0 = L.slots.length;
     ok(!LG.coefTable(st).slice(0, 2).some(x => x.lg === lg), `expansão: ${lg} fora do top 2 do coeficiente`);

@@ -78,7 +78,7 @@ Hoje o VPC (Valve Professional Circuit) mistura ligas (CIS alimenta VLCS e SPL, 
 
 ### Expansão
 
-- A liga expande pelo próprio nível, não pelo coeficiente: 3 viradas seguidas com as 2 melhores do VPC (VRS) na mediana das franquias ou acima anunciam +2 vagas, até 12. Quem entra, na ordem da fila, paga o preço de uma vaga, dividido entre os donos; o VPC repõe por sorteio na fila.
+- A liga expande pelo próprio nível, não pelo coeficiente: 3 viradas seguidas com as 2 melhores do VPC (VRS) em 60% da mediana das franquias ou acima anunciam +2 vagas, até 12. Quem entra, na ordem da fila, paga o preço de uma vaga, dividido entre os donos; o VPC repõe por sorteio na fila.
 
 ### Classificação para o Major e para a Premier Cup
 
