@@ -92,8 +92,9 @@ const CSYouth = (() => {
     used.add(nick.toLowerCase());
     const age = opts.age || (r() < 0.45 ? 16 : 17);
     const pa = Math.round(Math.max(62, Math.min(PA_MAX, mean + gauss(r) * (opts.sd || PA_SD))));
-    // opts.floor (academia): OVR mais longe do potencial, de 21 a 29 pontos abaixo (24 a 29 com 14 anos), no mínimo opts.floor.
-    const ovr0 = opts.floor != null ? Math.max(opts.floor, pa - (age === 14 ? 24 : 21) - Math.floor(r() * 6)) : opts.gap != null ? Math.max(52, pa - opts.gap - Math.floor(r() * 4)) : Math.max(52, pa - (age === 16 ? 13 + Math.floor(r() * 8) : 10 + Math.floor(r() * 7)));
+    // opts.floor (academia): OVR mais longe do potencial, 24 pontos abaixo com 14 anos e 3 a menos por ano (21 com 15, 12
+    // com 18), mais 0 a 5; no mínimo opts.floor.
+    const ovr0 = opts.floor != null ? Math.max(opts.floor, pa - Math.max(12, 24 - 3 * (age - 14)) - Math.floor(r() * 6)) : opts.gap != null ? Math.max(52, pa - opts.gap - Math.floor(r() * 4)) : Math.max(52, pa - (age === 16 ? 13 + Math.floor(r() * 8) : 10 + Math.floor(r() * 7)));
     const role = weighted(Object.fromEntries(ROLES), r);
     const igl = r() < 0.08;
     let id = nick.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "p"; while (db.players[id]) id += "-y";
@@ -150,7 +151,7 @@ const CSYouth = (() => {
     db.players[id] = p;
     return p;
   }
-  // Jovem de academia (franquia): 14 ou 15 anos, mais cru. opts.country é decidido pela academia; opts.year é o ano do
+  // Jovem de academia (franquia): 14 ou 15 anos (opts.age: outra idade, na fundação), mais cru. opts.country é decidido pela academia; opts.year é o ano do
   // semestre em que ele estreia (a idade conta a partir dele); opts.used: nicks já em uso (uma busca só por lote).
   function kid(st, db, countries, reg, seedKey, opts = {}) {
     const r = E.rngFrom(E.hashStr(seedKey));

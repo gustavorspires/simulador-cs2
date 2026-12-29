@@ -86,7 +86,7 @@ const CSAcademy = (() => {
   // Quem não está mais de fato na academia (aposentou, assinou, sumiu) sai da lista de ids; import acima do limite (a org
   // mudou de liga) vai para a lista da região, o de menor potencial primeiro.
   function prune(st, db, t) {
-    t.acad.ids = t.acad.ids.filter(pid => { const p = db.players[pid]; return !!p && !p.ret && !p.team && p.acad === t.id; });
+    t.acad.ids = t.acad.ids.filter(pid => { const p = db.players[pid]; if (p && p.team && p.acad === t.id) { delete p.acad; delete p.asal; } return !!p && !p.ret && !p.team && p.acad === t.id; });   // com equipe: saiu da academia
     while (!importsOk(db, t, t.acad.ids)) {
       const p = t.acad.ids.filter(pid => isImport(db, t, pid)).map(pid => db.players[pid]).sort((a, b) => (a.pa || 0) - (b.pa || 0))[0];
       toList(st, db, p, "import");
@@ -134,19 +134,21 @@ const CSAcademy = (() => {
     return cc;
   }
   // Um jovem novo para a academia da org (não entra nela: quem chama decide).
-  function kid(st, db, t, ctx, g) {
+  // age: idade pedida (academia da fundação ou de save antigo); sem ela, 14 ou 15.
+  function kid(st, db, t, ctx, g, age) {
     g = g || genCtx(st, db);
     const A = st.fr.acad && typeof st.fr.acad === "object" ? st.fr.acad : { n: 0 };
     const S = MK().si(st), n = A.n = (A.n || 0) + 1, key = `${st.seedBase}|${S}|academia|${t.id}|${n}`;
     const cc = countryFor(st, db, t, E().rngFrom(E().hashStr(key + "|pais")), g);
-    const p = Y().kid(st, db, MK().countries(), regOf(t), key, { country: cc, floor: FLOOR, means: g.means, mom: g.mom, boom: g.boom, used: g.used, year: debutYear(st) });
+    const p = Y().kid(st, db, MK().countries(), regOf(t), key, { country: cc, age, floor: FLOOR, means: g.means, mom: g.mom, boom: g.boom, used: g.used, year: debutYear(st) });
     p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k: "surge", from: null, to: null, fee: 0 }];
     MK().devProfile(p); MK().scoutEstimate(st, p);
     return p;
   }
   // Completa a academia: primeiro a lista da região (pelo perfil da org e depois pelo potencial, sem barrar ninguém pelo
-  // perfil), depois jovem gerado. Respeita o limite de import. Devolve quantas vagas preencheu.
-  function fill(st, db, t, ctx, pool, g) {
+  // perfil), depois jovem gerado. Respeita o limite de import. Devolve quantas vagas preencheu. spread: academia da
+  // fundação ou de save antigo, com os gerados de 14 a 18 anos (um por idade), para haver jovem no mercado desde cedo.
+  function fill(st, db, t, ctx, pool, g, spread) {
     if (!t.acad) return 0;
     prune(st, db, t);
     pool = pool || lists(st, db);
@@ -158,7 +160,7 @@ const CSAcademy = (() => {
         .sort((a, b) => b.f - a.f || (b.p.pa || 0) - (a.p.pa || 0) || (a.p.id < b.p.id ? -1 : 1))[0];
       let p;
       if (c) { p = c.p; L.splice(L.indexOf(p), 1); }
-      else p = kid(st, db, t, ctx, g = g || genCtx(st, db));
+      else p = kid(st, db, t, ctx, g = g || genCtx(st, db), spread ? 14 + t.acad.ids.length % SIZE : undefined);
       join(st, db, t, p); n++;
     }
     return n;
@@ -184,17 +186,24 @@ const CSAcademy = (() => {
   }
   // Virada (fim de CSLeague.semesterEnd; na fundação, fim de initState): save antigo ganha as academias; quem perdeu a
   // vaga fecha; quem tem vaga e não tem academia abre; as novas escolhem primeiro na lista e depois todas completam.
-  function turn(st, db, ctx) {
+  // o.spread (fundação) e save antigo: as academias novas nascem com idades de 14 a 18.
+  function turn(st, db, ctx, o = {}) {
     if (!st.fr || st.fr.acad === false) return;
-    if (st.fr.acad === undefined || st.fr.acad === null || st.fr.acad === true) st.fr.acad = { v: 1 };
+    const old = st.fr.acad === undefined || st.fr.acad === null || st.fr.acad === true, spread = !!o.spread || old;
+    if (old) st.fr.acad = { v: 1 };
     const own = owners(st, db), mine = new Set(own.map(t => t.id));
     for (const t of Object.values(db.teams)) if (t.acad && !mine.has(t.id)) close(st, db, t, ctx);
     // jogador marcado numa academia que não o tem (estado velho): vai para a lista
-    for (const p of Object.values(db.players)) if (p.acad && !p.ret) { const t = db.teams[p.acad]; if (!t || !t.acad || !t.acad.ids.includes(p.id)) toList(st, db, p, "fechou"); }
+    for (const p of Object.values(db.players)) if (p.acad && !p.ret) {
+      const t = db.teams[p.acad];
+      if (p.team) { if (t && t.acad) t.acad.ids = t.acad.ids.filter(x => x !== p.id); delete p.acad; delete p.asal; }   // posto num elenco por fora do sign
+      else if (!t || !t.acad || !t.acad.ids.includes(p.id)) toList(st, db, p, "fechou");
+    }
     const fresh = own.filter(t => !t.acad);
     for (const t of fresh) open(st, db, t);
     const pool = lists(st, db), g = genCtx(st, db);
-    for (const t of [...fresh, ...own.filter(t => !fresh.includes(t))]) fill(st, db, t, ctx, pool, g);
+    for (const t of fresh) fill(st, db, t, ctx, pool, g, spread);
+    for (const t of own.filter(t => !fresh.includes(t))) fill(st, db, t, ctx, pool, g);
     for (const t of own) salaries(st, db, t);
   }
 

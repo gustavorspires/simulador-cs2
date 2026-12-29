@@ -50,6 +50,7 @@ const CHECKS = [
       if (SEEN.has(id)) continue;
       const p = db.players[id], a = ageOf(st, p), h = (p.hist || [])[0];
       if ((a === 16 || a === 17) && h && h.k === "surge" && !p.acad && !p.gold) rep.bad.push(`${tag} jovem novo fora de academia: ${id} (${a} anos)`);
+      if (p.acad && a !== 14 && a !== 15) rep.bad.push(`${tag} jovem gerado para academia com ${a} anos: ${id}`);
     }
     SEEN = new Set(ids);
   }
@@ -270,7 +271,8 @@ step("franquia nova com academias", () => {
   for (const t of own) {
     ok(t.acad && t.acad.id === `${t.id}~ac` && t.acad.ids.length === 5, `${t.id}: academia de 5 (${t.acad ? t.acad.ids.length : "nenhuma"})`);
     if (!t.acad) continue;
-    for (const id of t.acad.ids) { const p = db.players[id]; ok(p && [14, 15].includes(ageOf(st, p)) && p.acad === t.id && p.team === null, `${t.id}: ${id} (${p && ageOf(st, p)} anos, acad ${p && p.acad}, team ${p && p.team})`); }
+    for (const id of t.acad.ids) { const p = db.players[id]; ok(p && p.acad === t.id && p.team === null, `${t.id}: ${id} (acad ${p && p.acad}, team ${p && p.team})`); }
+    ok(t.acad.ids.map(id => ageOf(st, db.players[id])).sort().join() === "14,15,16,17,18", `${t.id}: fundação com idades de 14 a 18 (${t.acad.ids.map(id => ageOf(st, db.players[id])).join()})`);
     ok(AC.importsOk(db, t, t.acad.ids), `${t.id}: no máximo 1 import`);
     ok(acSum(db, t) > 0 && acSum(db, t) <= 0.15 * LG.capOf(st, t.lg), `${t.id}: folha da academia ${acSum(db, t)}, teto ${LG.capOf(st, t.lg)}`);
   }
@@ -395,6 +397,7 @@ step("save antigo de academia", () => {
   nextSem(st);
   ok(st.fr.acad && st.fr.acad.v === 1, `virada liga as academias ${JSON.stringify(st.fr.acad)}`);
   for (const t of slotTeams(st)) ok(t.acad && t.acad.ids.length === 5, `${t.id}: academia de 5 depois da virada`);
+  ok(slotTeams(st).every(t => t.acad && t.acad.ids.some(id => ageOf(st, db.players[id]) >= 16)), "save antigo: academias com idades espalhadas (alguém com 16 ou mais)");
   for (const id of young) { const p = db.players[id]; if (p && !p.ret && !p.team) ok(!p.acad && !p.yl && MK.isFree(st, p), `${id} segue livre`); }
 });
 

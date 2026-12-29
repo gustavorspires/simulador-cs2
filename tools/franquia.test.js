@@ -1635,10 +1635,12 @@ const promoted = w => new Set(Object.values((w.fr.promo && w.fr.promo.res[`${w.y
   const st = S.newSeason(base, 2027, 8, undefined, { cenario: "franquia" }), db = st.db;
   ok(st.week === 0 && st.fr.pools.nam.length === 8, `pirâmide: CSPL com 8 na semana 0 (${st.fr.pools.nam.length})`);
   MK.leaveCS(st, db, db.teams[st.fr.pools.nam[0]], S.CTX, "teste");   // abre uma vaga no VPC da CSPL
-  const mk = (id, lg, cc) => {
+  // low: os 5 livres de menor OVR (a janela da IA não leva nenhum deles antes da virada)
+  const mk = (id, lg, cc, low) => {
     const t = { id, name: `Teste ${id}`, tag: id.slice(0, 4).toUpperCase(), region: LG.LEAGUES[lg].region, country: cc, lg, color: "#334455", maps: { ...db.teams[st.teams[0]].maps }, players: [], bench: [] };
     db.teams[id] = t;
-    for (const p of Object.values(db.players).filter(p => !p.team && !p.ret).slice(0, 5)) { p.team = id; t.players.push(p.id); }
+    const E = require("../js/core/engine.js"), fa = Object.values(db.players).filter(p => MK.isFree(st, p));
+    for (const p of (low ? fa.sort((a, b) => E.ovr(a) - E.ovr(b)) : fa).slice(0, 5)) { p.team = id; t.players.push(p.id); }
     return t;
   };
   const said = [], t1 = mk("ed-nam", "nam", "US"), roster = [...t1.players];
@@ -1671,7 +1673,7 @@ const promoted = w => new Set(Object.values((w.fr.promo && w.fr.promo.res[`${w.y
   { const lg = LG.lgs(st).find(x => !["cei", "nam", "eu"].includes(x) && st.fr.lg[x].slots.length < 12 && st.fr.pools[LG.poolOf(x, st)].length === 8), k = LG.poolOf(lg, st);
     ok(!!lg, "pirâmide: liga com VPC cheio e franquia abaixo de 12 para o teste da vaga aberta");
     late(); st.fr.lg[lg].open = 1;
-    const t4 = mk("ed-open", lg, LG.LEAGUES[lg].cc || "SE"), r4 = [...t4.players], s3 = st.sem;
+    const t4 = mk("ed-open", lg, LG.LEAGUES[lg].cc || "SE", true), r4 = [...t4.players], s3 = st.sem;
     while (st.sem === s3) S.advanceWeek(st, db);
     ok(st.fr.pools[k].includes(t4.id) && t4.active !== false && r4.every(id => t4.players.includes(id) && db.players[id].team === t4.id), `pirâmide: VPC cheio com vaga aberta na virada recebe a equipe do editor com o elenco (${lg}: ${st.fr.pools[k].join(", ")}; fila ${st.fr.wait[lg].slice(-2).join(", ")})`);
     ok(st.fr.pools[k].length === 8, `pirâmide: o VPC da ${lg} termina com 8 depois da vaga aberta (${st.fr.pools[k].length})`); }

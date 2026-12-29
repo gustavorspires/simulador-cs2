@@ -294,7 +294,7 @@ const CSLeague = (() => {
     teardown(st, db, opts.desmonte === false);
     // Academias: ligadas por padrão ({ v: 1 }); opts.acad = false desliga (testes e medição). As da fundação nascem aqui.
     st.fr.acad = opts.acad === false ? false : { v: 1 };
-    ACm().turn(st, db);
+    ACm().turn(st, db, null, { spread: true });   // fundação: idades de 14 a 18
   }
 
   // Residente de uma liga: país da lista da liga (regras "eu" e "apac" inclusas) ou "formado em casa": chegou na liga
