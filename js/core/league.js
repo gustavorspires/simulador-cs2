@@ -130,10 +130,13 @@ const CSLeague = (() => {
     // opts.promo = false desliga (medição e testes de outras regras); um objeto troca o formato (bo 3, adv, anual: só no
     // semestre 2; bonus e para: fração do teto paga ao promovido e ao rebaixado, opções do estudo).
     if (opts.promo !== false) st.fr.promo = promoState(typeof opts.promo === "object" ? opts.promo : PROMO);
-    // Estudo da faixa de teto (2026-12-29, desligado): opts.band = { max, min, step, pull } e opts.home (bônus de casa).
-    if (opts.band) st.fr.band = { max: opts.band.max || 2, min: opts.band.min || 0.5, step: opts.band.step || 0.03, pull: opts.band.pull !== false };
-    if (opts.home) st.fr.home = opts.home;
-    capInit(st, db);
+    // Faixa de teto (task 28): ligada por padrão (BAND); opts.band = false desliga (medição e testes das regras antigas),
+    // um objeto { max, min, step, pull } troca a faixa (estudo). Bônus de casa (st.fr.home): HOME por padrão; opts.home =
+    // false desliga, um número troca.
+    const B = opts.band;
+    st.fr.band = B === false ? false : B && typeof B === "object" ? { max: B.max || BAND.max, min: B.min || BAND.min, step: B.step || BAND.step } : { ...BAND };
+    st.fr.home = opts.home === false ? 0 : typeof opts.home === "number" ? opts.home : HOME;
+    capInit(st, db, !!st.fr.band && !(B && B.pull === false));
     teardown(st, db, opts.desmonte === false);
   }
 
@@ -142,14 +145,17 @@ const CSLeague = (() => {
   // é import para sempre naquela liga. Nórdico é residente da nor e também da eu.
   const RES_AGE = 20, RES_SEM = 6;
   const ageOf = (st, p) => p.born ? st.year - p.born : 25;   // a mesma idade do mercado (market.js)
+  const listed = cc => Object.values(LEAGUES).some(L => Array.isArray(L.res) && L.res.includes(cc));
   function resident(p, lg) {
     if (!p || !LEAGUES[lg]) return false;
     if (((p.res || {})[lg] || 0) >= RES_SEM && ((p.resAge || {})[lg] ?? 99) <= RES_AGE) return true;
     const res = LEAGUES[lg].res, cc = p.country;
     if (Array.isArray(res)) return res.includes(cc);
     const big = MK.bigOf(cc);
-    if (res === "eu") return big === "Europa" && !LEAGUES.ru.res.includes(cc) && !LEAGUES.cei.res.includes(cc);
-    if (res === "apac") return big === "Ásia" && !LEAGUES.cei.res.includes(cc);
+    // Regras "eu" e "apac": a região, menos os países das listas das outras ligas (task 28: nórdico não é residente da EPL).
+    if (listed(cc)) return false;
+    if (res === "eu") return big === "Europa";
+    if (res === "apac") return big === "Ásia";
     return false;
   }
   // Imports: titulares (os 5 primeiros) não residentes na liga da equipe.
@@ -198,16 +204,16 @@ const CSLeague = (() => {
   // (o p90 de 8 times é a 2ª maior folha; de 6, a maior). Base do piso (med0): a mediana dessas folhas. A folha é a da
   // base como veio (equipe vazia conta 0), antes do desmonte.
   const round1k = v => Math.round(v / 1000) * 1000;
-  function capInit(st, db) {
+  function capInit(st, db, pull) {
     if (!st.fr) return;
     for (const [lg, L] of Object.entries(st.fr.lg)) {
       const v = L.slots.filter(id => db.teams[id]).map(id => MK.payroll(db, db.teams[id])).sort((a, b) => a - b), n = v.length;
       L.cap0 = n ? Math.ceil(1.1 * v[Math.round(0.9 * (n - 1))] / 1000) * 1000 : 0;
       L.med0 = n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : 0;
     }
-    // Faixa de teto (opção do estudo): o teto de partida vai até a metade do caminho para a média das ligas.
-    const B = st.fr.band, all = Object.values(st.fr.lg);
-    if (B && B.pull && all.length) { const m0 = all.reduce((a, L) => a + L.cap0, 0) / all.length; for (const L of all) L.cap0 = round1k((L.cap0 + m0) / 2); }
+    // Faixa de teto: o teto de partida vai até a metade do caminho para a média das ligas (só em temporada nova).
+    const all = Object.values(st.fr.lg);
+    if (pull && all.length) { const m0 = all.reduce((a, L) => a + L.cap0, 0) / all.length; for (const L of all) L.cap0 = round1k((L.cap0 + m0) / 2); }
   }
   // Teto da liga: cap0 vezes o fator de dinheiro, nunca abaixo do teto mínimo (o 3º menor teto entre as ligas, recalculado
   // a cada consulta, então anda com o fator). Com a equipe (team), o teto dela: org do VPC (sem vaga) tem o teto do pool.
@@ -216,12 +222,15 @@ const CSLeague = (() => {
   // Piso: metade da mediana de partida vezes o fator, na mesma proporção do teto mínimo (save sem med0: metade do teto).
   const POOL_SHARE = 0.4, DP_SHARE = 0.3, VPC_MAX = 0.2, MIN_RANK = 3;
   const rawCap = (st, lg) => { const L = st.fr && st.fr.lg[lg]; return L ? round1k((L.cap0 || 0) * (L.k || 1)) : 0; };
-  // Faixa de teto (st.fr.band, opção do estudo): todo teto fica entre min e max vezes a média dos tetos brutos das ligas,
-  // no lugar do teto mínimo do 3º menor.
+  // Faixa de teto (st.fr.band, task 28): todo teto fica entre min (60%) e max (130%) vezes a média dos tetos brutos (cap0
+  // vezes o fator) das 8 ligas, no lugar do teto mínimo do 3º menor. Save antigo: a faixa vale a partir de band.from.
+  // Sem faixa (band false, opção dos testes e da medição): o teto mínimo é o 3º menor teto (MIN_RANK).
+  const BAND = { max: 1.3, min: 0.6, step: 0.03 }, HOME = 0.15;
+  const bandOn = st => { const B = st.fr && st.fr.band; return !!B && (B.from == null || MK.si(st) >= B.from); };
   const capMean = st => { const v = Object.keys(st.fr.lg).map(lg => rawCap(st, lg)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
   function capMin(st) {
     if (!st.fr) return 0;
-    if (st.fr.band) return round1k(st.fr.band.min * capMean(st));
+    if (bandOn(st)) return round1k(st.fr.band.min * capMean(st));
     const v = Object.keys(st.fr.lg).map(lg => rawCap(st, lg)).sort((a, b) => a - b);
     return v.length ? v[Math.min(MIN_RANK, v.length) - 1] : 0;
   }
@@ -234,7 +243,7 @@ const CSLeague = (() => {
     const L = st.fr && st.fr.lg[lg];
     if (!L) return 0;
     if (team && !team.slot) return poolCap(st, poolOf(lg));
-    if (st.fr.band) return Math.min(round1k(st.fr.band.max * capMean(st)), Math.max(rawCap(st, lg), capMin(st)));
+    if (bandOn(st)) return Math.min(round1k(st.fr.band.max * capMean(st)), Math.max(rawCap(st, lg), capMin(st)));
     return Math.max(rawCap(st, lg), capMin(st));
   }
   function floorOf(st, lg) {
@@ -330,7 +339,8 @@ const CSLeague = (() => {
     const avg = lg => { const v = ((st.fr.lg[lg] || {}).slots || []).map(id => vrs(st, id)).sort((a, b) => b - a).slice(0, 4); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
     return Object.keys(LEAGUES).map(lg => ({ lg, v: avg(lg) })).sort((a, b) => b.v - a.v || (a.lg < b.lg ? -1 : 1)).map(x => x.lg);
   }
-  // Virada do semestre: o fator k das 3 primeiras do coeficiente sobe 5% e o das 3 últimas cai 5%, entre 0,6 e 1,6.
+  // Virada do semestre: o fator k das 3 primeiras do coeficiente sobe 3% e o das 3 últimas cai 3% (5% sem a faixa de teto),
+  // entre 0,6 e 1,6.
   // Uma vez por semestre. Quem passa do teto só porque ele caiu não dispensa ninguém: só não soma salário (capOk).
   function money(st, db) {
     if (!st.fr) return;
@@ -605,9 +615,13 @@ const CSLeague = (() => {
   const promoState = o => ({ bo: o.bo === 3 ? 3 : 5, adv: !!o.adv, ...(o.anual ? { anual: true } : {}), ...(o.bonus ? { bonus: o.bonus } : {}), ...(o.para ? { para: o.para } : {}), res: {}, hist: [] });
   // Save de antes da task 26: ganha o playoff com o formato padrão ao carregar. O 1º é no fim do semestre seguinte ao
   // da carga (from: índice do semestre, MK.si), para não aparecer no meio de um semestre já planejado.
+  // Save antigo: ganha o playoff de acesso, a faixa de teto e o bônus de casa ao carregar. O playoff e a faixa valem a partir
+  // do semestre seguinte (from); o teto de partida não é refeito. A notícia da faixa sai na próxima virada (bandNews).
   function ensure(st) {
-    if (!st || !st.fr || st.fr.promo) return;
-    st.fr.promo = { ...promoState(PROMO), from: MK.si(st) + 1 };
+    if (!st || !st.fr) return;
+    if (!st.fr.promo) st.fr.promo = { ...promoState(PROMO), from: MK.si(st) + 1 };
+    if (st.fr.band === undefined) { st.fr.band = { ...BAND, from: MK.si(st) + 1 }; st.fr.bandNews = true; }
+    if (st.fr.home === undefined) st.fr.home = HOME;
   }
   // O playoff vale neste semestre? (formato anual: só no 2º; save antigo: só a partir de from)
   const promoOn = st => { const P = st.fr && st.fr.promo; return !!P && !(P.anual && st.sem !== 2) && !(P.from != null && MK.si(st) < P.from); };
@@ -696,6 +710,7 @@ const CSLeague = (() => {
     if (st.fr.endAt === key) return;
     st.fr.endAt = key;
     const S = MK.si(st), say = txt => ctx && ctx.news && ctx.news(st, 27, txt, "mercado");
+    if (st.fr.bandNews) { delete st.fr.bandNews; say(`Novo regulamento financeiro: tetos entre ${Math.round(BAND.min * 100)}% e ${Math.round(BAND.max * 100)}% da média das ligas, e o fator de dinheiro anda ${Math.round(BAND.step * 100)}% por semestre.`); }
     const log = st.fr.sale[key] = [], used = new Set();
     // Org que perde a vaga vai ao teto do VPC: acima dele não é forçada a dispensar ninguém (só não soma salário).
     // Quem não pode herdar vaga: quem já ganhou uma nesta virada, quem vendeu a sua nesta virada, org em crise e org com
@@ -784,6 +799,6 @@ const CSLeague = (() => {
 
   return { LEAGUES, POOLS, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
     plan, entrants, majorSlots, lcSplit, lcOf, lastChance, majorPicks, lcLegend, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, money, RES_AGE, RES_SEM, queue,
-    capMin, poolCap, maxSal, dpOf, capLoad, dpMark, dpRefresh, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError, promoPair, promoRecord, promoMarks, promoOn, promoTurn, ensure, PROMO };
+    capMin, capMean, BAND, HOME, poolCap, maxSal, dpOf, capLoad, dpMark, dpRefresh, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError, promoPair, promoRecord, promoMarks, promoOn, promoTurn, ensure, PROMO };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

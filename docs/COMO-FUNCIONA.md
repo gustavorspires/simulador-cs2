@@ -440,12 +440,18 @@ no LoL. O código fica em `js/core/league.js` (`CSLeague`), e o estado do cenár
 - Coeficiente (`coefAdd`, `coefTable`): pontos das equipes de cada liga no Valve Premier Cup (vale 0,75) e no Major nos últimos 4
   semestres, por participante, mais uma semente do VRS que some até o 5º semestre. A posição dá as vagas do Major
   (`[6, 4, 3, 3, 2, 2, 2, 2]`).
-- Imports (`importsOk`, chamado por `regionOk` no mercado): até 2 titulares não residentes. Residente é quem tem país da
+- Imports (`importsOk`, chamado por `regionOk` no mercado): até 2 titulares não residentes. Nas regras "eu" (EPL) e "apac"
+  (PPL), a região vale menos os países das listas das outras ligas (`resident`, task 28): nórdico, russo e quem é da SPL
+  são imports na EPL. Residente é quem tem país da
   liga ou 6 semestres nela (`p.res`), tendo chegado com até 20 anos (`p.resAge`). Quem chega mais velho é import nela
   para sempre.
 - Dinheiro (`capOf`, `floorOf`, `capOk`, `money`): teto por liga sobre a folha, piso, cota de 40% do teto na janela e
-  fator de ±5% por semestre entre 0,6 e 1,6. Nenhuma liga fica abaixo do teto mínimo (`capMin`): o 3º menor teto entre
-  as 8, recalculado com o fator.
+  fator de ±3% por semestre entre 0,6 e 1,6. Faixa de teto (`st.fr.band`, task 28): todo teto fica entre 60% (`capMin`)
+  e 130% da média dos tetos brutos das 8 ligas (`capMean`), e o teto de partida vai até a metade do caminho para a
+  média (`capInit`). Save antigo ganha a faixa em `LG.ensure`, valendo do semestre seguinte (`band.from`), com notícia
+  na virada. Sem faixa (`band: false`, só testes e medição): o 3º menor teto e ±5%.
+- Bônus de casa (`st.fr.home`, 15%): em `acceptP` e `renewP`, na liga em que o jogador é residente, a oferta conta 15%
+  a mais contra o salário justo. Save antigo ganha o bônus em `LG.ensure`.
 - VPC (`poolCap`): um teto por pool, 40% da média dos tetos das ligas que ele alimenta. No VPC o contrato máximo é 20%
   desse teto, sem designado.
 - Designado (`maxSal`, `dpOf`, `capLoad`, `dpMark`): na liga, nenhum contrato passa de 30% do teto, menos o de um

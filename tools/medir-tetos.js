@@ -3,13 +3,15 @@
 // Uso: node tools/medir-tetos.js [--seeds 1,2,...] [--sems 20] [--cfg atual,b200,...] [--dir pasta] [--relatorio]
 // Cada seed e variante roda num processo filho (tantos quantos núcleos) e grava um JSON em --dir; corrida já gravada
 // não roda de novo. Com --relatorio, só lê a pasta. Não entra no npm test.
-// Variantes: atual (regras de hoje); bAAA (faixa de AAA% a BB% da média, passo de 3%, teto de partida puxado à média);
+// Variantes: atual (regras de hoje); antigo (sem faixa e sem bônus); bAAA (faixa de AAA% a BB% da média, passo de 3%, teto de partida puxado à média);
 // sufixo h (bônus de casa de 15%) ou h25 (25%).
 const BANDS = { b200: [2, 0.5], b150: [1.5, 0.5], b130: [1.3, 0.6] };
+// atual: as regras de hoje (faixa 130/60 e bônus de 15%, task 28); antigo: sem faixa e sem bônus (até a task 27).
 function cfgOf(name) {
   if (name === "atual") return {};
+  if (name === "antigo") return { band: false, home: false };
   const m = /^(b\d+)(h(\d+)?)?$/.exec(name); if (!m || !BANDS[m[1]]) throw new Error("variante desconhecida: " + name);
-  const [max, min] = BANDS[m[1]], o = { band: { max, min, step: 0.03, pull: true } };
+  const [max, min] = BANDS[m[1]], o = { band: { max, min, step: 0.03, pull: true }, home: false };
   if (m[2]) o.home = (+(m[3] || 15)) / 100;
   return o;
 }
@@ -78,7 +80,10 @@ if (process.argv[2] === "--filho") {
       const caps = Object.fromEntries(Object.keys(st.fr.lg).map(lg => [lg, LG.capOf(st, lg)]));
       const pools = Object.fromEntries(Object.keys(LG.POOLS).map(k => [k, LG.poolCap(st, k)]));
       const mj = st.events.find(e => e.tier === "major");
-      out.snap.push({ T, caps, pools, top: snapTop() });
+      // Imports da EPL: titulares não residentes nas franquias com vaga; quantos deles são nórdicos.
+      const epl = st.teams.map(id => db.teams[id]).filter(t => alive(t) && t.slot && t.lg === "eu");
+      const imp = epl.reduce((a, t) => a + LG.importCount(db, t), 0), impNor = epl.reduce((a, t) => a + t.players.slice(0, 5).filter(id => db.players[id] && LG.leagueOfCountry(db.players[id].country) === "nor").length, 0);
+      out.snap.push({ T, caps, pools, top: snapTop(), imp, impNor });
       out.finals.push(Object.fromEntries(st.events.filter(e => e.kind === "playoffs" && e.tier === "liga" && e.status === "done" && e.order).map(e => [e.lg, e.order[0]])));
       out.major.push(mj ? { w: mj.winner || null, po: (mj.order || []).slice(0, 8).map(id => db.teams[id] ? db.teams[id].lg : null) } : null);
     }
@@ -148,6 +153,10 @@ function scalars(r) {
   // Origem da fuga (média dos 20 semestres): SPL, NMCS e as ligas fora da Europa.
   const dr = (s, f) => s.top.slice(0, 60).filter(x => SMALL.has(x.home) && BIG.has(x.lg) && f(x.home)).length;
   o.drSPL = avg(r.snap.map(s => dr(s, h => h === "cei"))); o.drNMCS = avg(r.snap.map(s => dr(s, h => h === "nor"))); o.drFora = avg(r.snap.map(s => dr(s, h => h !== "cei" && h !== "nor")));
+  // Imports da EPL (média dos semestres) e onde jogam os nórdicos do top 60.
+  o.eplImp = avg(r.snap.map(s => s.imp)); o.eplNor = avg(r.snap.map(s => s.impNor));
+  for (const lg of LGS) o["nor_" + lg] = avg(r.snap.map(s => s.top.slice(0, 60).filter(x => x.home === "nor" && x.lg === lg).length));
+  o.norVpc = avg(r.snap.map(s => s.top.slice(0, 60).filter(x => x.home === "nor" && x.lg && !x.slot).length));
   // Fuga no top 60, média de todos os semestres; e pelo top 100 em VPC, média de todos os semestres.
   o.drainAll = avg(r.snap.map(s => drain(s.top))); o.vpc60All = avg(r.snap.map(s => s.top.slice(0, 60).filter(x => x.lg && !x.slot).length));
   for (const y of [1, 5, 10]) { const s = r.snap[at(y)]; if (!s) continue; for (const lg of LGS) o[`cap_${lg}_${y}`] = s.caps[lg]; const v = LGS.map(lg => s.caps[lg]); o["ratio" + y] = Math.max(...v) / Math.min(...v); for (const [k, c] of Object.entries(s.pools)) o[`pool_${k}_${y}`] = c; }
@@ -189,6 +198,8 @@ function report() {
   };
   table("1. Fuga de talentos (top 60 de origem pequena na EPL ou VLCS)", [["drain0", "Ano 0", 1], ...YEARS.map(y => ["drain" + y, "Ano " + y, 1]), ["drainAll", "Média 20 sem.", 1]]);
   table("1b. Origem da fuga (média dos 20 semestres)", [["drSPL", "SPL", 1], ["drNMCS", "NMCS", 1], ["drFora", "CBCS, LLCS, CSPL e PPL", 1]]);
+  table("1c. Imports na EPL (titulares não residentes, média dos semestres) e nórdicos titulares na EPL", [["eplImp", "Imports EPL", 1], ["eplNor", "Nórdicos titulares EPL", 1]]);
+  table("1d. Nórdicos do top 60 por liga (média dos semestres)", [...LGS.map(lg => ["nor_" + lg, LGN[lg], 1]), ["norVpc", "No VPC", 1]]);
   table("2a. Top 60 em equipe sem vaga (VPC)", [...YEARS.map(y => ["vpc60_" + y, "Ano " + y, 1]), ["vpc60All", "Média 20 sem.", 1]]);
   table("2b. Top 100 em equipe sem vaga (VPC)", YEARS.map(y => ["vpc100_" + y, "Ano " + y, 1]));
   for (const n of [60, 100]) table(`2d. Top ${n} no VPC por motivo, média dos 20 semestres`, GROUPS.map(g => [`g${n}_${g[0]}`, g[0], 2]));
