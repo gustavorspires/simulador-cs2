@@ -7,23 +7,36 @@ const LG = require("../js/core/league.js"), base = require("../tests/fixtures/fr
 if (process.argv[2] === "--dez") {
   const { S, E } = require("./world.js"), seed = +process.argv[3], sems = +process.argv[4] || 20;
   const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia" }), db = st.db, bad = [];
+  // Auditoria do teto (task 27): todo contrato novo, renovado ou emprestado cabe no teto (capOk, banco incluído) e no
+  // máximo por contrato, menos o local de emergência (gerado, a LOCAL_MIN, para um elenco com menos de 5 titulares).
+  const MK = require("../js/core/market.js"), audit = [];
+  MK.capAudit(audit);
+  const week = () => { S.advanceWeek(st, db); MK.capAuditFlush(); };
   let sem = st.sem, n = 0;
   while (n < sems) {
-    S.advanceWeek(st, db);
+    week();
     if (st.sem === sem) continue;
-    S.advanceWeek(st, db);   // semana 0: o mercado livre fecha os elencos antes da 1ª rodada
+    week();   // semana 0: o mercado livre fecha os elencos antes da 1ª rodada
     sem = st.sem; n++;
     const tag = `${st.year}.${st.sem}`;
     for (const id of st.teams) { const t = db.teams[id]; if (t && t.players.length && !t.lg) bad.push(`${tag} sem liga: ${id}`); }
+    // Ninguém aparece duas vezes no elenco (titulares e banco): o capLoad contaria o salário duas vezes.
+    for (const id of st.teams) { const t = db.teams[id], r = t ? [...t.players, ...(t.bench || [])] : []; if (new Set(r).size !== r.length) bad.push(`${tag} jogador repetido no elenco: ${id} (banco ${(t.bench || []).join(", ")})`); }
     for (const [lg, L] of Object.entries(st.fr.lg)) if (L.slots.length + (L.open || 0) < LG.FOUNDING[lg].length) bad.push(`${tag} ${lg} com ${L.slots.length} vagas`);
     for (const e of st.events.filter(x => x.tier === "asc")) for (const id of e.teams) if (db.teams[id].players.length < 5) bad.push(`${tag} Ascend ${id} com ${db.teams[id].players.length}`);
     for (const id of (LG.stateErrors || []).splice(0)) bad.push(`${tag} teto/import sem liga: ${id}`);
   }
+  MK.capAudit(null);
+  for (const r of audit.filter(r => (r.overCap || r.overMax) && !r.emerg).slice(0, 5)) bad.push(`teto: ${r.kind} ${r.pid} na ${r.tid} (${r.lg}${r.slot ? "" : ", VPC"}) em ${r.y}.${r.s} sem ${r.w}: salário ${r.sal}, folha ${r.pre}, teto ${r.cap}, máximo ${r.max}${r.bench ? ", banco" : ""} (${r.trace.slice(1, 4).join(" < ")})`);
+  const nBad = audit.filter(r => (r.overCap || r.overMax) && !r.emerg).length;
+  if (nBad > 5) bad.push(`teto: +${nBad - 5} contratos acima do teto`);
+  if (audit.length < 1000) bad.push(`auditoria do teto viu só ${audit.length} contratos`);
   const inSlot = top => top.filter(p => p.team && db.teams[p.team] && db.teams[p.team].slot && st.teams.includes(p.team)).length;
   const byOvr = l => l.sort((a, b) => E.ovr(b) - E.ovr(a)).slice(0, 60);
   const slot = inSlot(byOvr(Object.values(db.players).filter(p => !p.ret))), slotAll = inSlot(byOvr(Object.values(db.players)));   // slotAll: medida da task 10 (aposentados inclusos)
   const open = Object.values(st.fr.lg).reduce((a, L) => a + (L.open || 0), 0);
-  console.log(JSON.stringify({ seed, bad, slot, slotAll, open }));
+  const emerg = audit.filter(r => r.emerg && (r.overCap || r.overMax)).length, benchN = audit.filter(r => r.bench && r.kind !== "renova").length;
+  console.log(JSON.stringify({ seed, bad, slot, slotAll, open, audit: audit.length, emerg, benchN }));
   process.exit(0);
 }
 const dez = [3, 7].map(seed => new Promise(res => {
@@ -1113,6 +1126,7 @@ Promise.all(dez).then(rs => {
   for (const r of rs) {
     ok(!r.bad.length, `seed ${r.seed}, 10 anos: ${r.bad.slice(0, 8).join("; ")}${r.bad.length > 8 ? ` (+${r.bad.length - 8})` : ""}`);
     console.log(`  seed ${r.seed}, ano 10: top 60 em times com vaga ${r.slot} (meta 48) (com aposentados ${r.slotAll}), vagas abertas ${r.open}`);
+    console.log(`  seed ${r.seed}, auditoria do teto: ${r.audit} contratos, ${r.emerg} locais de emergência acima do teto, ${r.benchN} contratos novos para o banco`);
     // Meta da task 13: >= 48. Só registrado: a foto do começo do semestre pega os fins de ciclo da semana 26 (craques
     // livres por poucas semanas) e varia muito por seed (task 10: 45 e 43).
   }
