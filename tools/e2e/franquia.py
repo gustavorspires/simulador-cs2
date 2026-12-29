@@ -222,6 +222,27 @@ async def main(p, base):
     check(len(lgd) == 8 and all("o Last Chance por" in x for x in lgd) and await pg.evaluate("()=>document.querySelectorAll('#v-page .lg-liga .chip.lg-lc').length") == 32, f"ligas: legenda e chip do Last Chance ({lgd[:1]})")
     await timed(pg, "/calendario"); await pg.wait_for_timeout(100)
     check(await pg.evaluate("()=>[...document.querySelectorAll('#v-page .cal-bar .nm')].filter(x=>/Last Chance$/.test(x.textContent)).length") == 8, "calendário: os 8 Last Chance")
+    # Task 26: playoff de acesso na semana 26, depois do Major. Aparece em Torneios, na página do evento, na tela das ligas
+    # e no noticiário da tela inicial.
+    while await pg.evaluate("()=>SS.st.week<=26"):
+        await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=120000)
+    await timed(pg, "/torneios"); await pg.wait_for_timeout(150)
+    t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
+    check(all(f"{x} Promotion" in t for x in ["EPL", "VLCS", "SPL", "NMCS", "CBCS", "LLCS", "CSPL", "PPL"]), "torneios lista os 8 playoffs de acesso")
+    pr = await pg.evaluate("()=>{const e=SS.st.events.find(e=>e.kind==='promo'&&!e.cancelled&&e.series.length); return e&&{id:e.id, names:e.teams.map(id=>SD().teams[id].name), w:e.series[0].w, bo:e.series[0].bo}}")
+    check(pr and pr["bo"] == 5 and max(pr["w"]) == 3, f"playoff de acesso em MD5 {pr}")
+    await timed(pg, f"/torneios/{pr['id']}"); await pg.wait_for_timeout(150)
+    t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
+    check(all(n in t for n in pr["names"]) and "Studio" in t, f"página do playoff de acesso: os dois times e o estúdio ({pr['names']})")
+    await timed(pg, f"/torneios/{pr['id']}?aba=playoffs"); await pg.wait_for_timeout(150)
+    check(await pg.evaluate("()=>document.querySelectorAll('#v-page .m.done').length") == 1, "página do playoff de acesso: a série jogada")
+    await timed(pg, "/ligas"); await pg.wait_for_timeout(150)
+    lp = await pg.evaluate("()=>[document.querySelectorAll('#v-page .lg-liga .lg-promo').length, document.querySelectorAll('#v-page .lg-liga .chip.lg-pr').length, document.querySelectorAll('#v-page .lg-asc .chip.lg-pr').length, (document.querySelector('#v-page .lg-liga .lg-pr-leg')||{}).innerText]")
+    check(lp[0] == 8 and lp[1] >= 1 and lp[2] >= 1 and "playoff de acesso" in (lp[3] or ""), f"ligas: playoff de acesso na tabela da liga e no VPC {lp}")
+    await timed(pg, "/inicio"); await pg.wait_for_timeout(150)
+    check("Promotion" in await pg.evaluate("()=>document.querySelector('#v-page').innerText"), "tela inicial: notícia do playoff de acesso")
+    await timed(pg, "/calendario"); await pg.wait_for_timeout(100)
+    check(await pg.evaluate("()=>[...document.querySelectorAll('#v-page .cal-bar .nm')].filter(x=>/Promotion$/.test(x.textContent)).length") == 8, "calendário: os 8 playoffs de acesso")
     s0 = await pg.evaluate("()=>SS.st.year*2+SS.st.sem")
     for i in range(3):
         if await pg.evaluate("()=>SS.st.year*2+SS.st.sem") > s0: break

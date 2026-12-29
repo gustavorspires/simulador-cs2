@@ -12,7 +12,7 @@ if (process.argv[2] === "--filho") {
   const { S, MK } = require("./world.js"), LG = require("../js/core/league.js"), E = require("../js/core/engine.js");
   const seed = +process.argv[3], sems = +process.argv[4], file = process.argv[5], cfg = CFG[process.argv[6]];
   const base = require("../tests/fixtures/franquia-db.json");
-  const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia", ...(cfg ? { promo: cfg } : {}) }), db = st.db;
+  const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia", promo: cfg || false }), db = st.db;
   const SW = require("../js/core/rules.js").SEM_WEEKS;
   const out = { seed, cfg: process.argv[6], end: [], turn: [], vpc: [], finals: [], major: [], top60: [] };
   const alive = id => { const t = db.teams[id]; return t && t.active !== false && !t.disbanded; };

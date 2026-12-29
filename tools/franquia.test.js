@@ -206,7 +206,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const { S } = require("./world.js");
   const f = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" });
   const ev = f.events, of = t => ev.filter(e => e.tier === t);
-  ok(of("liga").length === 32 && of("asc").length === 6 && of("msi").length === 1 && of("major").length === 1, "eventos do semestre");
+  ok(of("liga").length === 40 && ev.filter(e => e.kind === "promo").length === 8 && of("asc").length === 6 && of("msi").length === 1 && of("major").length === 1, "eventos do semestre (32 da liga e 8 playoffs de acesso)");
   ok(!ev.some(e => ["t1", "t2", "t3", "t4", "qual", "rmr"].includes(e.tier)), "sem organizadoras nem RMR");
   ok(ev.filter(e => e.kind === "liga" && e.lg).every(e => JSON.stringify(e.teams) === JSON.stringify(f.fr.lg[e.lg].slots)), "times da liga = vagas");
   const br = ev.find(e => e.lg === "br" && e.kind === "liga"), eu = ev.find(e => e.lg === "eu" && e.kind === "liga");
@@ -253,14 +253,16 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     const qt = new Set(asc.flatMap(e => e.teams)), qn = [...qt].map(id => f.db.teams[id].name);
     const texts = [...f.news.map(n => n.text), ...f.press.map(a => [a.title, a.lead, ...(a.body || [])].join(" "))];
     ok(!texts.some(t => asc.some(e => t.includes(e.name) || t.includes(e.short) || t.includes(e.id))), "nenhum texto cita um evento do Ascend");
-    ok(!f.news.some(n => ["marca", "upset", "title"].includes(n.kind) && qn.some(x => n.text.includes(x))), "resultados, marcas e títulos sem equipes do Ascend: " + (f.news.find(n => ["marca", "upset", "title"].includes(n.kind) && qn.some(x => n.text.includes(x))) || {}).text);
+    // O playoff de acesso é visível (task 26): lances dele podem citar a equipe do VPC que desafia a liga.
+    const bg = n => ["marca", "upset", "title"].includes(n.kind) && qn.some(x => n.text.includes(x)) && !/Promotion \d{4}\.\d/.test(n.text);
+    ok(!f.news.some(bg), "resultados, marcas e títulos sem equipes do Ascend: " + (f.news.find(bg) || {}).text);
     ok(!f.press.some(a => a.kind === "pauta" && a.tag !== "Mercado" && (a.teams || []).some(id => qt.has(id))), "pautas sem equipes do Ascend");
     ok(Array.from({ length: 26 }, (_, i) => PR.highlights(f, i + 1, 50)).flat().every(h => !ascIds.has(h.ev)), "lances da semana sem séries do Ascend");
     ok(asc.every(e => e.series.length > 0), "o Ascend jogou as séries dele");
   }
   // Virada: o semestre 2 também usa o calendário da franquia.
   while (f.sem === 1) S.advanceWeek(f, f.db);
-  ok(f.events.filter(e => e.tier === "liga").length === 32 && f.events.some(e => e.tier === "major" && e.name === `Valve Major ${e.city} 2027`), "2º semestre com o calendário da franquia");
+  ok(f.events.filter(e => e.tier === "liga").length === 40 && f.events.some(e => e.tier === "major" && e.name === `Valve Major ${e.city} 2027`), "2º semestre com o calendário da franquia");
   // Sem st.fr, plan e entrants não fazem nada.
   const s0 = { teams: [], events: [] };
   ok(!LG.plan(s0, f.db).length && !LG.entrants(s0, f.db, { src: { type: "msi" } }).length, "sem st.fr, plan e entrants vazios");
@@ -551,20 +553,24 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(vb.teams.gal.slot === false && v.fr.pools.brl.includes("gal") && !v.fr.pools.brl.includes(q0), "quem vende vai para o Ascend");
   ok(v.news.some(n => n.w === 27 && /vaga/i.test(n.text) && n.text.includes(vb.teams.gal.name)), "notícia da venda");
   ok(v.events.some(e => e.tier === "liga" && e.kind === "liga" && e.lg === "br" && e.teams.includes(q0) && !e.teams.includes("gal")), "calendário novo com o comprador");
-  // expansão
-  v.fr.lg.nor.top2 = 3;
+  // expansão (task 26): anunciada quando top2 chega a 3, feita na virada seguinte
+  v.fr.lg.nor.top2 = 2;
   const si = (v.year - v.firstYear) * 2 + v.sem - 1;
   while (v.fr.coef.hist.length <= si) v.fr.coef.hist.push({});
   v.fr.coef.hist[si] = { ...v.fr.coef.hist[si], nor: { pts: 1e6, n: 1 } };
-  const before = v.fr.lg.nor.slots.length, qn = LG.queue(v, "nor");
+  const before = v.fr.lg.nor.slots.length;
+  while (v.week <= 26) S.advanceWeek(v, vb);
+  S.endSemester(v, vb);
+  ok(v.fr.lg.nor.slots.length === before && v.fr.lg.nor.expAt === `${v.year}-${v.sem}`, `expansão: anunciada, ainda sem vagas novas (${v.fr.lg.nor.slots.length}, ${v.fr.lg.nor.expAt})`);
+  ok(v.news.some(n => /NMCS cresce para \d+ vagas no próximo semestre/.test(n.text)), "expansão: notícia do anúncio");
+  const qn = LG.queue(v, "nor");
   while (v.week <= 26) S.advanceWeek(v, vb);
   const qn2 = LG.queue(v, "nor").slice(0, 2);
   S.endSemester(v, vb);
   ok(v.fr.lg.nor.slots.length === before + 2, "expansão: +2 vagas");
   ok(qn.length >= 2 && qn2.every(id => v.fr.lg.nor.slots.includes(id) && vb.teams[id].slot), "expansão: vagas para as 2 primeiras da fila");
   ok(v.fr.lg.nor.top2 === 0, "expansão: top2 volta a 0");
-  const extra = LG.queue(v, "nor").slice(-1)[0]; vb.teams[extra].slot = true; v.fr.lg.nor.slots.push(extra); v.fr.lg.nor.top2 = 3;   // 11 vagas
-  v.fr.coef.hist[(v.year - v.firstYear) * 2 + v.sem - 1] = { nor: { pts: 1e6, n: 1 } };
+  const extra = LG.queue(v, "nor").slice(-1)[0]; vb.teams[extra].slot = true; v.fr.lg.nor.slots.push(extra); v.fr.lg.nor.expAt = `${v.year}-${v.sem}`;   // 11 vagas, expansão anunciada
   while (v.week <= 26) S.advanceWeek(v, vb);
   const n12 = v.fr.lg.nor.slots.length; S.endSemester(v, vb);
   ok(n12 === 11 && v.fr.lg.nor.slots.length === 12, `expansão: até 12 vagas (${n12} > ${v.fr.lg.nor.slots.length})`);
@@ -573,7 +579,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Vaga é da org: franquia que fechou ou saiu do CS libera a vaga; elenco sem organização não entra na fila
 {
   const { S } = require("./world.js");
-  const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia" }), wb = w.db;
+  const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia", promo: false }), wb = w.db;   // sem o playoff de acesso: só a regra da vaga que reabre
   while (w.week <= 26) S.advanceWeek(w, wb);
   const ql = LG.queue(w, "br"), ex = ql[0];
   S.MK.goOrgless(w, wb, wb.teams[ex], S.CTX, "teste");
@@ -1049,6 +1055,59 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const gi = LG.entrants(g, gd, { src: { type: "franquia" } }).filter(id => gd.teams[id].lg === lg6);
   ok(gi.length === 5, `sem quadrangular: as vagas vão pela ordem (${gi.length})`);
   ok(!LG.lastChance({ teams: [] }, gd, "br").teams.length, "sem st.fr, lastChance vazio");
+}
+// Playoff de acesso e descenso (task 26): no fim de cada semestre, MD5 com a franquia começando 1-0.
+{
+  const { S } = require("./world.js");
+  const a = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), ad = a.db;
+  ok(a.fr.promo && a.fr.promo.bo === 5 && a.fr.promo.adv && !a.fr.promo.anual, "acesso: ligado por padrão (MD5, 1-0, todo semestre)");
+  const pe = a.events.filter(e => e.kind === "promo");
+  ok(pe.length === 8 && pe.every(e => e.tier === "liga" && e.phases.length === 1 && e.phases[0].week === 26 && e.name === `${LG.LEAGUES[e.lg].name} Promotion 2027.1`), `acesso: um evento por liga na semana 26 do 1º semestre (${pe.map(e => e.name).join(", ")})`);
+  while (a.week < 26) S.advanceWeek(a, ad);
+  // desafiante sem 5 titulares é pulado
+  const q0 = LG.queue(a, "br").find(id => a.events.find(e => e.tier === "asc" && e.pool === "brl").teams.includes(id)), keep = ad.teams[q0].players;
+  ad.teams[q0].players = keep.slice(0, 4);
+  ok(LG.promoPair(a, ad, "br").up !== q0, "acesso: desafiante sem 5 é pulado");
+  ad.teams[q0].players = keep;
+  // liga com expansão anunciada para esta virada: playoff suspenso
+  a.fr.lg.apac.expAt = `${a.year}-${a.sem}`;
+  const pre = {};
+  for (const lg of Object.keys(LG.LEAGUES)) pre[lg] = LG.promoPair(a, ad, lg);
+  S.advanceWeek(a, ad);   // semana 26: Major e playoffs de acesso
+  const ap = a.events.find(e => e.kind === "promo" && e.lg === "apac");
+  ok(ap.status === "done" && ap.cancelled && !ap.series.length && a.news.some(n => /PPL/.test(n.text) && /suspenso/.test(n.text)), "acesso: suspenso na liga com expansão anunciada");
+  delete a.fr.lg.apac.expAt;
+  const played = a.events.filter(e => e.kind === "promo" && !e.cancelled);
+  ok(played.length >= 5, `acesso: playoffs jogados (${played.length})`);
+  for (const e of played) {
+    const x = pre[e.lg], c = e.series[0];
+    ok(e.status === "done" && e.teams[0] === x.down && e.teams[1] === x.up, `acesso ${e.lg}: último da liga contra o desafiante`);
+    if (x.wo) continue;
+    ok(c && c.a === x.down && c.bo === 5 && Math.max(...c.w) === 3 && c.maps.length === c.w[0] + c.w[1] - 1, `acesso ${e.lg}: MD5 com a franquia começando 1-0 (${c && c.w}, ${c && c.maps.length} mapas)`);
+    ok(e.winner === (c.w[0] > c.w[1] ? c.a : c.b), `acesso ${e.lg}: vencedor`);
+  }
+  ok(a.news.some(n => n.w === 26 && /Promotion/.test(n.text)), "acesso: notícia do resultado");
+  S.advanceWeek(a, ad);   // virada
+  for (const e of played) {
+    const L = a.fr.lg[e.lg], lose = e.teams.find(id => id !== e.winner);
+    ok(L.slots.includes(e.winner) && ad.teams[e.winner].slot && !L.slots.includes(lose) && !ad.teams[lose].slot && a.fr.pools[LG.poolOf(e.lg)].includes(lose), `acesso ${e.lg}: vencedor com a vaga, perdedor no VPC`);
+  }
+  // 2º semestre: de novo um playoff por liga
+  ok(a.events.filter(e => e.kind === "promo").length === 8 && a.events.some(e => e.kind === "promo" && /Promotion 2027\.2$/.test(e.name)), "acesso: playoff também no fim do 2º semestre");
+  while (a.week < 26) S.advanceWeek(a, ad);
+  // W.O.: franquia sem 5 titulares perde
+  const xb = LG.promoPair(a, ad, "na"); ad.teams[xb.down].players = ad.teams[xb.down].players.slice(0, 4);
+  ok(LG.promoPair(a, ad, "na").wo, "acesso: franquia sem 5 marcada para W.O.");
+  S.advanceWeek(a, ad);
+  const eb = a.events.find(e => e.kind === "promo" && e.lg === "na");
+  ok(eb.status === "done" && eb.winner === xb.up && !eb.series.length && eb.wo, "acesso: W.O. da franquia");
+  ok(a.events.filter(e => e.kind === "promo" && e.lg !== "na").every(e => e.status === "done"), "acesso: 2º semestre jogado");
+  // Save antigo sem st.fr.promo: ganha o padrão ao carregar; o 1º playoff só no fim do próximo semestre
+  const old = JSON.parse(JSON.stringify(a)); delete old.fr.promo;
+  LG.ensure(old);
+  ok(old.fr.promo && old.fr.promo.bo === 5 && old.fr.promo.adv && old.fr.promo.from === old.year * 2 + old.sem, `save antigo: st.fr.promo ao carregar (from ${old.fr.promo && old.fr.promo.from})`);
+  ok(!LG.promoPair(old, old.db, "br"), "save antigo: sem playoff no semestre em que carregou");
+  ok(/LG\.ensure\(st\)/.test(require("fs").readFileSync(require("path").join(__dirname, "../js/core/season.js"), "utf8")), "ensureWorld chama LG.ensure");
 }
 Promise.all(dez).then(rs => {
   for (const r of rs) {

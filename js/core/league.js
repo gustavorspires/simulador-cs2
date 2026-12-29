@@ -126,10 +126,10 @@ const CSLeague = (() => {
     const pools = {};
     for (const [k, p] of Object.entries(POOLS)) pools[k] = st.teams.filter(id => { const t = db.teams[id]; return t && !t.slot && p.feeds.includes(t.lg); });
     st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {}, bo: opts.ligaBo === 3 ? 3 : 1 };
-    // Acesso e descenso (estudo, desligado por padrão): opts.promo = true ou { bo: 3 | 5, bonus, para, adv, anual } liga o
-    // playoff. adv: a franquia começa 1-0. anual: playoff só no fim do semestre 2.
-    // bonus e para: fração do teto da liga paga ao promovido (bônus de acesso) e ao rebaixado (paraquedas).
-    if (opts.promo) { const o = typeof opts.promo === "object" ? opts.promo : {}; st.fr.promo = { bo: o.bo === 5 ? 5 : 3, bonus: o.bonus || 0, para: o.para || 0, adv: !!o.adv, anual: !!o.anual, res: {}, hist: [] }; }
+    // Acesso e descenso (task 26): ligado por padrão, { bo: 5, adv: true } (MD5, a franquia começa 1-0, todo semestre).
+    // opts.promo = false desliga (medição e testes de outras regras); um objeto troca o formato (bo 3, adv, anual: só no
+    // semestre 2; bonus e para: fração do teto paga ao promovido e ao rebaixado, opções do estudo).
+    if (opts.promo !== false) st.fr.promo = promoState(typeof opts.promo === "object" ? opts.promo : PROMO);
     capInit(st, db);
     teardown(st, db, opts.desmonte === false);
   }
@@ -418,6 +418,10 @@ const CSLeague = (() => {
     for (const lg of lgs) add({ name: `${LEAGUES[lg].name} Last Chance ${tag}`, short: `${LEAGUES[lg].name} Last Chance`, kind: "lc", tier: "liga", lg, org: LEAGUES[lg].name, size: 4,
       ...lanAt(lg, "copa"), inviteWeek: -1, prize: Math.round(100000 * money(lg) * wp), fmt: { stages: [{ type: "liga", n: 4, bo: 3, legs: 1 }], po: { n: 0 } },
       phases: [0, 1, 2].map(rd => ({ week: 23, run: "stage", k: 0, rd })), src: { type: "lc", lg } });
+    // Playoff de acesso: semana 26, depois do Major (vem depois dele na lista, então joga depois), LAN no estúdio da sede.
+    // Os dois times saem na hora (CSLeague.promoPair). Sem prêmio.
+    if (promoOn(st)) for (const lg of lgs) add({ name: `${LEAGUES[lg].name} Promotion ${tag}`, short: `${LEAGUES[lg].name} Promotion`, kind: "promo", tier: "liga", lg, org: LEAGUES[lg].name, size: 2,
+      ...lanAt(lg, "copa"), inviteWeek: -1, prize: 0, fmt: { stages: [], po: { n: 2, bo: st.fr.promo.bo, final: st.fr.promo.bo } }, phases: [{ week: 26, run: "promo" }], src: { type: "promo", lg } });
     return ev;
   }
   // ---------- Coeficiente das ligas e vagas do Major ----------
@@ -585,7 +589,17 @@ const CSLeague = (() => {
     for (const j of Object.keys(st.fr.pools)) st.fr.pools[j] = st.fr.pools[j].filter(x => x !== id);   // quem vem de outra região sai do pool dela
     if (!st.fr.pools[k]) st.fr.pools[k] = [];
   }
-  // ---------- Acesso e descenso (estudo; só com st.fr.promo) ----------
+  // ---------- Acesso e descenso (task 26; só com st.fr.promo) ----------
+  const PROMO = { bo: 5, adv: true };
+  const promoState = o => ({ bo: o.bo === 3 ? 3 : 5, adv: !!o.adv, ...(o.anual ? { anual: true } : {}), ...(o.bonus ? { bonus: o.bonus } : {}), ...(o.para ? { para: o.para } : {}), res: {}, hist: [] });
+  // Save de antes da task 26: ganha o playoff com o formato padrão ao carregar. O 1º é no fim do semestre seguinte ao
+  // da carga (from: índice do semestre, MK.si), para não aparecer no meio de um semestre já planejado.
+  function ensure(st) {
+    if (!st || !st.fr || st.fr.promo) return;
+    st.fr.promo = { ...promoState(PROMO), from: MK.si(st) + 1 };
+  }
+  // O playoff vale neste semestre? (formato anual: só no 2º; save antigo: só a partir de from)
+  const promoOn = st => { const P = st.fr && st.fr.promo; return !!P && !(P.anual && st.sem !== 2) && !(P.from != null && MK.si(st) < P.from); };
   // Chave do semestre seguinte (a expansão é anunciada um semestre antes).
   const keyOf = st => st.year + "-" + st.sem, nextKey = st => st.sem === 1 ? `${st.year}-2` : `${st.year + 1}-1`;
   // Confronto de uma liga no fim do semestre: o último da tabela somada contra o melhor da região no VPC. "Melhor da
@@ -594,7 +608,7 @@ const CSLeague = (() => {
   // anunciada (L.expAt), o playoff fica suspenso. Sem confronto possível: null.
   function promoPair(st, db, lg) {
     const P = st.fr && st.fr.promo, L = st.fr && st.fr.lg[lg];
-    if (!P || !L || (P.anual && st.sem !== 2)) return null;
+    if (!P || !L || !promoOn(st)) return null;
     if (L.expAt === keyOf(st)) return { lg, susp: true };
     const ev = (st.events || []).find(x => x.tier === "liga" && x.kind === "liga" && x.lg === lg && x.status === "done");
     const pe = (st.events || []).find(x => x.tier === "asc" && x.pool === poolOf(lg));
@@ -604,14 +618,28 @@ const CSLeague = (() => {
     if (!down || !up) return null;
     return { lg, down, up, wo: db.teams[down].players.length < 5 };
   }
-  // Evento do playoff (fora de st.events): LAN no estúdio da sede, como a copa e o Last Chance.
-  function promoEvent(st, lg) {
-    return { id: `${st.year}-${st.sem}-acesso-${lg}`, name: `${LEAGUES[lg].name} Acesso ${st.year}.${st.sem}`, short: `${LEAGUES[lg].name} Acesso`, kind: "acesso", tier: "liga", lg,
-      org: LEAGUES[lg].name, size: 2, ...lanAt(lg, "copa"), series: [], pstats: {}, place: {}, teams: [], status: "live" };
+  // Quem está na zona do playoff agora (para a tabela): na liga, o último da tabela entre os vivos com vaga; no VPC, o melhor
+  // de cada liga que o pool alimenta (5 titulares, sem organização fica fora). Com o playoff montado, os times dele.
+  function promoMarks(st, db, e) {
+    if (!e || !e.liga || !promoOn(st)) return [];
+    const T = SS().ligaTable(e, "total");
+    if (e.tier === "liga" && e.kind === "liga") {
+      const L = st.fr.lg[e.lg]; if (!L || L.expAt === keyOf(st)) return [];
+      const p = (st.events || []).find(x => x.kind === "promo" && x.lg === e.lg);
+      if (p && p.teams.length) return [p.teams[0]];
+      const t = T.filter(id => alive(db, id) && L.slots.includes(id)); return t.length ? [t[t.length - 1]] : [];
+    }
+    if (e.tier !== "asc" || !POOLS[e.pool]) return [];
+    return POOLS[e.pool].feeds.filter(lg => st.fr.lg[lg] && st.fr.lg[lg].expAt !== keyOf(st)).map(lg => {
+      const p = (st.events || []).find(x => x.kind === "promo" && x.lg === lg);
+      if (p && p.teams.length) return p.teams[1];
+      return T.find(id => { const t = db.teams[id]; return alive(db, id) && t.lg === lg && !t.slot && !t.orgless && t.players.length >= 5; });
+    }).filter(Boolean);
   }
   // Resultado do playoff: guarda em st.fr.promo.res[chave] (aplicado em semesterEnd).
   function promoRecord(st, x) {
     const P = st.fr.promo, k = keyOf(st);
+    for (const old of Object.keys(P.res)) if (old !== k) delete P.res[old];   // só o semestre atual é aplicado
     (P.res[k] = P.res[k] || {})[x.lg] = x;
     P.hist.push({ k, ...x });
   }
@@ -696,7 +724,8 @@ const CSLeague = (() => {
           : `A ${b.name} compra a vaga da ${name} na ${liga} por $${price.toLocaleString("pt-BR")}. A ${name} vai para o VPC.`);
       }
     }
-    // Expansão: 4 semestres seguidos no top 2 do coeficiente dão 2 vagas, até 12, para as 2 primeiras da fila.
+    // Expansão: 2 vagas, até 12, para as 2 primeiras da fila. Com o playoff de acesso (st.fr.promo), 3 semestres seguidos no
+    // top 2 do coeficiente anunciam a expansão, feita na virada seguinte; sem ele (opts.promo = false), 4 semestres.
     const top = coefTable(st).slice(0, 2).map(x => x.lg);
     for (const lg of Object.keys(LEAGUES)) {
       const L = st.fr.lg[lg]; if (!L) continue;
@@ -706,7 +735,7 @@ const CSLeague = (() => {
         if (L.expAt !== key) {
           if (L.expAt) continue;
           L.top2 = top.includes(lg) ? (L.top2 || 0) + 1 : 0;
-          if (L.top2 >= 3 && L.slots.length < 12) { L.expAt = nextKey(st); say(`A ${LEAGUES[lg].name} anuncia a expansão para a próxima virada. O playoff de acesso do próximo semestre fica suspenso.`); }
+          if (L.top2 >= 3 && L.slots.length < 12) { L.expAt = nextKey(st); say(`A ${LEAGUES[lg].name} cresce para ${Math.min(12, L.slots.length + 2)} vagas no próximo semestre. O playoff de acesso da ${LEAGUES[lg].name} no fim dele fica suspenso.`); }
           continue;
         }
         delete L.expAt;
@@ -723,6 +752,6 @@ const CSLeague = (() => {
 
   return { LEAGUES, POOLS, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
     plan, entrants, majorSlots, lcSplit, lcOf, lastChance, majorPicks, lcLegend, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, money, RES_AGE, RES_SEM, queue,
-    capMin, poolCap, maxSal, dpOf, capLoad, dpMark, dpRefresh, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError, promoPair, promoEvent, promoRecord };
+    capMin, poolCap, maxSal, dpOf, capLoad, dpMark, dpRefresh, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError, promoPair, promoRecord, promoMarks, promoOn, ensure, PROMO };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

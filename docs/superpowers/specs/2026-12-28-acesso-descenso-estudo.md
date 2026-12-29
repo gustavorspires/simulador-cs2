@@ -9,6 +9,11 @@ Perguntas do usuário:
 - (b) O time rebaixado domina o VPC e impede a subida de outros?
 - (c) As finanças do rebaixado se adaptam às regras do VPC ou ficam sempre na exceção? Por quanto tempo?
 
+Decisão (task 26): o usuário escolheu o playoff em todo semestre, em MD5 com a franquia começando 1-0 (variante md5v
+desta medição). O anual deixava o último do 1º semestre sem playoff. Números da md5v: o VPC vence 45 ± 2%, cerca de 61
+trocas de vaga em 10 anos, 28 ± 3% dos promovidos caem de novo em 4 semestres e 23 ± 3% dos rebaixados voltam pelo
+playoff em 2. O jogo agora tem o playoff ligado por padrão; `tools/medir-acesso.js` passa `promo: false` na variante off.
+
 Revisão 2: medição com 15 seeds, duas variantes novas (vantagem de 1 mapa para a franquia e playoff anual) e a seção
 "Finanças do rebaixado".
 

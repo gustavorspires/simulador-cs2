@@ -62,6 +62,7 @@ ou pela tela Mundo → Ligas. A tabela final do VPC é a fila para as vagas da l
 | 22 | Finals da liga: os 4 primeiros da tabela somada |
 | 23 | Last Chance da liga: quadrangular de 4, todos contra todos em MD3, por 1 ou 2 vagas no Major |
 | 24 a 26 | Major de 24 equipes, em três fases |
+| 26 | Playoff de acesso de cada liga, depois do Major: o último da liga contra o melhor da região no VPC |
 | 27 | Janela de transferências |
 
 Cada metade é um todos contra todos completo, repetido para chegar perto de 18 rodadas: 6 equipes jogam 3 turnos (15
@@ -191,8 +192,34 @@ vende vai para o VPC com o elenco.
 
 Se uma org fecha ou sai do CS, a vaga vai para a primeira da fila, sem custo. A troca acontece na virada do semestre.
 
-Uma liga que fica 4 semestres seguidos entre as 2 primeiras do coeficiente ganha 2 vagas, até 12. As vagas novas vão
-para as duas primeiras da fila. Não há rebaixamento.
+Uma liga que fica 3 semestres seguidos entre as 2 primeiras do coeficiente anuncia a expansão: "A EPL cresce para 12
+vagas no próximo semestre". Na virada seguinte ela ganha 2 vagas, até 12, e as vagas novas vão para as duas primeiras
+da fila. No semestre da expansão, o playoff de acesso daquela liga fica suspenso.
+
+## Playoff de acesso
+
+No fim de cada semestre, na semana 26, depois do Major, cada liga tem um playoff de acesso ("EPL Promotion 2027.1"):
+
+- Da liga, o último da tabela somada.
+- Do VPC, o desafiante: a melhor org da fila da liga que jogou o VPC no semestre e tem 5 jogadores. No VPC que alimenta
+  duas ligas, cada liga recebe a melhor org da sua liga de casa. Org sem 5 jogadores é pulada; vem a seguinte.
+- MD5, em LAN no estúdio da sede da liga. A franquia começa com 1 mapa de vantagem: a série já começa 1-0, e o mapa de
+  vantagem não é jogado. Franquia sem 5 jogadores perde por W.O.
+- Quem vence fica com a vaga. Se o VPC vence, a org dele entra na liga na virada, na mesma posição, sem pagar nada. A
+  franquia rebaixada vai para o VPC da liga com o elenco e os contratos.
+- Sem prêmio nem título. A série conta ELO, VRS e estatísticas como qualquer jogo oficial.
+- Liga sem desafiante possível ou com expansão na virada: sem playoff, com notícia.
+
+O rebaixado segue a regra geral do VPC. Ele perde a marca de designado, o teto vira o do VPC e o máximo por contrato vira
+20% dele. Ninguém é forçado a sair: a equipe acima do teto só não soma salário (a exceção é o jogador local de
+emergência, por $500). A renovação cabe no máximo do VPC, então quem ganhava mais aceita um corte ou sai. No estudo
+de 15 sementes, metade dos rebaixados cai acima do teto do VPC e leva em geral 1 a 3 semestres para caber (ver
+[o estudo](superpowers/specs/2026-12-28-acesso-descenso-estudo.md)).
+
+A tabela da liga marca o último com o chip "Playoff de acesso", e a do VPC marca o desafiante de cada liga. A tela das
+ligas mostra o confronto e o placar, com link para o evento. O resultado sai no noticiário.
+
+Saves de antes do playoff ganham a regra ao carregar. O primeiro playoff é no fim do semestre seguinte ao da carga.
 
 ## Modo gestor
 
