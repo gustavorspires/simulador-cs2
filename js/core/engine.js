@@ -672,7 +672,7 @@ const CSEngine = (() => {
 
   function simulateSeries(teamA, teamB, players, plan, opts = {}) {
     const need = Math.ceil(plan.length / 2 + 0.01);
-    const wins = [0, 0], maps = [];
+    const wins = opts.start ? [...opts.start] : [0, 0], maps = [];   // opts.start: placar de partida (vantagem de 1 mapa)
     const baseSeed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
     for (let i = 0; i < plan.length && wins[0] < need && wins[1] < need; i++) {
       const res = simulateMap(teamA, teamB, players, plan[i].map, { ...opts, seed: (baseSeed + i * 7919) >>> 0, startSideA: plan[i].startSideA });

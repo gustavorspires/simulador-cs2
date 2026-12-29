@@ -225,8 +225,9 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 - Quem vende vai para o Ascend da própria liga, com o elenco.
 - A troca acontece na virada do semestre. A liga em andamento não muda.
 - Expansão: uma liga que fica 4 semestres seguidos no top 2 do coeficiente ganha 2 vagas, até 12. As vagas vão para
-  as duas primeiras da fila.
-- Não há rebaixamento.
+  as duas primeiras da fila. Com o playoff de acesso (task 26), a expansão é anunciada com 3 semestres no top 2 e
+  acontece no fim do semestre seguinte, qualquer que seja o coeficiente dele (ver Acesso e descenso).
+- Rebaixamento: ver Acesso e descenso.
 - Org que fecha ou sai do CS com a fila do Ascend vazia: a vaga vai para a org sem vaga mais bem ranqueada (VRS) da
   mesma região. Sem ninguém, a vaga fica aberta (`L.open`) e entra na virada seguinte. A liga não encolhe.
 - Org que o mercado cria ou reativa no meio da corrida ganha liga pela regra geral (`homeLeague`), fica sem vaga e
@@ -237,6 +238,21 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 
 O VRS continua global e calculado como hoje, para seeds e para a tela de ranking. O CSTV continua só de exibição. O
 ELO interno não muda.
+
+## Acesso e descenso (task 26)
+
+Decisão do usuário, a partir do estudo em `2026-12-28-acesso-descenso-estudo.md`:
+
+- Todo semestre, na semana 26, depois do Major: o último da tabela somada de cada liga contra o melhor da região no
+  VPC (1º da fila da liga que jogou o pool e tem 5 jogadores; no pool de duas ligas, cada liga recebe o melhor da sua
+  liga de casa).
+- MD5 com a franquia começando 1-0. Vencedor fica com a vaga; perdedor vai ao VPC, com os contratos. Sem bônus nem
+  paraquedas. Franquia sem 5 jogadores perde por W.O.; desafiante sem 5 é pulado.
+- Expansão anunciada um semestre antes (top 2 do coeficiente por 3 semestres); no semestre da expansão, o playoff da
+  liga fica suspenso.
+- Evento visível ("EPL Promotion 2027.1", `kind: "promo"`), em LAN no estúdio da sede, sem prêmio nem título. Conta
+  ELO, VRS e estatísticas.
+- Ligado por padrão; saves antigos ganham a regra ao carregar, com o 1º playoff no fim do semestre seguinte.
 
 ## Fora do escopo desta versão
 

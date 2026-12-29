@@ -35,6 +35,8 @@
 .lg-leg{margin-top:6px}
 .lg-lc-leg{margin-top:2px}
 .chip.lg-lc{border-color:var(--live);color:var(--live)}
+.chip.lg-pr{border-color:var(--bad);color:var(--bad)}
+.lg-pr-leg{margin-top:2px}
 .tb tr.mine{background:var(--accent-soft);font-weight:600}.tb tr.mine td.pos{border-left-color:var(--accent)}
 @media(max-width:640px){.tb.coef .sem,.tb.coef .seed,.tb.coef .fator,.tb.coef .teto{display:none}}
 .home-lg .row{gap:8px;align-items:center}.home-lg select{max-width:170px}

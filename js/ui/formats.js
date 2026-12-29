@@ -83,6 +83,9 @@ const CSFormats = (() => {
     const md1 = !!e && SEA().ligaBo(e) === 1;   // liga em MD1: a tabela mostra V e D
     if (!e || !e.liga) return (ids || (e && e.teams) || []).map(id => ({ id, r: ZERO(), md1 }));
     const order = SEA().ligaTable(e, "total");
+    // pr: zona do playoff de acesso (na liga, o último; no VPC, o desafiante de cada liga). CSLeague.promoMarks.
+    const prs = st && st.fr && st.db && typeof LGU().promoMarks === "function" ? LGU().promoMarks(st, st.db, e) : [];
+    if (e.tier === "asc") return order.map(id => ({ id, r: e.liga.table[id] || ZERO(), pr: prs.includes(id), md1 }));
     if (e.kind === "lc") { const q = e.qualified || []; return order.map(id => ({ id, r: e.liga.table[id] || ZERO(), q: q.includes(id), md1 })); }
     const zone = e.tier === "liga";
     const ev = k => zone && st && (st.events || []).find(x => x.tier === "liga" && x.kind === k && x.lg === e.lg);
@@ -90,7 +93,21 @@ const CSFormats = (() => {
     const cup = !zone ? [] : has(copa) || SEA().ligaTable(e, "turno").slice(0, 4), po = !zone ? [] : has(pof) || order.slice(0, 4);
     const msi = copa && copa.status === "done" && copa.order ? copa.order.slice(0, 2) : [];
     const lcE = ev("lc"), lc = !zone ? [] : has(lcE) || (st && st.db ? LGU().lastChance(st, st.db, e.lg).teams : []);
-    return order.map(id => ({ id, r: e.liga.table[id] || ZERO(), po: po.includes(id), cup: cup.includes(id), msi: msi.includes(id), lc: lc.includes(id), md1 }));
+    return order.map(id => ({ id, r: e.liga.table[id] || ZERO(), po: po.includes(id), cup: cup.includes(id), msi: msi.includes(id), lc: lc.includes(id), pr: prs.includes(id), md1 }));
+  }
+  // Legenda do playoff de acesso, na liga e no VPC (vazia sem o playoff neste semestre).
+  function prText(e, st) {
+    if (!e || !st || !st.fr || typeof LGU().promoOn !== "function" || !LGU().promoOn(st)) return "";
+    const L = LGU(), P = st.fr.promo, fmt = `MD${P.bo}${P.adv ? ", com a franquia começando 1-0" : ""}`;
+    if (e.tier === "liga" && e.kind === "liga") {
+      if ((st.fr.lg[e.lg] || {}).expAt === `${st.year}-${st.sem}`) return `Playoff de acesso suspenso neste semestre: a ${L.LEAGUES[e.lg].name} cresce na virada.`;
+      const p = (st.events || []).find(x => x.kind === "promo" && x.lg === e.lg);
+      if (p && p.cancelled) return "Sem playoff de acesso neste semestre: nenhuma equipe do VPC pôde desafiar o último.";
+      return `O último joga o playoff de acesso contra o melhor da região no VPC (${fmt}), depois do Major. Quem perde fica no VPC.`;
+    }
+    if (e.tier === "asc" && st.db && !L.promoMarks(st, st.db, e).length) return "Sem playoff de acesso neste semestre.";
+    if (e.tier === "asc") return `Em destaque, o melhor de cada liga: desafia o último da liga no playoff de acesso (${fmt}).`;
+    return "";
   }
   // Legenda do Last Chance: na liga, quem vai direto e quem joga o quadrangular; no quadrangular, quantos vão ao Major.
   function lcText(e, st) {
@@ -100,7 +117,7 @@ const CSFormats = (() => {
   }
   // Tabela e rodadas (as já abertas com as séries; as seguintes, do calendário da liga, a jogar).
   function ligaSections(e, rs, used, st) {
-    const out = [{ title: "Classificação", kind: "liga", liga: { rows: ligaRows(e, null, st), zones: e.tier === "liga" && e.kind !== "lc", turno: e.kind !== "lc", lc: lcText(e, st) } }];
+    const out = [{ title: "Classificação", kind: "liga", liga: { rows: ligaRows(e, null, st), zones: e.tier === "liga" && e.kind !== "lc", turno: e.kind !== "lc", lc: lcText(e, st), pr: prText(e, st) } }];
     const sched = (e.liga && e.liga.sched) || [];
     for (let rd = 0; rd < Math.max(sched.length, rs.length); rd++) {
       const title = `Rodada ${rd + 1}`, r = rs.find(x => x.label === title);
@@ -156,6 +173,6 @@ const CSFormats = (() => {
     if (rd && (rd.tipo === "chave" || rd.tipo === "regional") && rd.col) return rd.col;
     return String(roundLabel || "");
   }
-  return { layoutEvent, winnerOf, phaseLabel, ligaRows, lcText };
+  return { layoutEvent, winnerOf, phaseLabel, ligaRows, lcText, prText };
 })();
 if (typeof module !== "undefined") module.exports = CSFormats;
