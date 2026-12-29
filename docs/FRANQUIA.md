@@ -67,20 +67,17 @@ No clássico, se uma org fundadora não existe na sua base, a vaga vai para a pr
 O VPC roda em segundo plano. Ele não aparece nas notícias nem na tela inicial. Você acompanha pela aba de torneios
 ou pela tela Mundo → Ligas. A tabela final do VPC define quem disputa as vagas da franquia.
 
-Na pirâmide, cada liga tem o seu VPC, com no máximo 8 orgs, e ele funciona como uma mini franquia: saiu uma org,
-entra uma org. Na virada do semestre, o VPC volta ao tamanho que tinha. Troca de divisão é saldo zero: no playoff de
-acesso e na venda de vaga, uma org sobe e outra cai, e ninguém é sorteado. A perda líquida (vaga aberta ou expansão
-sem rebaixado, org que fechou, org que ficou sem organização, e aí o elenco se desfaz) é reposta por sorteio na fila
-daquela liga.
+Na pirâmide, cada liga tem o seu VPC, com no máximo 8 orgs. Na virada do semestre, o VPC perde quem subiu (playoff de
+acesso, compra de vaga, expansão), quem fechou e quem ficou sem organização (o elenco se desfaz), e ganha quem caiu da
+franquia. Depois sorteia orgs na fila daquela liga até ter 8. A CSPL começa com 5 e completa os 8 na primeira virada.
 O sorteio usa a semente da temporada, então a mesma seed sorteia a mesma org. A sorteada fica ativa, entra no VPC e
 monta o elenco no mercado da semana 0. Com a fila vazia, nasce uma org fictícia da região, com nome no idioma dela e
 que não repete nenhuma equipe que já existe (acabando a lista de nomes, o nome ganha um número).
 
-Quem cai da franquia (playoff de acesso ou venda da vaga) vai para o VPC. Se o saldo da virada for positivo, o último
-da tabela final do VPC no semestre volta para o fim da fila e o elenco dele fica livre (quem ela emprestou também). O
-VPC nunca passa de 8 nem cresce: a CSPL começa com 5 e fica com 5. Org que o mercado criaria ou reativaria no meio da corrida não entra
-direto no VPC: o mercado não cria orgs na pirâmide, e uma equipe nova (do editor, por exemplo) vai para o fim da fila,
-sem elenco. A tela Mundo → Ligas mostra a fila de cada liga em "Em espera".
+Quem cai da franquia (playoff de acesso ou venda da vaga) vai para o VPC. Se o VPC passar de 8, o último da tabela
+final do VPC no semestre volta para o fim da fila e o elenco dele fica livre (quem ela emprestou também). O mercado não
+cria orgs na pirâmide. Uma equipe nova do editor entra direto no VPC da liga dela, com o elenco, se o VPC tiver menos
+de 8; cheio, ela vai para o fim da fila, sem elenco. Os dois casos saem nas notícias. A tela Mundo → Ligas mostra a fila de cada liga em "Em espera".
 
 No clássico, as 44 orgs sem vaga ficam em 6 VPCs de até 12, pelo VRS. Alguns alimentam duas ligas: o da Rússia e da
 CEI, e o do Brasil e da LLCS. Nesses, cada org disputa a vaga da própria liga. Org criada pelo mercado entra no fim do
@@ -286,10 +283,9 @@ dessas rodadas, com as regras de dinheiro antigas. A seção "Regras de dinheiro
 ### Pirâmide
 
 Dez anos com as sementes 3 e 7 no layout pirâmide (`node tools/franquia.test.js`, 29/12/2026): nenhuma franquia passou
-de 12, nenhum VPC passou do tamanho da fundação (a CSPL ficou sempre com 5), e todo time do VPC veio do VPC, da
-franquia ou da fila no semestre anterior. A fila sorteou 47 e 54 orgs (contando cada semestre em que a sorteada estava
-no VPC) e gerou 3 e 13 orgs fictícias quando a fila de alguma liga esvaziou. Com a troca de divisão em saldo zero,
-nenhuma org voltou à fila.
+de 12, todo VPC teve 8 orgs em todos os semestres depois da primeira virada, e todo time do VPC veio do VPC, da
+franquia ou da fila no semestre anterior. A fila sorteou 48 e 54 orgs (contando cada semestre em que a sorteada estava
+no VPC) e gerou 12 e 20 orgs fictícias quando a fila de alguma liga esvaziou. Nenhuma org voltou à fila pelo corte.
 
 ### Campeões
 

@@ -103,7 +103,7 @@ O DB tem 10 times no VPC. KOI e Illuminar não aparecem no VRS e descem para a f
 | Org | País | Status CS | Origem |
 |---|---|---|---|
 | Lazer Cats | RU (não verificado) | ativa, VRS #90 | nova |
-| NT | RU (não verificado) | ativa, VRS #94 | nova |
+| ~~NT~~ | RU | mesma org da Nuclear TigeRES (decisão do usuário, 29/12/2026) | removida |
 | BAKS | RU (não verificado) | ativa, VRS #102 | nova |
 | XMETA | RU (não verificado) | ativa, VRS #103 | nova |
 | CYBERSHOKE Esports | RU | ativa, VRS #107 | nova |

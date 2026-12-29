@@ -114,7 +114,7 @@ const CSLeague = (() => {
     ru: {
       franquia: [["BetBoom Team", "RU"], ["Team Spirit", "RU"], ["Nemiga", "BY"], ["1win", "RU"], ["PARIVISION", "RU"], ["HOTU", "RU"], ["Virtus.pro", "RU"], ["K27", "RU"]],
       vpc: [["magic", "RU"], ["Nemesis", "RU"], ["forZe", "RU"], ["Nuclear TigeRES", "RU"], ["LUNTIKI", "RU"], ["INFINITE", "RU"], ["CYBERSHOKE Esports", "RU"], ["QUAZAR", "RU"]],
-      fila: [["Lazer Cats", "RU"], ["NT", "RU"], ["BAKS", "RU"], ["Lunacy", "RU"], ["DONSTU", "RU"], ["AMKAL", "RU"]]
+      fila: [["Lazer Cats", "RU"], ["BAKS", "RU"], ["Lunacy", "RU"], ["DONSTU", "RU"], ["AMKAL", "RU"]]
     },
     cei: {
       franquia: [["Natus Vincere", "UA"], ["fnatic", "GB"], ["B8", "UA"], ["Inner Circle", "UA"], ["DEPO", "UZ"], ["Passion UA", "UA"]],
@@ -740,11 +740,23 @@ const CSLeague = (() => {
   // Org que o mercado cria ou reativa no meio da corrida: ganha a liga pela regra geral (homeLeague), fica sem vaga e
   // vai para o fim do pool do VPC da liga. Joga o VPC a partir do próximo calendário (CSLeague.plan).
   // Pirâmide: vai para o fim da fila da liga (st.fr.wait), sem elenco; só entra no VPC pelo sorteio (drawWait).
-  function adopt(st, db, t) {
+  // Pirâmide: org nova vai para o fim da fila. Equipe do usuário (opts.user, a do editor) entra direto no VPC da liga
+  // com o elenco se ele tiver menos de 8; cheio, vai para a fila. opts.news(msg) recebe a notícia de cada caso.
+  function adopt(st, db, t, opts = {}) {
     if (!st.fr || !t) return;
     if (!LEAGUES[t.lg] || !st.fr.lg[t.lg]) t.lg = homeLeague(db, t, st);
     t.slot = false; dpRefresh(st, db, t);
-    if (pyr(st)) return shelve(st, db, t);
+    if (pyr(st)) {
+      const k = poolOf(t.lg, st), P = st.fr.pools[k] = st.fr.pools[k] || [], say = opts.news || (() => {});
+      if (opts.user && (P.includes(t.id) || P.length < VPC_N)) {
+        if (!P.includes(t.id)) P.push(t.id);
+        say(`A ${t.name}, equipe nova, entra direto no ${POOLS[k].name} com o elenco dela.`);
+        return;
+      }
+      shelve(st, db, t);
+      if (opts.user) say(`Com o ${POOLS[k].name} cheio, a ${t.name}, equipe nova, vai para o fim da fila da ${LEAGUES[t.lg].name} e o elenco fica livre.`);
+      return;
+    }
     const k = poolOf(t.lg, st), P = st.fr.pools[k] = st.fr.pools[k] || [];
     if (!P.includes(t.id)) P.push(t.id);
   }
@@ -786,10 +798,9 @@ const CSLeague = (() => {
     return t.id;
   }
   // Virada da pirâmide (fim de semesterEnd): o VPC de cada liga perde quem saiu do CS, ficou sem organização (o elenco se
-  // desfaz) ou subiu, e ganha quem caiu da franquia. A perda líquida desde a virada anterior (st.fr.vpc0) é reposta por
-  // sorteio na fila; com saldo positivo (ou acima de 8), o último da tabela final do VPC no semestre volta para a fila.
-  // O VPC fica com o tamanho de antes da virada (a CSPL segue com 5). Org ativa da liga sem vaga e fora do VPC (não
-  // deveria haver) vai para a fila.
+  // desfaz) ou subiu, e ganha quem caiu da franquia. Depois sorteia na fila (org gerada, se ela esvaziar) até ter 8; acima
+  // de 8, o último da tabela final do VPC no semestre volta para a fila. A CSPL começa com 5 e completa os 8 na primeira
+  // virada. Org ativa da liga sem vaga e fora do VPC (não deveria haver) vai para a fila.
   function pyramidTurn(st, db, ctx) {
     const prev = st.fr.vpc0 || {}, managed = id => !!(MK.GM && MK.GM.isManaged && MK.GM.isManaged(st, id));
     for (const lg of lgs(st)) {
@@ -798,9 +809,7 @@ const CSLeague = (() => {
       let P = (st.fr.pools[k] || []).filter(id => alive(db, id) && !db.teams[id].slot && db.teams[id].lg === lg);
       for (const id of [...st.teams]) { const t = db.teams[id]; if (alive(db, id) && t.lg === lg && !t.slot && !P.includes(id)) shelve(st, db, t); }
       st.fr.pools[k] = P;
-      // Saldo da virada: o VPC volta ao tamanho de antes (nunca acima de 8). Playoff de acesso (sobe um, cai um) e venda
-      // com rebaixado são saldo zero, sem sorteio; só a perda líquida é reposta pela fila.
-      const size = Math.min(VPC_N, (prev[k] || P).length);
+      const size = VPC_N;   // o VPC sempre completa 8, venha a vaga de onde vier
       for (let i = P.length; i < size; i++) drawWait(st, db, lg, ctx);
       P = st.fr.pools[k];
       if (P.length > size) {

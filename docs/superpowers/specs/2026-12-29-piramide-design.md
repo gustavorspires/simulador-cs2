@@ -31,7 +31,9 @@ Hoje o VPC (Valve Professional Circuit) mistura ligas (CIS alimenta VLCS e SPL, 
 - Fusão CBCS + LLCS com o nome CBCS. MX, GT e América Central na CSPL. VLCS e SPL continuam separadas.
 - CBCS fundida com 10 franquias; KRÜ, Leviatán, LOUD e Galorys começam no VPC.
 - Entrada no VPC por sorteio na fila ("não igual à entrada na franquia"). Preenche primeiro com orgs reais da fila, depois com org gerada.
-- A lista da planilha é a fundação. O VPC da CSPL começa com 5 e fica assim: só repõe quem sair.
+- A lista da planilha é a fundação. O VPC da CSPL começa com 5 e completa 8 na primeira virada: todo VPC com menos de 8 sorteia na fila até ter 8 (29/12/2026, substitui "só repõe quem sair").
+- Equipe criada no editor entra direto no VPC da liga dela, com o elenco, se ele tiver menos de 8; cheio, vai para o fim da fila.
+- NT e Nuclear TigeRES são a mesma org: NT sai da fila da VLCS.
 - JiJieHao vai para a franquia da PPL e dispensa o elenco europeu. Luminosity na franquia da EPL. Team Secret no VPC da PPL.
 - Teto 130/60 e bônus de casa (task 28) valem para as 7 ligas.
 
@@ -69,11 +71,11 @@ Hoje o VPC (Valve Professional Circuit) mistura ligas (CIS alimenta VLCS e SPL, 
 
 ### Saiu uma, entra uma
 
-- Quando uma org deixa o VPC de uma liga (sobe por playoff, compra vaga, entra por expansão, fecha, fica sem organização), sorteia-se uma da fila daquela liga, com o RNG da temporada. Ela vira ativa, entra no VPC (`adopt`) e monta elenco no próximo mercado.
+- Na virada, o VPC de cada liga perde quem sobe (playoff, compra de vaga, expansão), fecha ou fica sem organização, ganha quem cai da franquia e sorteia na fila daquela liga, com o RNG da temporada, até ter 8. A sorteada vira ativa, entra no VPC e monta elenco no próximo mercado.
 - Fila vazia: cria uma org fictícia com nome da região (lista curta de nomes por liga, sem repetir org existente) e tag.
-- Quem cai da franquia (playoff de acesso, venda) vai para o VPC. Se o VPC já tiver 8, o último da tabela final do VPC no semestre volta para a fila.
-- Org que o mercado cria ou reativa no meio da corrida vai para o fim da fila, sem elenco no VPC.
-- O VPC pode ficar abaixo de 8 (a CSPL começa com 5); ele só repõe o que perdeu.
+- Quem cai da franquia (playoff de acesso, venda) vai para o VPC. Se o VPC passar de 8, o último da tabela final do VPC no semestre volta para a fila.
+- Org que o mercado cria ou reativa no meio da corrida vai para o fim da fila, sem elenco no VPC. Equipe do editor entra no VPC com o elenco se houver vaga (menos de 8); senão, fim da fila. As duas saídas viram notícia.
+- A CSPL começa com 5 e completa os 8 na primeira virada.
 
 ### Expansão
 

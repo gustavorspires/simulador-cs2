@@ -98,7 +98,6 @@ if (process.argv[2] === "--pir") {
   const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia" }), db = st.db, bad = [];
   const snap = () => Object.fromEntries(LG.lgs(st).map(lg => [lg, { slots: [...st.fr.lg[lg].slots], vpc: [...st.fr.pools[LG.poolOf(lg, st)]], wait: [...st.fr.wait[lg]] }]));
   let sem = st.sem, n = 0, prev = snap(), draws = 0, gens = 0, dropped = 0;
-  const found = Object.fromEntries(LG.lgs(st).map(lg => [lg, st.fr.pools[LG.poolOf(lg, st)].length]));
   const maxN = { fr: 0, vpc: 0 };
   while (n < sems) {
     S.advanceWeek(st, db);
@@ -111,8 +110,7 @@ if (process.argv[2] === "--pir") {
       maxN.fr = Math.max(maxN.fr, L.slots.length); maxN.vpc = Math.max(maxN.vpc, P.length);
       if (L.slots.length > 12) bad.push(`${tag} ${lg} franquia com ${L.slots.length}`);
       if (P.length > 8) bad.push(`${tag} ${lg} VPC com ${P.length}`);
-      if (P.length > found[lg]) bad.push(`${tag} ${lg} VPC com ${P.length}, acima da fundação (${found[lg]})`);
-      if (lg === "nam" && P.length > 5) bad.push(`${tag} VPC da CSPL com ${P.length}`);
+      if (P.length !== 8) bad.push(`${tag} ${lg} VPC com ${P.length}, não 8`);   // toda virada completa o VPC
       for (const id of P) {
         const t = db.teams[id];
         if (!t || t.lg !== lg || t.slot || t.active === false) bad.push(`${tag} ${lg} VPC com ${id} fora do lugar`);
@@ -1520,12 +1518,44 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const s0 = st.sem; while (st.sem === s0) S.advanceWeek(st, db);
   ok(q.team !== "sgl" && !(q.ct && q.ct.team === "sgl") && st.fr.wait.eu.includes("sgl"), `pirâmide: um semestre depois, sem contrato com a org da fila (${q.team}, ${q.ct && q.ct.team})`);
 }
+// Pirâmide: o VPC completa 8 na virada (a CSPL começa com 5); acima de 8, o último volta para a fila. Equipe do
+// usuário (editor) entra direto no VPC com o elenco se houver vaga; cheio, vai para a fila. Cada caso tem notícia.
+{
+  const { S } = require("./world.js"), MK = S.MK;
+  const st = S.newSeason(base, 2027, 8, undefined, { cenario: "franquia" }), db = st.db;
+  ok(st.week === 0 && st.fr.pools.nam.length === 5, `pirâmide: CSPL com 5 na semana 0 (${st.fr.pools.nam.length})`);
+  const mk = (id, lg, cc) => {
+    const t = { id, name: `Teste ${id}`, tag: id.slice(0, 4).toUpperCase(), region: LG.LEAGUES[lg].region, country: cc, lg, color: "#334455", maps: { ...db.teams[st.teams[0]].maps }, players: [], bench: [] };
+    db.teams[id] = t;
+    for (const p of Object.values(db.players).filter(p => !p.team && !p.ret).slice(0, 5)) { p.team = id; t.players.push(p.id); }
+    return t;
+  };
+  const said = [], t1 = mk("ed-nam", "nam", "US"), roster = [...t1.players];
+  st.teams.push(t1.id); LG.adopt(st, db, t1, { user: true, news: m => said.push(m) });
+  ok(st.fr.pools.nam.includes(t1.id) && t1.active !== false && JSON.stringify(t1.players) === JSON.stringify(roster) && roster.every(id => db.players[id].team === t1.id), `pirâmide: equipe do editor entra no VPC da CSPL com o elenco (${st.fr.pools.nam.length})`);
+  ok(said.length === 1 && /entra direto no VPC North America/.test(said[0]), `pirâmide: notícia da equipe do editor no VPC (${said[0]})`);
+  const s0 = st.sem; while (st.sem === s0) S.advanceWeek(st, db);
+  ok(LG.pools(st).every(k => st.fr.pools[k].length === 8), `pirâmide: todo VPC com 8 depois da primeira virada (${LG.pools(st).map(k => k + " " + st.fr.pools[k].length).join(", ")})`);
+  ok(st.fr.pools.nam.includes(t1.id), "pirâmide: a equipe do editor segue no VPC depois da virada");
+  // Equipe do editor que aparece na virada (season.js): o VPC já está cheio, então ela vai para o fim da fila.
+  const t2 = mk("ed-eu", "eu", "DE"), r2 = [...t2.players], s1 = st.sem;
+  while (st.sem === s1) S.advanceWeek(st, db);
+  ok(st.fr.wait.eu[st.fr.wait.eu.length - 1] === t2.id && t2.active === false && !t2.players.length && r2.every(id => !db.players[id].team || db.players[id].team !== t2.id), `pirâmide: equipe do editor com o VPC cheio vai para o fim da fila (${st.fr.wait.eu.slice(-2).join(", ")})`);
+  ok(st.news.some(x => /Teste ed-eu, equipe nova, vai para o fim da fila da EPL/.test(x.text)), "pirâmide: notícia da equipe do editor que foi para a fila");
+  // Corte: VPC com 9 na virada perde um para a fila e volta a 8.
+  const extra = db.teams[st.fr.wait.nor[0]];
+  MK.enlist(st, db, extra, S.CTX); st.fr.wait.nor = st.fr.wait.nor.filter(x => x !== extra.id); st.fr.pools.nor.push(extra.id);
+  const before = [...st.fr.pools.nor], w0 = st.fr.wait.nor.length;
+  ok(before.length === 9, `pirâmide: VPC Nordic com 9 antes do corte (${before.length})`);
+  LG.semesterEnd(st, db, S.CTX);
+  const out = before.filter(id => !st.fr.pools.nor.includes(id));
+  ok(st.fr.pools.nor.length === 8 && out.length === 1 && st.fr.wait.nor[st.fr.wait.nor.length - 1] === out[0] && st.fr.wait.nor.length === w0 + 1, `pirâmide: corte acima de 8 manda um para o fim da fila (${st.fr.pools.nor.length}, ${out.join(", ")})`);
+}
 // Pirâmide na base real (tools/world.js, não a fixture): nenhuma org da lista vira duplicata de uma equipe da base.
-// NT (fila da VLCS) e a Nuclear TigeRES (sigla NT, VPC da VLCS) são orgs diferentes na lista.
 {
   const { buildWorld } = require("./world.js"), w = buildWorld(), g = LG.buildFranchise(w, "piramide");
-  const n = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ""), distinct = new Set(["NT"]);
-  const dup = Object.values(g.teams).filter(t => !w.teams[t.id] && !distinct.has(t.name)).filter(t => Object.values(w.teams).some(b => n(b.name) === n(t.name) || n(b.tag) === n(t.name) || (n(t.name).length >= 3 && n(b.name).includes(n(t.name)))));
+  const n = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const dup = Object.values(g.teams).filter(t => !w.teams[t.id]).filter(t => Object.values(w.teams).some(b => n(b.name) === n(t.name) || n(b.tag) === n(t.name) || (n(t.name).length >= 3 && n(b.name).includes(n(t.name)))));
   ok(!dup.length, `pirâmide na base real: org da lista duplicada (${dup.map(t => t.name).join(", ")})`);
   ok(g.teams.koi && g.teams.koi.name === "KOI" && g.teams.koi.lg === "eu" && g.teams.koi.active !== false, "pirâmide na base real: KOI é a Movistar KOI da base");
 }

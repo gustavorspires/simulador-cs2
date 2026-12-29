@@ -436,12 +436,12 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   VPC, pelo VRS. Na pirâmide, 58 vagas e um VPC por liga (`st.fr.pools` com as chaves das ligas; `POOL_KEYS`), com até 8
   (`VPC_N`). `poolOf(lg, st)` escolhe entre os pools do save. O VPC roda em segundo plano (fora das notícias e da tela
   inicial), e a tabela final dele é a fila de compra de vagas.
-- Fila da pirâmide (`drawWait`, `pyramidTurn`, no fim de `semesterEnd`): a perda líquida do VPC desde a virada
-  anterior (`st.fr.vpc0`; troca com a franquia é saldo zero) é reposta por sorteio na fila da liga, com `E.rngFrom` da semente da temporada. A sorteada
+- Fila da pirâmide (`drawWait`, `pyramidTurn`, no fim de `semesterEnd`): o VPC de cada liga sorteia na fila da liga
+  até ter 8 (`VPC_N`), venha a vaga de onde vier, com `E.rngFrom` da semente da temporada. A sorteada
   entra no circuito sem elenco (`MK.enlist`) e monta o elenco no `preMarket` da semana 0. Fila vazia: org fictícia
-  (`FICT`, `t.gen`), sem repetir nome. Saldo positivo: o último da tabela final do VPC volta ao fim da fila (`MK.shelve`:
-  elenco e emprestados livres, inativa). O VPC fica com o tamanho de antes da virada, até 8. Org do VPC sem organização sai do CS
-  (`MK.leaveCS`). `adopt` manda org nova para o fim da fila, e `createOrg` não cria org na pirâmide; `nextInactive`
+  (`FICT`, `t.gen`), sem repetir nome. Acima de 8: o último da tabela final do VPC volta ao fim da fila (`MK.shelve`:
+  elenco e emprestados livres, inativa). A CSPL começa com 5 e completa na primeira virada. Org do VPC sem organização sai do CS
+  (`MK.leaveCS`). `adopt` manda org nova para o fim da fila (equipe do editor, `opts.user`, entra no VPC com o elenco se ele tiver menos de 8), e `createOrg` não cria org na pirâmide; `nextInactive`
   não pega org da fila.
 - Calendário (`CSLeague.plan`, no lugar das organizadoras): metade 1 de 1 a 9, copa do turno na 10, Valve Premier Cup na 11 e na 12,
   metade 2 de 13 a 21, playoffs da liga na 22, Last Chance da liga na 23, Major de 24 equipes de 24 a 26 e janela na 27. Cada metade é um todos
