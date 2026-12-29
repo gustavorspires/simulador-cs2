@@ -440,7 +440,7 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   até ter 8 (`VPC_N`), venha a vaga de onde vier, com `E.rngFrom` da semente da temporada. A sorteada
   entra no circuito sem elenco (`MK.enlist`) e monta o elenco no `preMarket` da semana 0. Fila vazia: org fictícia
   (`FICT`, `t.gen`), sem repetir nome. Acima de 8: o último da tabela final do VPC volta ao fim da fila (`MK.shelve`:
-  elenco e emprestados livres, inativa). A CSPL começa com 5 e completa na primeira virada. Org do VPC sem organização sai do CS
+  elenco e emprestados livres, inativa). Org do VPC sem organização sai do CS
   (`MK.leaveCS`). `adopt` manda org nova para o fim da fila (equipe do editor, `opts.user`, entra no VPC com o elenco se ele tiver menos de 8 vivos; na virada, `joinNewTeams` roda dentro do `pyramidTurn` (`ctx.joinNew`), depois de vendas, expansão e saídas e antes do sorteio, então ela pega a vaga que abrir na mesma virada; notícia na semana 27 e ELO 1400 depois da regressão à média), e `createOrg` não cria org na pirâmide; `nextInactive`
   não pega org da fila.
 - Calendário (`CSLeague.plan`, no lugar das organizadoras): metade 1 de 1 a 9, copa do turno na 10, Valve Premier Cup na 11 e na 12,
@@ -491,8 +491,12 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   de $500. Se nem $500 couber, ele assina por $500 mesmo assim: o contrato conta na folha e a equipe fica acima do
   teto (aparece assim na Gestão e na página da equipe). O gerado que não assina sai do banco de dados.
 - Vagas (`semesterEnd`, na virada): franquia em crise ou com caixa negativo vende a vaga por 1,5 vez o teto; org que
-  fechou ou saiu do CS libera a vaga. A 1ª da fila com caixa compra; sem ninguém, um investidor entrega a vaga. Liga 3
-  semestres seguidos no top 2 do coeficiente anuncia a expansão (`L.expAt`), e no fim do semestre seguinte ganha 2 vagas, até 12.
+  fechou ou saiu do CS libera a vaga. A 1ª da fila com caixa compra; sem ninguém, um investidor entrega a vaga.
+- Expansão (`semesterEnd`, `expReady`): não depende do coeficiente. `L.expRun` conta as viradas seguidas em que as 2
+  melhores do VPC (VRS) alcançam a mediana do VRS das franquias da liga. Com 3 (playoff de acesso ligado) a liga anuncia
+  (`L.expAt`) e no fim do semestre seguinte ganha 2 vagas, até 12; sem playoff, expande na 4ª. Cada entrante, na ordem de
+  `queue`, paga a taxa (`slotPrice`, o preço da venda de vaga), dividida entre os donos das vagas; quem não tem caixa
+  (`freeCash`) é pulado. `L.top2` de save antigo não é lido.
 - Playoff de acesso (`st.fr.promo = { bo: 5, adv: true }`, `kind: "promo"`, `src.type: "promo"`, `promoPair`,
   `promoRun` em season.js): em todo semestre, na semana 26, depois do Major, o último da tabela somada de cada liga joga
   contra o desafiante do VPC (a 1ª org de `queue` que jogou o pool e tem 5 jogadores). MD5 com a franquia começando 1-0

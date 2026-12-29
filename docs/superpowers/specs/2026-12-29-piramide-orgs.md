@@ -304,6 +304,8 @@ Os 4 do DB não têm elenco. Os 4 novos têm e jogam. Por isso vêm primeiro.
 
 ### VPC
 
+Corte final na fundação (decisão do usuário): o VPC da CSPL tem 8, com Voca, Cloud9, Nouns Esports, Party Astronauts e Elevate, mais Rainbow7 (MX, tirada da fila), SportsBetExpert (US, sigla SBE, org nova) e LAG (US, sigla LAG, org nova). A tabela abaixo é a proposta da pesquisa.
+
 | # | Org | País | Status CS | Origem |
 |---|---|---|---|---|
 | 1 | Voca | US | ativa, VRS #65 | nova |

@@ -16,7 +16,6 @@ Hoje o VPC (Valve Professional Circuit) mistura ligas (CIS alimenta VLCS e SPL, 
 
 ## Fora do escopo
 
-- Expansão sem depender do coeficiente (próximo ponto da lista do usuário).
 - Academias.
 - Saves antigos: continuam no layout "classico" (8 ligas, VPCs compartilhados), sem migração. "Essa mudança só vale pra temporadas novas."
 
@@ -31,7 +30,7 @@ Hoje o VPC (Valve Professional Circuit) mistura ligas (CIS alimenta VLCS e SPL, 
 - Fusão CBCS + LLCS com o nome CBCS. MX, GT e América Central na CSPL. VLCS e SPL continuam separadas.
 - CBCS fundida com 10 franquias; KRÜ, Leviatán, LOUD e Galorys começam no VPC.
 - Entrada no VPC por sorteio na fila ("não igual à entrada na franquia"). Preenche primeiro com orgs reais da fila, depois com org gerada.
-- A lista da planilha é a fundação. O VPC da CSPL começa com 5 e completa 8 na primeira virada: todo VPC com menos de 8 sorteia na fila até ter 8 (29/12/2026, substitui "só repõe quem sair").
+- A lista da planilha é a fundação. O VPC da CSPL começa com 8 (Rainbow7, SportsBetExpert e LAG entraram depois): todo VPC com menos de 8 sorteia na fila até ter 8 (29/12/2026, substitui "só repõe quem sair").
 - Equipe criada no editor entra direto no VPC da liga dela, com o elenco, se ele tiver menos de 8; cheio, vai para o fim da fila.
 - NT e Nuclear TigeRES são a mesma org: NT sai da fila da VLCS.
 - JiJieHao vai para a franquia da PPL e dispensa o elenco europeu. Luminosity na franquia da EPL. Team Secret no VPC da PPL.
@@ -54,7 +53,7 @@ Hoje o VPC (Valve Professional Circuit) mistura ligas (CIS alimenta VLCS e SPL, 
 | cei | SPL | lista atual | 6 | 8 | 4 |
 | nor | NMCS | nórdicos | 8 | 8 | 9 |
 | sa | CBCS | BR, AR, CL, UY, PY, BO, PE, CO, VE, EC | 10 | 8 | 14 |
-| nam | CSPL | US, CA, MX, GT, BZ, HN, SV, NI, CR, PA, CU, DO, PR, JM | 8 | 5 | 8 |
+| nam | CSPL | US, CA, MX, GT, BZ, HN, SV, NI, CR, PA, CU, DO, PR, JM | 8 | 8 | 7 |
 | apac | PPL | regra "apac" | 8 | 8 | 11 |
 
 - `st.fr.layout = "piramide"` em temporada nova; ausente quer dizer "classico". `opts.layout = "classico"` fica como opção interna para os testes das regras antigas.
@@ -75,11 +74,11 @@ Hoje o VPC (Valve Professional Circuit) mistura ligas (CIS alimenta VLCS e SPL, 
 - Fila vazia: cria uma org fictícia com nome da região (lista curta de nomes por liga, sem repetir org existente) e tag.
 - Quem cai da franquia (playoff de acesso, venda) vai para o VPC. Se o VPC passar de 8, o último da tabela final do VPC no semestre volta para a fila.
 - Org que o mercado cria ou reativa no meio da corrida vai para o fim da fila, sem elenco no VPC. Equipe do editor entra no VPC com o elenco se houver vaga (menos de 8); senão, fim da fila. Na virada, ela entra antes do sorteio da fila. As duas saídas viram notícia.
-- A CSPL começa com 5 e completa os 8 na primeira virada.
+- A CSPL também começa com 8 no VPC: Rainbow7, SportsBetExpert e LAG se juntam às 5 da planilha.
 
 ### Expansão
 
-- Continua a regra atual (top2 >= 3 anuncia +2 vagas, até 12). As 2 vagas novas vão para os 2 primeiros do VPC no fim do semestre anunciado; o VPC repõe os 2 por sorteio na fila.
+- A liga expande pelo próprio nível, não pelo coeficiente: 3 viradas seguidas com as 2 melhores do VPC (VRS) na mediana das franquias ou acima anunciam +2 vagas, até 12. Quem entra, na ordem da fila, paga o preço de uma vaga, dividido entre os donos; o VPC repõe por sorteio na fila.
 
 ### Classificação para o Major e para a Premier Cup
 
