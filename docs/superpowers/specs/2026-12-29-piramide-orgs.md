@@ -395,3 +395,11 @@ Os 4 do DB não têm elenco. Os 4 novos têm e jogam. Por isso vêm primeiro.
 - Luminosity (CA) e Envy (US): orgs norte-americanas no VPC da EPL. O elenco é europeu, então a posição faz sentido pelo critério de elenco. Pela org, seriam CSPL.
 - ATK: sul-africana. Está em EPL inativas. Não há liga africana, então pode ficar, mas é exceção.
 - Status desatualizado no DB: Alliance, HAVU, Fluxo, Vivo Keyd Stars, Isurus, FaZe, Wildcard, Alter Ego, Rooster, MindFreak, Rebels e Fire Flux aparecem como "sem elenco", mas têm elenco no VRS de dez/2026.
+
+## Decisão: fusão CBCS + LLCS (29/12/2026)
+
+- A CBCS e a LLCS viram uma liga só, que mantém o nome CBCS. Vale só para temporadas novas; saves antigos ficam com 8 ligas.
+- México, Guatemala e América Central passam para a CSPL. Rússia e CIS continuam separadas (VLCS e SPL).
+- A CBCS fundida começa com 10 franquias: FURIA, Legacy, MIBR, DENDELE, Imperial, paiN, 9z, BESTIA, ShindeN e Isurus.
+- KRÜ, Leviatán, LOUD e Galorys caem para o VPC e completam os 8 dele com Fluxo, BARCA, Turma do Pagode e Bounty Hunters. O resto vai para a fila.
+- O usuário vai revisar a lista na planilha "Pirâmide: organizações por liga" (https://claude.ai/artifact/NXBxXiNPA4ETMuTtUkPgmf), marcando quem entra e quem sai.
