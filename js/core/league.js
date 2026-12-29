@@ -130,6 +130,9 @@ const CSLeague = (() => {
     // opts.promo = false desliga (medição e testes de outras regras); um objeto troca o formato (bo 3, adv, anual: só no
     // semestre 2; bonus e para: fração do teto paga ao promovido e ao rebaixado, opções do estudo).
     if (opts.promo !== false) st.fr.promo = promoState(typeof opts.promo === "object" ? opts.promo : PROMO);
+    // Estudo da faixa de teto (2026-12-29, desligado): opts.band = { max, min, step, pull } e opts.home (bônus de casa).
+    if (opts.band) st.fr.band = { max: opts.band.max || 2, min: opts.band.min || 0.5, step: opts.band.step || 0.03, pull: opts.band.pull !== false };
+    if (opts.home) st.fr.home = opts.home;
     capInit(st, db);
     teardown(st, db, opts.desmonte === false);
   }
@@ -202,6 +205,9 @@ const CSLeague = (() => {
       L.cap0 = n ? Math.ceil(1.1 * v[Math.round(0.9 * (n - 1))] / 1000) * 1000 : 0;
       L.med0 = n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : 0;
     }
+    // Faixa de teto (opção do estudo): o teto de partida vai até a metade do caminho para a média das ligas.
+    const B = st.fr.band, all = Object.values(st.fr.lg);
+    if (B && B.pull && all.length) { const m0 = all.reduce((a, L) => a + L.cap0, 0) / all.length; for (const L of all) L.cap0 = round1k((L.cap0 + m0) / 2); }
   }
   // Teto da liga: cap0 vezes o fator de dinheiro, nunca abaixo do teto mínimo (o 3º menor teto entre as ligas, recalculado
   // a cada consulta, então anda com o fator). Com a equipe (team), o teto dela: org do VPC (sem vaga) tem o teto do pool.
@@ -210,8 +216,12 @@ const CSLeague = (() => {
   // Piso: metade da mediana de partida vezes o fator, na mesma proporção do teto mínimo (save sem med0: metade do teto).
   const POOL_SHARE = 0.4, DP_SHARE = 0.3, VPC_MAX = 0.2, MIN_RANK = 3;
   const rawCap = (st, lg) => { const L = st.fr && st.fr.lg[lg]; return L ? round1k((L.cap0 || 0) * (L.k || 1)) : 0; };
+  // Faixa de teto (st.fr.band, opção do estudo): todo teto fica entre min e max vezes a média dos tetos brutos das ligas,
+  // no lugar do teto mínimo do 3º menor.
+  const capMean = st => { const v = Object.keys(st.fr.lg).map(lg => rawCap(st, lg)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
   function capMin(st) {
     if (!st.fr) return 0;
+    if (st.fr.band) return round1k(st.fr.band.min * capMean(st));
     const v = Object.keys(st.fr.lg).map(lg => rawCap(st, lg)).sort((a, b) => a - b);
     return v.length ? v[Math.min(MIN_RANK, v.length) - 1] : 0;
   }
@@ -224,6 +234,7 @@ const CSLeague = (() => {
     const L = st.fr && st.fr.lg[lg];
     if (!L) return 0;
     if (team && !team.slot) return poolCap(st, poolOf(lg));
+    if (st.fr.band) return Math.min(round1k(st.fr.band.max * capMean(st)), Math.max(rawCap(st, lg), capMin(st)));
     return Math.max(rawCap(st, lg), capMin(st));
   }
   function floorOf(st, lg) {
@@ -326,9 +337,9 @@ const CSLeague = (() => {
     const key = st.year + "-" + st.sem;
     if (st.fr.moneyAt === key) return;
     st.fr.moneyAt = key;
-    const ord = moneyOrder(st).filter(lg => st.fr.lg[lg]);
+    const ord = moneyOrder(st).filter(lg => st.fr.lg[lg]), step = st.fr.band ? st.fr.band.step : 0.05;
     ord.forEach((lg, i) => {
-      const L = st.fr.lg[lg], d = i < 3 ? 1.05 : i >= ord.length - 3 ? 0.95 : 1;
+      const L = st.fr.lg[lg], d = i < 3 ? 1 + step : i >= ord.length - 3 ? 1 - step : 1;
       L.k = Math.min(1.6, Math.max(0.6, Math.round((L.k || 1) * d * 1e6) / 1e6));
     });
     // O teto mudou: o designado é revisto (quem ficou abaixo do máximo perde a marca).
