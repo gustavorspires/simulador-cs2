@@ -575,7 +575,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   while (v.week <= 26) S.advanceWeek(v, vb);
   S.endSemester(v, vb);
   ok(v.fr.lg.nor.slots.length === before && v.fr.lg.nor.expAt === `${v.year}-${v.sem}`, `expansão: anunciada, ainda sem vagas novas (${v.fr.lg.nor.slots.length}, ${v.fr.lg.nor.expAt})`);
-  ok(v.news.some(n => /NMCS cresce para \d+ vagas no próximo semestre/.test(n.text)), "expansão: notícia do anúncio");
+  ok(v.news.some(n => /NMCS terá \d+ vagas a partir de \d{4}\.\d\. As 2 vagas novas vão para a fila do VPC no fim de \d{4}\.\d/.test(n.text)), "expansão: notícia do anúncio");
   const qn = LG.queue(v, "nor");
   while (v.week <= 26) S.advanceWeek(v, vb);
   const qn2 = LG.queue(v, "nor").slice(0, 2);
@@ -1080,7 +1080,8 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // desafiante sem 5 titulares é pulado
   const q0 = LG.queue(a, "br").find(id => a.events.find(e => e.tier === "asc" && e.pool === "brl").teams.includes(id)), keep = ad.teams[q0].players;
   ad.teams[q0].players = keep.slice(0, 4);
-  ok(LG.promoPair(a, ad, "br").up !== q0, "acesso: desafiante sem 5 é pulado");
+  const brPool = a.events.find(e => e.tier === "asc" && e.pool === "brl").teams, q1 = LG.queue(a, "br").find(id => id !== q0 && brPool.includes(id) && ad.teams[id].players.length >= 5);
+  ok(LG.promoPair(a, ad, "br").up === q1 && q1, `acesso: desafiante sem 5 é pulado e vem o seguinte da fila (${q1})`);
   ad.teams[q0].players = keep;
   // liga com expansão anunciada para esta virada: playoff suspenso
   a.fr.lg.apac.expAt = `${a.year}-${a.sem}`;
@@ -1100,7 +1101,27 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     ok(e.winner === (c.w[0] > c.w[1] ? c.a : c.b), `acesso ${e.lg}: vencedor`);
   }
   ok(a.news.some(n => n.w === 26 && /Promotion/.test(n.text)), "acesso: notícia do resultado");
+  // A vaga troca de dono antes das renovações da virada: o rebaixado já renova pela regra do VPC. Um titular de cada
+  // rebaixado chega ao fim do contrato sem conversa e ganhando bem acima do máximo do VPC: renova no máximo (20% do teto do
+  // pool, sem marca de designado) e dentro do teto do pool, ou sai.
+  const down = played.filter(e => e.winner === e.teams[1]).map(e => {
+    const t = ad.teams[e.teams[0]], pid = t.players[0], p = ad.players[pid], lg = t.lg;
+    const vmax = Math.round(0.2 * LG.capOf(a, lg, { slot: false })), pcap = LG.capOf(a, lg, { slot: false });
+    p.ct.end = a.year * 2 + a.sem - 1; delete p.ct.talk; p.ct.sal = 3 * vmax; p.ct.dp = true;
+    return { t, pid, vmax, pcap };
+  });
+  ok(down.length >= 1, `acesso: rebaixados com renovação no fim (${down.length})`);
   S.advanceWeek(a, ad);   // virada
+  let renewed = 0;
+  for (const { t, pid, vmax, pcap } of down) {
+    const p = ad.players[pid], stay = p.team === t.id && !!p.ct;   // já no semestre novo: quem não renovou saiu
+    if (stay) renewed++;
+    ok(!stay || (p.ct.sal <= vmax && !p.ct.dp), `rebaixado ${t.id}: ${p.nick} renova no máximo do VPC ou sai (${p.ct && p.ct.sal} <= ${vmax})`);
+    // a renovação vem antes do mercado; depois dela só entra quem cabe, ou um local de emergência (LOCAL_MIN) se faltar titular
+    const load = LG.capLoad(a, ad, t), slack = 500 * Math.max(0, 5 - t.players.filter(id => id !== pid).length);
+    ok(!stay || load <= pcap + slack, `rebaixado ${t.id}: renovação de ${p.nick} cabe no teto do pool (folha ${load}, teto ${pcap})`);
+  }
+  console.log(`  rebaixados: ${renewed} de ${down.length} titulares no fim do contrato renovaram`);
   for (const e of played) {
     const L = a.fr.lg[e.lg], lose = e.teams.find(id => id !== e.winner);
     ok(L.slots.includes(e.winner) && ad.teams[e.winner].slot && !L.slots.includes(lose) && !ad.teams[lose].slot && a.fr.pools[LG.poolOf(e.lg)].includes(lose), `acesso ${e.lg}: vencedor com a vaga, perdedor no VPC`);

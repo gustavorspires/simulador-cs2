@@ -463,13 +463,15 @@ no LoL. O código fica em `js/core/league.js` (`CSLeague`), e o estado do cenár
   teto (aparece assim na Gestão e na página da equipe). O gerado que não assina sai do banco de dados.
 - Vagas (`semesterEnd`, na virada): franquia em crise ou com caixa negativo vende a vaga por 1,5 vez o teto; org que
   fechou ou saiu do CS libera a vaga. A 1ª da fila com caixa compra; sem ninguém, um investidor entrega a vaga. Liga 3
-  semestres seguidos no top 2 do coeficiente anuncia a expansão (`L.expAt`), e na virada seguinte ganha 2 vagas, até 12.
+  semestres seguidos no top 2 do coeficiente anuncia a expansão (`L.expAt`), e no fim do semestre seguinte ganha 2 vagas, até 12.
 - Playoff de acesso (`st.fr.promo = { bo: 5, adv: true }`, `kind: "promo"`, `src.type: "promo"`, `promoPair`,
   `promoRun` em season.js): em todo semestre, na semana 26, depois do Major, o último da tabela somada de cada liga joga
   contra o desafiante do VPC (a 1ª org de `queue` que jogou o pool e tem 5 jogadores). MD5 com a franquia começando 1-0
   (`opts.start` em `simulateSeries`; a série guarda `st0` para o box score). Franquia sem 5 perde por W.O. O resultado
-  fica em `st.fr.promo.res` e a vaga troca de dono em `semesterEnd`, antes das vendas: o vencedor do VPC herda a posição,
-  sem custo; o rebaixado vai ao pool com os contratos. Semestre de expansão da liga: suspenso. Save antigo: `LG.ensure`
+  fica em `st.fr.promo.res` (o histórico `hist` guarda os últimos 160) e a vaga troca de dono em `CSLeague.promoTurn`,
+  chamado em `endSemester` antes de `MK.semesterEnd`, para as renovações já seguirem a divisão nova: o vencedor do VPC
+  herda a posição, sem custo (se ainda existir e tiver org); o rebaixado vai ao pool com os contratos e perde o designado.
+  A margem do ELO conta só os mapas jogados. Semestre de expansão da liga: suspenso. Save antigo: `LG.ensure`
   (em `ensureWorld`) cria `st.fr.promo` com `from` no semestre seguinte. `opts.promo = false` em `newSeason` desliga
   (medição). Tabela: `CSLeague.promoMarks` e `CSFormats.prText`. Estudo em
   [superpowers/specs/2026-12-28-acesso-descenso-estudo.md](superpowers/specs/2026-12-28-acesso-descenso-estudo.md).

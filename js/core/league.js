@@ -602,6 +602,19 @@ const CSLeague = (() => {
   const promoOn = st => { const P = st.fr && st.fr.promo; return !!P && !(P.anual && st.sem !== 2) && !(P.from != null && MK.si(st) < P.from); };
   // Chave do semestre seguinte (a expansão é anunciada um semestre antes).
   const keyOf = st => st.year + "-" + st.sem, nextKey = st => st.sem === 1 ? `${st.year}-2` : `${st.year + 1}-1`;
+  // Peças do confronto, as mesmas para o playoff (promoPair) e para a tabela (promoMarks):
+  // lastOf: o último da tabela somada entre os vivos com vaga; challenger: a 1ª org da fila da liga (queue) que joga o pool
+  // neste semestre e tem 5 titulares.
+  const ligaOf = (st, lg) => (st.events || []).find(x => x.tier === "liga" && x.kind === "liga" && x.lg === lg);
+  const poolEv = (st, lg) => (st.events || []).find(x => x.tier === "asc" && x.pool === poolOf(lg));
+  function lastOf(st, db, lg, ev) {
+    const L = st.fr.lg[lg], t = ev ? SS().ligaTable(ev, "total").filter(id => alive(db, id) && L.slots.includes(id)) : [];
+    return t[t.length - 1] || null;
+  }
+  function challenger(st, db, lg) {
+    const pe = poolEv(st, lg); if (!pe) return null;
+    return queue(st, lg).find(id => pe.teams.includes(id) && alive(db, id) && db.teams[id].players.length >= 5) || null;
+  }
   // Confronto de uma liga no fim do semestre: o último da tabela somada contra o melhor da região no VPC. "Melhor da
   // região": a 1ª org da fila da liga (queue) que jogou o pool neste semestre, com 5 titulares. No pool que alimenta duas
   // ligas, a fila já separa pela liga de casa (t.lg): cada liga recebe o melhor dos seus. Em semestre de expansão
@@ -610,52 +623,55 @@ const CSLeague = (() => {
     const P = st.fr && st.fr.promo, L = st.fr && st.fr.lg[lg];
     if (!P || !L || !promoOn(st)) return null;
     if (L.expAt === keyOf(st)) return { lg, susp: true };
-    const ev = (st.events || []).find(x => x.tier === "liga" && x.kind === "liga" && x.lg === lg && x.status === "done");
-    const pe = (st.events || []).find(x => x.tier === "asc" && x.pool === poolOf(lg));
-    if (!ev || !pe) return null;
-    const table = SS().ligaTable(ev, "total").filter(id => alive(db, id) && L.slots.includes(id));
-    const down = table[table.length - 1], up = queue(st, lg).find(id => pe.teams.includes(id) && alive(db, id) && db.teams[id].players.length >= 5);
+    const ev = ligaOf(st, lg);
+    if (!ev || ev.status !== "done") return null;
+    const down = lastOf(st, db, lg, ev), up = challenger(st, db, lg);
     if (!down || !up) return null;
     return { lg, down, up, wo: db.teams[down].players.length < 5 };
   }
-  // Quem está na zona do playoff agora (para a tabela): na liga, o último da tabela entre os vivos com vaga; no VPC, o melhor
-  // de cada liga que o pool alimenta (5 titulares, sem organização fica fora). Com o playoff montado, os times dele.
+  // Quem está na zona do playoff agora (para a tabela): na liga, o último; no VPC, o desafiante de cada liga que o pool
+  // alimenta. Com o playoff montado, os times dele; playoff cancelado (sem desafiante ou suspenso): ninguém.
   function promoMarks(st, db, e) {
-    if (!e || !e.liga || !promoOn(st)) return [];
-    const T = SS().ligaTable(e, "total");
+    if (!st.fr || !e || !e.liga || !promoOn(st)) return [];
+    const ev = lg => (st.events || []).find(x => x.kind === "promo" && x.lg === lg);
+    const zone = lg => { const L = st.fr.lg[lg], p = ev(lg); return !!L && L.expAt !== keyOf(st) && !(p && p.cancelled); };
     if (e.tier === "liga" && e.kind === "liga") {
-      const L = st.fr.lg[e.lg]; if (!L || L.expAt === keyOf(st)) return [];
-      const p = (st.events || []).find(x => x.kind === "promo" && x.lg === e.lg);
-      if (p && p.teams.length) return [p.teams[0]];
-      const t = T.filter(id => alive(db, id) && L.slots.includes(id)); return t.length ? [t[t.length - 1]] : [];
+      if (!zone(e.lg)) return [];
+      const p = ev(e.lg); if (p && p.teams.length) return [p.teams[0]];
+      const d = lastOf(st, db, e.lg, e); return d ? [d] : [];
     }
     if (e.tier !== "asc" || !POOLS[e.pool]) return [];
-    return POOLS[e.pool].feeds.filter(lg => st.fr.lg[lg] && st.fr.lg[lg].expAt !== keyOf(st)).map(lg => {
-      const p = (st.events || []).find(x => x.kind === "promo" && x.lg === lg);
-      if (p && p.teams.length) return p.teams[1];
-      return T.find(id => { const t = db.teams[id]; return alive(db, id) && t.lg === lg && !t.slot && !t.orgless && t.players.length >= 5; });
-    }).filter(Boolean);
+    return POOLS[e.pool].feeds.filter(zone).map(lg => { const p = ev(lg); return p && p.teams.length ? p.teams[1] : challenger(st, db, lg); }).filter(Boolean);
   }
-  // Resultado do playoff: guarda em st.fr.promo.res[chave] (aplicado em semesterEnd).
+  // Resultado do playoff: guarda em st.fr.promo.res[chave] (aplicado na virada, em promoTurn). O histórico guarda até 160
+  // confrontos (10 anos de 8 ligas).
   function promoRecord(st, x) {
+    if (!st.fr || !st.fr.promo) return;
     const P = st.fr.promo, k = keyOf(st);
     for (const old of Object.keys(P.res)) if (old !== k) delete P.res[old];   // só o semestre atual é aplicado
     (P.res[k] = P.res[k] || {})[x.lg] = x;
     P.hist.push({ k, ...x });
+    if (P.hist.length > 160) P.hist.splice(0, P.hist.length - 160);
   }
-  // Aplica os resultados: a org do VPC que venceu herda a vaga (mesma posição na lista), sem custo; a perdedora vai ao
-  // pool, com o elenco e os contratos (acima do teto do VPC não é forçada a dispensar, como na venda).
-  function promoApply(st, db, say, log, used, sold) {
-    const P = st.fr.promo, R = P.res[keyOf(st)] || {};
+  // Aplica os resultados no começo da virada, antes do mercado do fim do semestre (MK.semesterEnd), para as renovações
+  // já seguirem a divisão nova: a org do VPC que venceu herda a vaga (mesma posição na lista), sem custo; a perdedora vai
+  // ao pool com o elenco e os contratos (perde a marca de designado; acima do teto do VPC não é forçada a dispensar).
+  // Vencedor que fechou ou ficou sem organização não entra; perdedor que fechou não vai ao pool. Uma vez por semestre; o
+  // que foi aplicado fica em P.done[chave] para semesterEnd (registro da virada, quem não herda outra vaga).
+  function promoTurn(st, db, ctx) {
+    const P = st.fr && st.fr.promo; if (!P) return;
+    const key = keyOf(st); if (P.turnAt === key) return;
+    P.turnAt = key;
+    const R = P.res[key] || {}, done = P.done = { [key]: [] }, say = txt => ctx && ctx.news && ctx.news(st, 27, txt, "mercado");
     for (const [lg, x] of Object.entries(R)) {
       const L = st.fr.lg[lg]; if (!L || x.susp || x.win !== x.up) continue;
       const t = db.teams[x.down], at = L.slots.indexOf(x.down), u = db.teams[x.up];
-      if (at < 0 || !u || u.slot) continue;
-      if (t) { t.slot = false; dpRefresh(st, db, t); const k = poolOf(lg); if (!st.fr.pools[k].includes(x.down)) st.fr.pools[k].push(x.down); }
-      enter(st, db, lg, x.up, at); used.add(x.up); sold.add(x.down);
-      if (P.bonus && u) MK.ledger(st, u, Math.round(P.bonus * capOf(st, lg)), `Bônus de acesso na ${LEAGUES[lg].name}`);
-      if (P.para && t) MK.ledger(st, t, Math.round(P.para * capOf(st, lg)), `Paraquedas da ${LEAGUES[lg].name}`);
-      log.push({ lg, from: x.down, to: x.up, fee: 0, promo: true });
+      if (at < 0 || !alive(db, x.up) || u.orgless || u.slot) continue;
+      if (t) { t.slot = false; dpRefresh(st, db, t); const k = poolOf(lg); if (alive(db, x.down) && !st.fr.pools[k].includes(x.down)) st.fr.pools[k].push(x.down); }
+      enter(st, db, lg, x.up, at);
+      if (P.bonus) MK.ledger(st, u, Math.round(P.bonus * capOf(st, lg)), `Bônus de acesso na ${LEAGUES[lg].name}`);
+      if (P.para && alive(db, x.down)) MK.ledger(st, t, Math.round(P.para * capOf(st, lg)), `Paraquedas da ${LEAGUES[lg].name}`);
+      done[key].push({ lg, from: x.down, to: x.up, fee: 0, promo: true });
       say(`${u.name} vence o playoff de acesso e entra na ${LEAGUES[lg].name}. ${t ? t.name : x.down} cai para o VPC.`);
     }
   }
@@ -676,7 +692,10 @@ const CSLeague = (() => {
     const sold = new Set(), crisis = t => !!t.crisis && typeof t.crisis === "object" && t.crisis.until >= S;
     const fit = id => { const t = db.teams[id]; return !!t && !used.has(id) && !sold.has(id) && !crisis(t) && (t.budget || 0) >= 0; };
     const next = lg => queue(st, lg).filter(id => !used.has(id));
-    if (st.fr.promo) promoApply(st, db, say, log, used, sold);
+    if (st.fr.promo) {
+      promoTurn(st, db, ctx);   // normalmente já aplicado antes do mercado (CSSeason.endSemester)
+      for (const x of (st.fr.promo.done || {})[key] || []) { log.push(x); used.add(x.to); sold.add(x.from); }
+    }
     // Vaga que reabre (org que fechou ou saiu do CS, vaga aberta): a 1ª da fila do VPC que pode herdar; sem fila, a org
     // sem vaga mais bem ranqueada (VRS) da mesma região (fb: veio dessa regra).
     const spare = lg => {
@@ -735,7 +754,7 @@ const CSLeague = (() => {
         if (L.expAt !== key) {
           if (L.expAt) continue;
           L.top2 = top.includes(lg) ? (L.top2 || 0) + 1 : 0;
-          if (L.top2 >= 3 && L.slots.length < 12) { L.expAt = nextKey(st); say(`A ${LEAGUES[lg].name} cresce para ${Math.min(12, L.slots.length + 2)} vagas no próximo semestre. O playoff de acesso da ${LEAGUES[lg].name} no fim dele fica suspenso.`); }
+          if (L.top2 >= 3 && L.slots.length < 12) { L.expAt = nextKey(st); const si = MK.si(st); say(`A ${LEAGUES[lg].name} terá ${Math.min(12, L.slots.length + 2)} vagas a partir de ${MK.semLabel(si + 2)}. As 2 vagas novas vão para a fila do VPC no fim de ${MK.semLabel(si + 1)}, e o playoff de acesso da ${LEAGUES[lg].name} desse semestre fica suspenso.`); }
           continue;
         }
         delete L.expAt;
@@ -752,6 +771,6 @@ const CSLeague = (() => {
 
   return { LEAGUES, POOLS, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
     plan, entrants, majorSlots, lcSplit, lcOf, lastChance, majorPicks, lcLegend, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, money, RES_AGE, RES_SEM, queue,
-    capMin, poolCap, maxSal, dpOf, capLoad, dpMark, dpRefresh, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError, promoPair, promoRecord, promoMarks, promoOn, ensure, PROMO };
+    capMin, poolCap, maxSal, dpOf, capLoad, dpMark, dpRefresh, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError, promoPair, promoRecord, promoMarks, promoOn, promoTurn, ensure, PROMO };
 })();
 if (typeof module !== "undefined") module.exports = CSLeague;

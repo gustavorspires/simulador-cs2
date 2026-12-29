@@ -225,7 +225,8 @@ No MSI e no Major, os playoffs têm 8 times. Nas ligas (copa do turno e playoffs
 - Quem vende vai para o Ascend da própria liga, com o elenco.
 - A troca acontece na virada do semestre. A liga em andamento não muda.
 - Expansão: uma liga que fica 4 semestres seguidos no top 2 do coeficiente ganha 2 vagas, até 12. As vagas vão para
-  as duas primeiras da fila.
+  as duas primeiras da fila. Com o playoff de acesso (task 26), a expansão é anunciada com 3 semestres no top 2 e
+  acontece no fim do semestre seguinte, qualquer que seja o coeficiente dele (ver Acesso e descenso).
 - Rebaixamento: ver Acesso e descenso.
 - Org que fecha ou sai do CS com a fila do Ascend vazia: a vaga vai para a org sem vaga mais bem ranqueada (VRS) da
   mesma região. Sem ninguém, a vaga fica aberta (`L.open`) e entra na virada seguinte. A liga não encolhe.

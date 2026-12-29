@@ -723,7 +723,8 @@ const CSSeason = (() => {
     const ra = st.elo[a], rb = st.elo[b];
     const ea = 1 / (1 + 10 ** ((rb - ra) / 400));
     if (tally) ME.count(st, db, A.players, B.players, res, ea, tally);
-    const margin = bo === 1 ? 0.8 : (Math.max(...res.wins) - Math.min(...res.wins) >= 2 ? 1.15 : 1);
+    const pw = slot && slot.start ? res.wins.map((w, i) => w - slot.start[i]) : res.wins;   // mapas jogados (sem o de vantagem)
+    const margin = bo === 1 ? 0.8 : (Math.abs(pw[0] - pw[1]) >= 2 ? 1.15 : 1);
     // ELO provisório: equipe nova ou com titulares novos ganha/perde mais por série até o ranking se acertar.
     const pm = id => (st.prov[id] || 0) > 0 ? 1.8 : 1;
     const base = TIERS[e.tier].k * margin * ((draw ? 0.5 : wi === 0 ? 1 : 0) - ea);
@@ -1696,6 +1697,7 @@ const CSSeason = (() => {
     MK.develop(st, db, CTX);
     const sh = ME.applyShock(st, db, 95);
     if (sh && (sh.up.length || sh.down.length)) { const L = l => l.map(p => p.nick).join(", "); news(st, SEM, `Adaptação: com ${sh.why}, ${[sh.up.length ? `${L(sh.up)} ${sh.up.length > 1 ? "crescem" : "cresce"}` : "", sh.down.length ? `${L(sh.down)} ${sh.down.length > 1 ? "sentem" : "sente"} a mudança` : ""].filter(Boolean).join(" e ")}.`, "info"); }
+    if (st.fr) LG.promoTurn(st, db, CTX);   // playoff de acesso: a vaga troca de dono antes das renovações da virada
     MK.semesterEnd(st, db, CTX);
     if (st.fr) LG.semesterEnd(st, db, CTX);   // franquia: vendas de vaga e expansão, antes do calendário novo
     if (!st.scene && !st.fr) MK.addFranchise(st, db, CTX);   // temporadas antigas recebem as organizações novas na virada (no cenário do zero, elas vêm do catálogo; na franquia, das tabelas)

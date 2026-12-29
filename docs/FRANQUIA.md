@@ -192,9 +192,10 @@ vende vai para o VPC com o elenco.
 
 Se uma org fecha ou sai do CS, a vaga vai para a primeira da fila, sem custo. A troca acontece na virada do semestre.
 
-Uma liga que fica 3 semestres seguidos entre as 2 primeiras do coeficiente anuncia a expansão: "A EPL cresce para 12
-vagas no próximo semestre". Na virada seguinte ela ganha 2 vagas, até 12, e as vagas novas vão para as duas primeiras
-da fila. No semestre da expansão, o playoff de acesso daquela liga fica suspenso.
+Uma liga que fica 3 semestres seguidos entre as 2 primeiras do coeficiente anuncia a expansão com um semestre de
+antecedência: "A EPL terá 12 vagas a partir de 2029.1. As 2 vagas novas vão para a fila do VPC no fim de 2028.2". No fim
+desse semestre ela ganha 2 vagas, até 12, e as vagas novas vão para as duas primeiras da fila. O playoff de acesso
+daquela liga nesse semestre fica suspenso.
 
 ## Playoff de acesso
 
@@ -206,9 +207,11 @@ No fim de cada semestre, na semana 26, depois do Major, cada liga tem um playoff
 - MD5, em LAN no estúdio da sede da liga. A franquia começa com 1 mapa de vantagem: a série já começa 1-0, e o mapa de
   vantagem não é jogado. Franquia sem 5 jogadores perde por W.O.
 - Quem vence fica com a vaga. Se o VPC vence, a org dele entra na liga na virada, na mesma posição, sem pagar nada. A
-  franquia rebaixada vai para o VPC da liga com o elenco e os contratos.
+  franquia rebaixada vai para o VPC da liga com o elenco e os contratos. A troca é a primeira coisa da virada, antes das
+  renovações: o rebaixado já renova pela regra do VPC e o promovido pela da liga. Org vencedora que fechou ou ficou sem
+  organização não entra.
 - Sem prêmio nem título. A série conta ELO, VRS e estatísticas como qualquer jogo oficial.
-- Liga sem desafiante possível ou com expansão na virada: sem playoff, com notícia.
+- Liga sem desafiante possível ou com expansão na virada: sem playoff, com notícia, e a tabela não marca ninguém.
 
 O rebaixado segue a regra geral do VPC. Ele perde a marca de designado, o teto vira o do VPC e o máximo por contrato vira
 20% dele. Ninguém é forçado a sair: a equipe acima do teto só não soma salário (a exceção é o jogador local de
