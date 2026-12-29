@@ -27,8 +27,8 @@
   },
   "nam": {
     "franquia": [["Team Liquid","US"],["M80","US"],["FaZe Clan","US"],["Wildcard","US"],["NRG","US"],["TSM","US"],["Evil Geniuses","US"],["Complexity","US"]],
-    "vpc": [["Voca","US"],["Cloud9","US"],["Nouns Esports","US"],["Party Astronauts","US"],["Elevate","US"]],
-    "fila": [["Hacha","MX"],["Rainbow7","MX"],["Six Karma","MX"],["Estral Esports","MX"],["Marsborne","US"],["DETONATE","US"],["BLUEJAYS","US"],["OpTic Gaming","US"]]
+    "vpc": [["Voca","US"],["Cloud9","US"],["Nouns Esports","US"],["Party Astronauts","US"],["Elevate","US"],["Rainbow7","MX"],["SportsBetExpert","US"],["LAG","US"]],
+    "fila": [["Hacha","MX"],["Six Karma","MX"],["Estral Esports","MX"],["Marsborne","US"],["DETONATE","US"],["BLUEJAYS","US"],["OpTic Gaming","US"]]
   },
   "apac": {
     "franquia": [["The MongolZ","MN"],["FlyQuest","US"],["Lynn Vision","CN"],["Chinggis Warriors","MN"],["TYLOO","CN"],["The Huns","MN"],["Paper Rex","SG"],["JiJieHao","CN"]],
@@ -39,7 +39,7 @@
     "JiJieHao": "franquia da PPL: dispensa o elenco europeu na fundação e monta elenco asiático",
     "Luminosity": "subiu do VPC para a franquia da EPL",
     "Team Secret": "caiu da franquia da PPL para o VPC",
-    "CSPL": "VPC fica com 5 na fundação, por decisão do usuário; só repõe quem sair (uma por uma)",
+    "CSPL": "VPC com 8 na fundação, por decisão do usuário: entram Rainbow7 (da fila), SportsBetExpert e LAG (orgs novas)",
     "QUAZAR": "veio da SPL para o VPC da VLCS (país RU)",
     "STATE": "veio da SPL para a fila da NMCS (país DK)",
     "Dusty Roots": "veio da CSPL para a fila da CBCS (país AR)"

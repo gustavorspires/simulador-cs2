@@ -133,8 +133,8 @@ const CSLeague = (() => {
     },
     nam: {
       franquia: [["Team Liquid", "US"], ["M80", "US"], ["FaZe Clan", "US"], ["Wildcard", "US"], ["NRG", "US"], ["TSM", "US"], ["Evil Geniuses", "US"], ["Complexity", "US"]],
-      vpc: [["Voca", "US"], ["Cloud9", "US"], ["Nouns Esports", "US"], ["Party Astronauts", "US"], ["Elevate", "US"]],
-      fila: [["Hacha", "MX"], ["Rainbow7", "MX"], ["Six Karma", "MX"], ["Estral Esports", "MX"], ["Marsborne", "US"], ["DETONATE", "US"], ["BLUEJAYS", "US"], ["OpTic Gaming", "US"]]
+      vpc: [["Voca", "US"], ["Cloud9", "US"], ["Nouns Esports", "US"], ["Party Astronauts", "US"], ["Elevate", "US"], ["Rainbow7", "MX"], ["SportsBetExpert", "US"], ["LAG", "US"]],
+      fila: [["Hacha", "MX"], ["Six Karma", "MX"], ["Estral Esports", "MX"], ["Marsborne", "US"], ["DETONATE", "US"], ["BLUEJAYS", "US"], ["OpTic Gaming", "US"]]
     },
     apac: {
       franquia: [["The MongolZ", "MN"], ["FlyQuest", "US"], ["Lynn Vision", "CN"], ["Chinggis Warriors", "MN"], ["TYLOO", "CN"], ["The Huns", "MN"], ["Paper Rex", "SG"], ["JiJieHao", "CN"]],
@@ -144,6 +144,8 @@ const CSLeague = (() => {
   };
   // Nome da lista que não bate com o nome da base: o id da equipe na base.
   const ALIAS = { "Rebels Gaming": "rbls", "Sharks Esports": "shk", "2GAME Esports": "2game", "KOI": "koi" };   // KOI: "Movistar KOI" na base real
+  // Sigla de org nova da lista que não sai das iniciais do nome.
+  const TAGS = { SportsBetExpert: "SBE" };
   // Fundadoras da pirâmide que dispensam o elenco da base na fundação (a semana 0 monta o elenco pela regra da liga).
   const DISMISS = ["JiJieHao"];
   // Orgs fictícias para a fila vazia, no idioma da região. Nunca repetem nome de equipe que já existe; acabando a lista,
@@ -178,7 +180,7 @@ const CSLeague = (() => {
   function newOrg(db, name, cc, lg) {
     let id = slug(name); while (db.teams[id]) id += "-p";
     const mapKeys = Object.keys((Object.values(db.teams)[0] || {}).maps || {}), h = s => E().hashStr(s);
-    db.teams[id] = { id, name, tag: tagOf(db, name), region: LEAGUES[lg].region, color: hslHex(h(name) % 360, 60, 52),
+    db.teams[id] = { id, name, tag: TAGS[name] || tagOf(db, name), region: LEAGUES[lg].region, color: hslHex(h(name) % 360, 60, 52),
       maps: Object.fromEntries(mapKeys.map(m => [m, 70 + h(name + "|" + m) % 12])), players: [], bench: [], active: false, lg, slot: false,
       recruit: { scope: "country", pref: [cc || homeCC(lg)], fixed: 1 } };
     return db.teams[id];
@@ -259,7 +261,7 @@ const CSLeague = (() => {
       for (const k of LAYOUTS.piramide) {
         const slots = M[k].franquia.filter(id => db.teams[id]);
         for (const id of slots) db.teams[id].slot = true;
-        lg[k] = { slots, cap0: 0, k: 1, top2: 0 };
+        lg[k] = { slots, cap0: 0, k: 1, expRun: 0 };
         pools[k] = M[k].vpc.filter(id => id && st.teams.includes(id));
         wait[k] = M[k].fila.filter(id => id && db.teams[id]);
       }
@@ -272,7 +274,7 @@ const CSLeague = (() => {
           if (!pick) continue;
           taken.add(pick); slots.push(pick); db.teams[pick].slot = true;
         }
-        lg[k] = { slots, cap0: 0, k: 1, top2: 0 };
+        lg[k] = { slots, cap0: 0, k: 1, expRun: 0 };
       }
       for (const k of POOL_KEYS.classico) pools[k] = st.teams.filter(id => { const t = db.teams[id]; return t && !t.slot && POOLS[k].feeds.includes(t.lg); });
       st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {}, bo: opts.ligaBo === 3 ? 3 : 1 };
@@ -800,8 +802,7 @@ const CSLeague = (() => {
   }
   // Virada da pirâmide (fim de semesterEnd): o VPC de cada liga perde quem saiu do CS, ficou sem organização (o elenco se
   // desfaz) ou subiu, e ganha quem caiu da franquia. Depois sorteia na fila (org gerada, se ela esvaziar) até ter 8; acima
-  // de 8, o último da tabela final do VPC no semestre volta para a fila. A CSPL começa com 5 e completa os 8 na primeira
-  // virada. Org ativa da liga sem vaga e fora do VPC (não deveria haver) vai para a fila.
+  // de 8, o último da tabela final do VPC no semestre volta para a fila. Org ativa da liga sem vaga e fora do VPC (não deveria haver) vai para a fila.
   function pyramidTurn(st, db, ctx) {
     const prev = st.fr.vpc0 || {}, managed = id => !!(MK.GM && MK.GM.isManaged && MK.GM.isManaged(st, id));
     if (ctx && ctx.joinNew) ctx.joinNew(st, db);   // equipe do editor: depois de vendas, expansão e saídas, antes do sorteio
@@ -841,6 +842,16 @@ const CSLeague = (() => {
     const out = e ? SS().ligaTable(e, "total").filter(mine) : [];
     const rest = [...new Set([...(st.fr.pools[k] || []), ...(st.teams || [])])].filter(id => mine(id) && !out.includes(id)).sort((a, b) => vrs(st, b) - vrs(st, a));
     return [...out, ...rest];
+  }
+  // Preço de uma vaga na liga: o da venda de vaga e o da taxa de expansão.
+  const slotPrice = (st, lg) => Math.round(1.5 * capOf(st, lg));
+  // Condição de expansão: as 2 melhores do VPC (cands) pelo VRS alcançam a mediana do VRS das franquias da liga. Org
+  // nunca ranqueada fica de fora: sem pontos, vrs() devolve o ELO, que é outra escala.
+  function expReady(st, db, lg, cands) {
+    const ranked = id => !st.vrs || st.vrs.pts[id] != null;
+    const v = st.fr.lg[lg].slots.filter(id => alive(db, id) && ranked(id)).map(id => vrs(st, id)).sort((a, b) => a - b), n = v.length;
+    const best = cands.filter(ranked).map(id => vrs(st, id)).sort((a, b) => b - a);
+    return n > 0 && best.length >= 2 && best[1] >= (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2);
   }
   // Org entra na liga: ganha a vaga e sai do pool do VPC.
   function enter(st, db, lg, id, at) {
@@ -994,7 +1005,7 @@ const CSLeague = (() => {
           if (!q.length) { L.slots.splice(at, 1); L.open = (L.open || 0) + 1; say(`A vaga da ${name} na ${liga} fica aberta: ninguém da região para assumir agora.`); continue; }   // a liga não encolhe: a vaga espera a próxima virada
         } else if (!q.length) continue;
         // Fila do VPC: a 1ª com caixa paga. Regra da região (fb): a vaga é da mais bem ranqueada; sem caixa, entra o investidor.
-        const price = Math.round(1.5 * capOf(st, lg)), pays = x => MK.freeCash(st, db, db.teams[x]) >= price;
+        const price = slotPrice(st, lg), pays = x => MK.freeCash(st, db, db.teams[x]) >= price;
         const buyer = sp.fb ? (pays(q[0]) ? q[0] : null) : q.find(pays), inv = !buyer, b = db.teams[buyer || q[0]];
         if (buyer) MK.ledger(st, b, -price, `Compra da vaga na ${liga}`);
         if (sp.fb && inv) say(`A ${b.name} é a mais bem ranqueada da região sem vaga, mas não tem caixa para os $${price.toLocaleString("pt-BR")} da vaga na ${liga}.`);
@@ -1009,29 +1020,38 @@ const CSLeague = (() => {
           : `A ${b.name} compra a vaga da ${name} na ${liga} por $${price.toLocaleString("pt-BR")}. A ${name} vai para o VPC.`);
       }
     }
-    // Expansão: 2 vagas, até 12, para as 2 primeiras da fila. Com o playoff de acesso (st.fr.promo), 3 semestres seguidos no
-    // top 2 do coeficiente anunciam a expansão, feita na virada seguinte; sem ele (opts.promo = false), 4 semestres.
-    const top = coefTable(st).slice(0, 2).map(x => x.lg);
+    // Expansão pelo nível da própria liga (o coeficiente não conta): 2 vagas, até 12. Em cada virada a liga soma 1 em
+    // L.expRun se as 2 melhores do VPC alcançam a mediana das franquias (expReady), senão volta a 0. Com o playoff de
+    // acesso (st.fr.promo), 3 seguidas anunciam a expansão, feita na virada seguinte (o playoff daquele semestre fica
+    // suspenso, ver promoPair); sem ele (opts.promo = false), a 4ª seguida já expande. Entra, na ordem da fila, quem tem
+    // caixa para a taxa (slotPrice), dividida entre os donos das vagas. (L.top2 de save antigo não é lido.)
     for (const lg of lgs(st)) {
       const L = st.fr.lg[lg]; if (!L) continue;
-      if (st.fr.promo) {
-        // Com acesso e descenso: a expansão é anunciada com 3 semestres no top 2 e acontece na virada seguinte, de todo jeito
-        // (o playoff daquele semestre fica suspenso, ver promoPair).
-        if (L.expAt !== key) {
-          if (L.expAt) continue;
-          L.top2 = top.includes(lg) ? (L.top2 || 0) + 1 : 0;
-          if (L.top2 >= 3 && L.slots.length < 12) { L.expAt = nextKey(st); const si = MK.si(st); say(`A ${LEAGUES[lg].name} terá ${Math.min(12, L.slots.length + 2)} vagas a partir de ${MK.semLabel(si + 2)}. As 2 vagas novas vão para a fila do VPC no fim de ${MK.semLabel(si + 1)}, e o playoff de acesso da ${LEAGUES[lg].name} desse semestre fica suspenso.`); }
+      const room = Math.max(0, Math.min(2, 12 - L.slots.length - (L.open || 0))), liga = LEAGUES[lg].name;
+      if (L.expAt === key) delete L.expAt;
+      else {
+        if (L.expAt) continue;
+        L.expRun = expReady(st, db, lg, next(lg)) ? (L.expRun || 0) + 1 : 0;
+        if (L.expRun < (st.fr.promo ? 3 : 4) || !room) continue;
+        if (st.fr.promo) {
+          L.expAt = nextKey(st);
+          say(`A ${liga} terá ${L.slots.length + room} vagas a partir de ${MK.semLabel(S + 2)}. ${room > 1 ? "As 2 vagas novas vão" : "A vaga nova vai"} para a fila do VPC no fim de ${MK.semLabel(S + 1)}, para quem pagar a taxa de expansão, e o playoff de acesso da ${liga} desse semestre fica suspenso.`);
           continue;
         }
-        delete L.expAt;
-      } else {
-        L.top2 = top.includes(lg) ? (L.top2 || 0) + 1 : 0;
-        if (L.top2 < 4) continue;
       }
-      L.top2 = 0;
-      const add = next(lg).slice(0, Math.max(0, Math.min(2, 12 - L.slots.length)));
-      for (const id of add) { enter(st, db, lg, id, -1); used.add(id); log.push({ lg, to: id, fee: 0, exp: true }); }
-      if (add.length) say(`A ${LEAGUES[lg].name} cresce para ${L.slots.length} vagas: ${add.map(id => db.teams[id].name).join(" e ")} ${add.length > 1 ? "entram" : "entra"} na liga.`);
+      L.expRun = 0;
+      const fee = slotPrice(st, lg), price = `$${fee.toLocaleString("pt-BR")}`, owners = L.slots.filter(id => alive(db, id)), add = [];
+      for (const id of next(lg)) {
+        if (add.length >= room) break;
+        const t = db.teams[id];
+        if (MK.freeCash(st, db, t) < fee) { say(`A ${t.name} não tem caixa para a taxa de expansão de ${price} e fica fora da expansão da ${liga}.`); continue; }
+        MK.ledger(st, t, -fee, `Taxa de expansão da ${liga}`);
+        enter(st, db, lg, id, -1); used.add(id); add.push(t); log.push({ lg, to: id, fee, exp: true });
+      }
+      if (!add.length) continue;
+      for (const id of owners) MK.ledger(st, db.teams[id], Math.round(fee * add.length / owners.length), `Cota da expansão da ${liga}`);
+      const many = add.length > 1;
+      say(`A ${liga} cresce para ${L.slots.length} vagas: ${add.map(t => t.name).join(" e ")} ${many ? "pagam" : "paga"} a taxa de expansão de ${price}${many ? " cada" : ""} e ${many ? "entram" : "entra"} na liga.`);
     }
     if (pyr(st)) pyramidTurn(st, db, ctx);   // pirâmide: o VPC repõe quem saiu pela fila e não passa de 8
   }
