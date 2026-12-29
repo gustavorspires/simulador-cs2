@@ -128,6 +128,7 @@ const fx = (v, d) => isNaN(v) ? "-" : v.toFixed(d).replace(".", ",");
 const LGS = ["eu", "ru", "cei", "nor", "br", "lat", "na", "apac"];
 const LGN = { eu: "EPL", ru: "VLCS", cei: "SPL", nor: "NMCS", br: "CBCS", lat: "LLCS", na: "CSPL", apac: "PPL" };
 const YEARS = [3, 5, 8, 10], WHY = ["rebaixado", "vaga_vendida", "teto", "dispensado", "recusou", "transferencia", "ciclo", "disband", "fechou", "desmonte", "emprestimo", "outro", "sempre_vpc"];
+const GROUPS = [["queda", ["rebaixado", "vaga_vendida"]], ["teto", ["teto"]], ["dispensa", ["dispensado"]], ["recusa", ["recusou"]], ["ciclo", ["ciclo"]], ["disband", ["disband", "fechou"]], ["transf", ["transferencia", "emprestimo", "outro"]], ["desmonte", ["desmonte"]], ["nunca_vaga", ["sempre_vpc"]]];
 const at = y => 2 * y - 1;   // fim do ano y = fim do semestre 2y-1
 
 // Números de uma corrida, um por métrica.
@@ -142,6 +143,11 @@ function scalars(r) {
     o["vpc60_" + y] = v60.length; o["vpc100_" + y] = v100.length;
     for (const w of WHY) { o[`w60_${w}_${y}`] = v60.filter(x => x.why === w).length; o[`w100_${w}_${y}`] = v100.filter(x => x.why === w).length; }
   }
+  // Motivo agrupado, média dos 20 semestres (queda: rebaixado ou vaga vendida; disband: disband ou org fechou).
+  for (const n of [60, 100]) for (const g of GROUPS) o[`g${n}_${g[0]}`] = avg(r.snap.map(s => s.top.slice(0, n).filter(x => x.lg && !x.slot && g[1].includes(x.why)).length));
+  // Origem da fuga (média dos 20 semestres): SPL, NMCS e as ligas fora da Europa.
+  const dr = (s, f) => s.top.slice(0, 60).filter(x => SMALL.has(x.home) && BIG.has(x.lg) && f(x.home)).length;
+  o.drSPL = avg(r.snap.map(s => dr(s, h => h === "cei"))); o.drNMCS = avg(r.snap.map(s => dr(s, h => h === "nor"))); o.drFora = avg(r.snap.map(s => dr(s, h => h !== "cei" && h !== "nor")));
   // Fuga no top 60, média de todos os semestres; e pelo top 100 em VPC, média de todos os semestres.
   o.drainAll = avg(r.snap.map(s => drain(s.top))); o.vpc60All = avg(r.snap.map(s => s.top.slice(0, 60).filter(x => x.lg && !x.slot).length));
   for (const y of [1, 5, 10]) { const s = r.snap[at(y)]; if (!s) continue; for (const lg of LGS) o[`cap_${lg}_${y}`] = s.caps[lg]; const v = LGS.map(lg => s.caps[lg]); o["ratio" + y] = Math.max(...v) / Math.min(...v); for (const [k, c] of Object.entries(s.pools)) o[`pool_${k}_${y}`] = c; }
@@ -164,12 +170,15 @@ function scalars(r) {
   o.payAll = avg(r.snap.flatMap(s => Object.values(s.T).filter(x => x[0]).map(x => x[3] / x[4])));
   o.overCap = avg(r.snap.flatMap(s => Object.values(s.T).filter(x => x[0]).map(x => x[3] > x[4] ? 1 : 0)));
   for (const lg of LGS) o["mpo_" + lg] = r.major.filter(Boolean).reduce((a, m) => a + m.po.filter(x => x === lg).length, 0);
+  o.mpoSmall = LGS.filter(lg => SMALL.has(lg)).reduce((a, lg) => a + o["mpo_" + lg], 0);
+  o.mpoFora = ["br", "lat", "na", "apac"].reduce((a, lg) => a + o["mpo_" + lg], 0);
   return o;
 }
 
 function report() {
   const P = s => console.log(s), by = {};
-  for (const c of CFGS) by[c] = SEEDS.map(s => fileOf(c, s)).filter(f => fs.existsSync(f)).map(f => scalars(JSON.parse(fs.readFileSync(f, "utf8"))));
+  const seedOf = {};
+  for (const c of CFGS) { const L = SEEDS.filter(s => fs.existsSync(fileOf(c, s))); seedOf[c] = L; by[c] = L.map(s => scalars(JSON.parse(fs.readFileSync(fileOf(c, s), "utf8")))); }
   const cfgs = CFGS.filter(c => by[c].length);
   P(`Seeds: ${SEEDS.length} pedidas; corridas lidas por variante: ${cfgs.map(c => `${c} ${by[c].length}`).join(", ")}. ${SEMS} semestres.`);
   P("Valores: média entre seeds ± meia largura do IC 95% (t de Student).");
@@ -179,8 +188,10 @@ function report() {
     for (const c of cfgs) P(`| ${c} | ${cols.map(([k, , d]) => cell(c, k, d)).join(" | ")} |`);
   };
   table("1. Fuga de talentos (top 60 de origem pequena na EPL ou VLCS)", [["drain0", "Ano 0", 1], ...YEARS.map(y => ["drain" + y, "Ano " + y, 1]), ["drainAll", "Média 20 sem.", 1]]);
+  table("1b. Origem da fuga (média dos 20 semestres)", [["drSPL", "SPL", 1], ["drNMCS", "NMCS", 1], ["drFora", "CBCS, LLCS, CSPL e PPL", 1]]);
   table("2a. Top 60 em equipe sem vaga (VPC)", [...YEARS.map(y => ["vpc60_" + y, "Ano " + y, 1]), ["vpc60All", "Média 20 sem.", 1]]);
   table("2b. Top 100 em equipe sem vaga (VPC)", YEARS.map(y => ["vpc100_" + y, "Ano " + y, 1]));
+  for (const n of [60, 100]) table(`2d. Top ${n} no VPC por motivo, média dos 20 semestres`, GROUPS.map(g => [`g${n}_${g[0]}`, g[0], 2]));
   for (const n of [60, 100]) for (const y of [5, 10]) table(`2c. Top ${n} no VPC no ano ${y}, por motivo`, WHY.map(w => [`w${n}_${w}_${y}`, w, 1]));
   // Tetos em mil.
   for (const c of cfgs) for (const o of by[c]) for (const k of Object.keys(o)) if (/^(cap|pool)_/.test(k)) o[k] = o[k] / 1000;
@@ -188,9 +199,16 @@ function report() {
   for (const y of [1, 10]) table(`3b. Teto do pool do VPC no ano ${y} (mil)`, ["eu", "ruc", "nor", "brl", "na", "apac"].map(k => [`pool_${k}_${y}`, k, 0]));
   table("4. Equilíbrio competitivo", [["distFinals", "Campeões distintos Finals/liga", 1], ["distMajor", "Campeões distintos Major", 1], ["gini", "Gini Finals", 2], ["top60slot", "Top 60 com vaga", 1]]);
   table("4b. Campeões distintos de Finals por liga (20 semestres)", LGS.map(lg => ["fin_" + lg, LGN[lg], 1]));
-  table("5. Finanças", [["crisis", "Crises com vaga/10 anos", 1], ["neg", "Caixa<0 com vaga (média/sem.)", 1], ["negVpc", "Caixa<0 VPC", 1], ["sales", "Vendas de vaga/10 anos", 1], ["promo", "Acessos pelo playoff", 1], ["payAll", "Folha/teto", 2], ["overCap", "Acima do teto (fração)", 2]]);
+  table("5. Finanças", [["crisis", "Crises com vaga/10 anos", 1], ["crisisAll", "Crises (todas)/10 anos", 1], ["neg", "Caixa<0 com vaga (média/sem.)", 1], ["negVpc", "Caixa<0 VPC", 1], ["sales", "Vendas de vaga/10 anos", 1], ["promo", "Acessos pelo playoff", 1], ["payAll", "Folha/teto", 2], ["overCap", "Acima do teto (fração)", 2]]);
   table("5b. Folha/teto médio por liga (franquias com vaga)", LGS.map(lg => ["pay_" + lg, LGN[lg], 2]));
-  table("6. Vagas nos playoffs do Major por liga (20 Majors, 8 vagas cada)", LGS.map(lg => ["mpo_" + lg, LGN[lg], 1]));
+  table("6. Vagas nos playoffs do Major por liga (20 Majors, 8 vagas cada)", [...LGS.map(lg => ["mpo_" + lg, LGN[lg], 1]), ["mpoSmall", "6 pequenas", 1], ["mpoFora", "Fora da Europa", 1]]);
+  // Diferença pareada (mesma seed) contra as regras atuais.
+  if (by.atual) {
+    const ks = [["drainAll", "Fuga média", 1], ["drain10", "Fuga ano 10", 1], ["vpc60All", "Top 60 no VPC (média)", 1], ["mpoSmall", "Vagas PO Major 6 pequenas", 1], ["distMajor", "Campeões Major", 1]];
+    P(`\n### Diferença pareada contra atual (mesma seed)\n\n| Variante | ${ks.map(k => k[1]).join(" | ")} |\n|---|${ks.map(() => "---").join("|")}|`);
+    for (const c of cfgs) if (c !== "atual") P(`| ${c} | ${ks.map(([k, , d]) => { const v = seedOf[c].filter(s => seedOf.atual.includes(s)).map(s => by[c][seedOf[c].indexOf(s)][k] - by.atual[seedOf.atual.indexOf(s)][k]); const [m, h] = ci(v); return `${fx(m, d)} ± ${fx(h, d)}`; }).join(" | ")} |`);
+  }
+  table("Resumo", [["drain5", "Fuga ano 5", 1], ["drain10", "Fuga ano 10", 1], ["drainAll", "Fuga média", 1], ["vpc60All", "Top 60 no VPC (média)", 1], ["vpc100_10", "Top 100 no VPC ano 10", 1], ["ratio10", "Teto máx/mín ano 10", 2], ["distMajor", "Campeões Major", 1], ["gini", "Gini Finals", 2], ["mpoSmall", "Vagas PO Major 6 pequenas", 1], ["payAll", "Folha/teto", 2]]);
 }
 
 (async () => {
