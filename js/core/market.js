@@ -1596,8 +1596,8 @@ const CSMarket = (() => {
   // transferência, com origem e destino iguais, anulava o peso do nível da equipe e metade dos titulares saía livre).
   // Pesam o nível da equipe, o salário e a fase vencedora; um titular bem acima do resto do elenco numa equipe fraca
   // prefere testar o mercado.
-  // Bônus de casa (st.fr.home, opção do estudo da faixa de teto, desligado): na liga em que é residente, a oferta conta
-  // como home vezes maior (acceptP, escolha da pré-temporada e renewP).
+  // Bônus de casa (st.fr.home, 15% por padrão; home: false desliga): na liga em que é residente, a oferta conta
+  // 1 + home vezes mais (acceptP, escolha da pré-temporada e renewP).
   const homeK = (st, p, t) => st.fr && st.fr.home && LGm().resident(p, t.lg) ? 1 + st.fr.home : 1;
   function renewP(st, db, p, t, pct, sal) {
     const lvl = pct[t.id] ?? 0.3, raise = p.ct && p.ct.sal ? sal / p.ct.sal : 1.2;

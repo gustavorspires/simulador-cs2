@@ -1,4 +1,4 @@
-// Estudo da faixa de teto na franquia (st.fr.band e st.fr.home, opções desligadas por padrão). Só mede: roda o cenário
+// Estudo da faixa de teto na franquia (st.fr.band e st.fr.home, hoje ligadas por padrão; o estudo compara variantes). Só mede: roda o cenário
 // franquia com cada variante e imprime as tabelas do relatório docs/superpowers/specs/2026-12-29-faixa-de-teto-estudo.md.
 // Uso: node tools/medir-tetos.js [--seeds 1,2,...] [--sems 20] [--cfg atual,b200,...] [--dir pasta] [--relatorio]
 // Cada seed e variante roda num processo filho (tantos quantos núcleos) e grava um JSON em --dir; corrida já gravada

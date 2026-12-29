@@ -215,8 +215,8 @@ const CSLeague = (() => {
     const all = Object.values(st.fr.lg);
     if (pull && all.length) { const m0 = all.reduce((a, L) => a + L.cap0, 0) / all.length; for (const L of all) L.cap0 = round1k((L.cap0 + m0) / 2); }
   }
-  // Teto da liga: cap0 vezes o fator de dinheiro, nunca abaixo do teto mínimo (o 3º menor teto entre as ligas, recalculado
-  // a cada consulta, então anda com o fator). Com a equipe (team), o teto dela: org do VPC (sem vaga) tem o teto do pool.
+  // Teto da liga: cap0 vezes o fator de dinheiro, preso entre min e max da média dos tetos brutos das ligas (st.fr.band).
+  // Save sem faixa (band: false, ou antes de band.from): nunca abaixo do 3º menor teto entre as ligas. Com a equipe (team), o teto dela: org do VPC (sem vaga) tem o teto do pool.
   // Teto do pool (poolCap): POOL_SHARE da média dos tetos das ligas que ele alimenta, um teto só por pool.
   // Máximo por contrato (maxSal): DP_SHARE do teto na liga (o designado passa disso) e VPC_MAX do teto do pool no VPC.
   // Piso: metade da mediana de partida vezes o fator, na mesma proporção do teto mínimo (save sem med0: metade do teto).
@@ -613,8 +613,6 @@ const CSLeague = (() => {
   // ---------- Acesso e descenso (task 26; só com st.fr.promo) ----------
   const PROMO = { bo: 5, adv: true };
   const promoState = o => ({ bo: o.bo === 3 ? 3 : 5, adv: !!o.adv, ...(o.anual ? { anual: true } : {}), ...(o.bonus ? { bonus: o.bonus } : {}), ...(o.para ? { para: o.para } : {}), res: {}, hist: [] });
-  // Save de antes da task 26: ganha o playoff com o formato padrão ao carregar. O 1º é no fim do semestre seguinte ao
-  // da carga (from: índice do semestre, MK.si), para não aparecer no meio de um semestre já planejado.
   // Save antigo: ganha o playoff de acesso, a faixa de teto e o bônus de casa ao carregar. O playoff e a faixa valem a partir
   // do semestre seguinte (from); o teto de partida não é refeito. A notícia da faixa sai na próxima virada (bandNews).
   function ensure(st) {
