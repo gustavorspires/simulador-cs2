@@ -670,7 +670,11 @@ const CSMarket = (() => {
     if (t.players.length < 5) { t.players.push(p.id); p.bench = false; delete p.benchSince; return "titular"; }
     t.bench = [...(t.bench || []).filter(x => x !== p.id), p.id]; p.bench = true; p.benchSince = si(st); return "banco";
   }
+  // Regra do empréstimo: o contrato dura pelo menos até o fim do empréstimo (until), então o jogador sempre volta antes de
+  // o contrato acabar, e ninguém renova enquanto ele está fora. Sem isso, o empréstimo não acontece (null).
+  const loanOk = (st, p) => !!(p && p.ct && !p.loan && p.ct.end >= si(st) + 1);
   function moveOnLoan(st, db, p, from, to, fee, pct) {
+    if (!loanOk(st, p)) return null;
     const wasStarter = from.players.includes(p.id);
     from.players = from.players.filter(x => x !== p.id); from.bench = (from.bench || []).filter(x => x !== p.id);
     if (fee) { ledger(st, to, -fee, `Empréstimo de ${p.nick}`); if (to.tb != null) to.tb = Math.max(0, to.tb - fee); ledger(st, from, fee, `Empréstimo de ${p.nick}`); }
@@ -728,6 +732,7 @@ const CSMarket = (() => {
     const ch = p.bench ? 0.9 : gmAccept(st, db, t, p, p.ct ? p.ct.sal : salaryFor(st, db, p, t, pct), pct);
     if (gmMood(st, t, p, "emprestimo") >= ch) return { ok: false, msg: `${p.nick} não quis ir emprestado para a ${t.name} (chance ${chanceLabel(ch)}).` };
     const place = moveOnLoan(st, db, p, seller, t, fee, pct);
+    if (!place) return { ok: false, msg: `O contrato de ${p.nick} acaba antes do fim do empréstimo.` };
     checkRegion(st, db, t, ctx); checkCore(st, db, t, ctx);
     const txt = `${t.name} pega ${p.nick} emprestado da ${seller.name} até o fim de ${semLabel(p.loan.until)} (${money(fee)}); vai para ${place === "banco" ? "o banco" : "os titulares"}.`;
     gmLog(st, t, txt, { pid, fee });
@@ -758,6 +763,7 @@ const CSMarket = (() => {
     if (!best) return { ok: false, msg: `Nenhuma equipe se interessou em pegar ${p.nick} emprestado.` };
     const to = db.teams[best.id], fee = round(askPrice(st, db, p, pct) * 0.08);
     const place = moveOnLoan(st, db, p, t, to, fee, pct);
+    if (!place) return { ok: false, msg: `O contrato de ${p.nick} acaba antes do fim do empréstimo.` };
     const txt = `${t.name} empresta ${p.nick} para a ${to.name} até o fim de ${semLabel(p.loan.until)} (${money(fee)}); lá ele vai para ${place === "banco" ? "o banco" : "os titulares"}.`;
     gmLog(st, t, txt, { pid, fee });
     return { ok: true, msg: txt };
@@ -765,11 +771,11 @@ const CSMarket = (() => {
   function gmRenew(st, db, tid, pid, o, ctx) {
     CTXX = ctx;
     const t = db.teams[tid], p = db.players[pid];
-    // Emprestado: o contrato é do dono, então só o dono renova (no teto e no máximo dele); quem pegou emprestado não.
-    const own = !!(p && p.loan && p.loan.from === tid);
-    if (!t || !p || (p.team !== tid && !own) || !p.ct) return { ok: false, msg: "Jogador fora do elenco." };
+    // Emprestado: ninguém renova enquanto ele está fora (nem o dono, nem quem pegou emprestado). O contrato dura até a
+    // volta (loanOk), e aí o dono renova como sempre.
+    if (p && p.loan && (p.loan.from === tid || p.team === tid)) return { ok: false, msg: "Renove quando ele voltar do empréstimo." };
+    if (!t || !p || p.team !== tid || !p.ct) return { ok: false, msg: "Jogador fora do elenco." };
     const pct = gmPct(st, db), S = si(st);
-    if (p.loan && !own) return { ok: false, msg: `${p.nick} está emprestado: o contrato é com a ${(db.teams[p.loan.from] || {}).name || "equipe dona"}.` };
     if (p.ct.end - S > 1) return { ok: false, msg: `${p.nick} ainda tem ${p.ct.end - S + 1} semestres de contrato; a renovação abre no último ano.` };
     const sal = Math.max(1000, Math.round(o.sal || p.ct.sal)), len = clamp(Math.round(o.len || 2), 1, 10);
     if (!renewOk(st, db, t, p, round(sal, 500))) return { ok: false, msg: capMsg(st, t, p, round(sal, 500), [p.id]) };
@@ -1156,7 +1162,7 @@ const CSMarket = (() => {
     const sal = ct.sal, dpOk = x.t.slot && !x.dp0, count = sal > x.max ? (dpOk ? x.max : Infinity) : sal;
     const h = x.p.hist || [], gen = !!(h[0] && h[0].k === "surge" && h[0].y === x.y && h[0].s === x.s);
     AUDIT.push({ y: x.y, s: x.s, w: x.w, tid: x.t.id, lg: x.t.lg, slot: !!x.t.slot, pid: x.p.id, kind: x.kind, trace: x.trace, sal, pre: x.pre, cap: x.cap, max: x.max,
-      overCap: x.pre + (count === Infinity ? sal : count) > x.cap, overMax: sal > x.max && !dpOk, emerg: sal <= LOCAL_MIN && x.n0 < 5 && gen, gen, n0: x.n0, nb0: x.nb0, bench: !gone && !!x.p.bench, dp: !!ct.dp, ovr: E.ovr(x.p), cc: x.p.country, from: x.from, gone });
+      overCap: x.pre + (count === Infinity ? sal : count) > x.cap, overMax: sal > x.max && !dpOk, emerg: sal <= LOCAL_MIN && x.n0 < 5 && gen, gen, n0: x.n0, nb0: x.nb0, bench: !gone && !!x.p.bench, dp: !!ct.dp, ovr: E.ovr(x.p), cc: x.p.country, from: x.from, gone, end: ct.end, until: x.p.loan ? x.p.loan.until : null });
   }
   function sign(st, db, t, p, fee, kind, pct, from, fixedLen) {
     const old = p.team && db.teams[p.team];
@@ -2274,11 +2280,11 @@ const CSMarket = (() => {
     // 2. Contratos que terminam: renova ou libera
     for (const p of Object.values(db.players)) {
       if (p.ret || !p.ct || p.ct.end > S) continue;
-      // Contrato de emprestado que acaba com o empréstimo ainda em curso: quem decide é o dono, no teto dele. Sem
-      // renovação, o jogador sai livre e o empréstimo acaba.
+      // Contrato de emprestado que acaba com o empréstimo ainda em curso (só com o estado forçado: loanOk impede): ninguém
+      // renova, o jogador sai livre e o empréstimo acaba.
       const own = p.loan ? db.teams[p.loan.from] : null, holder = db.teams[p.team];
       const t = own || holder; if (!t) { p.ct = null; continue; }
-      if (!p.ct.talk && !isManaged(st, t.id)) renewalTalk(st, db, t, p, pct, ctx, r, true);   // quem chegou no fim sem conversa decide agora (equipe gerida: só se o gestor renovou)
+      if (!own && !p.ct.talk && !isManaged(st, t.id)) renewalTalk(st, db, t, p, pct, ctx, r, true);   // quem chegou no fim sem conversa decide agora (equipe gerida: só se o gestor renovou)
       if (p.ct.end > S) continue;                                             // renovou
       const starter = !!holder && holder.players.includes(p.id), role = p.role;
       feed(st, "saida", `${p.nick} deixa a ${t.name} ao fim do contrato${p.ct.talk === "refused" ? " (recusou a renovação)" : ""}${own ? ` (estava emprestado à ${holder ? holder.name : "outra equipe"})` : ""} e vira agente livre.`, { teams: [t.id, ...(own && holder ? [holder.id] : [])], pid: p.id });
