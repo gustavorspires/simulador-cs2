@@ -98,6 +98,7 @@ if (process.argv[2] === "--pir") {
   const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia" }), db = st.db, bad = [];
   const snap = () => Object.fromEntries(LG.lgs(st).map(lg => [lg, { slots: [...st.fr.lg[lg].slots], vpc: [...st.fr.pools[LG.poolOf(lg, st)]], wait: [...st.fr.wait[lg]] }]));
   let sem = st.sem, n = 0, prev = snap(), draws = 0, gens = 0, dropped = 0;
+  const found = Object.fromEntries(LG.lgs(st).map(lg => [lg, st.fr.pools[LG.poolOf(lg, st)].length]));
   const maxN = { fr: 0, vpc: 0 };
   while (n < sems) {
     S.advanceWeek(st, db);
@@ -110,6 +111,8 @@ if (process.argv[2] === "--pir") {
       maxN.fr = Math.max(maxN.fr, L.slots.length); maxN.vpc = Math.max(maxN.vpc, P.length);
       if (L.slots.length > 12) bad.push(`${tag} ${lg} franquia com ${L.slots.length}`);
       if (P.length > 8) bad.push(`${tag} ${lg} VPC com ${P.length}`);
+      if (P.length > found[lg]) bad.push(`${tag} ${lg} VPC com ${P.length}, acima da fundação (${found[lg]})`);
+      if (lg === "nam" && P.length > 5) bad.push(`${tag} VPC da CSPL com ${P.length}`);
       for (const id of P) {
         const t = db.teams[id];
         if (!t || t.lg !== lg || t.slot || t.active === false) bad.push(`${tag} ${lg} VPC com ${id} fora do lugar`);
@@ -124,6 +127,7 @@ if (process.argv[2] === "--pir") {
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded && t.players.length < 5) bad.push(`${tag} ${id} com ${t.players.length} depois da semana 0`); }
     for (const id of st.teams) { const t = db.teams[id]; if (t && t.players.length && !t.lg) bad.push(`${tag} sem liga: ${id}`); }
     for (const id of (LG.stateErrors || []).splice(0)) bad.push(`${tag} teto/import sem liga: ${id}`);
+    { const on = new Set(st.teams); for (const p of Object.values(db.players)) if (p.team && !on.has(p.team) && bad.length < 40) bad.push(`${tag} ${p.id} preso na ${p.team}, fora do circuito`); }
     prev = snap();
   }
   console.log(JSON.stringify({ seed, bad: bad.slice(0, 20), nBad: bad.length, draws, gens, dropped, maxN }));
@@ -1502,6 +1506,29 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     ok(t.lg === "sa" && !a.fr.pools.sa.includes(t.id) && a.fr.wait.sa[a.fr.wait.sa.length - 1] === t.id && t.active === false && !t.players.length && !a.teams.includes(t.id) && fas.every(p => !p.team), `pirâmide: org do mercado vai para o fim da fila da sa, sem elenco (${t.lg}, ${a.fr.wait.sa.slice(-2).join(", ")})`);
     ok(!S.MK.createOrgFor(a, ad, "Europa", {}, S.CTX), "pirâmide: o mercado não cria org nova (a fila repõe)"); }
 }
+// Pirâmide: org que vai para a fila com um jogador emprestado a outra equipe. O empréstimo acaba e ele fica livre, sem
+// contrato com a org da fila (revisão da task 1).
+{
+  const { S } = require("./world.js"), MK = S.MK;
+  const st = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), db = st.db, sgl = db.teams.sgl, nv = db.teams.nv;
+  S.advanceWeek(st, db); st.week = 0;   // elencos fechados na semana 0
+  const q = db.players[sgl.players[0]];
+  sgl.players = sgl.players.filter(x => x !== q.id); q.team = nv.id; q.bench = true; nv.bench = [...(nv.bench || []), q.id];
+  q.loan = { from: sgl.id, to: nv.id, until: MK.si(st) + 1, fee: 0 }; MK.loansDirty();
+  LG.adopt(st, db, sgl);
+  ok(!q.loan && !q.team && !q.ct && !(nv.bench || []).includes(q.id), `pirâmide: emprestado da org que vai para a fila fica livre (${q.team}, ${JSON.stringify(q.loan)})`);
+  const s0 = st.sem; while (st.sem === s0) S.advanceWeek(st, db);
+  ok(q.team !== "sgl" && !(q.ct && q.ct.team === "sgl") && st.fr.wait.eu.includes("sgl"), `pirâmide: um semestre depois, sem contrato com a org da fila (${q.team}, ${q.ct && q.ct.team})`);
+}
+// Pirâmide na base real (tools/world.js, não a fixture): nenhuma org da lista vira duplicata de uma equipe da base.
+// NT (fila da VLCS) e a Nuclear TigeRES (sigla NT, VPC da VLCS) são orgs diferentes na lista.
+{
+  const { buildWorld } = require("./world.js"), w = buildWorld(), g = LG.buildFranchise(w, "piramide");
+  const n = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ""), distinct = new Set(["NT"]);
+  const dup = Object.values(g.teams).filter(t => !w.teams[t.id] && !distinct.has(t.name)).filter(t => Object.values(w.teams).some(b => n(b.name) === n(t.name) || n(b.tag) === n(t.name) || (n(t.name).length >= 3 && n(b.name).includes(n(t.name)))));
+  ok(!dup.length, `pirâmide na base real: org da lista duplicada (${dup.map(t => t.name).join(", ")})`);
+  ok(g.teams.koi && g.teams.koi.name === "KOI" && g.teams.koi.lg === "eu" && g.teams.koi.active !== false, "pirâmide na base real: KOI é a Movistar KOI da base");
+}
 // Save clássico (layout "classico", e save antigo sem st.fr.layout): 8 ligas, VPCs compartilhados, vagas antigas do Major.
 {
   const { S } = require("./world.js");
@@ -1517,7 +1544,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 Promise.all([emp, Promise.all(pir), ...dez]).then(([em, ps, ...rs]) => {
   for (const r of ps) {
     ok(!r.bad.length, `pirâmide, seed ${r.seed}, 10 anos: ${r.bad.slice(0, 8).join("; ")}${r.nBad > 8 ? ` (+${r.nBad - 8})` : ""}`);
-    ok(r.draws > 0 && r.dropped > 0, `pirâmide, seed ${r.seed}: a fila roda (${r.draws} sorteadas, ${r.dropped} de volta à fila)`);
+    ok(r.draws > 0, `pirâmide, seed ${r.seed}: a fila roda (${r.draws} sorteadas, ${r.dropped} de volta à fila)`);   // saldo zero no acesso: ninguém precisa voltar à fila
     console.log(`  pirâmide, seed ${r.seed}, 10 anos: ${r.draws} orgs sorteadas da fila, ${r.gens} geradas, ${r.dropped} de volta à fila, maior franquia ${r.maxN.fr}, maior VPC ${r.maxN.vpc}`);
   }
   ok(!em.bad.length, `seed ${em.seed}, 10 anos com empréstimos do gestor: ${em.bad.join("; ")}`);

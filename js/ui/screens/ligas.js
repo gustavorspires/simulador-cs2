@@ -54,7 +54,7 @@ function renderLigas(el) {
     const q = p.feeds.length > 1 ? p.feeds.map(lg => { const l = list.filter(x => db.teams[x.id] && db.teams[x.id].lg === lg); return l.length ? `<p class="mute small">Fila da ${esc(L.LEAGUES[lg].name)}: ${l.map(x => esc(db.teams[x.id].name)).join(", ")}</p>` : ""; }).join("")
       : st.fr.wait ? p.feeds.map(lg => { const w = (st.fr.wait[lg] || []).filter(id => db.teams[id]); return `<p class="mute small lg-wait">Em espera: ${w.length ? w.map(id => esc(db.teams[id].name)).join(", ") : "ninguém (a próxima vaga vai para uma org nova da região)"}</p>`; }).join("") : "";
     return `<section class="cen-sec lg-asc" data-pool="${esc(k)}"><h2 title="${esc(p.full)}">${e ? `<a href="#/torneios/${esc(e.id)}">${esc(p.name)}</a>` : esc(p.name)}</h2>
-      <p class="mute small">Alimenta ${p.feeds.map(lg => esc(L.LEAGUES[lg].name)).join(" e ")}. A tabela final é a fila para as vagas.</p>${ascCap(st, k)}${q}
+      <p class="mute small">Alimenta ${p.feeds.map(lg => esc(L.LEAGUES[lg].name)).join(" e ")}. A tabela final define quem disputa as vagas da franquia.</p>${ascCap(st, k)}${q}
       ${list.length ? ligaTableHtml(list, { turno: false, pr: e ? CSFormats.prText(e, st) : "" }) : `<p class="mute">Sem equipes neste semestre.</p>`}</section>`;
   }).join("");
   el.innerHTML = `<div class="page-h"><h1>Ligas</h1><p class="mute">Temporada ${st.year} · ${st.sem}º semestre · ${L.lgs(st).length} ligas com vagas fixas e o VPC (Valve Professional Circuit) de cada ${st.fr.wait ? "liga, com a fila de orgs em espera" : "região"}.</p></div>

@@ -143,7 +143,7 @@ const CSLeague = (() => {
     }
   };
   // Nome da lista que não bate com o nome da base: o id da equipe na base.
-  const ALIAS = { "Rebels Gaming": "rbls", "Sharks Esports": "shk", "2GAME Esports": "2game" };
+  const ALIAS = { "Rebels Gaming": "rbls", "Sharks Esports": "shk", "2GAME Esports": "2game", "KOI": "koi" };   // KOI: "Movistar KOI" na base real
   // Fundadoras da pirâmide que dispensam o elenco da base na fundação (a semana 0 monta o elenco pela regra da liga).
   const DISMISS = ["JiJieHao"];
   // Orgs fictícias para a fila vazia, no idioma da região. Nunca repetem nome de equipe que já existe; acabando a lista,
@@ -786,9 +786,10 @@ const CSLeague = (() => {
     return t.id;
   }
   // Virada da pirâmide (fim de semesterEnd): o VPC de cada liga perde quem saiu do CS, ficou sem organização (o elenco se
-  // desfaz) ou subiu; cada org que saiu dele desde a virada anterior (st.fr.vpc0) é reposta por sorteio na fila. Quem caiu
-  // da franquia já está no VPC; passando de 8, o último da tabela final do VPC no semestre volta para a fila. Org ativa
-  // da liga sem vaga e fora do VPC (não deveria haver) vai para a fila.
+  // desfaz) ou subiu, e ganha quem caiu da franquia. A perda líquida desde a virada anterior (st.fr.vpc0) é reposta por
+  // sorteio na fila; com saldo positivo (ou acima de 8), o último da tabela final do VPC no semestre volta para a fila.
+  // O VPC fica com o tamanho de antes da virada (a CSPL segue com 5). Org ativa da liga sem vaga e fora do VPC (não
+  // deveria haver) vai para a fila.
   function pyramidTurn(st, db, ctx) {
     const prev = st.fr.vpc0 || {}, managed = id => !!(MK.GM && MK.GM.isManaged && MK.GM.isManaged(st, id));
     for (const lg of lgs(st)) {
@@ -797,15 +798,17 @@ const CSLeague = (() => {
       let P = (st.fr.pools[k] || []).filter(id => alive(db, id) && !db.teams[id].slot && db.teams[id].lg === lg);
       for (const id of [...st.teams]) { const t = db.teams[id]; if (alive(db, id) && t.lg === lg && !t.slot && !P.includes(id)) shelve(st, db, t); }
       st.fr.pools[k] = P;
-      const left = (prev[k] || []).filter(id => !P.includes(id)).length;
-      for (let i = 0; i < left; i++) drawWait(st, db, lg, ctx);
+      // Saldo da virada: o VPC volta ao tamanho de antes (nunca acima de 8). Playoff de acesso (sobe um, cai um) e venda
+      // com rebaixado são saldo zero, sem sorteio; só a perda líquida é reposta pela fila.
+      const size = Math.min(VPC_N, (prev[k] || P).length);
+      for (let i = P.length; i < size; i++) drawWait(st, db, lg, ctx);
       P = st.fr.pools[k];
-      if (P.length > VPC_N) {
+      if (P.length > size) {
         const e = (st.events || []).find(x => x.tier === "asc" && x.pool === k), tb = e ? SS().ligaTable(e, "total") : [];
         const cand = [...tb].reverse().filter(id => P.includes(id) && !managed(id));
         const rest = (prev[k] || []).filter(id => P.includes(id) && !cand.includes(id) && !managed(id)).sort((a, b) => vrs(st, a) - vrs(st, b));
         for (const id of [...cand, ...rest]) {
-          if (st.fr.pools[k].length <= VPC_N) break;
+          if (st.fr.pools[k].length <= size) break;
           const t = db.teams[id];
           shelve(st, db, t);
           if (ctx && ctx.news) ctx.news(st, 27, `Com o ${POOLS[k].name} cheio, a ${t.name}, última da tabela, volta para a fila da ${LEAGUES[lg].name}.`, "mercado");

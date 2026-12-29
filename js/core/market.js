@@ -3192,6 +3192,7 @@ const CSMarket = (() => {
   // ELO de partida; o mercado da semana 0 (preMarket) monta o elenco.
   function enlist(st, db, t, ctx) {
     const reg = t.region;
+    for (const p of [...(t.players || []), ...(t.bench || [])].map(id => db.players[id]).filter(Boolean)) if (p.team === t.id) release(st, db, p, "fechou");   // sobra de elenco: fica livre
     Object.assign(t, { active: true, home: reg, pairs: {}, players: [], bench: [], budget: round(targetBudget(0.3, st, { region: reg })), ledger: [], spon: null, core: [] });
     delete t.disbanded; delete t.orgless; delete t.crisis;
     recruitOf(db, t);
@@ -3200,8 +3201,19 @@ const CSMarket = (() => {
     if (ctx && ctx.provisional) ctx.provisional(st, t.id, 16);
   }
   // Pirâmide: org vai para a fila. O elenco (titulares e banco) fica livre, sem multa; ela fica inativa e sai do circuito.
+  // Quem ela emprestou a outra equipe também: o empréstimo acaba e o jogador fica livre, sem contrato. Quem ela pegou
+  // emprestado volta para o dono (release).
   function shelve(st, db, t) {
     for (const p of [...t.players, ...(t.bench || [])].map(id => db.players[id]).filter(Boolean)) release(st, db, p, "fechou");
+    for (const p of Object.values(db.players)) {
+      if (!p.loan || p.loan.from !== t.id) continue;
+      const by = db.teams[p.loan.to];
+      if (by) { by.players = by.players.filter(x => x !== p.id); by.bench = (by.bench || []).filter(x => x !== p.id); }
+      delete p.loan; loansDirty();
+      hist(st, p, "fechou", t.id, null, 0);
+      p.team = null; p.ct = null; p.bench = false; p.faSince = si(st);
+      if (by && st.fr) LGm().dpRefresh(st, db, by);
+    }
     Object.assign(t, { players: [], bench: [], active: false, slot: false });
     st.teams = st.teams.filter(x => x !== t.id);
     CO().leave(st, db, t);

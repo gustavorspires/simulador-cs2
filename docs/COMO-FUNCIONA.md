@@ -436,11 +436,11 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   VPC, pelo VRS. Na pirâmide, 58 vagas e um VPC por liga (`st.fr.pools` com as chaves das ligas; `POOL_KEYS`), com até 8
   (`VPC_N`). `poolOf(lg, st)` escolhe entre os pools do save. O VPC roda em segundo plano (fora das notícias e da tela
   inicial), e a tabela final dele é a fila de compra de vagas.
-- Fila da pirâmide (`drawWait`, `pyramidTurn`, no fim de `semesterEnd`): cada org que saiu do VPC desde a virada
-  anterior (`st.fr.vpc0`) é reposta por sorteio na fila da liga, com `E.rngFrom` da semente da temporada. A sorteada
+- Fila da pirâmide (`drawWait`, `pyramidTurn`, no fim de `semesterEnd`): a perda líquida do VPC desde a virada
+  anterior (`st.fr.vpc0`; troca com a franquia é saldo zero) é reposta por sorteio na fila da liga, com `E.rngFrom` da semente da temporada. A sorteada
   entra no circuito sem elenco (`MK.enlist`) e monta o elenco no `preMarket` da semana 0. Fila vazia: org fictícia
-  (`FICT`, `t.gen`), sem repetir nome. VPC acima de 8 depois de receber quem caiu da franquia: o último da tabela final
-  do VPC volta ao fim da fila (`MK.shelve`: elenco livre, inativa). Org do VPC sem organização sai do CS
+  (`FICT`, `t.gen`), sem repetir nome. Saldo positivo: o último da tabela final do VPC volta ao fim da fila (`MK.shelve`:
+  elenco e emprestados livres, inativa). O VPC fica com o tamanho de antes da virada, até 8. Org do VPC sem organização sai do CS
   (`MK.leaveCS`). `adopt` manda org nova para o fim da fila, e `createOrg` não cria org na pirâmide; `nextInactive`
   não pega org da fila.
 - Calendário (`CSLeague.plan`, no lugar das organizadoras): metade 1 de 1 a 9, copa do turno na 10, Valve Premier Cup na 11 e na 12,
