@@ -804,6 +804,7 @@ const CSLeague = (() => {
   // virada. Org ativa da liga sem vaga e fora do VPC (não deveria haver) vai para a fila.
   function pyramidTurn(st, db, ctx) {
     const prev = st.fr.vpc0 || {}, managed = id => !!(MK.GM && MK.GM.isManaged && MK.GM.isManaged(st, id));
+    if (ctx && ctx.joinNew) ctx.joinNew(st, db);   // equipe do editor: depois de vendas, expansão e saídas, antes do sorteio
     for (const lg of lgs(st)) {
       const k = poolOf(lg, st);
       for (const id of st.fr.pools[k] || []) { const t = db.teams[id]; if (alive(db, id) && t.orgless && !t.slot) MK.leaveCS(st, db, t, ctx, "o elenco sem organização se desfaz"); }

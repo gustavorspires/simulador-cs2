@@ -1703,13 +1703,16 @@ const CSSeason = (() => {
     if (sh && (sh.up.length || sh.down.length)) { const L = l => l.map(p => p.nick).join(", "); news(st, SEM, `Adaptação: com ${sh.why}, ${[sh.up.length ? `${L(sh.up)} ${sh.up.length > 1 ? "crescem" : "cresce"}` : "", sh.down.length ? `${L(sh.down)} ${sh.down.length > 1 ? "sentem" : "sente"} a mudança` : ""].filter(Boolean).join(" e ")}.`, "info"); }
     if (st.fr) LG.promoTurn(st, db, CTX);   // playoff de acesso: a vaga troca de dono antes das renovações da virada
     MK.semesterEnd(st, db, CTX);
-    if (st.fr && st.fr.layout === "piramide") joinNewTeams(st, db);   // pirâmide: equipe do editor pega a vaga no VPC antes de a fila completar os 8
-    if (st.fr) LG.semesterEnd(st, db, CTX);   // franquia: vendas de vaga e expansão, antes do calendário novo
+    // Pirâmide: a equipe do editor entra dentro do pyramidTurn (ctx.joinNew), depois de vendas, expansão e saídas e antes
+    // do sorteio da fila, para pegar a vaga que abrir na mesma virada.
+    const joined = [];
+    if (st.fr) LG.semesterEnd(st, db, { ...CTX, joinNew: (s, d) => joined.push(...joinNewTeams(s, d, 27)) });   // franquia: vendas de vaga e expansão, antes do calendário novo
     if (!st.scene && !st.fr) MK.addFranchise(st, db, CTX);   // temporadas antigas recebem as organizações novas na virada (no cenário do zero, elas vêm do catálogo; na franquia, das tabelas)
     const newYear = st.sem === 2;
     // Regressão à média entre semestres: o ranking não carrega todo o passado.
     const k = newYear ? 0.2 : 0.1;
     for (const id of st.teams) { st.elo[id] = Math.round(st.elo[id] - (st.elo[id] - 1500) * k); st.eloHist[id] = [st.elo[id]]; st.fatigue[id] = 0; }
+    for (const id of joined) { st.elo[id] = 1400; st.eloHist[id] = [1400]; }   // equipe do editor que entrou no pyramidTurn: 1400, como no clássico
     if (newYear) { summary.top20 = AW.closeYear(st, db, news).map(x => ({ pid: x.pid, nick: x.nick, team: x.team, rank: x.rank, total: x.total })); for (const a of PR.yearArticles(st, db, st.year)) PR.push(st, a); }
     const py = st.year, ps = st.sem;
     ST.hallOfFame(st, db, news);   // save antigo: aposentadorias feitas na virada
@@ -1738,8 +1741,11 @@ const CSSeason = (() => {
 
   // Equipe nova do usuário (ativa, 5 jogadores, fora do circuito) entra no circuito. Franquia: vai para o VPC da liga dela
   // (pirâmide: se houver vaga; cheio, fim da fila).
-  function joinNewTeams(st, db) {
-    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; if (st.fr) LG.adopt(st, db, t, { user: true, news: m => news(st, 0, m, "mercado") }); }
+  // week: semana das notícias (27 dentro do semesterEnd da pirâmide). Devolve os ids que entraram.
+  function joinNewTeams(st, db, week = 0) {
+    const out = [];
+    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); out.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; if (st.fr) LG.adopt(st, db, t, { user: true, news: m => news(st, week, m, "mercado") }); }
+    return out;
   }
 
   // Regras novas para o semestre seguinte (formatos, calendário, mapas e mundo). As de partida valem a temporada toda.

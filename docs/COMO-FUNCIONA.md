@@ -441,7 +441,7 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   entra no circuito sem elenco (`MK.enlist`) e monta o elenco no `preMarket` da semana 0. Fila vazia: org fictícia
   (`FICT`, `t.gen`), sem repetir nome. Acima de 8: o último da tabela final do VPC volta ao fim da fila (`MK.shelve`:
   elenco e emprestados livres, inativa). A CSPL começa com 5 e completa na primeira virada. Org do VPC sem organização sai do CS
-  (`MK.leaveCS`). `adopt` manda org nova para o fim da fila (equipe do editor, `opts.user`, entra no VPC com o elenco se ele tiver menos de 8 vivos; na virada, `joinNewTeams` roda antes de `LG.semesterEnd`, então ela pega a vaga antes do sorteio), e `createOrg` não cria org na pirâmide; `nextInactive`
+  (`MK.leaveCS`). `adopt` manda org nova para o fim da fila (equipe do editor, `opts.user`, entra no VPC com o elenco se ele tiver menos de 8 vivos; na virada, `joinNewTeams` roda dentro do `pyramidTurn` (`ctx.joinNew`), depois de vendas, expansão e saídas e antes do sorteio, então ela pega a vaga que abrir na mesma virada; notícia na semana 27 e ELO 1400 depois da regressão à média), e `createOrg` não cria org na pirâmide; `nextInactive`
   não pega org da fila.
 - Calendário (`CSLeague.plan`, no lugar das organizadoras): metade 1 de 1 a 9, copa do turno na 10, Valve Premier Cup na 11 e na 12,
   metade 2 de 13 a 21, playoffs da liga na 22, Last Chance da liga na 23, Major de 24 equipes de 24 a 26 e janela na 27. Cada metade é um todos
