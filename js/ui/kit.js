@@ -29,7 +29,7 @@ const K = (() => {
   // salário que um contrato não designado pode ter. Acima do teto (local de emergência ou teto que caiu), sai em vermelho.
   const cap = (st, W, t) => {
     if (!st.fr || !t.lg || typeof CSLeague === "undefined") return [];
-    const c = CSLeague.capOf(st, t.lg, t), room = c - CSLeague.capLoad(st, W, t), max = CSLeague.maxSal(st, t);
+    const c = CSLeague.capOf(st, t.lg, t), room = c - (typeof CSMarket !== "undefined" && CSMarket.capLoadR ? CSMarket.capLoadR(st, W, t) : CSLeague.capLoad(st, W, t)), max = CSLeague.maxSal(st, t);
     return [[`<span class="${room < 0 ? "bad" : ""}">${room < 0 ? "-" : ""}${fmt$(Math.abs(room))}</span>`, `${room < 0 ? "acima do teto" : "espaço no teto"}<br>teto de ${fmt$(c)}`],
       [fmt$(max), t.slot ? "salário máximo sem ser designado" : "salário máximo por jogador"]];
   };
