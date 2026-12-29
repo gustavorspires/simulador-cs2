@@ -1,0 +1,47 @@
+{
+  "_fonte": "Planilha 'Pirâmide: organizações por liga', revisão 178 (corte final do usuário, 29/12/2026). Cada org: [nome, país da org]. A ordem dentro de VPC e fila é a da planilha.",
+  "eu": {
+    "franquia": [["MOUZ","DE"],["Team Vitality","FR"],["Aurora","RS"],["Falcons","SA"],["FUT Esports","TR"],["G2 Esports","DE"],["BIG","DE"],["Eternal Fire","TR"],["SINNERS","CZ"],["Luminosity","CA"]],
+    "vpc": [["Sangal","TR"],["Envy","US"],["GamerLegion","DE"],["SAW","PT"],["Phantom",null],["UNiTY",null],["OG","MT"],["KOI","ES"]],
+    "fila": [["BBL Esports","TR"],["Betclic Apogee","FR"],["Nexus Gaming","RO"],["Rebels Gaming","ES"],["9INE","PL"],["GenOne","FR"],["Fire Flux","TR"],["Budapest Honvéd","HU"],["Illuminar Gaming","PL"],["Partizan","RS"],["Sprout","DE"],["Into the Breach","GB"],["Permitta","PL"],["Dynamo Eclot","CZ"],["ATK","ZA"]]
+  },
+  "ru": {
+    "franquia": [["BetBoom Team","RU"],["Team Spirit","RU"],["Nemiga","BY"],["1win","RU"],["PARIVISION","RU"],["HOTU","RU"],["Virtus.pro","RU"],["K27","RU"]],
+    "vpc": [["magic","RU"],["Nemesis","RU"],["forZe","RU"],["Nuclear TigeRES","RU"],["LUNTIKI","RU"],["INFINITE","RU"],["CYBERSHOKE Esports","RU"],["QUAZAR","RU"]],
+    "fila": [["Lazer Cats","RU"],["NT","RU"],["BAKS","RU"],["Lunacy","RU"],["DONSTU","RU"],["AMKAL","RU"]]
+  },
+  "cei": {
+    "franquia": [["Natus Vincere","UA"],["fnatic","GB"],["B8","UA"],["Inner Circle","UA"],["DEPO","UZ"],["Passion UA","UA"]],
+    "vpc": [["WBT","UA"],["Omega","KZ"],["ZOTIX","UA"],["SNITKO Esports","UA"],["Monte","UA"],["HellRaisers","UA"],["AVANGAR","KZ"],["K23","KZ"]],
+    "fila": [["BASEMENT BOYS","UA"],["KLG","UA"],["The Golden Horde","KZ"],["ALTAY","KZ"]]
+  },
+  "nor": {
+    "franquia": [["Ninjas in Pyjamas","SE"],["Astralis","DK"],["100 Thieves","US"],["HEROIC","DK"],["Metizport","SE"],["FOKUS",null],["EYEBALLERS","SE"],["North","DK"]],
+    "vpc": [["Alliance","SE"],["BC.Game",null],["Sashi","DK"],["ENCE","FI"],["HAVU","FI"],["Apeks","NO"],["ECSTATIC","DK"],["Copenhagen Wolves","DK"]],
+    "fila": [["STATE","DK"],["Johnny Speeds","SE"],["Spectre","DK"],["MASONIC","DK"],["KUUSAMO","FI"],["00 Nation","NO"],["JANO Esports","FI"],["Tricked Esport","DK"],["SK Gaming","DE"]]
+  },
+  "sa": {
+    "franquia": [["FURIA","BR"],["Legacy","BR"],["MIBR","BR"],["DENDELE","BR"],["Imperial Esports","BR"],["paiN Gaming","BR"],["9z Team","AR"],["BESTIA","AR"],["ShindeN","AR"],["Isurus","AR"]],
+    "vpc": [["Galorys","BR"],["LOUD","BR"],["Fluxo","BR"],["KRÜ Esports","AR"],["Leviatán","AR"],["Bounty Hunters",null],["Vivo Keyd Stars","BR"],["Boca Juniors Gaming","AR"]],
+    "fila": [["RED Canids","BR"],["Flamengo Esports","BR"],["ODDIK","BR"],["Sharks Esports","BR"],["2GAME Esports","BR"],["Grêmio Esports","BR"],["W7M Esports","BR"],["INTZ","BR"],["Black Dragons","BR"],["Furious Gaming","AR"],["Coscu Army","AR"],["River Plate Gaming","AR"],["Nocturns Gaming","AR"],["Dusty Roots","AR"]]
+  },
+  "nam": {
+    "franquia": [["Team Liquid","US"],["M80","US"],["FaZe Clan","US"],["Wildcard","US"],["NRG","US"],["TSM","US"],["Evil Geniuses","US"],["Complexity","US"]],
+    "vpc": [["Voca","US"],["Cloud9","US"],["Nouns Esports","US"],["Party Astronauts","US"],["Elevate","US"]],
+    "fila": [["Hacha","MX"],["Rainbow7","MX"],["Six Karma","MX"],["Estral Esports","MX"],["Marsborne","US"],["DETONATE","US"],["BLUEJAYS","US"],["OpTic Gaming","US"]]
+  },
+  "apac": {
+    "franquia": [["The MongolZ","MN"],["FlyQuest","US"],["Lynn Vision","CN"],["Chinggis Warriors","MN"],["TYLOO","CN"],["The Huns","MN"],["Paper Rex","SG"],["JiJieHao","CN"]],
+    "vpc": [["Team Secret",null],["NEXVOID","MN"],["5star","CN"],["Alter Ego","ID"],["Rare Atom","CN"],["Chiefs Esports Club","AU"],["Renegades","AU"],["Vici Gaming","CN"]],
+    "fila": [["T1","KR"],["Ground Zero","AU"],["Rooster","AU"],["Kaleido Gaming","CN"],["MindFreak","AU"],["IHC","MN"],["Gods Reign","IN"],["Grayhound","AU"],["Bleed Esports","SG"],["Talon","HK"],["ATOX","SG"]]
+  },
+  "_notas": {
+    "JiJieHao": "franquia da PPL: dispensa o elenco europeu na fundação e monta elenco asiático",
+    "Luminosity": "subiu do VPC para a franquia da EPL",
+    "Team Secret": "caiu da franquia da PPL para o VPC",
+    "CSPL": "VPC fica com 5 na fundação, por decisão do usuário; só repõe quem sair (uma por uma)",
+    "QUAZAR": "veio da SPL para o VPC da VLCS (país RU)",
+    "STATE": "veio da SPL para a fila da NMCS (país DK)",
+    "Dusty Roots": "veio da CSPL para a fila da CBCS (país AR)"
+  }
+}
