@@ -245,6 +245,15 @@ step("marca de excesso cai no meio do semestre", () => {
   ok(!p.sale, "reserva dentro do limite sai da venda");
 });
 
+step("gerida não contrata jovem de academia como livre", () => {
+  const st = fran(3); to(st, 10);
+  const db = st.db, gm = aiTeam(st), other = aiTeam(st, [gm.id]);
+  GM.setTeam(st, db, gm.id, "teste", true);
+  const kid = db.players[other.acad.ids[0]], n0 = other.acad.ids.length;
+  const r = GM.offer(st, db, gm.id, kid.id, { sal: 1000, len: 2 }, S.CTX);
+  ok(r && !r.ok && other.acad.ids.length === n0 && !gm.players.includes(kid.id), `proposta por jovem de academia recusada (${r && r.msg})`);
+});
+
 step("save antigo de banco", () => {
   const st = fran(3); to(st, 10);
   const db = st.db, ai = aiTeam(st), gm = aiTeam(st, [ai.id]);

@@ -629,6 +629,7 @@ const CSMarket = (() => {
     const t = db.teams[tid], p = db.players[pid];
     if (!t || !p || p.ret) return { ok: false, msg: "Jogador ou equipe não encontrado." };
     if (!isManaged(st, tid)) return { ok: false, msg: "Essa equipe não é gerida." };
+    if (!p.team && !isFree(st, p)) return { ok: false, msg: `${p.nick} é de academia ou tem menos de 16 anos: não está no mercado livre.` };
     const pct = gmPct(st, db), S = si(st);
     const sal = Math.max(1000, Math.round(o.sal || salaryFor(st, db, p, t, pct)));
     const len = clamp(Math.round(o.len || prefLen(st, p)[0]), 1, 10);
