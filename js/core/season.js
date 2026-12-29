@@ -15,6 +15,7 @@ const CSSeason = (() => {
   const SC = (typeof CSScene !== "undefined") ? CSScene : require("./scene.js");
   const CO = (typeof CSCoach !== "undefined") ? CSCoach : require("./coach.js");
   const LG = (typeof CSLeague !== "undefined") ? CSLeague : require("./league.js");
+  const AC = (typeof CSAcademy !== "undefined") ? CSAcademy : require("./academy.js");
   // Regras da temporada já completas (save antigo: as padrão). Guardadas por objeto para não refazer a cada série.
   const RCACHE = new WeakMap(), RDEF = RU.normalize(null);
   const SEM = RU.SEM_WEEKS;   // semanas do semestre (a janela de transferências é a SEM + 1)
@@ -162,7 +163,7 @@ const CSSeason = (() => {
       MK.eraHiring(st, db);
       // Sem histórico, o ranking inicial sai da força dos elencos (senão todos empatam e a ordem do catálogo decide os convites).
       for (const id of teams) { const t = db.teams[id], o = t.players.slice(0, 5).map(p => E.ovr(db.players[p])); st.elo[id] = st.eloHist[id][0] = Math.round(1400 + 15 * (o.reduce((a, b) => a + b, 0) / (o.length || 1) - 67)); }
-    } else if (fran) LG.initState(st, db, { layout, ligaBo: opts.ligaBo, desmonte: opts.desmonte, promo: opts.promo, band: opts.band, home: opts.home });   // as orgs são as das tabelas: nenhuma org nova do mercado
+    } else if (fran) LG.initState(st, db, { layout, ligaBo: opts.ligaBo, desmonte: opts.desmonte, promo: opts.promo, band: opts.band, home: opts.home, acad: opts.acad });   // as orgs são as das tabelas: nenhuma org nova do mercado
     else MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
     if (fran) LG.coefSeed(st, db);   // semente do coeficiente das ligas: precisa do VRS inicial
@@ -618,7 +619,7 @@ const CSSeason = (() => {
     const bench = (t.bench || []).filter(id => db.players[id] && !out.includes(id) && !used.includes(id) && !(db.players[id].country && r() < visaRisk(host, db.players[id].country) * inc));
     if (bench.length) { used.push(bench[0]); return { inn: bench[0], bench: true }; }
     const nats = new Set(t.players.map(id => db.players[id] && db.players[id].country));
-    const fa = Object.values(db.players).filter(p => !p.team && !p.ret && !used.includes(p.id) && visaRisk(host, p.country) < 0.05)
+    const fa = Object.values(db.players).filter(p => MK.isFree(st, p) && !used.includes(p.id) && visaRisk(host, p.country) < 0.05)
       .sort((x, y) => (nats.has(y.country) - nats.has(x.country)) || E.ovr(y) - E.ovr(x)).slice(0, 5);
     if (!fa.length) return { inn: null, bench: false };
     const inn = fa[Math.floor(r() * fa.length)].id; used.push(inn);
@@ -707,6 +708,7 @@ const CSSeason = (() => {
     const fo = st.mfocus || {}, wo = st.mworn || {};
     MK.travel(st, db, a, e, po); MK.travel(st, db, b, e, po);
     const LA = lineupFor(st, db, e, a), LB = lineupFor(st, db, e, b);
+    if (st.fr) for (const pid of [...LA.players.slice(0, 5), ...LB.players.slice(0, 5)]) if (db.players[pid]) db.players[pid].pro = 1;   // jogou série oficial da franquia (fica no save)
     const A = { ...T0, players: LA.players, maps: CH.mapsOf(db, T0, pool), focus: fo[a], worn: wo[a] }, B = { ...T1, players: LB.players, maps: CH.mapsOf(db, T1, pool), focus: fo[b], worn: wo[b] };
     const idx = e.series.length;
     const seed = hash(st.seedBase, e.id, idx);

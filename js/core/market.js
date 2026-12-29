@@ -42,6 +42,11 @@ const CSMarket = (() => {
   const FR_BENCH = 1, SALE_OFF = 0.1;   // franquia: banco de 1 vaga; desconto de quem está posto à venda
   // Regras da temporada (st.rules.world): reservas por equipe e ritmo de evolução (1, 0,5 ou 0).
   const benchMax = st => st && st.fr ? FR_BENCH : st && st.rules && st.rules.world && st.rules.world.bench != null ? st.rules.world.bench : BENCH_MAX;
+  // Academias (franquia): módulo carregado depois deste; só pedido com st.fr.
+  const ACm = () => typeof CSAcademy !== "undefined" ? CSAcademy : require("./academy.js");
+  const acOn = st => !!(st && st.fr && st.fr.acad) && ACm().on(st);
+  // Agente livre: sem equipe, sem academia e, na lista de jovens sem academia, com 16 ou mais.
+  const isFree = (st, p) => !p.team && !p.ret && !p.acad && !(p.yl && ageOf(st, p) < 16);
   const growth = st => st && st.rules && st.rules.world && st.rules.world.growth != null ? st.rules.world.growth : 1;
   const ORG_PRIZE_SHARE = 0.25;           // parte da premiação que fica com a organização
   const STICKERS = [1600000, 1100000, 800000, 800000, 550000, 550000, 550000, 550000]; // Major: 1º ao 8º; depois por fase
@@ -372,7 +377,7 @@ const CSMarket = (() => {
   function stock(st, db, t, pct) {
     const reg = t.region, lv = (regionMeans(st, db), st.mkt.paMean.lv), rec = recruitOf(db, t);
     const fits = c => recruitFit(db, t, c) >= 0 && (bigOf(c.country) === reg || (rec.scope === "set" && rec.pref.includes(c.country)) || (t.recruit && t.recruit.user && rec.scope === "world"));   // fora da região, só se o padrão escolhido mandar
-    const fas = Object.values(db.players).filter(c => !c.team && !c.ret && fits(c) && ageOf(st, c) >= 18).sort((a, b) => score(st, b) + recruitFit(db, t, b) - score(st, a) - recruitFit(db, t, a));
+    const fas = Object.values(db.players).filter(c => isFree(st, c) && fits(c) && ageOf(st, c) >= 18).sort((a, b) => score(st, b) + recruitFit(db, t, b) - score(st, a) - recruitFit(db, t, a));
     const have = t.players.map(id => db.players[id]).filter(Boolean), pick = [];
     const hasAwp = () => [...have, ...pick].some(c => c.role === "AWPer"), hasIgl2 = () => [...have, ...pick].some(c => c.igl);
     // Franquia: nenhum livre escolhido pode estourar o limite de imports da liga entre os titulares.
@@ -436,7 +441,7 @@ const CSMarket = (() => {
       const ok = c => regionOk(db, t, [...t.players, c.id], st) && (c.role !== "AWPer" || !hasRole(db, t.players, "AWPer") || guard > 2);
       const b = (t.bench || []).map(id => db.players[id]).filter(c => c && !c.pause && ok(c)).sort((x, y) => E.ovr(y) - E.ovr(x))[0];
       if (b) { t.bench = t.bench.filter(x => x !== b.id); t.players.push(b.id); b.bench = false; unlistExcess(b); hist(st, b, "promovido", t.id, t.id, 0); gmLog(st, t, `Elenco incompleto: ${b.nick} sobe do banco automaticamente.`, { pid: b.id }); continue; }
-      const fa = Object.values(db.players).filter(c => !c.team && !c.ret && ok(c) && capFits(st, db, t, c, pct) && ageOf(st, c) >= 17 && !tooGood(st, db, c, t, pct)).sort((x, y) => E.ovr(y) - E.ovr(x) - (salaryFor(st, db, y, t, pct) - salaryFor(st, db, x, t, pct)) / 20000)[0];
+      const fa = Object.values(db.players).filter(c => isFree(st, c) && ok(c) && capFits(st, db, t, c, pct) && ageOf(st, c) >= 17 && !tooGood(st, db, c, t, pct)).sort((x, y) => E.ovr(y) - E.ovr(x) - (salaryFor(st, db, y, t, pct) - salaryFor(st, db, x, t, pct)) / 20000)[0];
       if (!fa) break;
       const len = sign(st, db, t, fa, 0, "livre", pct, null, 1);
       gmLog(st, t, `Elenco incompleto: contratação de emergência de ${fa.nick} (livre, ${len} semestre, ${money(fa.ct.sal)}).`, { pid: fa.id });
@@ -508,7 +513,7 @@ const CSMarket = (() => {
     const t = db.teams[tid], pct = gmPct(st, db), S = si(st), win = inWindow(st);
     const out = [];
     for (const p of Object.values(db.players)) {
-      if (p.ret || p.team === tid) continue;
+      if (p.ret || p.team === tid || (!p.team && !isFree(st, p))) continue;   // academia e menor de 16 da lista: fora do mercado
       if (f.status === "livre" && p.team) continue;
       if (f.status === "contratado" && !p.team) continue;
       if (f.role && p.role !== f.role) continue;
@@ -1336,6 +1341,8 @@ const CSMarket = (() => {
     const age = ageOf(st, p), maxLen = age >= 32 ? 3 : age >= 29 ? 5 : 10;
     const len = fixedLen != null ? fixedLen : 2 + Math.floor(((st._r || E.rngFrom(hash(st.seedBase, si(st), st.week, p.id)))() ** 1.3) * (maxLen - 1));
     capAuditStart(st, db, t, p, kind);
+    if (p.acad) { const o = db.teams[p.acad]; if (o && o.acad) o.acad.ids = o.acad.ids.filter(x => x !== p.id); delete p.acad; delete p.asal; }   // franquia: saiu da academia
+    delete p.yl;
     p.team = t.id; p.bench = false; delete p.benchSince; delete p.faSince; delete p.exTeam; delete p.capFill; unlist(p);
     // Na janela de fim de semestre o contrato começa a contar no semestre seguinte.
     const base = forNext(st) ? si(st) + 1 : si(st);
@@ -1437,7 +1444,7 @@ const CSMarket = (() => {
   // assume a call e a equipe contrata pela habilidade.
   function iglCheck(st, db, t, pct, locked) {
     const cap = spendable(st, db, t), S = si(st);
-    const ok = c => !c.ret && c.team !== t.id && (!c.team || (st._win && !isManaged(st, c.team) && (c.bench || !locked.has(c.team)) && tenure(st, c) >= MIN_STAY && askPrice(st, db, c, pct) <= cap));
+    const ok = c => !c.ret && c.team !== t.id && (!c.team ? isFree(st, c) : (st._win && !isManaged(st, c.team) && (c.bench || !locked.has(c.team)) && tenure(st, c) >= MIN_STAY && askPrice(st, db, c, pct) <= cap));
     const u = c => evalFor(st, t, c) + recruitFit(db, t, c);
     let bi = -9, bo = -9;
     for (const c of Object.values(db.players)) { if (!ok(c)) continue; const v = u(c); if (c.igl) bi = Math.max(bi, v); else bo = Math.max(bo, v); }
@@ -1458,7 +1465,7 @@ const CSMarket = (() => {
       if (log) log.res = { pid: benchC.id, how: "banco" };
       return true;
     }
-    const fas = Object.values(db.players).filter(c => !c.team && !c.ret && okRole(c) && capFits(st, db, t, c, pct) && !(c.exTeam && c.exTeam.id === t.id && si(st) <= c.exTeam.until) && !tooGood(st, db, c, t, pct));
+    const fas = Object.values(db.players).filter(c => isFree(st, c) && okRole(c) && capFits(st, db, t, c, pct) && !(c.exTeam && c.exTeam.id === t.id && si(st) <= c.exTeam.until) && !tooGood(st, db, c, t, pct));
     const pick = fas.map(c => ({ c, u: evalFor(st, t, c) + 0.3 * Math.max(0, projScore(st, c) - evalFor(st, t, c)) * youthOf(t) + (bigOf(c.country) === t.region ? 0.08 : 0) + recruitFit(db, t, c) * 1.3 - (salaryFor(st, db, c, t, pct) > (t.budget || 0) * 0.2 ? 0.2 : 0) }))
       .sort((a, b) => b.u - a.u)[0];
     if (!pick && !allowLocal) return false;
@@ -1562,12 +1569,12 @@ const CSMarket = (() => {
     const S0 = c => !(c.exTeam && c.exTeam.id === t.id && S <= c.exTeam.until);
     let refSc, refFut;
     if (out) { refSc = evalFor(st, t, out, heavy); refFut = projScore(st, out); }
-    else { const fa = Object.values(db.players).filter(c => !c.team && !c.ret && S0(c) && okGap(c)).map(c => evalFor(st, t, c)); refSc = fa.length ? Math.max(...fa) : 0.85; refFut = refSc; }
+    else { const fa = Object.values(db.players).filter(c => isFree(st, c) && S0(c) && okGap(c)).map(c => evalFor(st, t, c)); refSc = fa.length ? Math.max(...fa) : 0.85; refFut = refSc; }
     const thr = 0.05 - 0.012 * Math.min(press, 1.5) + (o.thrAdd || 0);
     const cap = spendable(st, db, t);
     const cands = [];
     for (const c of Object.values(db.players)) {
-      if (c.ret || (c.team === t.id && !c.bench)) continue;
+      if (c.ret || (c.team === t.id && !c.bench) || (!c.team && !isFree(st, c))) continue;
       const own = c.team === t.id, contracted = !!c.team && !own;
       const forSale = contracted && (!!c.sale || (db.teams[c.team].forSale && db.teams[c.team].forSale.pid === c.id));
       if (contracted && !st._win && !forSale) continue;           // durante o semestre: só livres, banco e quem está à venda; compras só na troca de semestre
@@ -1841,7 +1848,7 @@ const CSMarket = (() => {
       if (t.spon == null) t.spon = sponsorOf(pc, st, t);
       // Org com caixa muito acima do porte investe o excesso em estrutura (10% do excesso por semestre).
       const extra = Math.max(0, (t.budget || 0) - 2 * targetBudget(pc, st, t)) * 0.1;
-      t.budget = Math.round((t.budget || 0) + (t.spon - opsOf(pc, st, t) - extra - payroll(db, t)) / SEM);
+      t.budget = Math.round((t.budget || 0) + (t.spon - opsOf(pc, st, t) - extra - payroll(db, t) - (t.acad ? ACm().payroll(st, db, t) : 0)) / SEM);   // franquia: folha da academia
     }
     for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded) { CH.initTeam(st, db, t, si(st)); CH.weekly(st, db, t, p => ageOf(st, p), CO().chemExtra(db, t)); } }   // gestão do técnico acelera o entrosamento
     const locked = lockedTeams(st);
@@ -2585,7 +2592,7 @@ const CSMarket = (() => {
     for (let k = 0; k < PRE_ROUNDS; k++) {
       const teams = open(); if (!teams.length) break;
       for (let i = teams.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [teams[i], teams[j]] = [teams[j], teams[i]]; }
-      const fas = Object.values(db.players).filter(c => !c.team && !c.ret && ageOf(st, c) >= 17);
+      const fas = Object.values(db.players).filter(c => isFree(st, c) && ageOf(st, c) >= 17);
       const offers = new Map();
       for (const t of teams) {
         const awp = hasRole(db, t.players, "AWPer"), igl = hasIgl(db, t.players);
@@ -2688,9 +2695,9 @@ const CSMarket = (() => {
     markIntl(st, db, ctx);
     const gaps = [];
     // Aposentadorias (metade da chance anual por semestre). Cada aposentado abre espaço para um jovem da mesma região.
-    const retirees = [];
+    const retirees = [], ac = acOn(st);
     for (const p of Object.values(growth(st) ? db.players : {})) {   // evolução congelada: ninguém se aposenta
-      if (p.ret) continue;
+      if (p.ret || p.acad) continue;   // franquia: jogador de academia não se aposenta
       const age = ageOf(st, p);
       let ch = 1 - Math.sqrt(1 - retireChance(age));
       // Quem não acha equipe desiste, em qualquer idade: livre fraco (OVR abaixo de 70) depois de um ano, jovem de até
@@ -2711,6 +2718,7 @@ const CSMarket = (() => {
         retirees.push(p); continue;
       }
       if (ch > 0 && r() < ch) {
+        if (ac && ACm().retire(st, db, p)) continue;   // jovem da lista que nunca jogou pela franquia: sai do save
         const t = p.team && db.teams[p.team];
         if (quit && age < 28) feed(st, "aposenta", `${p.nick}, de ${age} anos, desiste do CS competitivo depois de ${Math.round(idle / 2 * 10) / 10 === 1 ? "um ano" : `${String(idle / 2).replace(".", ",")} anos`} sem equipe.`, { pid: p.id });
         else feed(st, "aposenta", `${p.nick} se aposenta aos ${age} anos${t ? `, deixando a ${t.name}` : ""}.`, { teams: t ? [t.id] : [], pid: p.id });
@@ -2727,7 +2735,7 @@ const CSMarket = (() => {
     // Notícia da janela: quantos largaram o CS para estudar ou trabalhar (cenário do zero, salário baixo).
     const jobs = retirees.filter(p => p.ret.job);
     if (jobs.length >= 3) { const ns = jobs.slice().sort((a, b) => E.ovr(b) - E.ovr(a)).map(p => p.nick); ctx.news(st, w, `${jobs.length} jogadores largam o CS nesta janela para estudar ou trabalhar, porque o salário não dá para viver: ${ns.slice(0, 4).join(", ")}${ns.length > 4 ? " e outros" : ""}.`, "decline"); }
-    if (retirees.length) {
+    if (retirees.length && !ac) {   // franquia com academias: os jovens nascem nas academias (CSAcademy)
       const means = regionMeans(st, db);
       const kids = scouted(st, retirees.map(p => Y.replacement(st, db, COUNTRIES, bigOf(p.country), p.country, `${st.seedBase}|${st.year}|${st.sem}|rep|${p.id}`, { means })));
       for (const k of kids) { k.faSince = S; k.hist = [{ y: st.year, s: st.sem, w: 26, k: "surge", from: null, to: null, fee: 0 }]; k.prospect = true; }
@@ -2735,8 +2743,9 @@ const CSMarket = (() => {
       feed(st, "geracao", `Para cada aposentado, surge um jovem da mesma região: ${kids.length} no total (${Object.entries(by).map(([r, n]) => `${r} ${n}`).join(", ")}).`, { pids: kids.map(k => k.id) });
     }
     st.mkt.retGaps = gaps.filter(g => !isManaged(st, g.split("|")[0]));
+    if (ac) ACm().windowOpen(st, db, ctx);               // academias: saída aos 19 e vagas repostas (no lugar da leva)
     if (!growth(st)) return;                              // nem nova geração
-    newGeneration(st, db, ctx);
+    if (!ac) newGeneration(st, db, ctx);
     goldenGeneration(st, db, pct, ctx);
     randomBoom(st, ctx);
   }
@@ -2889,6 +2898,7 @@ const CSMarket = (() => {
     return kids;
   }
   function betOnYouth(st, db, pct, ctx, r) {
+    if (acOn(st)) return;   // franquia com academias: o jovem cresce na academia
     // Equipes com caixa e vaga no banco apostam em jovens de alto potencial, de preferência da mesma língua.
     const ids = [...st.teams].sort((a, b) => hash(st.seedBase, st.year, st.sem, "bet", a) - hash(st.seedBase, st.year, st.sem, "bet", b));
     for (const id of ids) {
@@ -2896,7 +2906,7 @@ const CSMarket = (() => {
       const pc = pct[id] ?? 0.3;
       if (freeCash(st, db, t) < targetBudget(pc, st, t) * 0.3 || r() > 0.12 + 0.5 * youthOf(t)) continue;
       const cul = culture(db, t.players);
-      const c = Object.values(db.players).filter(p => !p.team && !p.ret && ageOf(st, p) <= 19 && (p.pa || 0) >= 80)
+      const c = Object.values(db.players).filter(p => isFree(st, p) && ageOf(st, p) <= 19 && (p.pa || 0) >= 80)
         .map(p => ({ p, u: p.pa + E.ovr(p) * 0.3 + (cul.n >= 3 ? (langOf(p.country) === cul.lang ? 4 : -12) : bigOf(p.country) === t.region ? 2 : -6) }))
         .sort((a, b) => b.u - a.u)[0];
       if (!c || c.u < 100) continue;
@@ -3272,7 +3282,7 @@ const CSMarket = (() => {
     const org = st.scene ? null : nextOrg(db, reg);   // cenário do zero: só entra org que está na base
     if (!org) return false;
     const { name, tag } = org;
-    const fas = Object.values(db.players).filter(p => !p.team && !p.ret && bigOf(p.country) === reg).sort((a, b) => score(st, b) - score(st, a));
+    const fas = Object.values(db.players).filter(p => isFree(st, p) && bigOf(p.country) === reg).sort((a, b) => score(st, b) - score(st, a));
     if (fas.length < 5) return false;
     // Monta 5 com um AWPer e um IGL quando possível
     const pick = [];
@@ -3323,7 +3333,7 @@ const CSMarket = (() => {
     const own = t.players.map(id => db.players[id]).filter(p => p && !p.ret && p.team === t.id);
     t.players = []; own.forEach(p => { p.team = null; });
     const reg = t.region;
-    const fas = Object.values(db.players).filter(p => !p.team && !p.ret && !own.includes(p) && (bigOf(p.country) === reg || recruitFit(db, t, p) > 0)).sort((a, b) => (score(st, b) + recruitFit(db, t, b)) - (score(st, a) + recruitFit(db, t, a)));
+    const fas = Object.values(db.players).filter(p => isFree(st, p) && !own.includes(p) && (bigOf(p.country) === reg || recruitFit(db, t, p) > 0)).sort((a, b) => (score(st, b) + recruitFit(db, t, b)) - (score(st, a) + recruitFit(db, t, a)));
     // Cenário do zero: a organização nova segue o padrão da época. Com o mercado fechado, leva os livres do país (ou da
     // língua) dela e completa com gente do cenário local, no nível dos livres que pegaria (homegrown).
     // Equipe nova do cenário do zero sempre nasce com gente do país dela (só 3% das vezes vai atrás do mercado da época).
@@ -3350,7 +3360,7 @@ const CSMarket = (() => {
   // possível, só com quem cabe no teto e no limite de imports da liga; se faltar, stock traz jogadores do cenário local.
   function frSign(st, db, t, cands, pct) {
     const has = f => t.players.some(id => f(db.players[id]));
-    const can = c => !c.team && !c.ret && regionOk(db, t, [...t.players, c.id], st) && capFits(st, db, t, c, pct);
+    const can = c => isFree(st, c) && regionOk(db, t, [...t.players, c.id], st) && capFits(st, db, t, c, pct);
     const take = f => { const c = cands.find(x => f(x) && can(x)); if (c) sign(st, db, t, c, 0, "livre", pct); };
     if (t.players.length < 5 && !has(p => p.role === "AWPer")) take(p => p.role === "AWPer");
     if (t.players.length < 5 && !has(p => p.igl)) take(p => p.igl);
@@ -3441,6 +3451,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { benchMax, listSale, unlist, saleWindow, saleDeadline, benchExcess, toBench, sign, enlist, shelve, capAudit, capAuditFlush, rosterFix, loansDirty, loanRes, capLoadR, capOkR, goldFits, fairSal, acceptP, preMarket, boardPct, eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { isFree, regionMeans, countries: () => COUNTRIES, benchMax, listSale, unlist, saleWindow, saleDeadline, benchExcess, toBench, sign, enlist, shelve, capAudit, capAuditFlush, rosterFix, loansDirty, loanRes, capLoadR, capOkR, goldFits, fairSal, acceptP, preMarket, boardPct, eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

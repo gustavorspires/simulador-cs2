@@ -6,6 +6,7 @@ const CSLeague = (() => {
   const E = () => (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
   // VRS e temporada carregam depois deste módulo (ver js/boot.js): a referência só é pedida na hora de usar.
   const SS = () => (typeof CSSeason !== "undefined") ? CSSeason : require("./season.js");
+  const ACm = () => typeof CSAcademy !== "undefined" ? CSAcademy : require("./academy.js");   // academias (carrega depois)
   const vrs = (st, id) => ((typeof CSVrs !== "undefined") ? CSVrs : require("./vrs.js")).pts(st, id);
   // Ligas: sigla (name, o que listas e tabelas mostram), nome completo (full), região, número de vagas e residentes
   // (lista de países; "eu" e "apac" são regras, ver leagueOfCountry).
@@ -291,6 +292,9 @@ const CSLeague = (() => {
     st.fr.home = opts.home === false ? 0 : typeof opts.home === "number" ? opts.home : HOME;
     capInit(st, db, !!st.fr.band && !(B && B.pull === false));
     teardown(st, db, opts.desmonte === false);
+    // Academias: ligadas por padrão ({ v: 1 }); opts.acad = false desliga (testes e medição). As da fundação nascem aqui.
+    st.fr.acad = opts.acad === false ? false : { v: 1 };
+    ACm().turn(st, db);
   }
 
   // Residente de uma liga: país da lista da liga (regras "eu" e "apac" inclusas) ou "formado em casa": chegou na liga
@@ -343,7 +347,7 @@ const CSLeague = (() => {
     st.fr.resAt = key;
     for (const t of Object.values(db.teams)) {
       if (!t.lg || t.active === false) continue;
-      for (const id of [...t.players, ...(t.bench || [])]) {
+      for (const id of [...t.players, ...(t.bench || []), ...(t.acad ? t.acad.ids : [])]) {   // o semestre na academia também conta
         const p = db.players[id]; if (!p) continue;
         p.res = p.res || {}; p.resAge = p.resAge || {};
         if (!p.res[t.lg]) p.resAge[t.lg] = ageOf(st, p);
@@ -1056,6 +1060,7 @@ const CSLeague = (() => {
       say(`A ${liga} cresce para ${L.slots.length} vagas: ${add.map(t => t.name).join(" e ")} ${many ? "pagam" : "paga"} a taxa de expansão de ${price}${many ? " cada" : ""} e ${many ? "entram" : "entra"} na liga.`);
     }
     if (pyr(st)) pyramidTurn(st, db, ctx);   // pirâmide: o VPC repõe quem saiu pela fila e não passa de 8
+    ACm().turn(st, db, ctx);   // academias: fecha as de quem perdeu a vaga, abre as de quem entrou e completa todas
   }
 
   return { LEAGUES, POOLS, LAYOUTS, POOL_KEYS, PYRAMID, FICT, lgs, pools, drawWait, waiting, matchList, MAJOR_SLOTS, MAJOR_SLOTS_7, VPC_N, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
