@@ -244,7 +244,8 @@ quem sobra é vendido a uma equipe que ele reforce.
 O limite é flexível na janela. Uma contratação com o banco cheio passa: o titular que perde a vaga desce e fica no
 elenco, na folha e no teto. O prazo é o fim da semana 0. Sem comprador até lá, o anunciado é dispensado, do menor valor
 ao maior, com a rescisão de sempre (30% do salário que falta). Se o gestor não anunciou nem dispensou ninguém, sai o
-reserva de maior salário. Um reserva que entra no meio do semestre acima do limite (pelo limite de imports) também vai à
+reserva de maior salário. Proposta da IA sem resposta por um reserva excedente é aceita automaticamente nesse prazo (a melhor delas),
+sem rescisão; a dispensa só acontece quando não há proposta. Um reserva que entra no meio do semestre acima do limite (pelo limite de imports) também vai à
 venda e espera o mesmo prazo.
 
 A venda por falta de caixa continua como antes, com 30% de desconto. Save antigo com 2 ou 3 no banco fica assim até a

@@ -994,7 +994,7 @@ const CSMarket = (() => {
     const txt = viaClause ? `${buyer.name} paga a multa rescisória de ${p.nick} (${money(o.fee)}) e o tira da ${seller.name}.` : `${buyer.name} compra ${p.nick} da ${seller.name} por ${money(o.fee)}.`;
     feed(st, viaClause ? "contrata" : "contrata", txt, { teams: [buyer.id, seller.id], pid: p.id, fee: o.fee });
     gmLog(st, seller, txt + (seller.players.length < 5 ? " Falta um titular: suba alguém do banco ou contrate antes da próxima semana." : ""), { pid: p.id, fee: o.fee });
-    if (CTXX && o.fee >= 250000) CTXX.news(st, 26, txt, "transfer");
+    if (CTXX && o.fee >= 250000) CTXX.news(st, Math.min(st.week, SEM), txt, "transfer");
     // outras propostas pelo mesmo jogador caem
     for (const x of st.gm.inbox) if (x !== o && x.pid === p.id && x.status === "pendente") x.status = "jogador já vendido";
   }
@@ -1241,6 +1241,22 @@ const CSMarket = (() => {
     }
     return n;
   }
+  // Prazo com proposta sem resposta: a melhor que ainda dá para cumprir é aceita no lugar da dispensa (o jogador vai,
+  // porque a outra saída é a rua). O comprador precisa ainda ter o dinheiro e lugar para ele.
+  function sellAtDeadline(st, db, t, players, pct) {
+    const offers = ((st.gm && st.gm.inbox) || []).filter(o => o.to === t.id && o.status === "pendente" && players.some(p => p.id === o.pid && !p.loan))
+      .sort((a, b) => b.fee - a.fee || b.ap - a.ap);
+    for (const o of offers) {
+      const b = db.teams[o.from], p = db.players[o.pid];
+      if (!b || b.disbanded || isManaged(st, b.id) || o.fee > spendable(st, db, b)) continue;
+      const room = b.players.length < 5 || b.players.some(x => fits(db, b, x, p) && regionOk(db, b, [...b.players.filter(y => y !== x), p.id], st));
+      if (!room || gmExecute(st, db, o, pct, false) === false) continue;
+      o.status = "aceita";
+      gmLog(st, t, `Sem resposta até o fim da pré-temporada, a proposta da ${b.name} por ${p.nick} (${money(o.fee)}) é aceita automaticamente.`, { pid: p.id, fee: o.fee });
+      return true;
+    }
+    return false;
+  }
   // Fim da semana 0: quem ainda passa do limite dispensa (com a rescisão de sempre) os anunciados, do menor valor ao
   // maior. Sem anunciado, sai o de maior salário (a gerida em que o gestor não agiu).
   function saleDeadline(st, db, ctx) {
@@ -1255,6 +1271,7 @@ const CSMarket = (() => {
         // Afastado não sai; emprestado só se não houver outro (ele voltaria para o dono).
         const all = benchPlayers(db, t).filter(p => p.pause == null), own = all.filter(p => !p.loan), b = own.length ? own : all;
         if (!b.length) break;
+        if (gm && sellAtDeadline(st, db, t, b, pct)) continue;
         let p = b.filter(x => x.sale).sort((x, y) => value(st, db, x, pct) - value(st, db, y, pct))[0];
         if (!p) { p = b.sort((x, y) => ((y.ct && y.ct.sal) || 0) - ((x.ct && x.ct.sal) || 0))[0]; if (!p.loan) listSale(st, db, t, p, "excesso"); }
         const txt = `${t.name} dispensa ${p.nick}: o banco passou do limite e o prazo da pré-temporada acabou.`;

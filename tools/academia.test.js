@@ -166,6 +166,27 @@ step("venda com a janela aberta", () => {
   }
 });
 
+step("proposta sem resposta no prazo", () => {
+  const st = fran(3); to(st, 26);
+  const db = st.db, t = aiTeam(st);
+  GM.setTeam(st, db, t.id, "teste", true);
+  to(st, 0);
+  t.budget = 5e8;
+  const p = t.players.map(id => db.players[id]).sort((a, b) => E.ovr(b) - E.ovr(a))[0];
+  t.players = t.players.filter(x => x !== p.id);
+  t.bench = []; p.bench = true; t.bench.push(p.id);
+  addBench(st, t, frees(st)[40]);
+  GM.sell(st, db, t.id, p.id, true, S.CTX);
+  const offers = (st.gm.inbox || []).filter(o => o.pid === p.id && o.status === "pendente");
+  ok(offers.length > 0, `montagem: ${p.nick} recebe proposta`);
+  to(st, 1);
+  const sold = offers.find(o => o.status === "aceita");
+  ok(sold && p.team === sold.from, `${p.nick} vendido no prazo (${p.team}, ${offers.map(o => o.status).join()})`);
+  ok(!t.ledger.some(l => l.txt === `Rescisão de ${p.nick}`), "sem rescisão");
+  ok(sold && t.ledger.some(l => l.txt === `Venda de ${p.nick}` && l.amt === sold.fee), "o dinheiro da venda entra no caixa");
+  ok((t.bench || []).length <= 1, `gerida com ${(t.bench || []).length} no banco`);
+});
+
 step("marca de excesso cai no meio do semestre", () => {
   const st = fran(3); to(st, 5);
   const db = st.db, t = aiTeam(st);
