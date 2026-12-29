@@ -116,7 +116,7 @@ function rgMundo() {
     ${rgRow("Divisão do prêmio", "Padrão: 40% para o campeão.", rgSeg("world.share", [["padrao", "Padrão"], ["topo", "Mais para o campeão"], ["plana", "Mais distribuída"]]))}
     ${rgRow("Sorteio de grupos", "Potes: as melhores do ranking ficam em grupos diferentes.", rgSeg("world.draw", [["potes", "Por potes"], ["aleatorio", "Aleatório"]]))}
     ${rgRow("Janela do ranking", "Quanto tempo um resultado conta no VRS.", rgSeg("world.rankWindow", [[13, "3 meses"], [26, "6 meses"], [52, "12 meses"]]))}
-    ${rgRow("Reservas por equipe", "", rgSeg("world.bench", [[0, "0"], [1, "1"], [2, "2"], [3, "3"]]))}
+    ${rgRow("Reservas por equipe", "", (SS.st ? SS.st.fr : window.WEL && window.WEL.cen === "franquia") ? '<div class="seg"><button type="button" aria-pressed="true" disabled>1 (franquia)</button></div>' : rgSeg("world.bench", [[0, "0"], [1, "1"], [2, "2"], [3, "3"]]))}
     ${rgRow("Burnout", "Ligado: calendário cheio e pressão de quem ganha tudo desgastam os jogadores semestre a semestre; desgastados rendem menos e podem se afastar por um semestre.", rgSeg("world.burnout", [[true, "Ligado"], [false, "Desligado"]]))}
     ${rgRow("Nível do treino", "Ligado: jogador evolui mais treinando numa região com equipes fortes, e menos numa região fraca.", rgSeg("world.scrims", [[true, "Ligado"], [false, "Desligado"]]))}
     ${rgRow("Meta do jogo", "Ligado: lado, armas, funções e estilos ganham e perdem força com o tempo, por atualizações do jogo e porque as equipes copiam o que dá certo.", rgSeg("world.meta", [[true, "Ligado"], [false, "Desligado"]]))}

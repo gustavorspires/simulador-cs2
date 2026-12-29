@@ -508,6 +508,12 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   (em `ensureWorld`) cria `st.fr.promo` com `from` no semestre seguinte. `opts.promo = false` em `newSeason` desliga
   (medição). Tabela: `CSLeague.promoMarks` e `CSFormats.prText`. Estudo em
   [superpowers/specs/2026-12-28-acesso-descenso-estudo.md](superpowers/specs/2026-12-28-acesso-descenso-estudo.md).
+- Banco e venda (`market.js`): `benchMax` é 1 com `st.fr` (e `newSeason` grava `rules.world.bench = 1`). Acima disso,
+  `toBench` e `sign` não dispensam: `listSale` marca `p.sale = { si, k }` (`"gestor"` ou `"excesso"`) e anuncia no feed.
+  `askPrice` e as propostas da IA pelos jogadores de equipes geridas (`gmIncoming`) descontam 10% (`SALE_OFF`); quem
+  está à venda na IA entra na busca mesmo durante o semestre. `windowOpen` chama `benchExcess` (anuncia o excedente da
+  IA, avisa o gestor), `GM.sell` na janela e a virada chamam `saleOffers` (propostas pelos anunciados das geridas), `semesterEnd` e `preseason` chamam `saleWindow` (comprador pela mesma regra da venda forçada,
+  `findBuyer`) e `preseason` termina em `saleDeadline` (dispensa o que passou do limite).
 
 ### Convites e vagas
 
@@ -902,7 +908,7 @@ Quando uma equipe fica com quatro titulares (venda, aposentadoria, fim de contra
 ### Banco e funções
 
 - Com 6% de chance por semana, a equipe dispensa um reserva parado há um semestre ou mais (prospectos de até 20 anos ficam).
-- Banco cheio: quem vale menos é dispensado.
+- Banco cheio: quem vale menos é dispensado. Na franquia o banco tem 1 vaga e o excedente vai à venda, com prazo até o fim da semana 0 (ver [Cenário franquia](#cenário-franquia)).
 - Depois de qualquer contratação, a IA reorganiza as funções para ter exatamente um AWPer, um Entry, um Lurker, um Suporte e um Rifler, mexendo o mínimo: testa as 120 permutações e escolhe a de maior encaixe (OVR na função, +2 para manter a função atual, +1,5 para IGL de Suporte). Quem muda de função passa seis semanas em adaptação.
 
 ### Rumores

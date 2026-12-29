@@ -151,6 +151,7 @@ const CSSeason = (() => {
     for (const t of Object.values(db.teams)) if (!t.home) t.home = t.region;   // região de casa (ver migração 5)
     for (const id of teams) { st.elo[id] = initialElo(db.teams[id]); st.eloHist[id] = [st.elo[id]]; st.fatigue[id] = 0; st.earnings[id] = 0; st.titles[id] = []; }
     if (rules) st.rules = RU.normalize(rules);
+    if (fran) { st.rules = st.rules || RU.normalize(null); st.rules.world.bench = 1; }   // franquia: banco de 1 vaga
     st.db = db;
     MK.init(st, db, CTX);
     if (!fran) MK.fillStart(st, db, CTX);   // equipe com elenco incompleto completa com livres (franquia: só na semana 0)
@@ -1736,6 +1737,7 @@ const CSSeason = (() => {
     PR.push(st, PR.windowArticle(st, db, py, ps));   // começo do semestre: resumo da janela
     PR.push(st, PR.semesterArticle(st, db, semSnap, rankList(st, db)));   // balanço do semestre e panorama do próximo
     ST.afterTurnover(st, db, lineup0, news);
+    if (st.fr) MK.GM.saleOffers(st, db, CTX);   // semana 0: propostas por quem as equipes geridas seguem vendendo
     return { semesterEnded: summary };
   }
 
@@ -1753,6 +1755,7 @@ const CSSeason = (() => {
     if (!st.rulesNext) return false;
     const cur = R(st), nx = RU.normalize({ ...st.rulesNext, match: cur.match });
     delete st.rulesNext;
+    if (st.fr) nx.world.bench = 1;
     const before = (st.pool || E.defaultPool()).slice();
     st.rules = nx;
     const all = (D.maps || []).map(m => m.id), want = (nx.maps.pool || []).filter(id => all.includes(id));
