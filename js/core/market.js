@@ -162,8 +162,8 @@ const CSMarket = (() => {
     const drop = p.team === t.id ? [p.id] : [], fc = freeCash(st, db, t);
     const want = fair * (0.85 + 0.3 * ambOf(t)) * clamp(0.85 + 0.35 * fc / Math.max(1, cap), 0.85, 1.2);
     const need = Math.max(1, 5 - t.players.filter(id => id !== p.id).length);
-    const room = cap - LG.capLoad(st, db, t, drop) - (need - 1) * RESERVE * cap;
-    const off = want > max && t.slot && !LG.dpOf(db, t, drop) && room >= max && fc >= want * 0.5 ? round(want, 500) : Math.floor(Math.min(want, max, room) / 500) * 500;
+    const room = cap - capLoadR(st, db, t, drop) - (need - 1) * RESERVE * cap;
+    const off = want > max && t.slot && !LG.dpOf(db, t, drop) && !loanRes(st, db, t, drop).dp && room >= max && fc >= want * 0.5 ? round(want, 500) : Math.floor(Math.min(want, max, room) / 500) * 500;
     return Math.max(CAP_MIN, off);
   }
   const targetBudget = (pc, st, t) => (300000 + 4000000 * pc * pc) * (zMoney(st, t) ?? 1);   // caixa de referência pelo porte
@@ -674,8 +674,8 @@ const CSMarket = (() => {
     const wasStarter = from.players.includes(p.id);
     from.players = from.players.filter(x => x !== p.id); from.bench = (from.bench || []).filter(x => x !== p.id);
     if (fee) { ledger(st, to, -fee, `Empréstimo de ${p.nick}`); if (to.tb != null) to.tb = Math.max(0, to.tb - fee); ledger(st, from, fee, `Empréstimo de ${p.nick}`); }
-    capAuditStart(st, db, to, p, "emprestimo");
-    p.team = to.id; p.loan = { from: from.id, to: to.id, until: si(st) + 1, fee: fee || 0 };
+    capAuditStart(st, db, to, p, "emprestimo"); capAuditCt(p);
+    p.team = to.id; p.loan = { from: from.id, to: to.id, until: si(st) + 1, fee: fee || 0 }; loansDirty();
     const place = regionOk(db, to, [...to.players, p.id], st) ? placeIn(st, to, p) : (to.bench = [...(to.bench || []), p.id], p.bench = true, p.benchSince = si(st), "banco");
     hist(st, p, "emprestimo", from.id, to.id, fee || 0);
     (st._roleCheck = st._roleCheck || {})[to.id] = 1;
@@ -687,7 +687,7 @@ const CSMarket = (() => {
     const L = p.loan; if (!L) return null;
     const by = db.teams[L.to], owner = db.teams[L.from];
     if (by) { by.players = by.players.filter(x => x !== p.id); by.bench = (by.bench || []).filter(x => x !== p.id); }
-    delete p.loan;
+    delete p.loan; loansDirty();
     if (owner && !owner.disbanded) { p.team = owner.id; placeIn(st, owner, p); hist(st, p, "volta", L.to, owner.id, 0); }
     else { p.team = null; p.ct = null; p.bench = false; p.faSince = si(st); }
     if (st.fr) for (const x of [by, owner]) if (x) LGm().dpRefresh(st, db, x);
@@ -774,7 +774,7 @@ const CSMarket = (() => {
     const T = playerTalk(st, db, t, p, pct, "renova"), ans = playerAnswer(st, T, sal, len, p.nick);
     if (!ans.deal) { gmLog(st, t, `${p.nick} não aceitou renovar por ${money(sal)} por semestre.`, { pid }); return { ok: false, counterSal: ans.counterSal, msg: ans.msg }; }
     const base = inWindow(st) ? S + 1 : S;
-    capAuditStart(st, db, t, p, "renova-gestor");
+    capAuditStart(st, db, t, p, "renova-gestor"); capAuditCt(p);
     p.ct.end = Math.max(p.ct.end, base + len - 1); p.ct.sal = round(sal, 500); p.ct.talk = "renewed"; renewMark(st, db, t, p);
     hist(st, p, "renova", tid, tid, 0);
     gmLog(st, t, `${t.name} renova com ${p.nick} até o fim de ${semLabel(p.ct.end)} (${money(p.ct.sal)} por semestre).`, { pid });
@@ -1039,8 +1039,41 @@ const CSMarket = (() => {
     if (t.lg) return LGm().importsOk(db, t, after);
     if (st && st.fr) LGm().stateError(t);
     const f = foreignCount(db, t, after); return f <= (t.maxf != null && !t.intl ? t.maxf : 2) || f < foreignCount(db, t); };
+  // Reserva do empréstimo (task 27): o contrato do emprestado continua do dono, então a folha do dono segue contando o
+  // salário dele enquanto ele joga fora (no máximo por contrato e com a vaga de designado, se ele passa do máximo numa
+  // franquia com vaga). A volta nunca põe o dono acima do teto ou do máximo. Quem pegou emprestado conta o salário inteiro
+  // pelo elenco dele, como antes. Índice dos emprestados por dono, refeito quando um empréstimo começa ou acaba.
+  let LOANS = null;
+  const loansDirty = () => { LOANS = null; };
+  const loansOf = (db, tid) => {
+    if (!LOANS || LOANS.db !== db) { const m = {}; for (const p of Object.values(db.players)) if (p.loan) (m[p.loan.from] = m[p.loan.from] || []).push(p.id); LOANS = { db, m }; }
+    return LOANS.m[tid] || [];
+  };
+  function loanRes(st, db, t, dropIds = []) {
+    const R = { v: 0, dp: false };
+    if (!st.fr || !t || !t.lg || !st.fr.lg[t.lg]) return R;
+    const max = LGm().maxSal(st, t);
+    for (const id of loansOf(db, t.id)) {
+      const p = db.players[id];
+      if (!p || !p.loan || p.loan.from !== t.id || p.team === t.id || !p.ct || dropIds.includes(id)) continue;
+      if (t.slot && p.ct.sal > max && !R.dp) { R.dp = true; R.v += max; } else R.v += p.ct.sal;
+    }
+    return R;
+  }
+  // Folha que conta no teto com a reserva dos emprestados (capLoad mais loanRes).
+  const capLoadR = (st, db, t, dropIds = []) => LGm().capLoad(st, db, t, dropIds) + loanRes(st, db, t, dropIds).v;
+  // capOk com a reserva: a reserva soma na folha e, se ocupa a vaga de designado, ninguém mais passa do máximo.
+  function capOkR(st, db, t, addSal, dropIds = []) {
+    const LG = LGm(); if (!LG.capOk(st, db, t, addSal, dropIds)) return false;
+    if (!st.fr || !t || !t.lg || !st.fr.lg[t.lg]) return true;
+    const R = loanRes(st, db, t, dropIds); if (!R.v) return true;
+    const max = LG.maxSal(st, t), add = addSal || 0;
+    let count = add;
+    if (add > max) { if (!t.slot || R.dp || LG.dpOf(db, t, dropIds)) return false; count = max; }
+    return LG.capLoad(st, db, t, dropIds) + R.v + count <= LG.capOf(st, t.lg, t);
+  }
   // Franquia: o salário de p na t (sal, ou o que ele pediria) cabe no teto da liga, sem os dropIds na folha.
-  const capFits = (st, db, t, p, pct, dropIds, sal) => !st.fr || (!t.lg ? LGm().capOk(st, db, t, 0) : LGm().capOk(st, db, t, sal != null ? sal : salaryFor(st, db, p, t, pct || st._pct || {}), dropIds));   // franquia sem t.lg: erro de estado (CSLeague.stateErrors)
+  const capFits = (st, db, t, p, pct, dropIds, sal) => !st.fr || (!t.lg ? LGm().capOk(st, db, t, 0) : capOkR(st, db, t, sal != null ? sal : salaryFor(st, db, p, t, pct || st._pct || {}), dropIds));   // franquia sem t.lg: erro de estado (CSLeague.stateErrors)
   // Salário mínimo de uma oferta (CAP_MIN). Na franquia o jogador do cenário local gerado para a equipe ter 5 assina pela
   // oferta do time (frOffer); se ela não couber, pelo maior salário que cabe no teto, nunca abaixo de LOCAL_MIN. Exceção
   // de emergência: se nem LOCAL_MIN couber (folha já acima do teto), ele assina por LOCAL_MIN mesmo assim. O contrato
@@ -1049,8 +1082,8 @@ const CSMarket = (() => {
   const capLocal = (st, db, t, p) => {
     if (st.fr && !t.lg) LGm().stateError(t);
     if (!st.fr || !t.lg || !p.ct) return true;
-    const LG = LGm(); if (LG.capOk(st, db, t, 0)) return true;
-    const room = LG.capOf(st, t.lg, t) - LG.capLoad(st, db, t, [p.id]);
+    const LG = LGm(); if (capOkR(st, db, t, 0)) return true;
+    const room = LG.capOf(st, t.lg, t) - capLoadR(st, db, t, [p.id]);
     p.ct.sal = Math.max(LOCAL_MIN, Math.min(p.ct.sal, Math.floor(room / 500) * 500)); LG.dpMark(st, db, t, p);
     return true;
   };
@@ -1104,17 +1137,22 @@ const CSMarket = (() => {
     capAuditFlush();
     if (!st.fr || !t || !t.lg || !st.fr.lg[t.lg]) return;
     const LG = LGm(), trace = (new Error().stack || "").split("\n").slice(2, 9).map(l => (l.match(/at (?:Object\.)?([\w$.]+) \(/) || [])[1]).filter(Boolean);
-    PEND = { st, db, t, p, kind, trace, pre: LG.capLoad(st, db, t, [p.id]), cap: LG.capOf(st, t.lg, t), max: LG.maxSal(st, t), dp0: !!LG.dpOf(db, t, [p.id]),
+    PEND = { st, db, t, p, kind, trace, pre: capLoadR(st, db, t, [p.id]), cap: LG.capOf(st, t.lg, t), max: LG.maxSal(st, t), dp0: !!LG.dpOf(db, t, [p.id]) || loanRes(st, db, t, [p.id]).dp,
       n0: t.players.filter(x => x !== p.id).length, nb0: (t.bench || []).filter(x => x !== p.id).length, y: st.year, s: st.sem, w: st.week,
       from: p.team && p.team !== t.id && db.teams[p.team] ? (db.teams[p.team].lg || null) : null };
   }
+  // Contrato do registro pendente (o objeto, que quem chamou ainda pode ajustar): sign e renovações chamam depois de criar.
+  const capAuditCt = p => { if (PEND && PEND.p === p) PEND.ct = p.ct; };
+  // Quem saiu da equipe antes do flush (gone) também fica registrado, com o salário do contrato que assinou.
   function capAuditFlush() {
     const x = PEND; PEND = null;
-    if (!x || !AUDIT || x.p.team !== x.t.id || !x.p.ct) return;
-    const sal = x.p.ct.sal, dpOk = x.t.slot && !x.dp0, count = sal > x.max ? (dpOk ? x.max : Infinity) : sal;
+    if (!x || !AUDIT) return;
+    const gone = x.p.team !== x.t.id, ct = x.ct || (!gone && x.p.ct);
+    if (!ct) return;
+    const sal = ct.sal, dpOk = x.t.slot && !x.dp0, count = sal > x.max ? (dpOk ? x.max : Infinity) : sal;
     const h = x.p.hist || [], gen = !!(h[0] && h[0].k === "surge" && h[0].y === x.y && h[0].s === x.s);
     AUDIT.push({ y: x.y, s: x.s, w: x.w, tid: x.t.id, lg: x.t.lg, slot: !!x.t.slot, pid: x.p.id, kind: x.kind, trace: x.trace, sal, pre: x.pre, cap: x.cap, max: x.max,
-      overCap: x.pre + (count === Infinity ? sal : count) > x.cap, overMax: sal > x.max && !dpOk, emerg: sal <= LOCAL_MIN && x.n0 < 5 && gen, gen, n0: x.n0, nb0: x.nb0, bench: !!x.p.bench, dp: !!x.p.ct.dp, ovr: E.ovr(x.p), cc: x.p.country, from: x.from });
+      overCap: x.pre + (count === Infinity ? sal : count) > x.cap, overMax: sal > x.max && !dpOk, emerg: sal <= LOCAL_MIN && x.n0 < 5 && gen, gen, n0: x.n0, nb0: x.nb0, bench: !gone && !!x.p.bench, dp: !!ct.dp, ovr: E.ovr(x.p), cc: x.p.country, from: x.from, gone });
   }
   function sign(st, db, t, p, fee, kind, pct, from, fixedLen) {
     const old = p.team && db.teams[p.team];
@@ -1127,7 +1165,7 @@ const CSMarket = (() => {
     p.team = t.id; p.bench = false; delete p.benchSince; delete p.faSince; delete p.exTeam; delete p.capFill;
     // Na janela de fim de semestre o contrato começa a contar no semestre seguinte.
     const base = forNext(st) ? si(st) + 1 : si(st);
-    p.ct = { team: t.id, sal: salaryFor(st, db, p, t, pct), end: base + len - 1, since: base };
+    p.ct = { team: t.id, sal: salaryFor(st, db, p, t, pct), end: base + len - 1, since: base }; capAuditCt(p);
     if (st.fr) renewMark(st, db, t, p);   // franquia: designado se o contrato passa do máximo
     // Franquia: quem estouraria o limite de imports entre os titulares assina para o banco.
     if (t.lg && t.players.length < 5 && !regionOk(db, t, [...t.players, p.id], st)) { t.bench = [...(t.bench || []).filter(x => x !== p.id), p.id]; p.bench = true; p.benchSince = si(st); }
@@ -1584,7 +1622,7 @@ const CSMarket = (() => {
       const len = age >= 32 ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * (age >= 29 ? 3 : 5));
       const old = p.ct.sal;
       capAuditStart(st, db, t, p, "renova");
-      p.ct = { team: t.id, sal: prospect ? round(sal * 0.7, 500) : sal, end: S + len, since: p.ct.since }; delete p.capFill; renewMark(st, db, t, p);
+      p.ct = { team: t.id, sal: prospect ? round(sal * 0.7, 500) : sal, end: S + len, since: p.ct.since }; capAuditCt(p); delete p.capFill; renewMark(st, db, t, p);
       hist(st, p, "renova", t.id, t.id, 0);
       if (cap && p.ct.sal < old) feed(st, "renova", `${p.nick} aceita reduzir o salário para ficar na ${t.name}: renova por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
       else feed(st, "renova", `${t.name} renova com ${p.nick} por mais ${len} semestres (${money(p.ct.sal)} por semestre, antes ${money(old)}).`, { teams: [t.id], pid: p.id });
@@ -2068,7 +2106,19 @@ const CSMarket = (() => {
   // Jogador recém-criado: o potencial sorteado vira talento escondido e o visível já é a estimativa dos olheiros.
   const scouted = (st, ps) => { for (const p of [].concat(ps || [])) { devProfile(p); scoutEstimate(st, p); } return ps; };
   // Saves de antes do teto de 95: potencial e teto de evolução passam a respeitar o limite (uma vez por save).
+  // Saves com a aposta repetida no banco (betOnYouth antes da task 27): cada jogador fica uma vez só no elenco (banco sem
+  // repetição e sem quem já é titular). Roda na carga do save (capPotential, chamado só pelo ensureWorld) e na semana 0.
+  function rosterFix(st, db) {
+    let n = 0;
+    for (const t of Object.values(db.teams)) {
+      const b = t.bench; if (!b || !b.length) continue;
+      const nb = b.filter((x, i) => b.indexOf(x) === i && !t.players.includes(x));
+      if (nb.length !== b.length) { t.bench = nb; n++; }
+    }
+    return n;
+  }
   function capPotential(st, db) {
+    if (st && st.fr) rosterFix(st, db);
     if ((st.devFix || 0) >= 1) return 0;
     let n = 0;
     for (const p of Object.values(db.players)) {
@@ -2334,8 +2384,7 @@ const CSMarket = (() => {
     if (!st.fr) return;
     if (ctx) CTXX = ctx;
     const pre = st.fr.pre; delete st.fr.pre;
-    // Saves com a aposta repetida no banco (betOnYouth antes da task 27): cada jogador fica uma vez só no elenco.
-    for (const id of st.teams) { const t = db.teams[id]; if (t && t.bench && new Set(t.bench).size !== t.bench.length) t.bench = t.bench.filter((x, i) => t.bench.indexOf(x) === i && !t.players.includes(x)); }
+    rosterFix(st, db);
     const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "pre-mercado"));
     const keep = [st._r, st._pct, st._win];
     st._r = r; st._win = true;
@@ -2625,8 +2674,8 @@ const CSMarket = (() => {
   function goldFits(st, db, t, sals) {
     const LG = LGm(); if (!st.fr || !t.lg || !st.fr.lg[t.lg]) return true;
     const max = LG.maxSal(st, t), over = sals.filter(s => s > max).length;
-    if (over > 1 || (over && (!t.slot || LG.dpOf(db, t, t.players)))) return false;
-    return LG.capLoad(st, db, t, t.players) + sals.reduce((a, b) => a + b, 0) <= LG.capOf(st, t.lg, t);
+    if (over > 1 || (over && (!t.slot || LG.dpOf(db, t, t.players) || loanRes(st, db, t).dp))) return false;
+    return capLoadR(st, db, t, t.players) + sals.reduce((a, b) => a + b, 0) <= LG.capOf(st, t.lg, t);
   }
   // Fatia das equipes de cada região por país (cenário do zero) e quanto ela pesa na origem dos jovens: 80% com o mercado
   // fechado, 20% com ele todo aberto.
@@ -3163,6 +3212,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { capAudit, capAuditFlush, goldFits, fairSal, acceptP, preMarket, boardPct, eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { capAudit, capAuditFlush, rosterFix, loanRes, capLoadR, capOkR, goldFits, fairSal, acceptP, preMarket, boardPct, eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

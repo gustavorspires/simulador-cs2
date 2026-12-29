@@ -11,7 +11,13 @@ if (process.argv[2] === "--dez") {
   // máximo por contrato, menos o local de emergência (gerado, a LOCAL_MIN, para um elenco com menos de 5 titulares).
   const MK = require("../js/core/market.js"), audit = [];
   MK.capAudit(audit);
-  const week = () => { S.advanceWeek(st, db); MK.capAuditFlush(); };
+  // Ninguém aparece duas vezes no elenco (titulares e banco): o capLoad contaria o salário duas vezes. Checado depois de
+  // cada semana, a 27 incluída (o betOnYouth roda nela e o preMarket da semana 0 limparia a repetição).
+  const dups = new Set();
+  const week = () => {
+    S.advanceWeek(st, db); MK.capAuditFlush();
+    for (const id of st.teams) { const t = db.teams[id], r = t ? [...t.players, ...(t.bench || [])] : []; if (new Set(r).size !== r.length && dups.size < 8) dups.add(`${st.year}.${st.sem} sem ${st.week} jogador repetido no elenco: ${id} (banco ${(t.bench || []).join(", ")})`); }
+  };
   let sem = st.sem, n = 0;
   while (n < sems) {
     week();
@@ -20,17 +26,17 @@ if (process.argv[2] === "--dez") {
     sem = st.sem; n++;
     const tag = `${st.year}.${st.sem}`;
     for (const id of st.teams) { const t = db.teams[id]; if (t && t.players.length && !t.lg) bad.push(`${tag} sem liga: ${id}`); }
-    // Ninguém aparece duas vezes no elenco (titulares e banco): o capLoad contaria o salário duas vezes.
-    for (const id of st.teams) { const t = db.teams[id], r = t ? [...t.players, ...(t.bench || [])] : []; if (new Set(r).size !== r.length) bad.push(`${tag} jogador repetido no elenco: ${id} (banco ${(t.bench || []).join(", ")})`); }
     for (const [lg, L] of Object.entries(st.fr.lg)) if (L.slots.length + (L.open || 0) < LG.FOUNDING[lg].length) bad.push(`${tag} ${lg} com ${L.slots.length} vagas`);
     for (const e of st.events.filter(x => x.tier === "asc")) for (const id of e.teams) if (db.teams[id].players.length < 5) bad.push(`${tag} Ascend ${id} com ${db.teams[id].players.length}`);
     for (const id of (LG.stateErrors || []).splice(0)) bad.push(`${tag} teto/import sem liga: ${id}`);
   }
   MK.capAudit(null);
+  bad.push(...dups);
   for (const r of audit.filter(r => (r.overCap || r.overMax) && !r.emerg).slice(0, 5)) bad.push(`teto: ${r.kind} ${r.pid} na ${r.tid} (${r.lg}${r.slot ? "" : ", VPC"}) em ${r.y}.${r.s} sem ${r.w}: salário ${r.sal}, folha ${r.pre}, teto ${r.cap}, máximo ${r.max}${r.bench ? ", banco" : ""} (${r.trace.slice(1, 4).join(" < ")})`);
   const nBad = audit.filter(r => (r.overCap || r.overMax) && !r.emerg).length;
   if (nBad > 5) bad.push(`teto: +${nBad - 5} contratos acima do teto`);
-  if (audit.length < 1000) bad.push(`auditoria do teto viu só ${audit.length} contratos`);
+  if (audit.length < 3000) bad.push(`auditoria do teto viu só ${audit.length} contratos`);
+  for (const k of ["livre", "transfer", "renova", "aposta"]) if (!audit.some(r => r.kind === k)) bad.push(`auditoria do teto não viu contrato do tipo ${k}`);
   const inSlot = top => top.filter(p => p.team && db.teams[p.team] && db.teams[p.team].slot && st.teams.includes(p.team)).length;
   const byOvr = l => l.sort((a, b) => E.ovr(b) - E.ovr(a)).slice(0, 60);
   const slot = inSlot(byOvr(Object.values(db.players).filter(p => !p.ret))), slotAll = inSlot(byOvr(Object.values(db.players)));   // slotAll: medida da task 10 (aposentados inclusos)
@@ -1160,6 +1166,49 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const sale = (a.fr.sale[`2027-1`] || []).find(x => x.lg === lg && x.from === F);
   ok(sale, `rebaixado na virada: a vaga da ${F} na ${lg} foi vendida`);
   ok(!ad.teams[R].slot && !Object.values(a.fr.lg).some(x => x.slots.includes(R)) && (!sale || sale.to !== R), `rebaixado na virada: ${R} não compra nem herda vaga (foi para ${sale && sale.to})`);
+}
+// Task 27: limpeza do banco repetido (saves de antes do fix) e reserva do empréstimo no teto do dono.
+{
+  const { S } = require("./world.js"), MK = S.MK;
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = st.db;
+  S.advanceWeek(st, db);
+  const t = Object.values(db.teams).find(x => x.lg && (x.bench || []).length), dup = t.bench[0];
+  t.bench = [...t.bench, dup]; const t2 = Object.values(db.teams).find(x => x !== t && x.lg && x.players.length), d2 = t2.players[0];
+  t2.bench = [...(t2.bench || []), d2];   // titular repetido no banco
+  st.week = 0; MK.preMarket(st, db, S.CTX); st.week = 1;
+  ok(t.bench.filter(x => x === dup).length === 1 && !(t2.bench || []).includes(d2) && t2.players.includes(d2), "semana 0: preMarket tira a repetição do banco (e do titular no banco)");
+  t.bench = [...t.bench, dup];
+  ok(MK.rosterFix(st, db) === 1 && t.bench.filter(x => x === dup).length === 1, "carga do save: rosterFix tira a repetição do banco");
+  t.bench = [...t.bench, dup]; MK.capPotential(st, db);
+  ok(t.bench.filter(x => x === dup).length === 1, "carga do save: capPotential (ensureWorld) chama o rosterFix");
+}
+{
+  // Cenário da revisão: gestor na wc com 3 no elenco pega um jogador da pa emprestado, a pa repõe na hora e, na volta,
+  // a pa fica dentro do teto, porque a folha dela reservou o salário do emprestado.
+  const { S } = require("./world.js"), MK = S.MK;
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = st.db;
+  S.advanceWeek(st, db); st.week = 0;
+  const wc = db.teams.wc, pa = db.teams.pa;
+  wc.players.slice(3).concat(wc.bench || []).forEach(id => { const p = db.players[id]; wc.players = wc.players.filter(x => x !== id); wc.bench = (wc.bench || []).filter(x => x !== id); p.team = null; p.ct = null; p.bench = false; });
+  wc.budget = 9e9; MK.GM.setTeam(st, db, "wc", "teste", true);
+  // Reserva afastada (pause) no banco: a pa pode emprestar o titular, mas tem de contratar a reposição no mercado.
+  const fa = Object.values(db.players).find(p => !p.team && !p.ret && p.ct == null);
+  pa.bench = [...(pa.bench || []), fa.id]; fa.team = "pa"; fa.bench = true; fa.pause = 1; fa.ct = { team: "pa", sal: 500, end: MK.si(st) + 3, since: MK.si(st) };
+  for (const id of pa.bench) db.players[id].pause = 1;
+  const lp = db.players.deem0 && db.players.deem0.team === "pa" ? db.players.deem0 : pa.players.map(id => db.players[id]).find(p => p.ct && p.ct.end >= MK.si(st) + 1);
+  const audit = []; MK.capAudit(audit);
+  let r; for (let i = 0; i < 8 && !(r && r.ok); i++) { r = MK.GM.loan(st, db, "wc", lp.id, { fee: 5e6 }, S.CTX); if (st.gm.block) delete st.gm.block["loan|wc|" + lp.id]; }
+  MK.capAuditFlush();
+  ok(r && r.ok && lp.loan && lp.loan.from === "pa", `empréstimo da pa para a wc (${r && r.msg})`);
+  const cap = LG.capOf(st, pa.lg, pa);
+  ok(MK.capLoadR(st, db, pa) === LG.capLoad(st, db, pa) + lp.ct.sal && MK.capLoadR(st, db, pa) <= cap, `empréstimo: a folha da pa reserva o salário de ${lp.nick} (${MK.capLoadR(st, db, pa)} de ${cap})`);
+  ok(pa.players.length === 5 && audit.some(x => x.tid === "pa" && x.kind !== "emprestimo"), `empréstimo: a pa contrata a reposição (${pa.players.length})`);
+  ok(audit.some(x => x.kind === "emprestimo") && !audit.some(x => (x.overCap || x.overMax) && !x.emerg), "empréstimo: auditoria vê o empréstimo e nenhum contrato acima do teto");
+  MK.capAudit(null);
+  lp.loan.until = MK.si(st); MK.loanReturns(st, db, S.CTX);
+  ok(lp.team === "pa" && !lp.loan, "empréstimo: o jogador volta para a pa");
+  ok(LG.capLoad(st, db, pa) <= cap && LG.capOk(st, db, pa, 0), `empréstimo: na volta a pa fica dentro do teto (${LG.capLoad(st, db, pa)} de ${cap})`);
+  ok(MK.loanRes(st, db, pa).v === 0, "empréstimo: depois da volta não há reserva");
 }
 Promise.all(dez).then(rs => {
   for (const r of rs) {
