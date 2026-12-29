@@ -81,6 +81,19 @@ inteira, o garoto que a org perde para o rival). Com a academia como reserva, o 
   com o alvo de chegar aos 19 perto do nível de quem hoje surge com 17).
 - O total de jovens por semestre passa a seguir as vagas abertas nas academias, não um número fixo.
 
+### IA: quando sobe um jovem
+
+- Em toda janela, a IA compara cada jogador de academia com 16 ou mais com os alvos do mercado para a mesma função:
+  nível atual mais um bônus pelo potencial e pelo salário mais baixo. Se o jovem ganha, sobe no lugar da contratação.
+  Assim uma line inteira da academia pode subir com os anos. O peso do bônus fica para o construtor calibrar, com o alvo
+  de uma parte relevante de cada geração subir antes dos 19.
+
+### Imports e residência na academia
+
+- No máximo 1 import por academia (quem não é residente da liga da org). A geração de jovens e as puxadas da lista
+  respeitam esse limite.
+- O tempo na academia conta para os 6 semestres que tornam o jogador da casa na liga.
+
 ### Saída aos 19 e lista de jovens sem academia
 
 - O jogador deixa a academia na janela do fim do ano em que faz 19 (semana 26 do 2º semestre). Antes disso, a partir dos
@@ -152,6 +165,8 @@ inteira, o garoto que a org perde para o rival). Com a academia como reserva, o 
 - Jovens entram com 14 ou 15, saem aos 19, aposentam depois de 2 semestres sem time.
 - A leva de jovens vai direto para as academias.
 - Banco de 1 vaga e opção de pôr à venda.
+- IA sobe jovens comparando com os alvos do mercado em toda janela.
+- Academia com no máximo 1 import; tempo de academia conta para a residência.
 
 ## Minhas escolhas (o usuário pode trocar)
 
