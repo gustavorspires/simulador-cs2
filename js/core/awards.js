@@ -133,8 +133,18 @@ const CSAwards = (() => {
   // Jogadores reais só têm carreira registrada a partir do início do simulador, então quem já tinha 21 anos ou mais
   // naquele ano, ou começou num time do top 20, é tratado como veterano. Saves antigos sem os números novos usam os mapas de tier 1 no lugar.
   const RK = { vt: 60, vtl: 30, bp: 10, mp: 1 };
+  // Franquia: estreante é quem tem menos de 21 anos no ano e está no primeiro ano com 20 mapas ou mais na liga da
+  // franquia (c.fy, gravado no fim do ano). Saves sem esse registro usam 20 mapas de tier 1 na carreira no lugar.
+  const RK_FR = { age: 21, lgm: 20 };
   function isRookie(st, db, pid) {
     const p = db.players[pid]; if (!p) return false;
+    if (st.fr) {
+      if (p.born && st.year - p.born >= RK_FR.age) return false;
+      if (p.src !== "g") { const v0 = st.vet0 || (st.topSet || []).flatMap(id => (db.teams[id] || {}).players || []); if (v0.includes(pid)) return false; }
+      const c = (st.career || {})[pid] || {};
+      if (!c.lgy) return (c.t1m || 0) < RK_FR.lgm;
+      return c.fy == null || c.fy >= st.year;
+    }
     if (p.src !== "g") {
       if (p.born && st.firstYear - p.born >= 21) return false;
       const v0 = st.vet0 || (st.topSet || []).flatMap(id => (db.teams[id] || {}).players || []);
@@ -202,6 +212,6 @@ const CSAwards = (() => {
     return list;
   }
 
-  return { TOY, teamOfYear, TW, EVP_N, MVP_PTS, EVP_SHARE, PLACE_PTS, POS_NAME, eventAwards, yearScores, yearFrac, isRookie, rookies, closeYear, eventRating, bagOf };
+  return { RK_FR, TOY, teamOfYear, TW, EVP_N, MVP_PTS, EVP_SHARE, PLACE_PTS, POS_NAME, eventAwards, yearScores, yearFrac, isRookie, rookies, closeYear, eventRating, bagOf };
 })();
 if (typeof module !== "undefined") module.exports = CSAwards;

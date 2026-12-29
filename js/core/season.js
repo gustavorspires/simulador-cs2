@@ -756,6 +756,7 @@ const CSSeason = (() => {
         const x = bag[pid] = bag[pid] || { team: s.team, nick: s.nick, maps: 0, s: E.blankStats() };
         x.team = s.team; x.nick = s.nick; x.maps++; E.addStats(x.s, s.CT); E.addStats(x.s, s.T);
         if (bag === st.pstats && TP(e).elite) x.t1m = (x.t1m || 0) + 1;   // mapas de tier 1 (critério da revelação)
+        if (bag === st.pstats && e.tier === "liga") x.lgm = (x.lgm || 0) + 1;   // mapas na liga da franquia (revelação)
         x.oe = (x.oe || 0) + (s.team === a ? rb : ra);           // ELO do adversário (nível de oposição)
       }
       // Recortes para os prêmios: mapas contra o top 20 do ranking (no ano) e mapas de playoffs (no evento).
