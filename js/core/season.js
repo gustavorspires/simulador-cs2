@@ -131,13 +131,16 @@ const CSSeason = (() => {
   // A temporada tem um mundo próprio (elencos, contratos, dinheiro): o mercado mexe nele, nunca na base global.
   const cloneWorld = db => JSON.parse(JSON.stringify({ players: db.players, teams: db.teams }));
   // opts.cenario: "atual" (a base de dados como está), "zero" (cenário fictício do começo; ver docs/CENARIO.md) ou
-  // "franquia" (ligas com vagas fixas e VPC; ver js/core/league.js).
+  // "franquia" (ligas com vagas fixas e VPC; ver js/core/league.js). opts.layout: "piramide" (padrão) ou "classico".
   function newSeason(gdb, year = 2027, seedBase, rules, opts = {}) {
     const zero = opts.cenario === "zero", fran = opts.cenario === "franquia";
     seedBase = seedBase ?? Math.floor(Math.random() * 1e9);
     const auto = zero && !rules;   // sem regras escolhidas, a "Valve" do cenário do zero muda as regras com o tempo
     if (zero) { gdb = SC.buildZero(gdb, D.countries || {}, seedBase, year); if (!rules) rules = SC.startRules(); }
-    if (fran) gdb = LG.buildFranchise(gdb);
+    // Franquia: temporada nova na pirâmide (7 ligas, VPC por liga e fila); opts.layout = "classico" (opção interna, para os
+    // testes das regras antigas) monta as 8 ligas de antes.
+    const layout = opts.layout === "classico" ? "classico" : "piramide";
+    if (fran) gdb = LG.buildFranchise(gdb, layout);
     const db = cloneWorld(gdb);
     const teams = Object.values(db.teams).filter(t => t.active !== false).map(t => t.id);   // inativas ficam de fora (reservas)
     const st = {
@@ -158,7 +161,7 @@ const CSSeason = (() => {
       MK.eraHiring(st, db);
       // Sem histórico, o ranking inicial sai da força dos elencos (senão todos empatam e a ordem do catálogo decide os convites).
       for (const id of teams) { const t = db.teams[id], o = t.players.slice(0, 5).map(p => E.ovr(db.players[p])); st.elo[id] = st.eloHist[id][0] = Math.round(1400 + 15 * (o.reduce((a, b) => a + b, 0) / (o.length || 1) - 67)); }
-    } else if (fran) LG.initState(st, db, { ligaBo: opts.ligaBo, desmonte: opts.desmonte, promo: opts.promo, band: opts.band, home: opts.home });   // as orgs são as das tabelas: nenhuma org nova do mercado
+    } else if (fran) LG.initState(st, db, { layout, ligaBo: opts.ligaBo, desmonte: opts.desmonte, promo: opts.promo, band: opts.band, home: opts.home });   // as orgs são as das tabelas: nenhuma org nova do mercado
     else MK.addFranchise(st, db, CTX);
     VR.init(st, db, (t, id) => t.vrsPts != null ? t.vrsPts : eloToVrs(st.elo[id]));
     if (fran) LG.coefSeed(st, db);   // semente do coeficiente das ligas: precisa do VRS inicial
@@ -1700,12 +1703,16 @@ const CSSeason = (() => {
     if (sh && (sh.up.length || sh.down.length)) { const L = l => l.map(p => p.nick).join(", "); news(st, SEM, `Adaptação: com ${sh.why}, ${[sh.up.length ? `${L(sh.up)} ${sh.up.length > 1 ? "crescem" : "cresce"}` : "", sh.down.length ? `${L(sh.down)} ${sh.down.length > 1 ? "sentem" : "sente"} a mudança` : ""].filter(Boolean).join(" e ")}.`, "info"); }
     if (st.fr) LG.promoTurn(st, db, CTX);   // playoff de acesso: a vaga troca de dono antes das renovações da virada
     MK.semesterEnd(st, db, CTX);
-    if (st.fr) LG.semesterEnd(st, db, CTX);   // franquia: vendas de vaga e expansão, antes do calendário novo
+    // Pirâmide: a equipe do editor entra dentro do pyramidTurn (ctx.joinNew), depois de vendas, expansão e saídas e antes
+    // do sorteio da fila, para pegar a vaga que abrir na mesma virada.
+    const joined = [];
+    if (st.fr) LG.semesterEnd(st, db, { ...CTX, joinNew: (s, d) => joined.push(...joinNewTeams(s, d, 27)) });   // franquia: vendas de vaga e expansão, antes do calendário novo
     if (!st.scene && !st.fr) MK.addFranchise(st, db, CTX);   // temporadas antigas recebem as organizações novas na virada (no cenário do zero, elas vêm do catálogo; na franquia, das tabelas)
     const newYear = st.sem === 2;
     // Regressão à média entre semestres: o ranking não carrega todo o passado.
     const k = newYear ? 0.2 : 0.1;
     for (const id of st.teams) { st.elo[id] = Math.round(st.elo[id] - (st.elo[id] - 1500) * k); st.eloHist[id] = [st.elo[id]]; st.fatigue[id] = 0; }
+    for (const id of joined) { st.elo[id] = 1400; st.eloHist[id] = [1400]; }   // equipe do editor que entrou no pyramidTurn: 1400, como no clássico
     if (newYear) { summary.top20 = AW.closeYear(st, db, news).map(x => ({ pid: x.pid, nick: x.nick, team: x.team, rank: x.rank, total: x.total })); for (const a of PR.yearArticles(st, db, st.year)) PR.push(st, a); }
     const py = st.year, ps = st.sem;
     ST.hallOfFame(st, db, news);   // save antigo: aposentadorias feitas na virada
@@ -1720,7 +1727,7 @@ const CSSeason = (() => {
     else if (zp) applyZeroPool(st, db, zp, py, ps);
     else if (!st.scene && R(st).maps.rotate && !newPool) rotateMaps(st, db, playedCount, py, ps, major && major.winner);
     // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.
-    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; if (st.fr) LG.adopt(st, db, t); }   // franquia: entra no VPC da liga dela
+    joinNewTeams(st, db);
     VR.compute(st, db); VR.newSemester(st);   // ranking já com os elencos da janela
     setupSemester(st, db);
     // Modo gestor: equipe gerida que entra na semana 0 com menos de 5 é avisada. Ninguém completa o elenco dela na virada
@@ -1730,6 +1737,15 @@ const CSSeason = (() => {
     PR.push(st, PR.semesterArticle(st, db, semSnap, rankList(st, db)));   // balanço do semestre e panorama do próximo
     ST.afterTurnover(st, db, lineup0, news);
     return { semesterEnded: summary };
+  }
+
+  // Equipe nova do usuário (ativa, 5 jogadores, fora do circuito) entra no circuito. Franquia: vai para o VPC da liga dela
+  // (pirâmide: se houver vaga; cheio, fim da fila).
+  // week: semana das notícias (27 dentro do semesterEnd da pirâmide). Devolve os ids que entraram.
+  function joinNewTeams(st, db, week = 0) {
+    const out = [];
+    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); out.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; if (st.fr) LG.adopt(st, db, t, { user: true, news: m => news(st, week, m, "mercado") }); }
+    return out;
   }
 
   // Regras novas para o semestre seguinte (formatos, calendário, mapas e mundo). As de partida valem a temporada toda.

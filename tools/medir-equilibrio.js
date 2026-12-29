@@ -25,7 +25,7 @@ if (process.argv[2] === "--filho") {
   const { S, E, MK } = require("./world.js"), LG = require("../js/core/league.js");
   const seed = +process.argv[3], sems = +process.argv[4] || 20, cen = process.argv[6] || "franquia", fran = cen === "franquia";
   const base = fran ? require("../tests/fixtures/franquia-db.json") : require("./world.js").buildWorld();
-  const st = S.newSeason(base, 2027, seed, undefined, { cenario: cen }), db = st.db, Y0 = st.year;
+  const st = S.newSeason(base, 2027, seed, undefined, { cenario: cen, layout: "classico" }), db = st.db, Y0 = st.year;   // franquia: as tabelas são das 8 ligas do clássico
   const SW = require("../js/core/rules.js").SEM_WEEKS;
   const out = { seed, cen, bo: fran ? st.fr.bo : null, sems: [], snaps: {}, flows: {}, sig: [], mov: [], ys: {} };
   // ---- Métricas comuns (task 21) ----

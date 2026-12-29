@@ -6,7 +6,7 @@ const LG = require("../js/core/league.js"), base = require("../tests/fixtures/fr
 // começa o semestre (antes da 1ª rodada) com 5 e nenhuma checagem de teto vê equipe sem liga. No fim: top 60 em vagas.
 if (process.argv[2] === "--dez") {
   const { S, E } = require("./world.js"), seed = +process.argv[3], sems = +process.argv[4] || 20;
-  const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia" }), db = st.db, bad = [];
+  const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia", layout: "classico" }), db = st.db, bad = [];
   // Auditoria do teto (task 27): todo contrato novo, renovado ou emprestado cabe no teto (capOk, banco incluído) e no
   // máximo por contrato, menos o local de emergência (gerado, a LOCAL_MIN, para um elenco com menos de 5 titulares).
   const MK = require("../js/core/market.js"), audit = [];
@@ -57,7 +57,7 @@ if (process.argv[2] === "--dez") {
 // fim dele (loanOk), checado na auditoria e em cada semana, e nenhum contrato passa do teto.
 if (process.argv[2] === "--emp") {
   const { S } = require("./world.js"), MK = S.MK, seed = +process.argv[3], sems = +process.argv[4] || 20;
-  const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia" }), db = st.db, bad = [], audit = [];
+  const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia", layout: "classico" }), db = st.db, bad = [], audit = [];
   const gm = "fur"; MK.GM.setTeam(st, db, gm, "teste", true);
   MK.capAudit(audit);
   let sem = st.sem, n = 0, tried = 0, refused = 0, lent = 0, wkWin = null;
@@ -90,11 +90,57 @@ if (process.argv[2] === "--emp") {
   console.log(JSON.stringify({ seed, bad: bad.slice(0, 10), loans: loans.length, tried, refused, lent }));
   process.exit(0);
 }
+// Pirâmide (layout novo, o padrão da temporada nova): 10 anos por seed. Em toda virada: franquia <= 12 e VPC <= 8 em toda
+// liga; todo time do VPC estava no VPC, na franquia ou na fila da liga no semestre anterior, ou é org gerada pela fila
+// vazia (t.gen); a fila só tem orgs inativas e sem elenco; nenhuma org ativa da liga fica sem vaga e fora do VPC.
+if (process.argv[2] === "--pir") {
+  const { S } = require("./world.js"), seed = +process.argv[3], sems = +process.argv[4] || 20;
+  const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia" }), db = st.db, bad = [];
+  const snap = () => Object.fromEntries(LG.lgs(st).map(lg => [lg, { slots: [...st.fr.lg[lg].slots], vpc: [...st.fr.pools[LG.poolOf(lg, st)]], wait: [...st.fr.wait[lg]] }]));
+  let sem = st.sem, n = 0, prev = snap(), draws = 0, gens = 0, dropped = 0;
+  const maxN = { fr: 0, vpc: 0 };
+  while (n < sems) {
+    S.advanceWeek(st, db);
+    if (st.sem === sem) continue;
+    S.advanceWeek(st, db);   // semana 0
+    sem = st.sem; n++;
+    const tag = `${st.year}.${st.sem}`;
+    for (const lg of LG.lgs(st)) {
+      const L = st.fr.lg[lg], P = st.fr.pools[LG.poolOf(lg, st)], W = st.fr.wait[lg], p = prev[lg];
+      maxN.fr = Math.max(maxN.fr, L.slots.length); maxN.vpc = Math.max(maxN.vpc, P.length);
+      if (L.slots.length > 12) bad.push(`${tag} ${lg} franquia com ${L.slots.length}`);
+      if (P.length > 8) bad.push(`${tag} ${lg} VPC com ${P.length}`);
+      if (P.length !== 8) bad.push(`${tag} ${lg} VPC com ${P.length}, não 8`);   // toda virada completa o VPC
+      for (const id of P) {
+        const t = db.teams[id];
+        if (!t || t.lg !== lg || t.slot || t.active === false) bad.push(`${tag} ${lg} VPC com ${id} fora do lugar`);
+        if (!p.vpc.includes(id) && !p.slots.includes(id) && !p.wait.includes(id) && !(t && t.gen)) bad.push(`${tag} ${lg} VPC com ${id}, que não veio da fila`);
+        if (p.wait.includes(id)) draws++;
+        if (t && t.gen && !p.vpc.includes(id)) gens++;
+      }
+      for (const id of p.vpc) if (W.includes(id)) dropped++;
+      for (const id of W) { const t = db.teams[id]; if (!t || t.active !== false || t.players.length || st.teams.includes(id)) bad.push(`${tag} ${lg} fila com ${id} ativa ou com elenco`); }
+      for (const id of st.teams) { const t = db.teams[id]; if (t && t.lg === lg && !t.slot && !t.disbanded && !P.includes(id)) bad.push(`${tag} ${lg}: ${id} ativa sem vaga e fora do VPC`); }
+    }
+    for (const id of st.teams) { const t = db.teams[id]; if (t && !t.disbanded && t.players.length < 5) bad.push(`${tag} ${id} com ${t.players.length} depois da semana 0`); }
+    for (const id of st.teams) { const t = db.teams[id]; if (t && t.players.length && !t.lg) bad.push(`${tag} sem liga: ${id}`); }
+    for (const id of (LG.stateErrors || []).splice(0)) bad.push(`${tag} teto/import sem liga: ${id}`);
+    { const on = new Set(st.teams); for (const p of Object.values(db.players)) if (p.team && !on.has(p.team) && bad.length < 40) bad.push(`${tag} ${p.id} preso na ${p.team}, fora do circuito`); }
+    prev = snap();
+  }
+  console.log(JSON.stringify({ seed, bad: bad.slice(0, 20), nBad: bad.length, draws, gens, dropped, maxN }));
+  process.exit(0);
+}
 const emp = new Promise(res => {
   const c = require("child_process").spawn(process.execPath, [__filename, "--emp", "11"]);
   let out = ""; c.stdout.on("data", d => { out += d; }); c.stderr.on("data", d => process.stderr.write(d));
   c.on("close", () => { try { res(JSON.parse(out.trim().split("\n").pop())); } catch (e) { res({ seed: 11, bad: ["filho falhou: " + out.slice(-300)] }); } });
 });
+const pir = [3, 7].map(seed => new Promise(res => {
+  const c = require("child_process").spawn(process.execPath, [__filename, "--pir", String(seed)]);
+  let out = ""; c.stdout.on("data", d => { out += d; }); c.stderr.on("data", d => process.stderr.write(d));
+  c.on("close", () => { try { res(JSON.parse(out.trim().split("\n").pop())); } catch (e) { res({ seed, bad: ["filho falhou: " + out.slice(-300)] }); } });
+}));
 const dez = [3, 7].map(seed => new Promise(res => {
   const c = require("child_process").spawn(process.execPath, [__filename, "--dez", String(seed)]);
   let out = ""; c.stdout.on("data", d => { out += d; }); c.stderr.on("data", d => process.stderr.write(d));
@@ -115,20 +161,20 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Temporada nova no cenário franquia.
 {
   const { buildWorld, S } = require("./world.js");
-  const st = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia" }), db = st.db;
+  const st = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia", layout: "classico" }), db = st.db;
   ok(st.fr && Object.keys(st.fr.lg).length === 8, "estado da franquia");
   ok(st.teams.length === 106, `106 equipes ativas (${st.teams.length})`);
   S.advanceWeek(st, db);   // task 23: a franquia começa na semana 0, com o desmonte feito; os elencos fecham nela
   ok(st.teams.every(id => db.teams[id].players.length === 5), "todas com 5 jogadores depois da semana 0");
   ok(!st.scene, "sem estado do cenário do zero");
   const b2 = JSON.parse(JSON.stringify(base)); delete b2.teams.big;
-  const s2 = S.newSeason(b2, 2027, 5, undefined, { cenario: "franquia" });
+  const s2 = S.newSeason(b2, 2027, 5, undefined, { cenario: "franquia", layout: "classico" });
   ok(s2.fr.lg.eu.slots.length === 10 && s2.fr.lg.eu.slots.includes("gl") && !s2.fr.lg.eu.slots.includes("big"), "fundadora excluída: vaga para a 1ª do Ascend");
   const s3 = S.newSeason(buildWorld(), 2027, 5);
   ok(!s3.fr, "cenário atual sem franquia");
   // Virada do semestre: a franquia não recria orgs do mercado (addFranchise) que faltam na base.
   const b4 = JSON.parse(JSON.stringify(base)); delete b4.teams.complexity;
-  const s4 = S.newSeason(b4, 2027, 5, undefined, { cenario: "franquia" });
+  const s4 = S.newSeason(b4, 2027, 5, undefined, { cenario: "franquia", layout: "classico" });
   while (s4.sem === 1) S.advanceWeek(s4, s4.db);
   ok(!Object.values(s4.db.teams).some(t => t.name === "Complexity"), "org excluída não volta na virada");
   ok(s4.teams.every(id => s4.db.teams[id] && s4.db.teams[id].lg), "toda equipe ativa tem liga depois da virada");
@@ -136,7 +182,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Imports e residência.
 {
   const { S } = require("./world.js");
-  const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", desmonte: false }), hb = h.db, fur = hb.teams.fur;   // elencos da base inteiros (sem o desmonte da task 23)
+  const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico", desmonte: false }), hb = h.db, fur = hb.teams.fur;   // elencos da base inteiros (sem o desmonte da task 23)
   h.fr.lg.br.cap0 = 1.5e6;   // teto folgado (a FURIA começa acima do teto real): aqui o teste é dos imports
   ok(LG.importCount(hb, fur) === 2, "FURIA: 2 imports (KZ e LV)");
   const ru = Object.values(hb.players).find(p => !p.team && p.country === "RU");
@@ -151,9 +197,10 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // Task 28: quem não é da região da liga não é residente. Nórdico é só da NMCS; na EPL é import (salvo a residência por tempo).
   ok(LG.resident({ country: "DK" }, "nor") && !LG.resident({ country: "DK" }, "eu") && !LG.resident({ country: "SE" }, "eu") && !LG.resident({ country: "RU" }, "eu") && !LG.resident({ country: "UA" }, "eu"), "nórdico é residente só da nor; russo e ucraniano não são da eu");
   ok(LG.resident({ country: "DK", res: { eu: 6 }, resAge: { eu: 19 } }, "eu") && !LG.resident({ country: "DK", res: { eu: 4 }, resAge: { eu: 19 } }, "eu"), "dinamarquês formado na EPL (6 semestres, chegou com 19) é residente da eu");
-  { const lists = Object.entries(LG.LEAGUES).filter(([, L]) => Array.isArray(L.res)), lgs = Object.keys(LG.LEAGUES);
+  for (const [lay, lgs] of Object.entries(LG.LAYOUTS)) {   // em cada layout (as chaves br/lat/na e sa/nam não convivem)
+    const lists = lgs.filter(lg => Array.isArray(LG.LEAGUES[lg].res)).map(lg => [lg, LG.LEAGUES[lg]]);
     const two = lists.flatMap(([lg, L]) => L.res.flatMap(cc => lgs.filter(o => o !== lg && LG.resident({ country: cc }, o)).map(o => `${cc} ${lg}+${o}`)));
-    ok(!two.length, `país de uma liga não é residente de outra pela regra de país (${two.join(", ")})`); }
+    ok(!two.length, `${lay}: país de uma liga não é residente de outra pela regra de país (${two.join(", ")})`); }
   ok(LG.resident({ country: "MN" }, "apac") && !LG.resident({ country: "KZ" }, "apac") && !LG.resident({ country: "BR" }, "na"), "regra da apac e listas");
   pl.res = {};
   // Transição: equipe acima do limite mantém os imports, mas não troca um import por outro.
@@ -185,7 +232,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Task 15: residência só para o "formado em casa" (chegou na liga com até 20 anos e tem 6 semestres nela).
 {
   const { S } = require("./world.js");
-  const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", desmonte: false }), hb = h.db, fur = hb.teams.fur;
+  const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico", desmonte: false }), hb = h.db, fur = hb.teams.fur;
   const pl = id => hb.players[id], kz = pl(fur.players.find(id => pl(id).country === "KZ")), lv = pl(fur.players.find(id => !["BR", "KZ"].includes(pl(id).country)));
   delete kz.res; delete kz.resAge; delete lv.res; delete lv.resAge;
   kz.born = h.year - 19; lv.born = h.year - 22;
@@ -197,7 +244,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(!lvEver && lv.res.br === 10, `chegou com 22: import mesmo com 10 semestres (${lv.res.br})`);
   ok(LG.resident({ country: "DE" }, "eu") && LG.resident({ country: "BR" }, "br"), "regra por país não muda");
   // save antigo (p.res sem resAge): idade de chegada = idade atual menos floor(res / 2), gravada na 1ª residency
-  const h2 = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", desmonte: false }), hb2 = h2.db, f2 = hb2.teams.fur;
+  const h2 = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico", desmonte: false }), hb2 = h2.db, f2 = hb2.teams.fur;
   const [a, b] = f2.players.filter(id => hb2.players[id].country !== "BR").map(id => hb2.players[id]);
   a.res = { br: 6 }; delete a.resAge; a.born = h2.year - 22;   // 22 - 3 = 19: formado em casa
   b.res = { br: 6 }; delete b.resAge; b.born = h2.year - 25;   // 25 - 3 = 22: import
@@ -210,7 +257,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // ninguém e só não soma salário.
 {
   const { S } = require("./world.js");
-  const c = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), cb = c.db, ag = cb.teams.gl, vit = cb.teams.vit;
+  const c = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia", layout: "classico" }), cb = c.db, ag = cb.teams.gl, vit = cb.teams.vit;
   S.advanceWeek(c, cb);
   const pay = t => LG.capLoad(c, cb, t), full = LG.capOf(c, "eu"), asc = LG.capOf(c, "eu", ag);
   ok(asc === LG.poolCap(c, "eu") && asc === Math.round(0.4 * full / 1000) * 1000 && asc < full, `teto do VPC Europe: 40% do teto da EPL (${asc}/${full})`);
@@ -227,7 +274,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // venda da vaga: quem cai com a folha entre o teto do pool e o da liga não dispensa ninguém e não soma salário.
   // Liga em MD3 (opção interna): em MD1, nesta seed, a Galorys sorteia o disband aleatório da organização (0,4% por
   // semestre) e o teste perde o caso; o formato da liga não muda a regra do teto.
-  const v = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia", ligaBo: 3 }), vb = v.db;
+  const v = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia", layout: "classico", ligaBo: 3 }), vb = v.db;
   while (v.week <= 26) S.advanceWeek(v, vb);
   const gal = vb.teams.gal; gal.budget = -1e6;
   const ids = [...gal.players, ...(gal.bench || [])], Sx = S.MK.si(v), full0 = LG.capOf(v, "br");
@@ -255,7 +302,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 {
   const { S } = require("./world.js");
   for (const cc of ["BR", "PT"]) {
-    const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", desmonte: false }), hb = h.db, fur = hb.teams.fur, sel = hb.teams.navi, p = hb.players[sel.players[0]];
+    const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico", desmonte: false }), hb = h.db, fur = hb.teams.fur, sel = hb.teams.navi, p = hb.players[sel.players[0]];
     p.country = cc; for (const a of Object.keys(p.attrs)) p.attrs[a] = 99; p.born = 2002;
     fur.players.forEach((id, i) => { hb.players[id].role = i === 0 ? p.role : p.role === "Lurker" ? "Entry" : "Lurker"; });
     for (const t of Object.values(hb.teams)) if (t !== fur) t.budget = 0;
@@ -269,7 +316,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // fillStart e stock: nenhuma equipe começa com import novo acima do limite (só quem já vinha assim na base).
 {
   const { S } = require("./world.js");
-  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = st.db;
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }), db = st.db;
   S.advanceWeek(st, db);   // os elencos fecham na semana 0
   const bad = st.teams.map(id => db.teams[id]).filter(t => t.lg && LG.importCount(db, t) > 2
     && t.players.slice(0, 5).some(id => !LG.resident(db.players[id], t.lg) && !(base.teams[t.id] && base.teams[t.id].players.includes(id))));
@@ -278,7 +325,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Calendário da franquia: ligas, copa do turno, MSI, playoffs e Major.
 {
   const { S } = require("./world.js");
-  const f = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" });
+  const f = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia", layout: "classico" });
   const ev = f.events, of = t => ev.filter(e => e.tier === t);
   ok(of("liga").length === 40 && ev.filter(e => e.kind === "promo").length === 8 && of("asc").length === 6 && of("msi").length === 1 && of("major").length === 1, "eventos do semestre (32 da liga e 8 playoffs de acesso)");
   ok(!ev.some(e => ["t1", "t2", "t3", "t4", "qual", "rmr"].includes(e.tier)), "sem organizadoras nem RMR");
@@ -291,15 +338,15 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(of("major")[0].phases.map(p => p.week).join() === "24,25,26" && of("msi")[0].phases.map(p => p.week).join() === "11,12", "semanas do MSI e do Major");
   while (f.week <= 12) S.advanceWeek(f, f.db);
   const msi = of("msi")[0];
-  ok(msi.teams.length === 16 && Object.keys(LG.LEAGUES).every(lg => msi.teams.filter(id => f.db.teams[id].lg === lg).length === 2), "MSI: 2 por liga");
-  ok(Object.keys(LG.LEAGUES).every(lg => { const c = ev.find(e => e.kind === "copa" && e.lg === lg); return c.status === "done" && msi.teams.includes(c.order[0]) && msi.teams.includes(c.order[1]); }), "MSI: finalistas das copas");
+  ok(msi.teams.length === 16 && LG.LAYOUTS.classico.every(lg => msi.teams.filter(id => f.db.teams[id].lg === lg).length === 2), "MSI: 2 por liga");
+  ok(LG.LAYOUTS.classico.every(lg => { const c = ev.find(e => e.kind === "copa" && e.lg === lg); return c.status === "done" && msi.teams.includes(c.order[0]) && msi.teams.includes(c.order[1]); }), "MSI: finalistas das copas");
   ok(msi.status === "done", "MSI jogado");
   // Review Focus 1: salvar e carregar no meio
   const mid = JSON.parse(JSON.stringify(f)); while (mid.week <= 21) S.advanceWeek(mid, mid.db);
   ok(mid.events.filter(e => e.kind === "liga" && e.lg).every(e => Object.values(e.liga.table).every(x => x.j === 2 * LG.legsPerHalf(e.teams.length) * (e.teams.length - 1))), "carregado no meio: as duas metades completas, sem rodada repetida");
   ok(mid.events.filter(e => e.kind === "liga").every(e => e.status === "done"), "carregado no meio: ligas e Ascend encerrados");
   // Review Focus 3: time com 4 na semana de rodada
-  const g4 = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" }); S.advanceWeek(g4, g4.db);   // depois da semana 0
+  const g4 = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia", layout: "classico" }); S.advanceWeek(g4, g4.db);   // depois da semana 0
   const lt = g4.db.teams[g4.fr.lg.br.slots[0]];
   const out = lt.players.pop(); g4.db.players[out].team = null;
   // Marcas para ver que completar o elenco no meio do semestre não refaz o núcleo nem o tamanho das regiões.
@@ -319,8 +366,8 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(of("msi")[0].fmt.po.n === 8 && of("major")[0].fmt.po.n === 8, "playoffs de 8 no MSI e no Major");
   ok(ev.filter(e => e.kind === "playoffs").every(e => e.status === "done" && e.teams.length === 4), "playoffs finais com 4");
   const mj = of("major")[0], picks = lg => mj.teams.filter(id => f.db.teams[id].lg === lg);
-  ok(Object.keys(LG.LEAGUES).every(lg => picks(lg).length === slotsMj[lg]), "Major: vagas por liga");
-  ok(Object.keys(LG.LEAGUES).every(lg => picks(lg).includes(ev.find(e => e.kind === "playoffs" && e.lg === lg).winner)), "Major: campeões dos playoffs dentro");
+  ok(LG.LAYOUTS.classico.every(lg => picks(lg).length === slotsMj[lg]), "Major: vagas por liga");
+  ok(LG.LAYOUTS.classico.every(lg => picks(lg).includes(ev.find(e => e.kind === "playoffs" && e.lg === lg).winner)), "Major: campeões dos playoffs dentro");
   // Ascend em segundo plano: nada do evento nem das séries dele no noticiário, nas pautas ou nos lances da semana.
   {
     const PR = require("../js/core/press.js"), asc = of("asc"), ascIds = new Set(asc.map(e => e.id));
@@ -345,7 +392,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Task 18: nomes dos campeonatos, cidades em inglês e LAN na copa e nos Finals.
 {
   const { S } = require("./world.js");
-  const f = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia" }), ev = f.events;
+  const f = S.newSeason(base, 2027, 9, undefined, { cenario: "franquia", layout: "classico" }), ev = f.events;
   const want = { eu: ["EPL", "European Premier League", "EPL Cup"], ru: ["VLCS", "Vysshaya Liga po Counter-Strike", "Kubok VLCS"], cei: ["SPL", "SND Premier-liha", "Kubok SPL"],
     nor: ["NMCS", "Nordiska Mästerskapsserien i Counter-Strike", "NMCS-cupen"], br: ["CBCS", "Campeonato Brasileiro de Counter-Strike", "Copa CBCS"],
     lat: ["LLCS", "Liga Latinoamericana de Counter-Strike", "Copa LLCS"], na: ["CSPL", "Counter-Strike Professional League", "CSPL Cup"], apac: ["PPL", "Pacific Professional League", "PPL Cup"] };
@@ -393,12 +440,12 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Coeficiente das ligas e vagas do Major.
 {
   const { S } = require("./world.js");
-  const f2 = S.newSeason(base, 2027, 8, undefined, { cenario: "franquia" });
+  const f2 = S.newSeason(base, 2027, 8, undefined, { cenario: "franquia", layout: "classico" });
   const slots = LG.majorSlots(f2);
   ok(Object.values(slots).reduce((a, b) => a + b, 0) === 24 && Object.values(slots).every(n => n >= 2), "24 vagas, pelo menos 2 por liga");
   ok(JSON.stringify(Object.values(slots).sort((a, b) => b - a)) === "[6,4,3,3,2,2,2,2]", "tabela de vagas");
   const seed = f2.fr.coef.seed;
-  ok(Object.keys(LG.LEAGUES).every(lg => typeof seed[lg] === "number" && isFinite(seed[lg])), "semente de cada liga");
+  ok(LG.LAYOUTS.classico.every(lg => typeof seed[lg] === "number" && isFinite(seed[lg])), "semente de cada liga");
   const top4 = lg => { const v = f2.fr.lg[lg].slots.map(id => f2.vrs.pts[id]).sort((a, b) => b - a).slice(0, 4); return (v.reduce((a, b) => a + b, 0) / 4 - 1000) / 25; };
   ok(Math.abs(seed.eu - top4("eu")) < 1e-9, "semente = média do VRS dos 4 melhores, na escala do coeficiente");
   const t0 = LG.coefTable(f2);
@@ -407,7 +454,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // Semestre jogado até o corte do Major: o MSI soma pontos no semestre atual.
   while (f2.week <= 24) S.advanceWeek(f2, f2.db);
   const h0 = f2.fr.coef.hist[0], msi = f2.events.find(e => e.tier === "msi");
-  ok(h0 && Object.keys(LG.LEAGUES).every(lg => h0[lg] && h0[lg].n === 2 && h0[lg].pts >= 0), "MSI: pontos e participantes por liga no semestre 0");
+  ok(h0 && LG.LAYOUTS.classico.every(lg => h0[lg] && h0[lg].n === 2 && h0[lg].pts >= 0), "MSI: pontos e participantes por liga no semestre 0");
   const wins = msi.series.filter(c => c.w[0] !== c.w[1]).length, draws = msi.series.length - wins;
   const total = Object.values(h0).reduce((a, x) => a + x.pts, 0);
   ok(Math.abs(total - 0.75 * (2 * wins + 2 * draws + 8 * 2 + 4 * 2 + 2 * 2 + 4)) < 1e-9, "MSI: vitórias, bônus de fase e peso 0,75");
@@ -449,17 +496,17 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // Fórmulas do teto e do piso com a folha da base (desmonte: false deixa os elencos da base inteiros; os tetos saem dessa
   // folha também com o desmonte, que vem depois).
   // band: false: as fórmulas de partida sem a faixa de teto (a faixa tem o bloco da task 28).
-  const c = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia", desmonte: false, band: false }), cb = c.db;
+  const c = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia", layout: "classico", desmonte: false, band: false }), cb = c.db;
   // teto: 1,1 vez o p90 da folha das fundadoras; piso: metade da mediana
   const fol = lg => c.fr.lg[lg].slots.map(id => S.MK.payroll(cb, cb.teams[id])).sort((a, b) => b - a);
   const med = v => { const a = [...v].sort((x, y) => x - y), n = a.length; return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2; };
-  { const c3 = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", band: false });   // a medição do pedido usou a seed 3
+  { const c3 = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico", band: false });   // a medição do pedido usou a seed 3
     ok(LG.capOf(c3, "br") === 500000, `teto da br na seed 3: 500 mil (${LG.capOf(c3, "br")})`);
     ok(LG.capOk(c3, c3.db, c3.db.teams.fur, 0), "FURIA desmontada começa dentro do teto"); }
-  ok(Object.keys(LG.LEAGUES).every(lg => LG.capOf(c, lg) >= fol(lg)[1]), `teto de cada liga >= 2ª maior folha (${Object.keys(LG.LEAGUES).map(lg => `${lg} ${LG.capOf(c, lg)}/${fol(lg)[1]}`).join(", ")})`);
+  ok(LG.LAYOUTS.classico.every(lg => LG.capOf(c, lg) >= fol(lg)[1]), `teto de cada liga >= 2ª maior folha (${LG.LAYOUTS.classico.map(lg => `${lg} ${LG.capOf(c, lg)}/${fol(lg)[1]}`).join(", ")})`);
   ok(LG.floorOf(c, "br") === med(fol("br")) / 2, `piso da br: metade da mediana (${LG.floorOf(c, "br")}/${med(fol("br"))})`);
-  ok(Object.keys(LG.LEAGUES).every(lg => LG.capOf(c, lg) > 0 && LG.floorOf(c, lg) > 0 && LG.floorOf(c, lg) < LG.capOf(c, lg)), "teto e piso de cada liga");
-  ok(Object.keys(LG.LEAGUES).every(lg => LG.capOf(c, lg) % 1000 === 0), "teto arredondado a 1000");
+  ok(LG.LAYOUTS.classico.every(lg => LG.capOf(c, lg) > 0 && LG.floorOf(c, lg) > 0 && LG.floorOf(c, lg) < LG.capOf(c, lg)), "teto e piso de cada liga");
+  ok(LG.LAYOUTS.classico.every(lg => LG.capOf(c, lg) % 1000 === 0), "teto arredondado a 1000");
   const vit = cb.teams.vit; ok(!LG.capOk(c, cb, vit, LG.capOf(c, "eu")), "contratar uma folha inteira passa do teto");
   ok(LG.capOk(c, cb, vit, LG.capOf(c, "eu") * 0.3, [...vit.players, ...(vit.bench || [])]), "sem a folha atual, cabe");
   // VPC: teto do pool (task 23)
@@ -468,11 +515,11 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(glPay > glCap || glCap - glPay > glMax || (LG.capOk(c, cb, ag, glCap - glPay) && !LG.capOk(c, cb, ag, glCap - glPay + 1000)), `VPC: teto do pool da ${ag.lg} (${glPay}/${glCap})`);
   ok(LG.capOk({ teams: [] }, cb, vit, 1e9), "sem st.fr, sem teto");
   // fator de dinheiro: 3 sobem 5%, 3 caem 5%, entre 0,6 e 1,6, uma vez por semestre
-  const m = JSON.parse(JSON.stringify(c)), ks = () => Object.keys(LG.LEAGUES).map(lg => m.fr.lg[lg].k);
+  const m = JSON.parse(JSON.stringify(c)), ks = () => LG.LAYOUTS.classico.map(lg => m.fr.lg[lg].k);
   LG.money(m); const k1 = ks();
   ok(k1.filter(k => Math.abs(k - 1.05) < 1e-9).length === 3 && k1.filter(k => Math.abs(k - 0.95) < 1e-9).length === 3 && k1.filter(k => k === 1).length === 2, "fator: 3 sobem e 3 caem");
   LG.money(m); ok(JSON.stringify(ks()) === JSON.stringify(k1), "fator: uma vez por semestre");
-  for (const lg of Object.keys(LG.LEAGUES)) m.fr.lg[lg].k = 1.6;
+  for (const lg of LG.LAYOUTS.classico) m.fr.lg[lg].k = 1.6;
   m.year++; LG.money(m); ok(ks().every(k => k <= 1.6 && k >= 0.6) && ks().filter(k => k === 1.6).length === 5, "fator: limite de 1,6");
   ok(LG.capOf(m, "eu") === Math.round(m.fr.lg.eu.cap0 * m.fr.lg.eu.k / 1000) * 1000, "teto acompanha o fator");
   const s0 = { teams: [] }; LG.money(s0); ok(!s0.fr, "sem st.fr, fator não roda");
@@ -481,7 +528,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // Task 23: sem a exceção de +20% na renovação. A renovação segue o teto e o máximo por contrato; a oferta da IA sai do
   // espaço no teto (frOffer), o designado renova acima de 30%, e sem espaço nem para o mínimo o contrato acaba.
   {
-    const h = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia", band: false, home: false }), hb = h.db; S.advanceWeek(h, hb);   // trajetória de antes da task 28
+    const h = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia", layout: "classico", band: false, home: false }), hb = h.db; S.advanceWeek(h, hb);   // trajetória de antes da task 28
     const t = hb.teams.vit, Sx = S.MK.si(h), L = h.fr.lg.eu, max = () => LG.maxSal(h, t), cap = () => LG.capOf(h, "eu");
     h.gm = { teams: { vit: {} } };
     const nd = t.players.map(id => hb.players[id]).filter(p => !p.ct.dp), p = nd[0]; p.wantsOut = false; p.mor = 90; p.ct.end = Sx;
@@ -508,7 +555,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // Designado renova acima de 30%; o desconto para ficar (fase vencedora, 28 anos ou mais) decide entre ficar e sair.
   {
     const mk = (age, hot) => {
-      const h = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), hb = h.db; S.advanceWeek(h, hb);
+      const h = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia", layout: "classico" }), hb = h.db; S.advanceWeek(h, hb);
       const t = hb.teams.vit, q = t.players.map(id => hb.players[id]).sort((a, b) => E.ovr(b) - E.ovr(a))[0];
       q.born = h.year - age; h.mkt.hot = hot ? { vit: 1 } : {};
       q.wantsOut = false; q.mor = 90; q.ct.end = S.MK.si(h); delete q.ct.talk;
@@ -526,7 +573,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   }
   // Task 16: desgaste pela liga. Time em 1º ou 2º da tabela da sua liga, fora do top 10 mundial, acumula topRun; o 3º não.
   {
-    const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), hb = h.db;
+    const h = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }), hb = h.db;
     while (h.week < 6) S.advanceWeek(h, hb);
     const e = h.events.find(x => x.tier === "liga" && x.kind === "liga" && x.lg === "lat"), o = S.ligaTable(e, "total");
     const [a, b, c] = o.slice(0, 3).map(id => hb.teams[id]);
@@ -539,7 +586,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   }
   // Review Focus 4 (teto), depois da semana 0
   {
-    const g = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), gb = g.db, gv = gb.teams.vit; S.advanceWeek(g, gb);
+    const g = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia", layout: "classico" }), gb = g.db, gv = gb.teams.vit; S.advanceWeek(g, gb);
     g.gm = { teams: { vit: {} } }; const star = Object.values(gb.players).find(p => !p.team && !p.ret && LG.resident(p, "eu"));
     const antes = JSON.stringify(gv.players) + JSON.stringify(gv.bench || []);
     const r = S.MK.GM.offer(g, gb, "vit", star.id, { fee: 0, sal: LG.capOf(g, "eu"), len: 2 }, S.CTX);
@@ -561,7 +608,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   }
   // semestre inteiro, com a virada e a janela: nenhuma franquia soma salário acima do teto; ninguém com capFill nem contrato abaixo de $500.
   for (const seed of [3, 4, 7]) {
-    const s = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia" }), sb = s.db;
+    const s = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia", layout: "classico" }), sb = s.db;
     while (s.week <= 26) S.advanceWeek(s, sb);
     const before = Object.fromEntries(s.teams.map(id => [id, LG.capLoad(s, sb, sb.teams[id])]));
     while (s.sem === 1) S.advanceWeek(s, sb);
@@ -575,7 +622,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   }
   // 2 anos (seeds 3 e 7): os melhores jogadores ficam nas vagas e nenhum titular de franquia sai por falta de espaço no teto
   for (const seed of [3, 7]) {
-    const s = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia" }), sb = s.db;
+    const s = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia", layout: "classico" }), sb = s.db;
     const visto = new Set(), semTeto = new Set();
     while (s.year < 2029) {
       S.advanceWeek(s, sb);
@@ -590,18 +637,18 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   }
   // equipe acima do teto (o teto caiu) não é obrigada a dispensar ninguém: só não soma salário
   {
-    const g3 = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), gb = g3.db, fur = gb.teams.fur; S.advanceWeek(g3, gb);
+    const g3 = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }), gb = g3.db, fur = gb.teams.fur; S.advanceWeek(g3, gb);
     const Sx = S.MK.si(g3), ids = [...fur.players, ...(fur.bench || [])];
     for (const id of ids) gb.players[id].ct.end = Sx + 6;
     fur.budget = 1e9;
-    for (const lg of Object.keys(LG.LEAGUES)) g3.fr.lg[lg].cap0 = Math.round(g3.fr.lg[lg].cap0 * 0.4);   // todos os tetos caem
+    for (const lg of LG.LAYOUTS.classico) g3.fr.lg[lg].cap0 = Math.round(g3.fr.lg[lg].cap0 * 0.4);   // todos os tetos caem
     ok(!LG.capOk(g3, gb, fur, 0), `FURIA acima do teto depois da queda (${LG.capLoad(g3, gb, fur)}/${LG.capOf(g3, "br")})`);
     while (g3.sem === 1) S.advanceWeek(g3, gb);
     const solto = ids.map(id => gb.players[id]).filter(p => !p.team && !p.ret);
     ok(!solto.length, `acima do teto: ninguém dispensado por causa do teto (${solto.map(p => p.nick).join(", ")})`);
   }
   // cota da liga e multa do piso na janela
-  const f = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), fb = f.db, fur = fb.teams.fur;
+  const f = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia", layout: "classico" }), fb = f.db, fur = fb.teams.fur;
   for (const id of [...fur.players, ...(fur.bench || [])]) fb.players[id].ct.sal = 1000;
   f.week = 26; S.MK.windowOpen(f, fb, S.CTX);
   const cota = (fur.ledger || []).find(x => x.txt === "Cota da liga"), multa = (fur.ledger || []).find(x => x.txt === "Multa do piso salarial");
@@ -613,7 +660,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Vagas mudam de dono: venda, fila do Ascend e expansão
 {
   const { S } = require("./world.js");
-  const v = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia" }), vb = v.db;
+  const v = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia", layout: "classico" }), vb = v.db;
   while (v.week <= 26) S.advanceWeek(v, vb);
   const asc = v.events.find(e => e.tier === "asc" && e.pool === "brl");
   const fila = LG.queue(v, "br");
@@ -656,7 +703,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Vaga é da org: franquia que fechou ou saiu do CS libera a vaga; elenco sem organização não entra na fila
 {
   const { S } = require("./world.js");
-  const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia", promo: false }), wb = w.db;   // sem o playoff de acesso: só a regra da vaga que reabre
+  const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia", layout: "classico", promo: false }), wb = w.db;   // sem o playoff de acesso: só a regra da vaga que reabre
   while (w.week <= 26) S.advanceWeek(w, wb);
   const ql = LG.queue(w, "br"), ex = ql[0];
   S.MK.goOrgless(w, wb, wb.teams[ex], S.CTX, "teste");
@@ -679,7 +726,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // da mesma região; sem ninguém, fica aberta (L.open) e entra na virada seguinte.
 {
   const { S } = require("./world.js");
-  const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia" }), wb = w.db, V = require("../js/core/vrs.js");
+  const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia", layout: "classico" }), wb = w.db, V = require("../js/core/vrs.js");
   while (w.week <= 26) S.advanceWeek(w, wb);
   for (const id of w.teams) { const t = wb.teams[id]; if (t.lg === "lat" && !t.slot) t.lg = "br"; }
   ok(!LG.queue(w, "lat").length, "lat sem fila no Ascend");
@@ -690,7 +737,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(w.fr.lg.lat.slots.length === n0 && w.fr.lg.lat.slots[1] === best && wb.teams[best].lg === "lat", `fila vazia: a vaga vai para a melhor org sem vaga da região (${w.fr.lg.lat.slots[1]} / ${best})`);
   ok(!Object.values(w.fr.pools).some(P => P.includes(best)), "quem entra sai de todos os pools");
   // Ninguém na região: a vaga fica aberta e não some.
-  const w2 = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia" }), wb2 = w2.db;
+  const w2 = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia", layout: "classico" }), wb2 = w2.db;
   while (w2.week <= 26) S.advanceWeek(w2, wb2);
   const am = w2.teams.filter(id => { const t = wb2.teams[id]; return !t.slot && t.region === "Américas"; });
   for (const id of am) { wb2.teams[id].region = "Ásia"; if (wb2.teams[id].lg === "lat") wb2.teams[id].lg = "br"; }
@@ -706,7 +753,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Revisão da task 13 (rodada 1).
 {
   const { S } = require("./world.js"), V = require("../js/core/vrs.js");
-  const turn = () => { const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia" }); while (w.week <= 26) S.advanceWeek(w, w.db); return w; };
+  const turn = () => { const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia", layout: "classico" }); while (w.week <= 26) S.advanceWeek(w, w.db); return w; };
   const Si = w => w.year * 2 + w.sem - 1;
   const cands = (w, wb) => w.teams.filter(id => { const t = wb.teams[id]; return !t.slot && !t.orgless && t.region === "Américas" && t.players.length; }).sort((a, b) => V.pts(w, b) - V.pts(w, a) || (a < b ? -1 : 1));
   const emptyLat = (w, wb) => { for (const id of w.teams) { const t = wb.teams[id]; if (t.lg === "lat" && !t.slot) t.lg = "br"; if (t.region === "Américas") { delete t.crisis; if ((t.budget || 0) < 0) t.budget = 0; } } };
@@ -732,7 +779,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   }
   // A-I2 / B-I3: checagem de import numa equipe sem liga com st.fr vira erro de estado.
   {
-    const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia" }), wb = w.db, t = { ...wb.teams.fur, id: "sem-liga-teste" };
+    const w = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia", layout: "classico" }), wb = w.db, t = { ...wb.teams.fur, id: "sem-liga-teste" };
     delete t.lg; LG.stateErrors.splice(0);
     S.MK.regionOk(wb, t, t.players, w);
     ok(LG.stateErrors.includes("sem-liga-teste"), "A-I2: regionOk sem t.lg com st.fr fica em stateErrors");
@@ -767,7 +814,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // confronto direto e o saldo de rounds antes do VRS, ela quase nunca acontece sozinha).
 {
   const { S } = require("./world.js"), F = require("../js/ui/formats.js");
-  const st = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" });
+  const st = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia", layout: "classico" });
   while (st.week < 22) S.advanceWeek(st, st.db);
   const srt = l => [...l].sort().join(), e = st.events.find(x => x.tier === "liga" && x.kind === "liga" && x.lg === "apac");
   const copa = st.events.find(x => x.kind === "copa" && x.lg === "apac"), rows = F.ligaRows(e, null, st);
@@ -812,7 +859,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Liga jogada: pontos, saldo de mapas e de rounds conferem com as séries (turno e total).
 {
   const { S } = require("./world.js");
-  const st = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia", ligaBo: 3 });   // MD3 com pontos do vôlei (opção interna)
+  const st = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia", layout: "classico", ligaBo: 3 });   // MD3 com pontos do vôlei (opção interna)
   while (st.week < 14) S.advanceWeek(st, st.db);
   let v21 = 0;
   for (const e of st.events.filter(x => x.kind === "liga" && x.lg)) {
@@ -848,10 +895,10 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     const dbl = weeks.slice(0, 9).filter(w => c[w] === 2);
     ok(dbl.length < 2 || dbl.length === 9 || dbl.join() !== weeks.slice(0, dbl.length).join(), `ligaWeeks(${n}): semanas duplas espalhadas, não todas no começo (${dbl})`);
   }
-  const d0 = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia" });
+  const d0 = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia", layout: "classico" });
   ok(d0.fr.bo === 1 && d0.events.filter(e => e.kind === "liga").every(e => S.ligaBo(e) === 1), "franquia é MD1 por padrão (ligaBo: 3 só como opção interna)");
   for (const bo of [3, 1]) {
-    const st = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia", ligaBo: bo });
+    const st = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia", layout: "classico", ligaBo: bo });
     ok(st.fr.bo === bo, `st.fr.bo = ${bo}`);
     const ligas = st.events.filter(e => e.kind === "liga");
     ok(ligas.every(e => e.fmt.stages[0].bo === bo), `MD${bo}: a liga e o VPC jogam MD${bo}`);
@@ -895,7 +942,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(S.ligaTable(md1({ x: [3, 5, 0], y: [3, 1, 9] })).join() === "y,x", "MD1: saldo de rounds antes do saldo de mapas");
   ok(S.ligaTable(md1({ x: [3, 1, 9], y: [3, 1, 0] }, [[["y", "x", 1, 0]]])).join() === "y,x", "MD1: confronto direto antes do saldo de rounds");
   const F = require("../js/ui/formats.js");
-  const st1 = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia" });
+  const st1 = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia", layout: "classico" });
   S.advanceWeek(st1, st1.db);
   const e1 = st1.events.find(x => x.kind === "liga" && x.lg === "br"), r1 = F.ligaRows(e1, null, st1);
   ok(r1.length && r1.every(r => r.md1), "ligaRows marca MD1");
@@ -903,7 +950,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Task 23: teto mínimo, teto do VPC por pool, jogador designado, desmonte na fundação e mercado livre na semana 0.
 {
   const { S, E } = require("./world.js");
-  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = st.db, LGS = Object.keys(LG.LEAGUES);
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }), db = st.db, LGS = LG.LAYOUTS.classico;
   // Task 28: faixa de teto. Todo teto entre 60% e 130% da média dos tetos brutos (cap0 vezes o fator) das 8 ligas.
   const r1k = v => Math.round(v / 1000) * 1000, raw = lg => r1k(st.fr.lg[lg].cap0 * st.fr.lg[lg].k);
   const band = (s, rw) => { const mean = LGS.reduce((a, lg) => a + rw(lg), 0) / LGS.length; return lg => Math.min(r1k(1.3 * mean), Math.max(rw(lg), r1k(0.6 * mean))); };
@@ -919,7 +966,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     ok(with_[1] === without[1], `bônus de casa: argentino na CBCS não ganha (${with_[1]} = ${without[1]})`); }
   { const f = band(st, raw); ok(LGS.every(lg => LG.capOf(st, lg) === f(lg)), `faixa: teto = bruto preso entre 60% e 130% da média (${LGS.map(lg => `${lg} ${raw(lg)}>${LG.capOf(st, lg)}`).join(", ")})`);
     ok(LGS.some(lg => raw(lg) !== LG.capOf(st, lg)), "faixa: alguma liga presa (caso coberto)"); }
-  { const o = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", band: false }), m0 = LGS.reduce((a, lg) => a + o.fr.lg[lg].cap0, 0) / LGS.length;
+  { const o = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico", band: false }), m0 = LGS.reduce((a, lg) => a + o.fr.lg[lg].cap0, 0) / LGS.length;
     ok(!o.fr.band && LGS.every(lg => st.fr.lg[lg].cap0 === r1k((o.fr.lg[lg].cap0 + m0) / 2)), `faixa: teto de partida na metade do caminho para a média (${LGS.map(lg => `${lg} ${o.fr.lg[lg].cap0}>${st.fr.lg[lg].cap0}`).join(", ")})`); }
   ok(LGS.every(lg => { const L = st.fr.lg[lg]; return LG.floorOf(st, lg) === Math.round(L.med0 * L.k / 2 * LG.capOf(st, lg) / raw(lg)); }), "piso acompanha o teto novo");
   { const m = JSON.parse(JSON.stringify(st)); for (const lg of LGS) m.fr.lg[lg].k = lg === "eu" ? 1.6 : 0.6; const f = band(m, lg => r1k(m.fr.lg[lg].cap0 * m.fr.lg[lg].k));
@@ -929,7 +976,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     ok(k.filter(x => Math.abs(x - 1.03) < 1e-9).length === 3 && k.filter(x => Math.abs(x - 0.97) < 1e-9).length === 3, `faixa: o fator anda 3% por semestre (${k.join(", ")})`); }
   // Save antigo (sem st.fr.band): ganha a faixa ao carregar, valendo da próxima virada; o teto de partida não é refeito;
   // a notícia sai na virada.
-  { const o = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", band: false }), cap0 = LGS.map(lg => o.fr.lg[lg].cap0), cap = LGS.map(lg => LG.capOf(o, lg));
+  { const o = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico", band: false }), cap0 = LGS.map(lg => o.fr.lg[lg].cap0), cap = LGS.map(lg => LG.capOf(o, lg));
     delete o.fr.band; delete o.fr.home;   // como um save de antes da task 28
     LG.ensure(o);
     ok(o.fr.home === 0.15, `save antigo: bônus de casa de 15% ao carregar (${o.fr.home})`);
@@ -940,7 +987,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
     const f = band(o, lg => r1k(o.fr.lg[lg].cap0 * o.fr.lg[lg].k)), hits = o.news.filter(x => /Novo regulamento financeiro: tetos entre 60% e 130% da média/.test(x.text));
     ok(hits.length === 1 && !o.fr.bandNews, `save antigo: uma notícia do regulamento na virada (${hits.length})`);
     ok(LGS.every(lg => LG.capOf(o, lg) === f(lg)), "save antigo: faixa vale depois da virada"); }
-  for (const [k, P] of Object.entries(LG.POOLS)) {
+  for (const k of LG.pools(st)) { const P = LG.POOLS[k];
     const want = Math.round(0.4 * P.feeds.reduce((a, lg) => a + LG.capOf(st, lg), 0) / P.feeds.length / 1000) * 1000;
     ok(LG.poolCap(st, k) === want && P.feeds.every(lg => LG.capOf(st, lg, { slot: false, lg }) === want), `teto do VPC ${k}: 40% da média dos tetos que ele alimenta (${LG.poolCap(st, k)}/${want})`);
     ok(P.feeds.every(lg => LG.maxSal(st, { slot: false, lg }) === Math.round(0.2 * want)), `máximo por contrato no VPC ${k}: 20% do teto do pool`);
@@ -1057,7 +1104,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // notícias e a emergência só entra quando a semana 1 começa. Três viradas, sem cortes à mão.
 {
   const { S } = require("./world.js");
-  const s = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), sb = s.db;
+  const s = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }), sb = s.db;
   s.gm = { teams: { fur: {} } };
   const per = [];
   for (let k = 0; k < 3; k++) {
@@ -1089,7 +1136,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 {
   const { S } = require("./world.js");
   ok(JSON.stringify([6, 4, 3, 2].map(n => LG.lcSplit(n))) === JSON.stringify([{ d: 4, q: 2 }, { d: 2, q: 2 }, { d: 2, q: 1 }, { d: 1, q: 1 }]), "Last Chance: diretas e vagas do quadrangular por N");
-  const f = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = f.db;
+  const f = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }), db = f.db;
   const lcs = f.events.filter(e => e.kind === "lc");
   ok(lcs.length === 8 && lcs.every(e => e.tier === "liga" && e.name === `${LG.LEAGUES[e.lg].name} Last Chance 2027.1` && e.short === `${LG.LEAGUES[e.lg].name} Last Chance`), "Last Chance: um por liga, nome com a sigla");
   ok(lcs.every(e => e.phases.length === 3 && e.phases.every(p => p.week === 23) && e.fmt.stages[0].type === "liga" && e.fmt.stages[0].bo === 3 && e.fmt.stages[0].legs === 1), "Last Chance: 3 rodadas na semana 23, MD3, turno único");
@@ -1097,7 +1144,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   ok(lcs.every(e => e.prize === Math.round(100000 * f.fr.lg[e.lg].k * S.R(f).world.prize)), "Last Chance: prêmio pequeno");
   while (f.week <= 22) S.advanceWeek(f, db);
   const N = LG.majorSlots(f), pre = {};
-  for (const lg of Object.keys(LG.LEAGUES)) {
+  for (const lg of LG.LAYOUTS.classico) {
     const o = LG.leagueOrder(f, db, lg), { d, q } = LG.lcSplit(N[lg]), po = f.events.find(e => e.kind === "playoffs" && e.lg === lg);
     const L = LG.lastChance(f, db, lg);
     pre[lg] = { o, d, q };
@@ -1145,17 +1192,17 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // Save antigo (sem Last Chance): a cópia sem os quadrangulares cai na ordem da liga.
   const old = JSON.parse(JSON.stringify(f)); old.events = old.events.filter(e => e.kind !== "lc");
   const oldIn = LG.entrants(old, old.db, { src: { type: "franquia" } });
-  ok(Object.keys(LG.LEAGUES).every(lg => { const mine = oldIn.filter(id => old.db.teams[id].lg === lg); return mine.length === N[lg] && mine.every(id => pre[lg].o.slice(0, N[lg]).includes(id)); }), "save antigo sem Last Chance: Major pela ordem da liga");
+  ok(LG.LAYOUTS.classico.every(lg => { const mine = oldIn.filter(id => old.db.teams[id].lg === lg); return mine.length === N[lg] && mine.every(id => pre[lg].o.slice(0, N[lg]).includes(id)); }), "save antigo sem Last Chance: Major pela ordem da liga");
   S.advanceWeek(f, db);   // semana 24: Major monta os times
   const mj = f.events.find(e => e.tier === "major");
   ok(mj.teams.length === 24, `Major com 24 (${mj.teams.length})`);
-  for (const lg of Object.keys(LG.LEAGUES)) {
+  for (const lg of LG.LAYOUTS.classico) {
     const p = pre[lg], e = lcs.find(x => x.lg === lg), mine = mj.teams.filter(id => db.teams[id].lg === lg), want = [...p.o.slice(0, p.d), ...e.qualified];
     ok(mine.length === p.d + p.q && want.every(id => mine.includes(id)), `Major: ${lg} com ${p.d} diretos e ${p.q} do Last Chance`);
   }
   ok(!f.fr.coef.hist[0] || Object.values(f.fr.coef.hist[0]).every(x => x.n === 2), "Last Chance não conta no coeficiente");
   // Liga pequena: menos de D+4 vivos joga com os que houver; com menos de 2, sem quadrangular e o Major pela ordem.
-  const g = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), gd = g.db, lg6 = Object.keys(N).find(k => LG.majorSlots(g)[k] === 6), sl = g.fr.lg[lg6].slots;
+  const g = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia", layout: "classico" }), gd = g.db, lg6 = Object.keys(N).find(k => LG.majorSlots(g)[k] === 6), sl = g.fr.lg[lg6].slots;
   for (const id of sl.slice(6)) gd.teams[id].active = false;
   const L6 = LG.lastChance(g, gd, lg6), E6 = g.events.find(e => e.kind === "lc" && e.lg === lg6);
   ok(L6.teams.length === 2 && JSON.stringify(LG.entrants(g, gd, E6)) === JSON.stringify(L6.teams), `liga com 6 vivos e N=6: quadrangular com 2 (${L6.teams.length})`);
@@ -1168,7 +1215,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Playoff de acesso e descenso (task 26): no fim de cada semestre, MD5 com a franquia começando 1-0.
 {
   const { S } = require("./world.js");
-  const a = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), ad = a.db;
+  const a = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }), ad = a.db;
   ok(a.fr.promo && a.fr.promo.bo === 5 && a.fr.promo.adv && !a.fr.promo.anual, "acesso: ligado por padrão (MD5, 1-0, todo semestre)");
   const pe = a.events.filter(e => e.kind === "promo");
   ok(pe.length === 8 && pe.every(e => e.tier === "liga" && e.phases.length === 1 && e.phases[0].week === 26 && e.name === `${LG.LEAGUES[e.lg].name} Promotion 2027.1`), `acesso: um evento por liga na semana 26 do 1º semestre (${pe.map(e => e.name).join(", ")})`);
@@ -1182,7 +1229,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // liga com expansão anunciada para esta virada: playoff suspenso
   a.fr.lg.apac.expAt = `${a.year}-${a.sem}`;
   const pre = {};
-  for (const lg of Object.keys(LG.LEAGUES)) pre[lg] = LG.promoPair(a, ad, lg);
+  for (const lg of LG.LAYOUTS.classico) pre[lg] = LG.promoPair(a, ad, lg);
   S.advanceWeek(a, ad);   // semana 26: Major e playoffs de acesso
   const ap = a.events.find(e => e.kind === "promo" && e.lg === "apac");
   ok(ap.status === "done" && ap.cancelled && !ap.series.length && a.news.some(n => /PPL/.test(n.text) && /suspenso/.test(n.text)), "acesso: suspenso na liga com expansão anunciada");
@@ -1244,7 +1291,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // ele não compra nem herda.
 {
   const { S } = require("./world.js");
-  const a = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), ad = a.db;
+  const a = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }), ad = a.db;
   while (a.week < 27) S.advanceWeek(a, ad);
   const e = a.events.find(x => x.kind === "promo" && !x.cancelled && x.winner === x.teams[1]);
   const lg = e.lg, R = e.teams[0], L = a.fr.lg[lg];
@@ -1260,7 +1307,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Task 27: limpeza do banco repetido (saves de antes do fix) e reserva do empréstimo no teto do dono.
 {
   const { S } = require("./world.js"), MK = S.MK;
-  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = st.db;
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }), db = st.db;
   S.advanceWeek(st, db);
   // Sem banco nenhum depois da semana 0 (acontece com o bônus de casa), um livre vai para o banco de uma equipe.
   if (!Object.values(db.teams).some(x => x.lg && (x.bench || []).length)) {
@@ -1281,7 +1328,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   // Cenário da revisão: gestor na wc com 3 no elenco pega um jogador da pa emprestado, a pa repõe na hora e, na volta,
   // a pa fica dentro do teto, porque a folha dela reservou o salário do emprestado. Trajetória de antes da task 28.
   const { S } = require("./world.js"), MK = S.MK;
-  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", band: false, home: false }), db = st.db;
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico", band: false, home: false }), db = st.db;
   S.advanceWeek(st, db); st.week = 0;
   const wc = db.teams.wc, pa = db.teams.pa;
   wc.players.slice(3).concat(wc.bench || []).forEach(id => { const p = db.players[id]; wc.players = wc.players.filter(x => x !== id); wc.bench = (wc.bench || []).filter(x => x !== id); p.team = null; p.ct = null; p.bench = false; });
@@ -1310,7 +1357,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 {
   const { S } = require("./world.js"), MK = S.MK;
   const setup = () => {
-    const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = st.db;
+    const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }), db = st.db;
     S.advanceWeek(st, db); st.week = 0;
     const v = db.teams.vks, k = db.players.kye;
     MK.GM.setTeam(st, db, "vks", "teste", true);
@@ -1351,7 +1398,7 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 // Reserva do designado só quando a vaga está livre (ninguém do elenco é designado), e a mensagem cita o emprestado.
 {
   const { S } = require("./world.js"), MK = S.MK;
-  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = st.db;
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }), db = st.db;
   S.advanceWeek(st, db); st.week = 0;
   const t = Object.values(db.teams).find(x => x.slot && x.lg && LG.dpOf(db, x) && x.players.length === 5), max = LG.maxSal(st, t);
   const q = t.players.map(id => db.players[id]).find(p => !p.ct.dp), to = Object.values(db.teams).find(x => x.lg && x !== t);
@@ -1368,7 +1415,190 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const r = MK.GM.offer(st, db, t.id, fa.id, { sal: max + 1000, len: 2 }, S.CTX);
   ok(!r.ok && r.msg.includes(q.nick) && /reservada/.test(r.msg), `mensagem do teto cita o designado emprestado (${r.msg})`);
 }
-Promise.all([emp, ...dez]).then(([em, ...rs]) => {
+// Pirâmide: temporada nova no cenário franquia (layout "piramide", o padrão). 7 ligas, cada uma com franquia (até 12), VPC
+// próprio (até 8) e fila sem jogos, fundadas pela lista do usuário (docs/superpowers/specs/2026-12-29-piramide-lista.json).
+{
+  const { S } = require("./world.js"), MK = S.MK, LISTA = require("../docs/superpowers/specs/2026-12-29-piramide-lista.json");
+  const P7 = ["eu", "ru", "cei", "nor", "sa", "nam", "apac"], baseNames = new Set(Object.values(base.teams).map(t => t.name.toLowerCase()));
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia" }), db = st.db, nm = id => db.teams[id] && db.teams[id].name;
+  ok(st.fr.layout === "piramide", `pirâmide: temporada nova no layout piramide (${st.fr.layout})`);
+  ok(JSON.stringify(LG.lgs(st)) === JSON.stringify(P7) && Object.keys(st.fr.lg).length === 7, `pirâmide: 7 ligas (${LG.lgs(st).join(", ")})`);
+  ok(!st.fr.lg.lat && !st.fr.lg.br && !st.fr.lg.na, "pirâmide: sem br, lat e na");
+  ok(JSON.stringify(LG.pools(st)) === JSON.stringify(P7) && P7.every(lg => LG.poolOf(lg, st) === lg && LG.POOLS[lg].feeds.length === 1 && LG.POOLS[lg].feeds[0] === lg), `pirâmide: um VPC por liga (${LG.pools(st).join(", ")})`);
+  ok(LG.LEAGUES.sa.name === "CBCS" && LG.LEAGUES.sa.full === "Campeonato Brasileiro de Counter-Strike" && LG.CUP_NAME.sa === "Copa CBCS" && LG.LEAGUES.nam.name === "CSPL" && LG.CUP_NAME.nam === "CSPL Cup", "pirâmide: nomes da CBCS fundida e da CSPL");
+  ok(["Europe", "Russia", "CIS", "Nordic", "South America", "North America", "APAC"].every((r, i) => LG.POOLS[P7[i]].name === `VPC ${r}`), `pirâmide: nomes dos VPCs (${P7.map(k => LG.POOLS[k].name).join(", ")})`);
+  for (const lg of P7) {
+    const want = k => JSON.stringify(LISTA[lg][k].map(x => x[0]));
+    ok(JSON.stringify(st.fr.lg[lg].slots.map(nm)) === want("franquia"), `pirâmide: franquia da ${lg} igual à lista (${st.fr.lg[lg].slots.map(nm).join(", ")})`);
+    ok(JSON.stringify(st.fr.pools[lg].map(nm)) === want("vpc"), `pirâmide: VPC da ${lg} igual à lista (${st.fr.pools[lg].map(nm).join(", ")})`);
+    ok(JSON.stringify(st.fr.wait[lg].map(nm)) === want("fila"), `pirâmide: fila da ${lg} igual à lista (${st.fr.wait[lg].map(nm).join(", ")})`);
+    ok(st.fr.wait[lg].every(id => db.teams[id].active === false && !db.teams[id].players.length && !st.teams.includes(id) && db.teams[id].lg === lg), `pirâmide: fila da ${lg} inativa e sem elenco`);
+    ok([...st.fr.lg[lg].slots, ...st.fr.pools[lg]].every(id => st.teams.includes(id) && db.teams[id].lg === lg && db.teams[id].region === LG.LEAGUES[lg].region), `pirâmide: franquia e VPC da ${lg} ativos, na liga e na região dela`);
+  }
+  ok(st.fr.pools.nam.length === 5, `pirâmide: VPC da CSPL com 5 (${st.fr.pools.nam.length})`);
+  const seated = new Set(P7.flatMap(lg => [...st.fr.lg[lg].slots, ...st.fr.pools[lg], ...st.fr.wait[lg]]));
+  ok(Object.values(db.teams).every(t => seated.has(t.id) || (t.active === false && !t.players.length && !st.teams.includes(t.id))), "pirâmide: equipe fora da lista fica inativa e sem elenco");
+  ok(st.teams.length === 111, `pirâmide: 111 equipes ativas (58 na franquia, 53 no VPC) (${st.teams.length})`);
+  ok(!Object.values(db.players).some(p => p.team && !st.teams.includes(p.team)), "pirâmide: nenhum jogador preso numa equipe fora do circuito");
+  // Residência por chave: MX e América Central na CSPL (nam), AR e BR na CBCS fundida (sa). No clássico, MX segue na LLCS.
+  ok(LG.resident({ country: "MX" }, "nam") && !LG.resident({ country: "MX" }, "sa") && LG.resident({ country: "AR" }, "sa") && LG.resident({ country: "BR" }, "sa") && LG.resident({ country: "CR" }, "nam") && LG.resident({ country: "US" }, "nam"), "pirâmide: residência de MX, CR e US na nam; AR e BR na sa");
+  ok(LG.leagueOfCountry("MX", st) === "nam" && LG.leagueOfCountry("AR", st) === "sa" && LG.leagueOfCountry("BR", st) === "sa" && LG.leagueOfCountry("DE", st) === "eu", "pirâmide: liga por país só entre as ligas ativas");
+  ok(LG.resident({ country: "MX" }, "lat") && LG.leagueOfCountry("MX") === "lat" && LG.leagueOfCountry("BR") === "br", "clássico: MX na LLCS, BR na CBCS antiga");
+  ok(LG.homeLeague(db, { players: [], region: "Américas" }, st) === "nam" && LG.homeLeague(db, { players: [], region: "Américas" }) === "na", "pirâmide: região Américas sem país cai na CSPL nova");
+  const lum = st.fr.lg.eu.slots.find(id => nm(id) === "Luminosity"), jjh = st.fr.lg.apac.slots.find(id => nm(id) === "JiJieHao");
+  ok(lum && jjh && db.teams[jjh].lg === "apac" && !db.teams[jjh].players.length, "pirâmide: Luminosity na franquia da eu; JiJieHao na apac, sem o elenco europeu");
+  // Vagas do Major com 7 ligas: 6, 4, 4, 3, 3, 2, 2 pela ordem do coeficiente.
+  { const ms = LG.majorSlots(st), v = LG.coefTable(st).map(x => ms[x.lg]);
+    ok(JSON.stringify(v) === JSON.stringify([6, 4, 4, 3, 3, 2, 2]) && v.reduce((a, b) => a + b, 0) === 24, `pirâmide: vagas do Major ${v.join(", ")}`); }
+  S.advanceWeek(st, db);   // semana 0
+  ok(st.teams.every(id => db.teams[id].players.length === 5), "pirâmide: todas com 5 depois da semana 0");
+  { const jp = db.teams[jjh].players.map(id => db.players[id]);
+    ok(jp.length === 5 && jp.every(p => MK.bigOf(p.country) !== "Europa"), `pirâmide: JiJieHao sem titular europeu depois da semana 0 (${jp.map(p => p.country).join(", ")})`); }
+  ok(LG.lgs(st).every(lg => st.events.some(e => e.tier === "asc" && e.pool === lg && e.teams.length === st.fr.pools[lg].length)), "pirâmide: um evento de VPC por liga, com o VPC inteiro");
+  while (st.week <= 26) S.advanceWeek(st, db);
+  const msi = st.events.find(e => e.tier === "msi"), mj = st.events.find(e => e.tier === "major");
+  { const top2 = LG.coefTable(st).slice(0, 2).map(x => x.lg), cup = lg => st.events.find(e => e.kind === "copa" && e.lg === lg);
+    ok(msi.teams.length === 16 && new Set(msi.teams).size === 16, `pirâmide: Premier Cup com 16 (${msi.teams.length})`);
+    ok(P7.every(lg => cup(lg).order.slice(0, 2).every(id => msi.teams.includes(id))), "pirâmide: Premier Cup com os 2 finalistas de cada copa");
+    ok(top2.every(lg => msi.teams.filter(id => db.teams[id].lg === lg).length === 3 && msi.teams.includes(cup(lg).order[2])), "pirâmide: Premier Cup com o 3º da copa das 2 primeiras do coeficiente");
+    ok(mj.teams.length === 24 && new Set(mj.teams).size === 24, `pirâmide: Major com 24 (${mj.teams.length})`);
+    ok(!msi.teams.concat(mj.teams).some(id => !db.teams[id].slot), "pirâmide: time do VPC fora do Premier Cup e do Major"); }
+  // Saiu uma, entra uma: uma org do VPC da EPL fecha; a SPL fica com a fila vazia e também perde uma org do VPC.
+  const before = Object.fromEntries(P7.map(lg => [lg, { slots: [...st.fr.lg[lg].slots], vpc: [...st.fr.pools[lg]], wait: [...st.fr.wait[lg]] }]));
+  const gone = before.eu.vpc[3], goneC = before.cei.vpc[5];
+  MK.leaveCS(st, db, db.teams[gone], S.CTX, "teste"); MK.leaveCS(st, db, db.teams[goneC], S.CTX, "teste");
+  st.fr.wait.cei = [];
+  S.advanceWeek(st, db);   // virada
+  ok(st.sem === 2 && st.week === 0, "pirâmide: virada feita");
+  for (const lg of ["eu", "cei"]) {
+    const P = st.fr.pools[lg], b = before[lg], fresh = P.filter(id => !b.vpc.includes(id));
+    ok(P.length === b.vpc.length, `pirâmide: saiu uma, entra uma no VPC da ${lg} (${b.vpc.length} -> ${P.length})`);
+    ok(fresh.every(id => b.wait.includes(id) || b.slots.includes(id) || db.teams[id].gen), `pirâmide: quem entrou no VPC da ${lg} veio da fila ou da franquia (${fresh.map(nm).join(", ")})`);
+  }
+  ok(!st.fr.pools.eu.includes(gone) && st.fr.pools.eu.some(id => before.eu.wait.includes(id)), "pirâmide: a EPL repõe pela fila");
+  { const gen = st.fr.pools.cei.filter(id => db.teams[id].gen);
+    ok(gen.length >= 1 && gen.every(id => !baseNames.has(nm(id).toLowerCase()) && db.teams[id].lg === "cei" && db.teams[id].active !== false), `pirâmide: fila vazia da SPL gera org nova (${gen.map(nm).join(", ")})`); }
+  ok(P7.every(lg => st.fr.lg[lg].slots.length <= 12 && st.fr.pools[lg].length <= 8), "pirâmide: franquia <= 12 e VPC <= 8 depois da virada");
+  // Quem caiu da franquia para um VPC cheio: o último da tabela do VPC no semestre volta para a fila, sem elenco.
+  { const back = P7.flatMap(lg => before[lg].vpc.filter(id => st.fr.wait[lg].includes(id)));
+    ok(back.every(id => db.teams[id].active === false && !db.teams[id].players.length && !st.teams.includes(id)), `pirâmide: quem volta à fila fica sem elenco (${back.map(nm).join(", ")})`); }
+  S.advanceWeek(st, db);   // semana 0 do 2º semestre: a sorteada monta elenco
+  ok(st.teams.every(id => db.teams[id].players.length === 5), "pirâmide: sorteadas com 5 depois da semana 0");
+  // Fila vazia várias vezes: nomes sempre novos.
+  { const names = new Set(Object.values(db.teams).map(t => t.name.toLowerCase())), made = [];
+    st.fr.wait.cei = [];
+    for (let i = 0; i < 12; i++) { const id = LG.drawWait(st, db, "cei", S.CTX); made.push(db.teams[id].name); }
+    ok(new Set(made.map(x => x.toLowerCase())).size === 12 && made.every(x => !names.has(x.toLowerCase())), `pirâmide: orgs geradas sem repetir nome (${made.join(", ")})`); }
+  // Determinismo: a mesma seed sorteia a mesma org.
+  { const a = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia" }), b = S.newSeason(base, 2027, 5, undefined, { cenario: "franquia" });
+    const da = [LG.drawWait(a, a.db, "eu", S.CTX), LG.drawWait(a, a.db, "nor", S.CTX)], dbb = [LG.drawWait(b, b.db, "eu", S.CTX), LG.drawWait(b, b.db, "nor", S.CTX)];
+    ok(JSON.stringify(da) === JSON.stringify(dbb), `pirâmide: sorteio determinístico pela seed (${da.join(", ")})`);
+    ok(da.every((id, i) => a.fr.pools[["eu", "nor"][i]].includes(id) && a.teams.includes(id) && a.db.teams[id].active !== false), "pirâmide: a sorteada entra no VPC e no circuito"); }
+  // Org criada ou reativada pelo mercado no meio da corrida: vai para o fim da fila, sem elenco, não para o VPC.
+  { const a = S.newSeason(base, 2027, 6, undefined, { cenario: "franquia" }), ad = a.db; S.advanceWeek(a, ad);
+    const t = { id: "org-teste", name: "Org Teste", tag: "OTS", region: "Américas", country: "BR", color: "#123456", maps: { ...ad.teams.fur.maps }, players: [], bench: [] };
+    ad.teams[t.id] = t;
+    const fas = Object.values(ad.players).filter(p => !p.team && !p.ret).slice(0, 5);
+    for (const p of fas) { p.team = t.id; t.players.push(p.id); }
+    a.teams.push(t.id); LG.adopt(a, ad, t);
+    ok(t.lg === "sa" && !a.fr.pools.sa.includes(t.id) && a.fr.wait.sa[a.fr.wait.sa.length - 1] === t.id && t.active === false && !t.players.length && !a.teams.includes(t.id) && fas.every(p => !p.team), `pirâmide: org do mercado vai para o fim da fila da sa, sem elenco (${t.lg}, ${a.fr.wait.sa.slice(-2).join(", ")})`);
+    ok(!S.MK.createOrgFor(a, ad, "Europa", {}, S.CTX), "pirâmide: o mercado não cria org nova (a fila repõe)"); }
+}
+// Pirâmide: org que vai para a fila com um jogador emprestado a outra equipe. O empréstimo acaba e ele fica livre, sem
+// contrato com a org da fila (revisão da task 1).
+{
+  const { S } = require("./world.js"), MK = S.MK;
+  const st = S.newSeason(base, 2027, 4, undefined, { cenario: "franquia" }), db = st.db, sgl = db.teams.sgl, nv = db.teams.nv;
+  S.advanceWeek(st, db); st.week = 0;   // elencos fechados na semana 0
+  const q = db.players[sgl.players[0]];
+  sgl.players = sgl.players.filter(x => x !== q.id); q.team = nv.id; q.bench = true; nv.bench = [...(nv.bench || []), q.id];
+  q.loan = { from: sgl.id, to: nv.id, until: MK.si(st) + 1, fee: 0 }; MK.loansDirty();
+  LG.adopt(st, db, sgl);
+  ok(!q.loan && !q.team && !q.ct && !(nv.bench || []).includes(q.id), `pirâmide: emprestado da org que vai para a fila fica livre (${q.team}, ${JSON.stringify(q.loan)})`);
+  const s0 = st.sem; while (st.sem === s0) S.advanceWeek(st, db);
+  ok(q.team !== "sgl" && !(q.ct && q.ct.team === "sgl") && st.fr.wait.eu.includes("sgl"), `pirâmide: um semestre depois, sem contrato com a org da fila (${q.team}, ${q.ct && q.ct.team})`);
+}
+// Pirâmide: o VPC completa 8 na virada (a CSPL começa com 5); acima de 8, o último volta para a fila. Equipe do
+// usuário (editor) entra direto no VPC com o elenco se houver vaga; cheio, vai para a fila. Cada caso tem notícia.
+{
+  const { S } = require("./world.js"), MK = S.MK;
+  const st = S.newSeason(base, 2027, 8, undefined, { cenario: "franquia" }), db = st.db;
+  ok(st.week === 0 && st.fr.pools.nam.length === 5, `pirâmide: CSPL com 5 na semana 0 (${st.fr.pools.nam.length})`);
+  const mk = (id, lg, cc) => {
+    const t = { id, name: `Teste ${id}`, tag: id.slice(0, 4).toUpperCase(), region: LG.LEAGUES[lg].region, country: cc, lg, color: "#334455", maps: { ...db.teams[st.teams[0]].maps }, players: [], bench: [] };
+    db.teams[id] = t;
+    for (const p of Object.values(db.players).filter(p => !p.team && !p.ret).slice(0, 5)) { p.team = id; t.players.push(p.id); }
+    return t;
+  };
+  const said = [], t1 = mk("ed-nam", "nam", "US"), roster = [...t1.players];
+  st.teams.push(t1.id); LG.adopt(st, db, t1, { user: true, news: m => said.push(m) });
+  ok(st.fr.pools.nam.includes(t1.id) && t1.active !== false && JSON.stringify(t1.players) === JSON.stringify(roster) && roster.every(id => db.players[id].team === t1.id), `pirâmide: equipe do editor entra no VPC da CSPL com o elenco (${st.fr.pools.nam.length})`);
+  ok(said.length === 1 && /entra direto no VPC North America/.test(said[0]), `pirâmide: notícia da equipe do editor no VPC (${said[0]})`);
+  const s0 = st.sem; while (st.sem === s0) S.advanceWeek(st, db);
+  ok(LG.pools(st).every(k => st.fr.pools[k].length === 8), `pirâmide: todo VPC com 8 depois da primeira virada (${LG.pools(st).map(k => k + " " + st.fr.pools[k].length).join(", ")})`);
+  ok(st.fr.pools.nam.includes(t1.id), "pirâmide: a equipe do editor segue no VPC depois da virada");
+  // Equipe do editor com o VPC cheio (8 vivos): vai para o fim da fila, sem elenco.
+  const t2 = mk("ed-eu", "eu", "DE"), r2 = [...t2.players];
+  st.teams.push(t2.id); LG.adopt(st, db, t2, { user: true, news: m => S.CTX.news(st, 0, m, "mercado") });
+  ok(st.fr.wait.eu[st.fr.wait.eu.length - 1] === t2.id && t2.active === false && !t2.players.length && r2.every(id => !db.players[id].team || db.players[id].team !== t2.id), `pirâmide: equipe do editor com o VPC cheio vai para o fim da fila (${st.fr.wait.eu.slice(-2).join(", ")})`);
+  ok(st.news.some(x => /Teste ed-eu, equipe nova, vai para o fim da fila da EPL/.test(x.text)), "pirâmide: notícia da equipe do editor que foi para a fila");
+  // Equipe do editor que aparece na virada numa liga com o VPC abaixo de 8 antes do sorteio: pega a vaga com o elenco,
+  // e a fila completa o resto até 8.
+  // A equipe nasce na última semana do semestre: fora do circuito, os jogadores dela seguem livres para o mercado.
+  const late = () => { const s = st.sem; while (st.sem === s && st.week < 26) S.advanceWeek(st, db); };
+  late();
+  S.MK.leaveCS(st, db, db.teams[st.fr.pools.cei[0]], S.CTX, "teste");   // fecha uma org do VPC da CEI: 7 antes do sorteio
+  const t3 = mk("ed-cei", "cei", "UA"), r3 = [...t3.players], s2 = st.sem;
+  while (st.sem === s2) S.advanceWeek(st, db);
+  ok(st.fr.pools.cei.includes(t3.id) && t3.active !== false && st.teams.includes(t3.id) && r3.every(id => t3.players.includes(id) && db.players[id].team === t3.id), `pirâmide: equipe do editor na virada entra no VPC da CEI com o elenco (${st.fr.pools.cei.join(", ")})`);
+  ok(st.fr.pools.cei.length === 8, `pirâmide: o VPC da CEI termina com 8 (${st.fr.pools.cei.length})`);
+  ok(st.news.some(x => /Teste ed-cei, equipe nova, entra direto no VPC CIS/.test(x.text)), "pirâmide: notícia da equipe do editor que entrou no VPC na virada");
+  ok(st.elo[t3.id] === 1400, `pirâmide: equipe do editor que entrou na virada começa com ELO 1400 (${st.elo[t3.id]})`);
+  { const nw = st.news.find(x => /Teste ed-cei, equipe nova/.test(x.text)); ok(nw && nw.w === 27, `pirâmide: notícia da equipe do editor na semana 27 da virada (${nw && nw.w})`); }
+  // VPC cheio que abre uma vaga na virada (vaga aberta na franquia, o 1º do VPC sobe): a equipe do editor pega a vaga
+  // com o elenco, e o VPC termina com 8.
+  { const lg = LG.lgs(st).find(x => !["cei", "nam", "eu"].includes(x) && st.fr.lg[x].slots.length < 12 && st.fr.pools[LG.poolOf(x, st)].length === 8), k = LG.poolOf(lg, st);
+    ok(!!lg, "pirâmide: liga com VPC cheio e franquia abaixo de 12 para o teste da vaga aberta");
+    late(); st.fr.lg[lg].open = 1;
+    const t4 = mk("ed-open", lg, LG.LEAGUES[lg].cc || "SE"), r4 = [...t4.players], s3 = st.sem;
+    while (st.sem === s3) S.advanceWeek(st, db);
+    ok(st.fr.pools[k].includes(t4.id) && t4.active !== false && r4.every(id => t4.players.includes(id) && db.players[id].team === t4.id), `pirâmide: VPC cheio com vaga aberta na virada recebe a equipe do editor com o elenco (${lg}: ${st.fr.pools[k].join(", ")}; fila ${st.fr.wait[lg].slice(-2).join(", ")})`);
+    ok(st.fr.pools[k].length === 8, `pirâmide: o VPC da ${lg} termina com 8 depois da vaga aberta (${st.fr.pools[k].length})`); }
+  // Corte: VPC com 9 na virada perde um para a fila e volta a 8.
+  const extra = db.teams[st.fr.wait.nor[0]];
+  MK.enlist(st, db, extra, S.CTX); st.fr.wait.nor = st.fr.wait.nor.filter(x => x !== extra.id); st.fr.pools.nor.push(extra.id);
+  const before = [...st.fr.pools.nor], w0 = st.fr.wait.nor.length;
+  ok(before.length === 9, `pirâmide: VPC Nordic com 9 antes do corte (${before.length})`);
+  LG.semesterEnd(st, db, S.CTX);
+  const out = before.filter(id => !st.fr.pools.nor.includes(id));
+  ok(st.fr.pools.nor.length === 8 && out.length === 1 && st.fr.wait.nor[st.fr.wait.nor.length - 1] === out[0] && st.fr.wait.nor.length === w0 + 1, `pirâmide: corte acima de 8 manda um para o fim da fila (${st.fr.pools.nor.length}, ${out.join(", ")})`);
+}
+// Pirâmide na base real (tools/world.js, não a fixture): nenhuma org da lista vira duplicata de uma equipe da base.
+{
+  const { buildWorld } = require("./world.js"), w = buildWorld(), g = LG.buildFranchise(w, "piramide");
+  const n = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const dup = Object.values(g.teams).filter(t => !w.teams[t.id]).filter(t => Object.values(w.teams).some(b => n(b.name) === n(t.name) || n(b.tag) === n(t.name) || (n(t.name).length >= 3 && n(b.name).includes(n(t.name)))));
+  ok(!dup.length, `pirâmide na base real: org da lista duplicada (${dup.map(t => t.name).join(", ")})`);
+  ok(g.teams.koi && g.teams.koi.name === "KOI" && g.teams.koi.lg === "eu" && g.teams.koi.active !== false, "pirâmide na base real: KOI é a Movistar KOI da base");
+}
+// Save clássico (layout "classico", e save antigo sem st.fr.layout): 8 ligas, VPCs compartilhados, vagas antigas do Major.
+{
+  const { S } = require("./world.js");
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" });
+  ok(!st.fr.layout && LG.lgs(st).length === 8 && JSON.stringify(LG.lgs(st)) === JSON.stringify(LG.LAYOUTS.classico), `clássico: 8 ligas (${LG.lgs(st).join(", ")})`);
+  ok(LG.poolOf("ru", st) === "ruc" && LG.poolOf("cei", st) === "ruc" && LG.poolOf("lat", st) === "brl" && LG.poolOf("br", st) === "brl" && LG.poolOf("ru") === "ruc", "clássico: poolOf devolve ruc e brl");
+  ok(JSON.stringify(Object.keys(st.fr.pools)) === JSON.stringify(["eu", "ruc", "nor", "brl", "na", "apac"]) && !st.fr.wait, `clássico: os 6 pools de antes, sem fila (${Object.keys(st.fr.pools).join(", ")})`);
+  const ms = LG.majorSlots(st), v = LG.coefTable(st).map(x => ms[x.lg]);
+  ok(JSON.stringify(v) === JSON.stringify([6, 4, 3, 3, 2, 2, 2, 2]), `clássico: vagas do Major ${v.join(", ")}`);
+  const old = JSON.parse(JSON.stringify(st)); LG.ensure(old);
+  ok(!old.fr.layout && !old.fr.wait && LG.lgs(old).length === 8, "save antigo: LG.ensure não converte para a pirâmide");
+}
+Promise.all([emp, Promise.all(pir), ...dez]).then(([em, ps, ...rs]) => {
+  for (const r of ps) {
+    ok(!r.bad.length, `pirâmide, seed ${r.seed}, 10 anos: ${r.bad.slice(0, 8).join("; ")}${r.nBad > 8 ? ` (+${r.nBad - 8})` : ""}`);
+    ok(r.draws > 0, `pirâmide, seed ${r.seed}: a fila roda (${r.draws} sorteadas, ${r.dropped} de volta à fila)`);   // saldo zero no acesso: ninguém precisa voltar à fila
+    console.log(`  pirâmide, seed ${r.seed}, 10 anos: ${r.draws} orgs sorteadas da fila, ${r.gens} geradas, ${r.dropped} de volta à fila, maior franquia ${r.maxN.fr}, maior VPC ${r.maxN.vpc}`);
+  }
   ok(!em.bad.length, `seed ${em.seed}, 10 anos com empréstimos do gestor: ${em.bad.join("; ")}`);
   console.log(`  seed ${em.seed}, empréstimos do gestor em 10 anos: ${em.loans} feitos, ${em.tried} pedidos, ${em.refused} recusados por contrato curto, ${em.lent} emprestados pelo gestor`);
   for (const r of rs) {

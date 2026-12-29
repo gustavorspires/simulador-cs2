@@ -414,15 +414,35 @@ ano (`CSScene.metrics`).
 
 ### Cenário franquia
 
-O terceiro cenário (`newSeason(..., { cenario: "franquia" })`) troca o circuito aberto por 8 ligas com vagas fixas, como
-no LoL. O código fica em `js/core/league.js` (`CSLeague`), e o estado do cenário fica em `st.fr`. Sem `st.fr`, nada de
+O terceiro cenário (`newSeason(..., { cenario: "franquia" })`) troca o circuito aberto por ligas com vagas fixas, como
+no LoL. Temporada nova usa o layout pirâmide (`st.fr.layout = "piramide"`, 7 ligas); save sem `st.fr.layout` é o
+layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clássico numa temporada nova (só testes). O código fica em `js/core/league.js` (`CSLeague`), e o estado do cenário fica em `st.fr`. Sem `st.fr`, nada de
 `CSLeague` roda, e os cenários atual e do zero não mudam. Guia para quem joga e medições de 10 anos em
 [FRANQUIA.md](FRANQUIA.md). Design em [superpowers/specs/2026-12-26-cenario-franquia-design.md](superpowers/specs/2026-12-26-cenario-franquia-design.md).
 
-- Base: `buildFranchise` muda uma cópia da base do usuário (renomes, regiões, orgs que voltam e orgs novas). Cada org
-  ganha `t.lg`, o id da liga (`eu`, `ru`, `cei`, `nor`, `br`, `lat`, `na`, `apac`). Quem tem vaga fica com `t.slot`.
-- Ligas: 62 vagas no começo. As outras 44 orgs jogam um dos 6 VPCs, em segundo plano (fora das notícias e da tela
-  inicial). Cada VPC tem até 12 equipes, pelo VRS, e a tabela final dele é a fila de compra de vagas.
+- Base: `buildFranchise(gdb, layout)` muda uma cópia da base do usuário (renomes, regiões, orgs que voltam e orgs
+  novas). Cada org ganha `t.lg`, o id da liga, e quem tem vaga fica com `t.slot`. Ligas do clássico: `eu`, `ru`, `cei`,
+  `nor`, `br`, `lat`, `na`, `apac`; da pirâmide (`LAYOUTS`): `eu`, `ru`, `cei`, `nor`, `sa` (CBCS fundida com a LLCS:
+  BR, AR, CL, UY, PY, BO, PE, CO, VE, EC), `nam` (CSPL com US, CA, MX, GT, América Central e Caribe), `apac`. As ligas
+  ativas de um save são as chaves de `st.fr.lg` (`CSLeague.lgs(st)`), e `leagueOfCountry` e `homeLeague` só escolhem
+  entre elas. `resident(p, lg)` não precisa do save: cada chave tem a própria lista.
+- Pirâmide, fundação (`buildPyramid`, `matchList`): a lista `PYRAMID` (cópia de
+  `docs/superpowers/specs/2026-12-29-piramide-lista.json`) dá franquia, VPC e fila de cada liga. A org é casada com a
+  base pelo nome normalizado e pelos apelidos (`ALIAS`); a que falta nasce sem elenco (`newOrg`: sigla, cor, mapas e o
+  país da org em `recruit.pref`). Franquia e VPC ficam ativos; a fila (`st.fr.wait[lg]`) e as equipes da base fora da
+  lista ficam inativas e sem jogadores (quem estava nelas vira agente livre). A JiJieHao (`DISMISS`) dispensa o elenco
+  e contrata na China.
+- Ligas: no clássico, 62 vagas no começo e as outras 44 orgs em 6 VPCs (CIS e LatAm alimentam duas ligas), até 12 por
+  VPC, pelo VRS. Na pirâmide, 58 vagas e um VPC por liga (`st.fr.pools` com as chaves das ligas; `POOL_KEYS`), com até 8
+  (`VPC_N`). `poolOf(lg, st)` escolhe entre os pools do save. O VPC roda em segundo plano (fora das notícias e da tela
+  inicial), e a tabela final dele é a fila de compra de vagas.
+- Fila da pirâmide (`drawWait`, `pyramidTurn`, no fim de `semesterEnd`): o VPC de cada liga sorteia na fila da liga
+  até ter 8 (`VPC_N`), venha a vaga de onde vier, com `E.rngFrom` da semente da temporada. A sorteada
+  entra no circuito sem elenco (`MK.enlist`) e monta o elenco no `preMarket` da semana 0. Fila vazia: org fictícia
+  (`FICT`, `t.gen`), sem repetir nome. Acima de 8: o último da tabela final do VPC volta ao fim da fila (`MK.shelve`:
+  elenco e emprestados livres, inativa). A CSPL começa com 5 e completa na primeira virada. Org do VPC sem organização sai do CS
+  (`MK.leaveCS`). `adopt` manda org nova para o fim da fila (equipe do editor, `opts.user`, entra no VPC com o elenco se ele tiver menos de 8 vivos; na virada, `joinNewTeams` roda dentro do `pyramidTurn` (`ctx.joinNew`), depois de vendas, expansão e saídas e antes do sorteio, então ela pega a vaga que abrir na mesma virada; notícia na semana 27 e ELO 1400 depois da regressão à média), e `createOrg` não cria org na pirâmide; `nextInactive`
+  não pega org da fila.
 - Calendário (`CSLeague.plan`, no lugar das organizadoras): metade 1 de 1 a 9, copa do turno na 10, Valve Premier Cup na 11 e na 12,
   metade 2 de 13 a 21, playoffs da liga na 22, Last Chance da liga na 23, Major de 24 equipes de 24 a 26 e janela na 27. Cada metade é um todos
   contra todos completo repetido `legsPerHalf(n)` vezes (`max(1, min(4, floor(18 / r)))`, r = rodadas de um turno:
@@ -439,7 +459,10 @@ no LoL. O código fica em `js/core/league.js` (`CSLeague`), e o estado do cenár
   O evento vem no fim da lista do semestre, para não mudar o id dos outros.
 - Coeficiente (`coefAdd`, `coefTable`): pontos das equipes de cada liga no Valve Premier Cup (vale 0,75) e no Major nos últimos 4
   semestres, por participante, mais uma semente do VRS que some até o 5º semestre. A posição dá as vagas do Major
-  (`[6, 4, 3, 3, 2, 2, 2, 2]`).
+  (`MAJOR_SLOTS`, `[6, 4, 3, 3, 2, 2, 2, 2]` com 8 ligas; `MAJOR_SLOTS_7`, `[6, 4, 4, 3, 3, 2, 2]` na pirâmide). Potes
+  do Major: campeões na ordem do coeficiente, depois vices; os 8 primeiros vão à fase 2 (com 7 ligas, os 7 campeões e o
+  vice da 1ª). Valve Premier Cup (`src.type: "msi"`): os 2 finalistas da copa de cada liga e, com 7 ligas, o 3º da copa
+  das 2 primeiras do coeficiente, 16 no total.
 - Imports (`importsOk`, chamado por `regionOk` no mercado): até 2 titulares não residentes. Nas regras "eu" (EPL) e "apac"
   (PPL), a região vale menos os países das listas das outras ligas (`resident`, task 28): nórdico, russo e quem é da SPL
   são imports na EPL. Residente é quem tem país da
@@ -447,7 +470,7 @@ no LoL. O código fica em `js/core/league.js` (`CSLeague`), e o estado do cenár
   para sempre.
 - Dinheiro (`capOf`, `floorOf`, `capOk`, `money`): teto por liga sobre a folha, piso, cota de 40% do teto na janela e
   fator de ±3% por semestre entre 0,6 e 1,6. Faixa de teto (`st.fr.band`, task 28): todo teto fica entre 60% (`capMin`)
-  e 130% da média dos tetos brutos das 8 ligas (`capMean`), e o teto de partida vai até a metade do caminho para a
+  e 130% da média dos tetos brutos das ligas (`capMean`), e o teto de partida vai até a metade do caminho para a
   média (`capInit`). Save antigo ganha a faixa em `LG.ensure`, valendo do semestre seguinte (`band.from`), com notícia
   na virada. Sem faixa (`band: false`, só testes e medição): o 3º menor teto e ±5%.
 - Bônus de casa (`st.fr.home`, 15%): em `acceptP` e `renewP`, na liga em que o jogador é residente, a oferta conta 15%
@@ -1292,7 +1315,7 @@ O roteador (`js/app/router.js`) usa o hash do endereço (`#/torneios/<id>?aba=gr
 
 | Rota | Tela |
 |---|---|
-| `#/inicio` | Jogos da semana por torneio e fase, a semana que vem (torneios principais com participantes e desfalques por visto já anunciados), ranking e últimas matérias. Torneio que ainda não sorteou os confrontos mostra os participantes. Os classificatórios ficam recolhidos. Na franquia, a tabela da liga fica ao lado dos jogos, com seletor das 8 ligas; na semana de copa, playoffs, MSI ou Major, a chave fica no lugar. Sem temporada: boas-vindas, com ano inicial, semente opcional e a escolha do cenário (atual, do zero ou franquia) |
+| `#/inicio` | Jogos da semana por torneio e fase, a semana que vem (torneios principais com participantes e desfalques por visto já anunciados), ranking e últimas matérias. Torneio que ainda não sorteou os confrontos mostra os participantes. Os classificatórios ficam recolhidos. Na franquia, a tabela da liga fica ao lado dos jogos, com seletor das ligas (7 na pirâmide, 8 no clássico); na semana de copa, playoffs, MSI ou Major, a chave fica no lugar. Sem temporada: boas-vindas, com ano inicial, semente opcional e a escolha do cenário (atual, do zero ou franquia) |
 | `#/torneios` | Torneios do semestre por bloco |
 | `#/torneios/<id>` | Página do torneio: visão geral (formato, sede, participantes), chaves e grupos, jogos e estatísticas |
 | `#/calendario` | Grade das 26 semanas, uma linha por tipo de torneio |
@@ -1305,7 +1328,7 @@ O roteador (`js/app/router.js`) usa o hash do endereço (`#/torneios/<id>?aba=gr
 | `#/ranking` | VRS (que decide convites) ou CSTV, global ou por região |
 | `#/estatisticas` | Melhores jogadores do ano, com mínimo de mapas ajustável |
 | `#/premios` | Top 20, revelação e time do ano, parciais durante o ano |
-| `#/ligas` | Cenário franquia: tabela de cada liga com teto e piso, coeficiente com as vagas do Major e a fila de cada VPC. Só aparece no menu Mundo quando a temporada é de franquia |
+| `#/ligas` | Cenário franquia: tabela de cada liga com teto e piso, coeficiente com as vagas do Major, o VPC de cada liga e, na pirâmide, as orgs em espera ("Em espera"). Só aparece no menu Mundo quando a temporada é de franquia |
 | `#/historico` | Campeões e resumos dos semestres |
 | `#/noticias` | Matérias, melhores momentos e notícias |
 | `#/recordes` | Recordes, hall da fama, mais vitoriosos e mapas do semestre |

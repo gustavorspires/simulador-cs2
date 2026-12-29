@@ -1,4 +1,5 @@
-# Cenário franquia: tela das ligas com 8 tabelas, coeficiente e filas do VPC (a segunda divisão, antigo Ascend). O VPC
+# Cenário franquia (pirâmide): tela das ligas com 7 tabelas, coeficiente, o VPC de cada liga (a segunda divisão, antigo
+# Ascend) e a fila de orgs em espera. O VPC
 # roda em segundo plano: não aparece na tela inicial, só na aba de torneios e na tela das ligas.
 import os, re
 from _lib import run, page, fresh, check, timed
@@ -104,7 +105,7 @@ async def main(p, base):
     await pg.evaluate("()=>{SS.hold=2; navigate('/inicio')}"); await pg.wait_for_timeout(200)
     check("VPC" not in await pg.evaluate("()=>document.querySelector('#v-page').innerText"), "semana já jogada também sem o VPC")
     await pg.evaluate("()=>{SS.hold=null}")
-    # Tela inicial: a tabela da liga dos jogos ao lado deles, na ordem de ligaTable, com seletor das 8 ligas.
+    # Tela inicial: a tabela da liga dos jogos ao lado deles, na ordem de ligaTable, com seletor das 7 ligas.
     await pg.evaluate("()=>{SS.hold=null; navigate('/inicio')}"); await pg.wait_for_timeout(200)
     h = await pg.evaluate("""()=>{const b=document.querySelector('#v-page .home-lg'); if(!b) return null;
       const lg=b.dataset.lg, e=SS.st.events.find(x=>x.kind==='liga'&&x.tier==='liga'&&x.lg===lg), shown=[...document.querySelectorAll('#v-page .home-main .wk-h a')].map(a=>a.textContent);
@@ -115,7 +116,7 @@ async def main(p, base):
     # Franquia é MD1 (vale a vitória): V, D e Rounds no lugar de Pts e do saldo de mapas, com a legenda.
     check(h and all(x in h["head"] for x in ["#", "Equipe", "J", "V", "D", "Rounds"]) and not any(x in h["head"] for x in ["Turno", "Pts", "Saldo"]), f"tabela compacta em MD1 {h and h['head']!r}")
     check(await pg.evaluate("()=>(document.querySelector('#v-page .home-lg .lg-pts')||{}).innerText==='MD1: vale a vitória.'"), "tabela compacta com a legenda do MD1")
-    check(h and len(h["opts"]) == 8 and h["opts"] == ["EPL", "VLCS", "SPL", "NMCS", "CBCS", "LLCS", "CSPL", "PPL"], f"seletor com as siglas das 8 ligas e sem o VPC {h and h['opts']}")
+    check(h and len(h["opts"]) == 7 and h["opts"] == ["EPL", "VLCS", "SPL", "NMCS", "CBCS", "CSPL", "PPL"], f"seletor com as siglas das 7 ligas e sem o VPC {h and h['opts']}")
     ttl = await pg.evaluate("()=>[...document.querySelectorAll('#home-lg option')].map(o=>o.title)")
     check(ttl[0] == "European Premier League" and all(ttl), f"seletor: nome completo no title {ttl}")
     other = await pg.evaluate("""l=>{const s=document.querySelector('#home-lg'), o=[...s.options].map(x=>x.value).find(v=>v!==l); s.value=o; s.dispatchEvent(new Event('change',{bubbles:true})); return o}""", h["lg"])
@@ -124,9 +125,9 @@ async def main(p, base):
       return [b.dataset.lg, [...b.querySelectorAll('tbody tr')].map(r=>r.dataset.id).join()===CSSeason.ligaTable(e,'total').join()]}""")
     check(h2 == [other, True], f"o seletor troca a liga {h2} {other}")
     # Gestor: a tabela é a da liga da equipe gerida.
-    g = await pg.evaluate("""()=>{const e=SS.st.events.find(x=>x.kind==='liga'&&x.tier==='liga'&&x.lg==='br'), id=e.teams[0]; SS.st.gm=SS.st.gm||{}; const old=SS.st.gm.teams; SS.st.gm.teams={[id]:{who:'Teste'}};
+    g = await pg.evaluate("""()=>{const e=SS.st.events.find(x=>x.kind==='liga'&&x.tier==='liga'&&x.lg==='sa'), id=e.teams[0]; SS.st.gm=SS.st.gm||{}; const old=SS.st.gm.teams; SS.st.gm.teams={[id]:{who:'Teste'}};
       HLG.lg=null; navigate('/inicio'); const lg=document.querySelector('#v-page .home-lg').dataset.lg; SS.st.gm.teams=old; HLG.lg=null; return lg}""")
-    check(g == "br", f"modo gestor: tabela da liga da equipe gerida ({g})")
+    check(g == "sa", f"modo gestor: tabela da liga da equipe gerida ({g})")
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
     check("VPC" not in t, "tela inicial com a tabela não cita o VPC")
     # Página do evento de liga em Torneios: classificação com 10 linhas e as rodadas.
@@ -144,13 +145,13 @@ async def main(p, base):
     check(await pg.evaluate("()=>document.querySelectorAll('#v-page .ev-body tbody tr[data-id]').length") == 10, "visão geral do evento de liga mostra a classificação")
     await timed(pg, "/ligas"); await pg.wait_for_timeout(150)
     n = await pg.evaluate("()=>document.querySelectorAll('#v-page .lg-liga table').length")
-    check(n == 8, f"8 tabelas de liga ({n})")
+    check(n == 7, f"7 tabelas de liga ({n})")
     rows = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .lg-liga')].map(s=>s.querySelectorAll('tbody tr').length)")
-    check(sum(rows) == 62, f"62 equipes nas ligas {rows}")
+    check(sum(rows) == 58, f"58 equipes nas ligas {rows}")
     head = await pg.evaluate("()=>document.querySelector('#v-page .lg-liga thead').innerText")
     check(all(x in head for x in ["J", "V", "D", "Rounds", "Turno"]) and "Pts" not in head and "Saldo" not in head, f"colunas da tabela em MD1 {head!r}")
     reg = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .lg-liga .lg-pts')].map(p=>p.innerText)")
-    check(len(reg) == 8 and all(x == "MD1: vale a vitória." for x in reg), f"legenda do MD1 nas 8 tabelas ({reg[:1]})")
+    check(len(reg) == 7 and all(x == "MD1: vale a vitória." for x in reg), f"legenda do MD1 nas 7 tabelas ({reg[:1]})")
     check(await pg.evaluate("()=>SS.st.fr.bo===1 && SS.st.events.filter(e=>e.kind==='liga').every(e=>e.series.every(c=>Math.max(...c.w)===1))"), "franquia nasce em MD1: liga e VPC só com séries MD1")
     j = await pg.evaluate("""()=>{const s=document.querySelector('#v-page .lg-liga'), e=SS.st.events.find(x=>x.kind==='liga'&&x.tier==='liga'&&x.lg===s.dataset.lg);
       return [+s.querySelector('tbody tr td.j').innerText, e.phases.filter(p=>p.week<SS.st.week).length, SS.st.week]}""")
@@ -158,16 +159,18 @@ async def main(p, base):
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
     check("Coeficiente" in t and "Vagas no Major" in t, "seção do coeficiente com as vagas do Major")
     sl = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .lg-coef tbody tr td.vg')].map(x=>+x.innerText)")
-    check(sl == [6, 4, 3, 3, 2, 2, 2, 2], f"vagas do Major pela ordem do coeficiente {sl}")
+    check(sl == [6, 4, 4, 3, 3, 2, 2], f"vagas do Major pela ordem do coeficiente {sl}")
     asc = await pg.evaluate("()=>document.querySelectorAll('#v-page .lg-asc').length")
-    check(asc == 6, f"6 filas do VPC ({asc})")
+    check(asc == 7, f"7 VPCs, um por liga ({asc})")
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
-    check(all(x in t for x in ["EPL", "European Premier League", "VPC Europe", "VPC LatAm", "Valve Premier Cup"]), "tela das ligas com siglas, nome completo e VPC")
+    check(all(x in t for x in ["EPL", "European Premier League", "VPC Europe", "VPC South America", "VPC Russia", "Valve Premier Cup"]) and "VPC LatAm" not in t, "tela das ligas com siglas, nome completo e VPC")
+    wt = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .lg-asc .lg-wait')].map(p=>p.innerText)")
+    check(len(wt) == 7 and all(x.startswith("Em espera: ") for x in wt) and any("RED Canids" in x for x in wt), f"fila de cada liga em espera ({wt[:1]})")
     await no_old(pg, "#/ligas")
     if os.environ.get("NOMES_SHOT"): await pg.screenshot(path=os.path.join(os.environ["NOMES_SHOT"], "nomes-ligas.png"), full_page=True)
     await timed(pg, "/torneios"); await pg.wait_for_timeout(150)
     na = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .ev-row b')].filter(b=>b.innerText.startsWith('VPC ')).length")
-    check(na == 6, f"aba de torneios lista os 6 VPCs ({na})")
+    check(na == 7, f"aba de torneios lista os 7 VPCs ({na})")
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
     check(all(x in t for x in ["EPL Cup", "Kubok VLCS", "NMCS-cupen", "Copa CBCS", "EPL Finals", "Valve Premier Cup Seoul", "Valve Major Cologne"]), "torneios com os nomes novos")
     await no_old(pg, "#/torneios")
@@ -179,7 +182,7 @@ async def main(p, base):
         await timed(pg, path); await pg.wait_for_timeout(100)
     # Ranking > Coeficiente, antes do primeiro MSI e Major.
     r = await coef(pg)
-    check(r and r["n"] == 8 and r["order"] == r["want"], f"ranking: coeficiente com 8 ligas na ordem de coefTable {r and r['order']}")
+    check(r and r["n"] == 7 and r["order"] == r["want"], f"ranking: coeficiente com 7 ligas na ordem de coefTable {r and r['order']}")
     check(r["vg"] == r["slots"] == 24, f"vagas no Major somam o total {r['vg']}")
     check("Semente" in r["head"] and all(c == [""] for c in r["sems"]), f"semestre sem dado fica vazio, com a semente {r['head']}")
     check(r["mine"] == [], "sem equipe gerida: nenhuma linha em destaque")
@@ -207,7 +210,7 @@ async def main(p, base):
     await pg.evaluate("()=>{HLG.lg=null; document.querySelector('#sb-week').click()}"); await pg.wait_for_function("()=>!SS.busy", timeout=60000)
     await timed(pg, "/torneios"); await pg.wait_for_timeout(150)
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
-    check(all(f"{x} Last Chance" in t for x in ["EPL", "VLCS", "SPL", "NMCS", "CBCS", "LLCS", "CSPL", "PPL"]), "torneios lista os 8 Last Chance")
+    check(all(f"{x} Last Chance" in t for x in ["EPL", "VLCS", "SPL", "NMCS", "CBCS", "CSPL", "PPL"]) and "LLCS" not in t, "torneios lista os 7 Last Chance")
     lc = await pg.evaluate("()=>SS.st.events.find(e=>e.kind==='lc'&&e.lg==='eu').id")
     await timed(pg, f"/torneios/{lc}?aba=grupos"); await pg.wait_for_timeout(150)
     tb = await pg.evaluate("""id=>{const e=SS.st.events.find(x=>x.id===id), s=document.querySelector('#v-page .fmt-liga'); if(!s) return null;
@@ -219,16 +222,16 @@ async def main(p, base):
     check("EPL Studio" in t and "Classificadas" in t, "Last Chance: estúdio LAN e classificadas na visão geral")
     await timed(pg, "/ligas"); await pg.wait_for_timeout(150)
     lgd = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .lg-liga .lg-lc-leg')].map(p=>p.innerText)")
-    check(len(lgd) == 8 and all("o Last Chance por" in x for x in lgd) and await pg.evaluate("()=>document.querySelectorAll('#v-page .lg-liga .chip.lg-lc').length") == 32, f"ligas: legenda e chip do Last Chance ({lgd[:1]})")
+    check(len(lgd) == 7 and all("o Last Chance por" in x for x in lgd) and await pg.evaluate("()=>document.querySelectorAll('#v-page .lg-liga .chip.lg-lc').length") == 28, f"ligas: legenda e chip do Last Chance ({lgd[:1]})")
     await timed(pg, "/calendario"); await pg.wait_for_timeout(100)
-    check(await pg.evaluate("()=>[...document.querySelectorAll('#v-page .cal-bar .nm')].filter(x=>/Last Chance$/.test(x.textContent)).length") == 8, "calendário: os 8 Last Chance")
+    check(await pg.evaluate("()=>[...document.querySelectorAll('#v-page .cal-bar .nm')].filter(x=>/Last Chance$/.test(x.textContent)).length") == 7, "calendário: os 7 Last Chance")
     # Task 26: playoff de acesso na semana 26, depois do Major. Aparece em Torneios, na página do evento, na tela das ligas
     # e no noticiário da tela inicial.
     while await pg.evaluate("()=>SS.st.week<=26"):
         await pg.evaluate("()=>document.querySelector('#sb-week').click()"); await pg.wait_for_function("()=>!SS.busy", timeout=120000)
     await timed(pg, "/torneios"); await pg.wait_for_timeout(150)
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
-    check(all(f"{x} Promotion" in t for x in ["EPL", "VLCS", "SPL", "NMCS", "CBCS", "LLCS", "CSPL", "PPL"]), "torneios lista os 8 playoffs de acesso")
+    check(all(f"{x} Promotion" in t for x in ["EPL", "VLCS", "SPL", "NMCS", "CBCS", "CSPL", "PPL"]), "torneios lista os 7 playoffs de acesso")
     pr = await pg.evaluate("()=>{const e=SS.st.events.find(e=>e.kind==='promo'&&!e.cancelled&&e.series.length); return e&&{id:e.id, names:e.teams.map(id=>SD().teams[id].name), w:e.series[0].w, bo:e.series[0].bo}}")
     check(pr and pr["bo"] == 5 and max(pr["w"]) == 3, f"playoff de acesso em MD5 {pr}")
     await timed(pg, f"/torneios/{pr['id']}"); await pg.wait_for_timeout(150)
@@ -238,11 +241,11 @@ async def main(p, base):
     check(await pg.evaluate("()=>document.querySelectorAll('#v-page .m.done').length") == 1, "página do playoff de acesso: a série jogada")
     await timed(pg, "/ligas"); await pg.wait_for_timeout(150)
     lp = await pg.evaluate("()=>[document.querySelectorAll('#v-page .lg-liga .lg-promo').length, document.querySelectorAll('#v-page .lg-liga .chip.lg-pr').length, document.querySelectorAll('#v-page .lg-asc .chip.lg-pr').length, (document.querySelector('#v-page .lg-liga .lg-pr-leg')||{}).innerText]")
-    check(lp[0] == 8 and lp[1] >= 1 and lp[2] >= 1 and "playoff de acesso" in (lp[3] or ""), f"ligas: playoff de acesso na tabela da liga e no VPC {lp}")
+    check(lp[0] == 7 and lp[1] >= 1 and lp[2] >= 1 and "playoff de acesso" in (lp[3] or ""), f"ligas: playoff de acesso na tabela da liga e no VPC {lp}")
     await timed(pg, "/inicio"); await pg.wait_for_timeout(150)
     check("Promotion" in await pg.evaluate("()=>document.querySelector('#v-page').innerText"), "tela inicial: notícia do playoff de acesso")
     await timed(pg, "/calendario"); await pg.wait_for_timeout(100)
-    check(await pg.evaluate("()=>[...document.querySelectorAll('#v-page .cal-bar .nm')].filter(x=>/Promotion$/.test(x.textContent)).length") == 8, "calendário: os 8 playoffs de acesso")
+    check(await pg.evaluate("()=>[...document.querySelectorAll('#v-page .cal-bar .nm')].filter(x=>/Promotion$/.test(x.textContent)).length") == 7, "calendário: os 7 playoffs de acesso")
     s0 = await pg.evaluate("()=>SS.st.year*2+SS.st.sem")
     for i in range(3):
         if await pg.evaluate("()=>SS.st.year*2+SS.st.sem") > s0: break
@@ -250,9 +253,9 @@ async def main(p, base):
     r = await coef(pg)
     check(r["order"] == r["want"] and r["vg"] == r["slots"] == 24, "coeficiente depois do semestre: ordem e vagas")
     check(all(len(c) == 2 and c[0] != "" for c in r["sems"]), f"o semestre com MSI e Major tem valor {r['sems']}")
-    await pg.evaluate("()=>{SS.st.gm=SS.st.gm||{}; window.__gm=SS.st.gm.teams; const e=SS.st.events.find(x=>x.kind==='liga'&&x.tier==='liga'&&x.lg==='br'); SS.st.gm.teams={[e.teams[0]]:{who:'Teste'}}}")
+    await pg.evaluate("()=>{SS.st.gm=SS.st.gm||{}; window.__gm=SS.st.gm.teams; const e=SS.st.events.find(x=>x.kind==='liga'&&x.tier==='liga'&&x.lg==='sa'); SS.st.gm.teams={[e.teams[0]]:{who:'Teste'}}}")
     r = await coef(pg)
-    check(r["mine"] == ["br"], f"liga da equipe gerida em destaque {r['mine']}")
+    check(r["mine"] == ["sa"], f"liga da equipe gerida em destaque {r['mine']}")
     await pg.evaluate("()=>{SS.st.gm.teams=window.__gm}")
     await timed(pg, "/historico"); await pg.wait_for_timeout(150)
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
