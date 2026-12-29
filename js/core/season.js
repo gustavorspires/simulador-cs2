@@ -1703,6 +1703,7 @@ const CSSeason = (() => {
     if (sh && (sh.up.length || sh.down.length)) { const L = l => l.map(p => p.nick).join(", "); news(st, SEM, `Adaptação: com ${sh.why}, ${[sh.up.length ? `${L(sh.up)} ${sh.up.length > 1 ? "crescem" : "cresce"}` : "", sh.down.length ? `${L(sh.down)} ${sh.down.length > 1 ? "sentem" : "sente"} a mudança` : ""].filter(Boolean).join(" e ")}.`, "info"); }
     if (st.fr) LG.promoTurn(st, db, CTX);   // playoff de acesso: a vaga troca de dono antes das renovações da virada
     MK.semesterEnd(st, db, CTX);
+    if (st.fr && st.fr.layout === "piramide") joinNewTeams(st, db);   // pirâmide: equipe do editor pega a vaga no VPC antes de a fila completar os 8
     if (st.fr) LG.semesterEnd(st, db, CTX);   // franquia: vendas de vaga e expansão, antes do calendário novo
     if (!st.scene && !st.fr) MK.addFranchise(st, db, CTX);   // temporadas antigas recebem as organizações novas na virada (no cenário do zero, elas vêm do catálogo; na franquia, das tabelas)
     const newYear = st.sem === 2;
@@ -1723,7 +1724,7 @@ const CSSeason = (() => {
     else if (zp) applyZeroPool(st, db, zp, py, ps);
     else if (!st.scene && R(st).maps.rotate && !newPool) rotateMaps(st, db, playedCount, py, ps, major && major.winner);
     // Novas equipes criadas pelo usuário entram no circuito no semestre seguinte.
-    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; if (st.fr) LG.adopt(st, db, t, { user: true, news: m => news(st, 0, m, "mercado") }); }   // franquia: entra no VPC da liga dela (pirâmide: se houver vaga)
+    joinNewTeams(st, db);
     VR.compute(st, db); VR.newSemester(st);   // ranking já com os elencos da janela
     setupSemester(st, db);
     // Modo gestor: equipe gerida que entra na semana 0 com menos de 5 é avisada. Ninguém completa o elenco dela na virada
@@ -1733,6 +1734,12 @@ const CSSeason = (() => {
     PR.push(st, PR.semesterArticle(st, db, semSnap, rankList(st, db)));   // balanço do semestre e panorama do próximo
     ST.afterTurnover(st, db, lineup0, news);
     return { semesterEnded: summary };
+  }
+
+  // Equipe nova do usuário (ativa, 5 jogadores, fora do circuito) entra no circuito. Franquia: vai para o VPC da liga dela
+  // (pirâmide: se houver vaga; cheio, fim da fila).
+  function joinNewTeams(st, db) {
+    for (const t of Object.values(db.teams)) if (!st.teams.includes(t.id) && t.active !== false && !t.disbanded && t.players.length === 5) { st.teams.push(t.id); st.elo[t.id] = 1400; st.eloHist[t.id] = [1400]; st.fatigue[t.id] = 0; st.earnings[t.id] = 0; st.titles[t.id] = []; if (st.fr) LG.adopt(st, db, t, { user: true, news: m => news(st, 0, m, "mercado") }); }
   }
 
   // Regras novas para o semestre seguinte (formatos, calendário, mapas e mundo). As de partida valem a temporada toda.

@@ -77,7 +77,8 @@ que não repete nenhuma equipe que já existe (acabando a lista de nomes, o nome
 Quem cai da franquia (playoff de acesso ou venda da vaga) vai para o VPC. Se o VPC passar de 8, o último da tabela
 final do VPC no semestre volta para o fim da fila e o elenco dele fica livre (quem ela emprestou também). O mercado não
 cria orgs na pirâmide. Uma equipe nova do editor entra direto no VPC da liga dela, com o elenco, se o VPC tiver menos
-de 8; cheio, ela vai para o fim da fila, sem elenco. Os dois casos saem nas notícias. A tela Mundo → Ligas mostra a fila de cada liga em "Em espera".
+de 8; cheio, ela vai para o fim da fila, sem elenco. Na virada, ela pega a vaga antes do sorteio, e a fila só completa
+o que faltar até 8. Os dois casos saem nas notícias. A tela Mundo → Ligas mostra a fila de cada liga em "Em espera".
 
 No clássico, as 44 orgs sem vaga ficam em 6 VPCs de até 12, pelo VRS. Alguns alimentam duas ligas: o da Rússia e da
 CEI, e o do Brasil e da LLCS. Nesses, cada org disputa a vaga da própria liga. Org criada pelo mercado entra no fim do

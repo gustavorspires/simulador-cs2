@@ -74,7 +74,7 @@ Hoje o VPC (Valve Professional Circuit) mistura ligas (CIS alimenta VLCS e SPL, 
 - Na virada, o VPC de cada liga perde quem sobe (playoff, compra de vaga, expansão), fecha ou fica sem organização, ganha quem cai da franquia e sorteia na fila daquela liga, com o RNG da temporada, até ter 8. A sorteada vira ativa, entra no VPC e monta elenco no próximo mercado.
 - Fila vazia: cria uma org fictícia com nome da região (lista curta de nomes por liga, sem repetir org existente) e tag.
 - Quem cai da franquia (playoff de acesso, venda) vai para o VPC. Se o VPC passar de 8, o último da tabela final do VPC no semestre volta para a fila.
-- Org que o mercado cria ou reativa no meio da corrida vai para o fim da fila, sem elenco no VPC. Equipe do editor entra no VPC com o elenco se houver vaga (menos de 8); senão, fim da fila. As duas saídas viram notícia.
+- Org que o mercado cria ou reativa no meio da corrida vai para o fim da fila, sem elenco no VPC. Equipe do editor entra no VPC com o elenco se houver vaga (menos de 8); senão, fim da fila. Na virada, ela entra antes do sorteio da fila. As duas saídas viram notícia.
 - A CSPL começa com 5 e completa os 8 na primeira virada.
 
 ### Expansão

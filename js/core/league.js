@@ -748,7 +748,8 @@ const CSLeague = (() => {
     t.slot = false; dpRefresh(st, db, t);
     if (pyr(st)) {
       const k = poolOf(t.lg, st), P = st.fr.pools[k] = st.fr.pools[k] || [], say = opts.news || (() => {});
-      if (opts.user && (P.includes(t.id) || P.length < VPC_N)) {
+      const seats = P.filter(id => id !== t.id && alive(db, id) && !db.teams[id].slot && !db.teams[id].orgless).length;   // quem fecha ou fica sem organização sai na virada
+      if (opts.user && seats < VPC_N) {
         if (!P.includes(t.id)) P.push(t.id);
         say(`A ${t.name}, equipe nova, entra direto no ${POOLS[k].name} com o elenco dela.`);
         return;

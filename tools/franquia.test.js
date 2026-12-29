@@ -1537,11 +1537,19 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const s0 = st.sem; while (st.sem === s0) S.advanceWeek(st, db);
   ok(LG.pools(st).every(k => st.fr.pools[k].length === 8), `pirâmide: todo VPC com 8 depois da primeira virada (${LG.pools(st).map(k => k + " " + st.fr.pools[k].length).join(", ")})`);
   ok(st.fr.pools.nam.includes(t1.id), "pirâmide: a equipe do editor segue no VPC depois da virada");
-  // Equipe do editor que aparece na virada (season.js): o VPC já está cheio, então ela vai para o fim da fila.
-  const t2 = mk("ed-eu", "eu", "DE"), r2 = [...t2.players], s1 = st.sem;
-  while (st.sem === s1) S.advanceWeek(st, db);
+  // Equipe do editor com o VPC cheio (8 vivos): vai para o fim da fila, sem elenco.
+  const t2 = mk("ed-eu", "eu", "DE"), r2 = [...t2.players];
+  st.teams.push(t2.id); LG.adopt(st, db, t2, { user: true, news: m => S.CTX.news(st, 0, m, "mercado") });
   ok(st.fr.wait.eu[st.fr.wait.eu.length - 1] === t2.id && t2.active === false && !t2.players.length && r2.every(id => !db.players[id].team || db.players[id].team !== t2.id), `pirâmide: equipe do editor com o VPC cheio vai para o fim da fila (${st.fr.wait.eu.slice(-2).join(", ")})`);
   ok(st.news.some(x => /Teste ed-eu, equipe nova, vai para o fim da fila da EPL/.test(x.text)), "pirâmide: notícia da equipe do editor que foi para a fila");
+  // Equipe do editor que aparece na virada numa liga com o VPC abaixo de 8 antes do sorteio: pega a vaga com o elenco,
+  // e a fila completa o resto até 8.
+  S.MK.leaveCS(st, db, db.teams[st.fr.pools.cei[0]], S.CTX, "teste");   // fecha uma org do VPC da CEI: 7 antes do sorteio
+  const t3 = mk("ed-cei", "cei", "UA"), r3 = [...t3.players], s2 = st.sem;
+  while (st.sem === s2) S.advanceWeek(st, db);
+  ok(st.fr.pools.cei.includes(t3.id) && t3.active !== false && st.teams.includes(t3.id) && r3.every(id => t3.players.includes(id) && db.players[id].team === t3.id), `pirâmide: equipe do editor na virada entra no VPC da CEI com o elenco (${st.fr.pools.cei.join(", ")})`);
+  ok(st.fr.pools.cei.length === 8, `pirâmide: o VPC da CEI termina com 8 (${st.fr.pools.cei.length})`);
+  ok(st.news.some(x => /Teste ed-cei, equipe nova, entra direto no VPC CIS/.test(x.text)), "pirâmide: notícia da equipe do editor que entrou no VPC na virada");
   // Corte: VPC com 9 na virada perde um para a fila e volta a 8.
   const extra = db.teams[st.fr.wait.nor[0]];
   MK.enlist(st, db, extra, S.CTX); st.fr.wait.nor = st.fr.wait.nor.filter(x => x !== extra.id); st.fr.pools.nor.push(extra.id);
