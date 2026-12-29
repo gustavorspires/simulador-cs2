@@ -845,13 +845,15 @@ const CSLeague = (() => {
   }
   // Preço de uma vaga na liga: o da venda de vaga e o da taxa de expansão.
   const slotPrice = (st, lg) => Math.round(1.5 * capOf(st, lg));
-  // Condição de expansão: as 2 melhores do VPC (cands) pelo VRS alcançam a mediana do VRS das franquias da liga. Org
-  // nunca ranqueada fica de fora: sem pontos, vrs() devolve o ELO, que é outra escala.
+  // Condição de expansão: as 2 melhores do VPC (cands) pelo VRS alcançam 60% da mediana do VRS das franquias da liga
+  // (EXP_RATIO; o VPC só joga o VPC e soma menos VRS). Org nunca ranqueada fica de fora: sem pontos, vrs() devolve o ELO,
+  // que é outra escala.
+  const EXP_RATIO = 0.6;
   function expReady(st, db, lg, cands) {
     const ranked = id => !st.vrs || st.vrs.pts[id] != null;
     const v = st.fr.lg[lg].slots.filter(id => alive(db, id) && ranked(id)).map(id => vrs(st, id)).sort((a, b) => a - b), n = v.length;
     const best = cands.filter(ranked).map(id => vrs(st, id)).sort((a, b) => b - a);
-    return n > 0 && best.length >= 2 && best[1] >= (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2);
+    return n > 0 && best.length >= 2 && best[1] >= EXP_RATIO * (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2);
   }
   // Org entra na liga: ganha a vaga e sai do pool do VPC.
   function enter(st, db, lg, id, at) {
@@ -1021,7 +1023,7 @@ const CSLeague = (() => {
       }
     }
     // Expansão pelo nível da própria liga (o coeficiente não conta): 2 vagas, até 12. Em cada virada a liga soma 1 em
-    // L.expRun se as 2 melhores do VPC alcançam a mediana das franquias (expReady), senão volta a 0. Com o playoff de
+    // L.expRun se as 2 melhores do VPC alcançam 60% da mediana das franquias (expReady), senão volta a 0. Com o playoff de
     // acesso (st.fr.promo), 3 seguidas anunciam a expansão, feita na virada seguinte (o playoff daquele semestre fica
     // suspenso, ver promoPair); sem ele (opts.promo = false), a 4ª seguida já expande. Entra, na ordem da fila, quem tem
     // caixa para a taxa (slotPrice), dividida entre os donos das vagas. (L.top2 de save antigo não é lido.)
