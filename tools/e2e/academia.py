@@ -71,6 +71,8 @@ async def main(p, base):
     await go(pg, "/ligas")
     a = await pg.evaluate("()=>{const d=[...document.querySelectorAll('.lg-liga .lg-acad')]; return [d.length, d.filter(x=>x.open && x.querySelector('table tbody tr')).length, Object.keys(SS.st.fr.acl.lg).length, d.every(x=>x.textContent.includes('Academy'))]}")
     check(a[0] == a[2] and a[1] == a[2] and a[3], f"liga de academia aberta dentro de cada liga {a}")
+    c = await pg.evaluate("()=>{const t=Object.values(SS.st.db.teams).find(t=>t.acad && crestOf(t)); if(!t) return null; const v=CSAcademy.team(SS.st.db, t.acad.id); return [crestOf(v)===crestOf(t), !!crestOf(t)]}")
+    check(c is None or all(c), f"academia usa o escudo da org dona {c}")
 
     cup = await pg.evaluate("()=>{const e=SS.st.events.find(e=>e.teams.length && e.teams.every(x=>x.endsWith('~ac'))); return e && e.id}")
     check(cup, "copa das academias nos torneios")
