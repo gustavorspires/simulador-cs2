@@ -65,6 +65,7 @@ function gmOffers(st, W, id) {
     ${old.length ? `<h3 class="sub-h">Anteriores</h3><ul class="gm-log">${old.map(o => `<li><span class="mute">${o.y} · ${o.s}º sem.</span> ${esc(W.teams[o.from] ? W.teams[o.from].name : o.from)} por ${esc(W.players[o.pid] ? W.players[o.pid].nick : o.pid)}: ${fmt$(o.fee)} · ${esc(o.status)}</li>`).join("")}</ul>` : ""}
     ${gmHelp("As propostas chegam quando a janela abre, no fim do Major. Equipes da IA vão atrás de quem melhora o time delas, respeitando a trava de região e o perfil de contratação. Aceitar fecha o acordo entre os clubes, mas o jogador ainda decide se vai.")}`;
 }
+const gmSubOpts = (reg, cur) => `<option value="">todas</option>${MK.subsOf(reg).map(x => `<option ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("")}`;
 function gmFilters() {
   const F = GMV.F, opt = (v, l, cur) => `<option value="${v}" ${String(cur ?? "") === String(v) ? "selected" : ""}>${l}</option>`;
   const mob = typeof matchMedia !== "undefined" && matchMedia("(max-width:700px)").matches;
@@ -75,6 +76,7 @@ function gmFilters() {
     <label>Função<select id="gmf-role">${opt("", "todas", F.role)}${ROLES_G.map(r => opt(r, r, F.role)).join("")}</select></label>
     <label>IGL<select id="gmf-igl">${opt("", "tanto faz", F.igl ? "1" : "")}${opt("1", "só IGL", F.igl ? "1" : "")}</select></label>
     <label>Região<select id="gmf-region">${opt("", "todas", F.region)}${S.REGIONS.map(r => opt(r, r, F.region)).join("")}</select></label>
+    <label>Sub-região<select id="gmf-sub">${gmSubOpts(F.region, F.sub)}</select></label>
     <label>País<input id="gmf-country" value="${esc(F.country || "")}" placeholder="BR"></label>
     <div class="two"><label>Idade mín.<input type="number" id="gmf-amin" value="${F.ageMin || ""}"></label><label>Idade máx.<input type="number" id="gmf-amax" value="${F.ageMax || ""}"></label></div>
     <div class="two"><label>OVR mín.<input type="number" id="gmf-ovr" value="${F.ovrMin || ""}"></label><label>OVR máx.<input type="number" id="gmf-ovrx" value="${F.ovrMax || ""}"></label></div>
@@ -159,7 +161,7 @@ function renderGestao(el, q) {
 }
 function gmReadFilter() {
   const v = s => { const e = $(s); return e ? e.value : ""; }, num = s => v(s) === "" ? undefined : +v(s);
-  GMV.F = { q: v("#gmf-q").trim() || undefined, status: v("#gmf-status") || undefined, role: v("#gmf-role") || undefined, igl: v("#gmf-igl") === "1" || undefined, region: v("#gmf-region") || undefined, country: v("#gmf-country").trim() || undefined,
+  GMV.F = { q: v("#gmf-q").trim() || undefined, status: v("#gmf-status") || undefined, role: v("#gmf-role") || undefined, igl: v("#gmf-igl") === "1" || undefined, region: v("#gmf-region") || undefined, sub: v("#gmf-sub") || undefined, country: v("#gmf-country").trim() || undefined,
     ageMin: num("#gmf-amin"), ageMax: num("#gmf-amax"), ovrMin: num("#gmf-ovr"), replace: v("#gmf-rep") || undefined, ovrMax: num("#gmf-ovrx"), potMin: num("#gmf-pot"), ctLeft: num("#gmf-ct"), feeMax: num("#gmf-fee") };
 }
 const GES_CLICK1 = (ev => {
@@ -199,6 +201,7 @@ const GES_CLICK1 = (ev => {
   if ((x = b("[data-gm-ctr]"))) { const v = +$(`[data-gm-cv="${CSS.escape(x.dataset.gmCtr)}"]`).value; return gmAct((st, W) => GM.respond(st, W, x.dataset.gmCtr, "contra", v, gmCtx)); }
 });
 const GES_CHANGE2 = (ev => {
+  if (ev.target.id === "gmf-region") { const s = $("#gmf-sub"); if (s) s.innerHTML = gmSubOpts(ev.target.value); return; }
   const v = ev.target.closest && ev.target.closest("[data-gm-vote]"); if (!v) return;
   const tid = v.dataset.gmVote, map = v.value || null;
   gmAct((st, W) => S.setMapVote(st, W, tid, map));

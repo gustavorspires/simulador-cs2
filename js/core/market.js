@@ -13,9 +13,12 @@ const CSMarket = (() => {
   let COUNTRIES = {};
   const setCountries = c => { COUNTRIES = c || {}; };
   // Subregiões que contam como Américas ou Ásia no ranking; o resto (CEI, Europa, Turquia e Oriente Médio, África) é Europa, como no VRS.
-  const BIG = { "América do Sul": "Américas", "América do Norte": "Américas", "Mongólia": "Ásia", "Leste Asiático": "Ásia", "Sudeste Asiático": "Ásia", "Oceania": "Ásia", "Sul da Ásia": "Ásia" };
+  const BIG = { "Brasil": "Américas", "América do Sul hispânica": "Américas", "América do Norte": "Américas", "Mongólia": "Ásia", "Leste Asiático": "Ásia", "Sudeste Asiático": "Ásia", "Oceania": "Ásia", "Sul da Ásia": "Ásia" };
   const subOf = cc => (COUNTRIES[cc] || [])[1] || "?";
   const bigOf = cc => BIG[subOf(cc)] || "Europa";
+  const regionOfSub = s => BIG[s] || "Europa";
+  // Sub-regiões dos países do banco, em ordem alfabética; com região, só as dela.
+  const subsOf = reg => [...new Set(Object.values(COUNTRIES).map(c => c[1]))].filter(s => !reg || regionOfSub(s) === reg).sort((a, b) => a.localeCompare(b));
   // Proximidade cultural (idioma): CEI fala russo; escandinavos se entendem; ex-Iugoslávia idem. Bálticos ficam cada um no seu.
   const LANG = { RU: "ru", UA: "ru", BY: "ru", KZ: "ru", UZ: "ru", KG: "ru", AM: "ru", AZ: "ru", BR: "pt", PT: "pt",
     AR: "es", CL: "es", UY: "es", PE: "es", BO: "es", PY: "es", MX: "es", CO: "es", GT: "es", ES: "es",
@@ -247,27 +250,35 @@ const CSMarket = (() => {
   }
 
   // ---------- Perfil de contratação ----------
-  // De onde a equipe costuma buscar jogadores: só do próprio país (FURIA), da mesma língua com países preferidos (9z),
-  // da mesma região, ou do mundo todo (equipes internacionais). Sai do elenco no começo da temporada, com alguns ajustes.
+  // De onde a equipe costuma buscar jogadores: só do próprio país (FURIA), da mesma sub-região com países preferidos (9z),
+  // da mesma língua, da mesma região, ou do mundo todo (equipes internacionais). Sai do elenco no começo da temporada, com alguns ajustes.
   const RECRUIT_SET = {
     FUR: { scope: "country", pref: ["BR"] }, MIBR: { scope: "country", pref: ["BR"] }, paiN: { scope: "country", pref: ["BR"] },
-    "9Z": { scope: "lang", lang: "es", pref: ["AR", "UY", "CL"] },
-    // Sashi joga na Ásia: base australiana, com no máximo 2 dinamarqueses (a trava de região barra o terceiro).
-    SASHI: { scope: "set", pref: ["AU", "NZ"], ok: ["DK"] }, NRG: { scope: "lang", lang: "en", pref: ["US", "CA"] },
+    "9Z": { scope: "sub", sub: "América do Sul hispânica", pref: ["AR", "UY", "CL"] },
+    // Sashi joga na Ásia, com base na Oceania.
+    SASHI: { scope: "sub", sub: "Oceania", pref: ["AU", "NZ"] }, NRG: { scope: "sub", sub: "América do Norte", pref: ["US", "CA"] },
     SK: { scope: "region", region: "Europa" },
     FLC: { scope: "world" }, FaZe: { scope: "world" }, G2: { scope: "world" }, VIT: { scope: "world" }, NAVI: { scope: "world" }, TL: { scope: "world" }, "100T": { scope: "world" }
   };
+  // Países do elenco dentro da sub-região, do mais frequente para o menos.
+  function subPref(ps, s) {
+    const c = {}; ps.forEach(p => { if (subOf(p.country) === s) c[p.country] = (c[p.country] || 0) + 1; });
+    return Object.keys(c).sort((a, b) => c[b] - c[a]);
+  }
   function recruitOf(db, t) {
     if (RECRUIT_SET[t.tag] && !(t.recruit && t.recruit.fixed)) return (t.recruit = { ...RECRUIT_SET[t.tag], fixed: 1, lang: RECRUIT_SET[t.tag].lang || (RECRUIT_SET[t.tag].pref ? langOf(RECRUIT_SET[t.tag].pref[0]) : null) });
     if (t.recruit) return t.recruit;
     if (RECRUIT_SET[t.tag]) return (t.recruit = { ...RECRUIT_SET[t.tag], lang: RECRUIT_SET[t.tag].lang || (RECRUIT_SET[t.tag].pref ? langOf(RECRUIT_SET[t.tag].pref[0]) : null) });
     const ps = t.players.map(id => db.players[id]).filter(Boolean);
-    // Elenco com menos de 3: não dá para ler o padrão; contrata na própria região e decide de novo quando o elenco existir.
-    if (ps.length < 3) return { scope: "region", region: t.home || t.region };
+    // Elenco com menos de 3: não dá para ler o padrão; contrata na sub-região da org (sem país, na região) e decide de novo
+    // quando o elenco existir.
+    if (ps.length < 3) return t.country && subOf(t.country) !== "?" ? { scope: "sub", sub: subOf(t.country), pref: [t.country] } : { scope: "region", region: t.home || t.region };
     const cnt = (f) => { const c = {}; ps.forEach(p => { const k = f(p); c[k] = (c[k] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
-    const byC = cnt(p => p.country), byL = cnt(p => langOf(p.country)), byR = cnt(p => bigOf(p.country));
+    // Inglês não junta sub-regiões diferentes (EUA, Reino Unido e Austrália).
+    const byC = cnt(p => p.country), byS = cnt(p => subOf(p.country)).filter(x => x[0] !== "?"), byL = cnt(p => langOf(p.country)).filter(x => x[0] !== "en"), byR = cnt(p => bigOf(p.country));
     let r;
     if (byC[0] && byC[0][1] >= 4) r = { scope: "country", pref: [byC[0][0]], lang: langOf(byC[0][0]) };
+    else if (byS[0] && byS[0][1] >= 3) r = { scope: "sub", sub: byS[0][0], pref: subPref(ps, byS[0][0]) };
     else if (byL[0] && byL[0][1] >= 3) r = { scope: "lang", lang: byL[0][0], soft: byL[0][1] === 3, pref: byC.filter(([cc]) => langOf(cc) === byL[0][0]).map(([cc]) => cc) };
     else if (byR[0] && byR[0][1] >= 4) r = { scope: "region", region: byR[0][0] };
     else r = { scope: "world" };
@@ -275,13 +286,13 @@ const CSMarket = (() => {
   }
   // ---------- Contratação por época (cenário do zero) ----------
   // Cada equipe tem um nível: a abertura da região (CSScene.openness, 0 a 1) mais o jeito da organização (fixo por semente:
-  // 20% nunca saem do próprio país, as outras de -0,85 a +0,05). Até 0,25 só o próprio país; até 0,5 quem fala a mesma
-  // língua (os vizinhos); até 0,75 a região inteira; acima disso, o mundo. Só o último nível joga com gente de outra região
+  // 20% nunca saem do próprio país, as outras de -0,85 a +0,05). Até 0,2 só o próprio país; até 0,4 quem fala a mesma
+  // língua (os vizinhos); até 0,6 a sub-região; até 0,8 a região inteira; acima disso, o mundo. Só o último nível joga com gente de outra região
   // (até 2, a trava de sempre). Padrão conhecido da organização (RECRUIT_SET) mais fechado que isso continua valendo, e o
   // definido no editor não muda.
-  const SCOPES = ["country", "lang", "region", "world"];
+  const SCOPES = ["country", "lang", "sub", "region", "world"];
   const hireLevel = (st, t) => { const h = hash(st.seedBase, t.id, "abertura") % 1000 / 1000; return h < 0.2 ? -1 : ((st.scene.open || {})[t.home || t.region] || 0) - 0.85 + 0.9 * (h - 0.2) / 0.8; };
-  const hireScope = (st, t) => { const L = hireLevel(st, t); return L < 0.25 ? 0 : L < 0.5 ? 1 : L < 0.75 ? 2 : 3; };
+  const hireScope = (st, t) => { const L = hireLevel(st, t); return L < 0.2 ? 0 : L < 0.4 ? 1 : L < 0.6 ? 2 : L < 0.8 ? 3 : 4; };
   // País da equipe: o da maioria do elenco (3 ou mais) e, sem maioria, o da organização.
   function homeCountry(db, t) {
     const c = {}; t.players.forEach(id => { const p = db.players[id]; if (p) c[p.country] = (c[p.country] || 0) + 1; });
@@ -292,10 +303,10 @@ const CSMarket = (() => {
     delete t.maxf;
     if (!st.scene || !st.scene.open || isManaged(st, t.id) || (t.recruit && t.recruit.user)) return;
     const set = RECRUIT_SET[t.tag], cc = homeCountry(db, t);
-    let k = hireScope(st, t); if (!cc) k = Math.max(k, 2);
+    let k = hireScope(st, t); if (!cc) k = Math.max(k, 3);
     if (set && (SCOPES.indexOf(set.scope) < k || set.scope === "set")) t.recruit = { ...set, fixed: 1, lang: set.lang || (set.pref ? langOf(set.pref[0]) : null) };
-    else t.recruit = { scope: SCOPES[k], fixed: 1, era: 1, ...(k < 2 ? { pref: [cc], lang: langOf(cc) } : k === 2 ? { region: t.home || t.region } : {}) };
-    if (k < 3) t.maxf = 0;
+    else t.recruit = { scope: SCOPES[k], fixed: 1, era: 1, ...(k < 2 ? { pref: [cc], lang: langOf(cc) } : k === 2 ? { sub: subOf(cc), pref: [...new Set([cc, ...subPref(t.players.map(id => db.players[id]).filter(Boolean), subOf(cc))])] } : k === 3 ? { region: t.home || t.region } : {}) };
+    if (k < 4) t.maxf = 0;
   }
   // Estrela não fica presa (cenário do zero): jogador no nível de estrela do cenário (st.scene.star) pode ir para uma equipe
   // do terço de cima mesmo com o mercado dela fechado. Ela aceita até um estrangeiro de outra região por isso, e o jogador
@@ -334,6 +345,7 @@ const CSMarket = (() => {
     if (r.era && (r.scope === "country" || r.scope === "lang") && r.lang && l !== r.lang) return -1;
     if (r.scope === "country") return c.country === r.pref[0] ? 0.04 : l === r.lang ? -0.1 : -0.35;
     if (r.scope === "lang") return r.pref.includes(c.country) ? (r.soft ? 0.03 : 0.04) : l === r.lang ? (r.soft ? 0.015 : 0.02) : (r.soft ? -0.12 : -0.3);
+    if (r.scope === "sub") return subOf(c.country) === r.sub ? ((r.pref || []).includes(c.country) ? 0.04 : 0.02) : bigOf(c.country) === regionOfSub(r.sub) ? -0.06 : -0.1;
     if (r.scope === "region") return (r.pref || []).includes(c.country) ? 0.03 : bigOf(c.country) === (r.region || t.region) ? 0.01 : -0.08;
     if (r.scope === "set") return r.pref.includes(c.country) ? 0.04 : (r.ok || []).includes(c.country) ? 0 : -0.35;
     return 0;
@@ -345,6 +357,7 @@ const CSMarket = (() => {
     const r = recruitOf(db, t), cn = cc => (COUNTRIES[cc] || [cc])[0];
     if (r.scope === "country") return `Só ${cn(r.pref[0])}`;
     if (r.scope === "lang") return `${LANG_NAME[r.lang] || cn(r.lang)}${r.pref.length ? ` (pref. ${r.pref.slice(0, 3).join(", ")})` : ""}${r.soft ? ", flexível" : ""}`;
+    if (r.scope === "sub") return `sub-região: ${r.sub}${r.pref && r.pref.length ? ` (pref. ${r.pref.slice(0, 3).join(", ")})` : ""}`;
     if (r.scope === "region") return `${r.region === "Ásia" ? "Ásia-Pacífico" : r.region || t.region}${r.pref ? ` (pref. ${r.pref.join(", ")})` : ""}`;
     if (r.scope === "set") return `${r.pref.map(cn).join(" e ")}${r.ok ? `; aceita ${r.ok.map(cn).join(", ")}` : ""}`;
     return "Internacional";
@@ -525,6 +538,7 @@ const CSMarket = (() => {
       if (f.role && p.role !== f.role) continue;
       if (f.igl && !p.igl) continue;
       if (f.region && bigOf(p.country) !== f.region) continue;
+      if (f.sub && subOf(p.country) !== f.sub) continue;
       if (f.country && p.country !== f.country.toUpperCase()) continue;
       const age = ageOf(st, p), ovr = E.ovr(p);
       if (f.ageMin && age < f.ageMin) continue;
@@ -2682,6 +2696,7 @@ const CSMarket = (() => {
       if (!offers.size && !up) break;
       for (const l of offers.values()) {
         const o = l.sort((a, b) => b.ap - a.ap || (pct[b.t.id] ?? 0) - (pct[a.t.id] ?? 0))[0], t = o.t, c = o.c;
+        if (c.acad) continue;   // a reposição de uma academia levou o livre nesta rodada
         const len = sign(st, db, t, c, 0, "livre", pct);
         const dp = !!(c.ct && c.ct.dp), rivals = l.length - 1;
         const txt = `${t.name} contrata o agente livre ${c.nick} na pré-temporada (${len} semestres, ${money(c.ct.sal)} por semestre${dp ? ", como jogador designado" : ""})${rivals ? `; ${rivals > 1 ? `outras ${rivals} equipes` : "outra equipe"} também ${rivals > 1 ? "fizeram" : "fez"} proposta` : ""}.`;
@@ -3395,7 +3410,7 @@ const CSMarket = (() => {
   function homegrown(st, db, t, own, fas, force) {
     const k = force ? 0 : SCOPES.indexOf((t.recruit || {}).scope), cc = force ? (t.country || homeCountry(db, t)) : homeCountry(db, t);
     const near = p => p.country === cc ? 2 : cc && langOf(p.country) === langOf(cc) ? 1 : 0, v = new Map();
-    const S0 = p => { if (!v.has(p)) v.set(p, score(st, p) + recruitFit(db, t, p) + (k < 2 || k > 3 ? 0.15 : 0.06) * near(p)); return v.get(p); };
+    const S0 = p => { if (!v.has(p)) v.set(p, score(st, p) + recruitFit(db, t, p) + (k >= 2 ? 0.06 : 0.15) * near(p)); return v.get(p); };
     if (!cc || k < 0 || k > 1 || (!force && bigOf(cc) !== t.region)) { fas.sort((a, b) => S0(b) - S0(a)); return; }
     const ref = fas.slice(0, 12).map(p => E.ovr(p)), lvl = ref.length ? ref.reduce((a, b) => a + b, 0) / ref.length : 60, want = k === 0 ? 5 : 4;
     const mine = fas.filter(p => near(p) >= (k === 0 ? 2 : 1) && E.ovr(p) >= lvl - 8), r = E.rngFrom(hash(st.seedBase, si(st), t.id, "casa"));
@@ -3543,6 +3558,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { isFree, sign, feed, capFits, capMsg, evalFor, projScore, gmPlace, gmPct, gmLog, fillGap, toBench, regionMeans, countries: () => COUNTRIES, benchMax, listSale, unlist, saleWindow, saleDeadline, benchExcess, toBench, sign, enlist, shelve, capAudit, capAuditFlush, rosterFix, loansDirty, loanRes, capLoadR, capOkR, goldFits, goldenGeneration, fairSal, acceptP, preMarket, boardPct, eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { isFree, sign, feed, capFits, capMsg, evalFor, projScore, gmPlace, gmPct, gmLog, fillGap, toBench, regionMeans, countries: () => COUNTRIES, benchMax, listSale, unlist, saleWindow, saleDeadline, benchExcess, toBench, sign, enlist, shelve, capAudit, capAuditFlush, rosterFix, loansDirty, loanRes, capLoadR, capOkR, goldFits, goldenGeneration, fairSal, acceptP, preMarket, boardPct, eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, subsOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;

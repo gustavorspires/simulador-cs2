@@ -499,13 +499,13 @@ const CSScene = (() => {
         teams: st.teams.filter(id => db.teams[id] && (db.teams[id].home || db.teams[id].region) === g).length }])) });
   }
   // Notícia da abertura do mercado de cada região: quando a equipe típica dela (CSMarket.hireScope, sorteio do meio)
-  // passa a poder contratar de outro país da mesma língua, da região inteira e do mundo. Só anuncia uma vez cada passo.
+  // passa a poder contratar de outro país da mesma língua, da sub-região, da região inteira e do mundo. Só anuncia uma vez cada passo.
   function openNews(st, ctx) {
     const S = st.scene; if (!S.open) return;
-    const TH = [0.65, 0.9, 1.15];
+    const TH = [0.6, 0.8, 1, 1.2];
     if (!S.openNews) { S.openNews = {}; if (st.year > (S.start || st.year)) for (const g of REGIONS) S.openNews[g] = TH.filter(x => (S.open[g] || 0) >= x).length; }   // save antigo: não anuncia o passado
     const ON = S.openNews;
-    const TXT = ["passam a contratar jogadores de outros países que falam a mesma língua", "passam a contratar de toda a região", "passam a contratar do mundo inteiro: o inglês vira a língua de muitos elencos"];
+    const TXT = ["passam a contratar jogadores de outros países que falam a mesma língua", "passam a contratar de toda a sub-região", "passam a contratar de toda a região", "passam a contratar do mundo inteiro: o inglês vira a língua de muitos elencos"];
     for (const g of REGIONS) {
       const lv = TH.filter(x => (S.open[g] || 0) >= x).length;
       if (lv > (ON[g] || 0)) { ON[g] = lv; mark(st, ctx, `Mercado ${({ "Europa": "na Europa", "Américas": "nas Américas", "Ásia": "na Ásia" })[g]}: as equipes ${TXT[lv - 1]}.`, "info"); }

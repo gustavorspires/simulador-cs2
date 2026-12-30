@@ -692,8 +692,9 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const qn = LG.queue(v, "nor");
   while (v.week <= 26) S.advanceWeek(v, vb);
   for (const id of LG.queue(v, "nor")) vb.teams[id].budget = 1e8;
-  const qn2 = LG.queue(v, "nor").slice(0, 2);
+  const fq2 = LG.queue(v, "nor");
   S.endSemester(v, vb);
+  const qn2 = fq2.filter(id => !vb.teams[id].disbanded && !vb.teams[id].orgless).slice(0, 2);   // org que fecha na virada não paga a taxa
   ok(v.fr.lg.nor.slots.length === before + 2, "expansão: +2 vagas");
   ok(qn.length >= 2 && qn2.every(id => v.fr.lg.nor.slots.includes(id) && vb.teams[id].slot), "expansão: vagas para as 2 primeiras da fila");
   ok(v.fr.lg.nor.expRun === 0, "expansão: contador volta a 0");

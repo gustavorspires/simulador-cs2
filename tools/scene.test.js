@@ -255,7 +255,7 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   ok(T().every(t => t.players.length === 5), "ninguém fica sem titular por causa da trava");
   const opened = o => { for (const g of SC.REGIONS) x.scene.open[g] = o; MK.eraHiring(x, xdb); return T().map(t => MK.hireScope(x, t)); };
   const a0 = opened(0), a5 = opened(0.5), a1 = opened(1), m = l => l.reduce((p, q) => p + q, 0) / l.length;
-  ok(m(a0) < m(a5) && m(a5) < m(a1) && a1.some(k => k === 0) && a1.some(k => k === 3), `abertura maior, contratação mais ampla; algumas nunca se abrem (${m(a0).toFixed(1)} ${m(a5).toFixed(1)} ${m(a1).toFixed(1)})`);
+  ok(m(a0) < m(a5) && m(a5) < m(a1) && a1.some(k => k === 0) && a1.some(k => k === 4), `abertura maior, contratação mais ampla; algumas nunca se abrem (${m(a0).toFixed(1)} ${m(a5).toFixed(1)} ${m(a1).toFixed(1)})`);
   const t = T().find(q => q.maxf == null), z = T().find(q => q.maxf === 0);
   ok(t && z, "com o mercado aberto há equipes dos dois tipos");
   MK.GM.setTeam(x, xdb, z.id, "teste", true); ok(z.maxf == null, "equipe gerida não tem a trava da época");

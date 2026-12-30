@@ -123,6 +123,9 @@ const CSAcademy = (() => {
       else if (rec.scope === "lang") {
         if (rec.pref && rec.pref.length) cc = pick(rec.pref, r);
         else { const L = Object.fromEntries(Object.entries(O).filter(([c]) => MK().langOf(c) === rec.lang)); cc = Object.keys(L).length ? W(L, r) : null; }
+      } else if (rec.scope === "sub") {
+        if (rec.pref && rec.pref.length) cc = pick(rec.pref, r);
+        else { const L = Object.fromEntries(Object.entries(O).filter(([c]) => MK().subOf(c) === rec.sub)); cc = Object.keys(L).length ? W(L, r) : null; }
       } else if (rec.scope === "set") cc = rec.pref && rec.pref.length ? pick(rec.pref, r) : null;
       else cc = W(O, r);
     } else cc = W(Y().momWeights(reg, g.mom || {}, g.boom), r);
@@ -169,9 +172,9 @@ const CSAcademy = (() => {
 
   // ---------- Geração de ouro ----------
   // Org que recebe a geração: com vaga na região, da IA, liga em que o país é residente e perfil que o aceita. Preferência:
-  // perfil do país, depois língua, região e mundo; empate pela pior posição.
+  // perfil do país, depois língua, sub-região, região e mundo; empate pela pior posição.
   function goldTarget(st, db, cc, reg) {
-    const M = MK(), pct = M.gmPct(st, db), S = M.si(st), tier = r => r.pref && r.pref[0] === cc ? 0 : r.scope === "region" ? 2 : r.scope === "world" ? 3 : 1;
+    const M = MK(), pct = M.gmPct(st, db), S = M.si(st), tier = r => r.pref && r.pref[0] === cc ? 0 : r.scope === "sub" ? 1.5 : r.scope === "region" ? 2 : r.scope === "world" ? 3 : 1;
     return owners(st, db).filter(t => t.acad && regOf(t) === reg && !M.GM.isManaged(st, t.id) && LG().resident({ country: cc }, t.lg) && M.recruitFit(db, { ...t }, { country: cc }) >= 0)
       .map(t => ({ t, k: tier(M.recruitOf(db, { ...t })), p: pct[t.id] ?? 0, h: E().hashStr(`${st.seedBase}|${S}|ouro|${t.id}`) }))
       .sort((a, b) => a.k - b.k || a.p - b.p || a.h - b.h).map(x => x.t)[0] || null;

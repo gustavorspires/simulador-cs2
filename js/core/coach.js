@@ -41,14 +41,14 @@ const CSCoach = (() => {
     const c = add(st, db, { nick: p.nick, country: p.country, born: p.born, attrs, src: "ex", pid: p.id, team: null, hist: [], since: si(st) });
     p.coach = c.id; return c;
   }
-  // Quem pode treinar a equipe. Cenário do zero: o mesmo escopo dos jogadores (CSMarket.hireScope: país, língua, região,
-  // mundo). Cenário atual: a mesma língua da maioria do elenco (inglês aceita a região), ou qualquer um num
+  // Quem pode treinar a equipe. Cenário do zero: o mesmo escopo dos jogadores (CSMarket.hireScope: país, língua, sub-região,
+  // região, mundo). Cenário atual: a mesma língua da maioria do elenco (inglês aceita a região), ou qualquer um num
   // elenco sem maioria.
   function fits(st, db, t, c) {
     const M = MK(), cc = M.homeCountry(db, t), home = t.home || t.region;
     if (st.scene && st.scene.open) {
-      const k = cc ? M.hireScope(st, t) : 2;
-      return k <= 0 ? c.country === cc : k === 1 ? M.langOf(c.country) === M.langOf(cc) : k === 2 ? M.bigOf(c.country) === home : true;
+      const k = cc ? M.hireScope(st, t) : 3;
+      return k <= 0 ? c.country === cc : k === 1 ? M.langOf(c.country) === M.langOf(cc) : k === 2 ? M.subOf(c.country) === M.subOf(cc) : k === 3 ? M.bigOf(c.country) === home : true;
     }
     const cul = M.culture(db, t.players);
     return cul.n >= 3 ? M.langOf(c.country) === cul.lang || (cul.lang === "en" && M.bigOf(c.country) === home) : true;

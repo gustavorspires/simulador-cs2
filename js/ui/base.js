@@ -727,7 +727,7 @@ function teamPickOpts(sel) {
   const ina = ts.filter(x => x.active === false).sort((a, b) => regionOf(a).localeCompare(regionOf(b)) || (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name));
   return `<optgroup label="Ativas">${act.map(o).join("")}</optgroup>${[...REGIONS, "Outras"].filter(g => ina.some(x => regionOf(x) === g)).map(g => `<optgroup label="Inativas · ${g}">${ina.filter(x => regionOf(x) === g).map(o).join("")}</optgroup>`).join("")}`;
 }
-const REC_SCOPES = [["", "Automático"], ["country", "Só um país"], ["lang", "Um idioma"], ["region", "Uma região"], ["set", "Lista de países"], ["world", "Mundo todo"]];
+const REC_SCOPES = [["", "Automático"], ["country", "Só um país"], ["lang", "Um idioma"], ["sub", "Uma sub-região"], ["region", "Uma região"], ["set", "Lista de países"], ["world", "Mundo todo"]];
 const AMB_OPTS = [["", "Automática"], ["0.35", "Contida (35% do caixa livre)"], ["0.55", "Média (55%)"], ["0.75", "Alta (75%)"], ["0.9", "Agressiva (90%)"]];
 const YOUTH_OPTS = [["", "Automática"], ["0.1", "Prefere prontos"], ["0.4", "Equilibrada"], ["0.75", "Gosta de jovens"], ["1", "Aposta forte na base"]];
 function recruitFields(t) {
@@ -737,6 +737,7 @@ function recruitFields(t) {
   return `<label>Nacionalidade<select id="t-rscope">${REC_SCOPES.map(([v, l]) => `<option value="${v}" ${sc === v ? "selected" : ""}>${l}${!v && auto ? ` (${esc(auto)})` : ""}</option>`).join("")}</select></label>
     ${sc === "country" ? `<label>País<select id="t-rcc">${cOpt((r.pref || [])[0])}</select></label>` : ""}
     ${sc === "lang" ? `<div class="grid2" style="gap:10px"><label>Idioma<select id="t-rlang">${Object.entries(CSMarket.LANG_NAME).map(([k, l]) => `<option value="${k}" ${r.lang === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label><label class="chk" style="align-self:end"><input type="checkbox" id="t-rsoft" ${r.soft ? "checked" : ""}>Flexível (aceita outros com menos vontade)</label></div>` : ""}
+    ${sc === "sub" ? `<label>Sub-região<select id="t-rsub">${CSMarket.subsOf().map(g => `<option ${r.sub === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></label>` : ""}
     ${sc === "region" ? `<label>Região<select id="t-rreg">${REGIONS.map(g => `<option ${r.region === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>` : ""}
     ${sc === "set" ? `<label>Países (segure Ctrl ou Cmd para escolher vários)<select id="t-rset" multiple size="6">${cOpt(r.pref, true)}</select></label>` : ""}
     <div class="grid2" style="gap:10px"><label>Ambição de gasto na janela<select id="t-amb">${AMB_OPTS.map(([v, l]) => `<option value="${v}" ${String(t.amb ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -838,10 +839,11 @@ function renderCriar() {
   ft.querySelector("#t-active").onchange = e => { t.active = e.target.checked; if (!t.active && t.order == null) t.order = 99; renderCriar(); };
   const q = s => ft.querySelector(s);
   if (q("#t-order")) q("#t-order").oninput = e => t.order = +e.target.value;
-  q("#t-rscope").onchange = e => { const v = e.target.value; t.recruit = v ? { scope: v, pref: [], fixed: 1, user: 1, ...(v === "lang" ? { lang: "en" } : v === "region" ? { region: t.region || "Europa" } : {}) } : null; if (v === "country") { t.recruit.pref = ["BR"]; t.recruit.lang = "pt"; } renderCriar(); };
+  q("#t-rscope").onchange = e => { const v = e.target.value; t.recruit = v ? { scope: v, pref: [], fixed: 1, user: 1, ...(v === "lang" ? { lang: "en" } : v === "region" ? { region: t.region || "Europa" } : v === "sub" ? { sub: (COUNTRIES[t.country] || [])[1] || CSMarket.subsOf(t.region)[0] } : {}) } : null; if (v === "country") { t.recruit.pref = ["BR"]; t.recruit.lang = "pt"; } renderCriar(); };
   if (q("#t-rcc")) q("#t-rcc").onchange = e => { t.recruit.pref = [e.target.value]; t.recruit.lang = null; };
   if (q("#t-rlang")) q("#t-rlang").onchange = e => t.recruit.lang = e.target.value;
   if (q("#t-rsoft")) q("#t-rsoft").onchange = e => t.recruit.soft = e.target.checked;
+  if (q("#t-rsub")) q("#t-rsub").onchange = e => { t.recruit.sub = e.target.value; t.recruit.pref = []; };
   if (q("#t-rreg")) q("#t-rreg").onchange = e => t.recruit.region = e.target.value;
   if (q("#t-rset")) q("#t-rset").onchange = e => t.recruit.pref = [...e.target.selectedOptions].map(o => o.value);
   q("#t-amb").onchange = e => t.amb = e.target.value === "" ? null : +e.target.value;

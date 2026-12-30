@@ -35,6 +35,18 @@ async def main(p, base):
     try: await pg.wait_for_function("()=>/nilo/.test(document.querySelector('#v-page .pl-table').innerText)", timeout=3000)   # busca com atraso de 200 ms: espera o redesenho
     except Exception: pass
     check("nilo" in await pg.evaluate("()=>document.querySelector('#v-page .pl-table').innerText"), "busca 'nilo' acha o jogador")
+    await timed(pg, "/jogadores")
+    sel = "(id,v)=>{const s=document.querySelector(id); s.value=v; s.dispatchEvent(new Event('change',{bubbles:true}))}"
+    opts = "()=>[...document.querySelectorAll('#pl-sub option')].map(o=>o.value)"
+    await pg.evaluate("()=>{const i=document.querySelector('#pl-q'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true}))}"); await pg.wait_for_timeout(350)
+    await pg.evaluate(f"()=>({sel})('#pl-region','Américas')"); await pg.wait_for_timeout(100)
+    o = await pg.evaluate(opts)
+    check("Brasil" in o and "Oceania" not in o, f"sub-regiões só da região escolhida ({o})")
+    await pg.evaluate(f"()=>({sel})('#pl-sub','Brasil')"); await pg.wait_for_timeout(100)
+    cc = await pg.evaluate("()=>[...new Set([...document.querySelectorAll('#v-page .pl-table tbody tr td:first-child .flag')].map(f=>f.title))]")
+    check(cc == ["Brasil"], f"filtro de sub-região na lista de jogadores ({cc})")
+    await pg.evaluate(f"()=>({sel})('#pl-region','')"); await pg.wait_for_timeout(100)
+    check(await pg.evaluate("()=>document.querySelector('#pl-sub').value") == "" and not pg.errors, "trocar a região limpa a sub-região")
     await timed(pg, "/mercado")
     fs = await pg.evaluate("()=>{const r=document.querySelector('#v-page .mk-row'); return r?parseFloat(getComputedStyle(r).fontSize):0}")
     check(fs >= 15, f"feed do mercado com letra de pelo menos 15 px ({fs})")
