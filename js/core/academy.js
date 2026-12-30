@@ -207,6 +207,78 @@ const CSAcademy = (() => {
     for (const t of own) salaries(st, db, t);
   }
 
+  // ---------- Liga de academia (segundo plano) ----------
+  // st.fr.acl: uma liga por liga da franquia, fora de st.events, sem motor de rounds, sem VRS, ELO nem notícia.
+  // pl guarda só mapas e soma de rating de cada jogador no semestre.
+  const aclKey = st => `${st.year}-${st.sem}`;
+  // Turno único pelo método do círculo (times ímpares folgam um por rodada).
+  function roundRobin(ids) {
+    const a = ids.slice(); if (a.length % 2) a.push(null);
+    const n = a.length, out = [];
+    for (let r = 0; r < n - 1; r++) {
+      const list = [];
+      for (let i = 0; i < n / 2; i++) { const x = a[i], y = a[n - 1 - i]; if (x && y) list.push(r % 2 ? [y, x] : [x, y]); }
+      out.push(list);
+      a.splice(1, 0, a.pop());
+    }
+    return out;
+  }
+  // Começo do semestre: turno nas semanas 1 a 9 e returno nas 13 a 21.
+  function plan(st, db) {
+    if (!on(st)) return;
+    const lg = {};
+    for (const k of LG().lgs(st)) {
+      const teams = owners(st, db).filter(t => t.lg === k && t.acad).map(t => t.acad.id);
+      if (teams.length < 2) continue;
+      const one = roundRobin(teams), n = one.length, w = i => n <= 9 ? i + 1 : 1 + Math.floor(i * 9 / n);
+      const sched = [...one, ...one.map(list => list.map(([a, b]) => [b, a]))];
+      const wk = [...one.map((_, i) => w(i)), ...one.map((_, i) => 12 + w(i))];
+      const tab = Object.fromEntries(teams.map(a => [a, { j: 0, w: 0, l: 0, pts: 0, md: 0 }]));
+      lg[k] = { name: `${LG().LEAGUES[k].name} Academy ${st.year}.${st.sem}`, teams, sched, wk, tab, res: [] };
+    }
+    st.fr.acl = { key: aclKey(st), lg, pl: {}, hist: (st.fr.acl && st.fr.acl.hist) || [] };
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function series(st, db, L, k, rd, a, b) {
+    const side = aid => { const t = ownerOf(db, aid); return t ? t.acad.ids.map(pid => db.players[pid]).filter(Boolean) : []; };
+    const A = side(a), B = side(b);
+    if (!A.length || !B.length) return;   // academia fechada ou vazia no meio do semestre
+    const mean = ps => ps.reduce((s, p) => s + E().ovr(p), 0) / ps.length;
+    const sA = mean(A), sB = mean(B), mid = (sA + sB) / 2;
+    const r = E().rngFrom(E().hashStr(`${st.seedBase}|${st.fr.acl.key}|${k}|${rd}|${a}|${b}`));
+    const aw = r() < 1 / (1 + Math.exp(-(sA - sB) / 4)), lose = Math.floor(r() * 12);
+    const ma = aw ? 13 : lose, mb = aw ? lose : 13;
+    for (const [aid, mine, theirs] of [[a, ma, mb], [b, mb, ma]]) {
+      const x = L.tab[aid]; x.j++; x.md += mine - theirs;
+      if (mine > theirs) { x.w++; x.pts += 3; } else x.l++;
+    }
+    for (const [ps, win] of [[A, aw], [B, !aw]]) for (const p of ps) {
+      const x = st.fr.acl.pl[p.id] = st.fr.acl.pl[p.id] || [0, 0];
+      x[0]++; x[1] = Math.round((x[1] + clamp(1 + (E().ovr(p) - mid) * 0.015 + (win ? 0.1 : -0.1) + (r() - 0.5) * 0.4, 0.2, 2.2)) * 100) / 100;
+    }
+    L.res.push([a, b, ma, mb, st.week]);
+  }
+  // Rodadas da semana; fechada a liga, campeão e vice vão para o histórico (28 linhas).
+  function week(st, db, w) {
+    const C = on(st) && st.fr.acl;
+    if (!C || C.key !== aclKey(st)) return;
+    for (const k of Object.keys(C.lg)) {
+      const L = C.lg[k];
+      L.sched.forEach((list, rd) => { if (L.wk[rd] === w) for (const [a, b] of list) series(st, db, L, k, rd, a, b); });
+      if (w === Math.max(...L.wk)) {
+        const [champ, vice] = table(st, k);
+        C.hist.push({ key: C.key, lg: k, champ: champ.id, vice: vice.id });
+        if (C.hist.length > 28) C.hist.splice(0, C.hist.length - 28);
+      }
+    }
+  }
+  function table(st, k) {
+    const L = st.fr && st.fr.acl && st.fr.acl.lg[k];
+    if (!L) return [];
+    return L.teams.map(id => ({ id, ...L.tab[id] })).sort((x, y) => y.pts - x.pts || y.md - x.md);   // sort estável: ordem de teams
+  }
+  const maps = (st, pid) => { const x = st.fr && st.fr.acl && st.fr.acl.key === aclKey(st) && st.fr.acl.pl[pid]; return x ? x[0] : 0; };
+
   // ---------- Aposentadoria e exclusão ----------
   // Jovem da lista que nunca jogou série oficial da franquia sai do save (true); quem jogou segue a regra de hoje (false).
   function retire(st, db, p) {
@@ -223,7 +295,7 @@ const CSAcademy = (() => {
     if (st.fr && st.fr.acl && st.fr.acl.pl) delete st.fr.acl.pl[pid];
   }
 
-  return { on, id, ownerOf, team, open, close, fill, turn, windowOpen, exits, toList, retire, purge, kid, salOf, payroll, importsOk, owners, lists,
+  return { on, id, ownerOf, team, open, close, fill, turn, windowOpen, exits, toList, retire, purge, kid, salOf, payroll, importsOk, owners, lists, plan, week, table, maps,
     SIZE, MAX_IMPORTS, LIST_AGE, FREE_AGE, EXIT_AGE, PROFILE, FLOOR };
 })();
 if (typeof module !== "undefined") module.exports = CSAcademy;

@@ -67,10 +67,11 @@ const WEEK_CHECKS = [
 if (process.argv[2] === "--anos") {
   const seed = +process.argv[3], sems = +process.argv[4], opts = JSON.parse(process.argv[5] || "{}");
   const st = S.newSeason(base, 2027, seed, undefined, { cenario: "franquia", ...opts }), db = st.db;
-  const rep = { seed, bad: [], vendas: 0 }, seen = new Set();
+  const rep = { seed, bad: [], vendas: 0, exit: [] }, seen = new Set(), out = new Set();
   const week = () => {
     S.advanceWeek(st, db);
     for (const c of WEEK_CHECKS) c(st, db, rep);
+    for (const p of Object.values(db.players)) if (p.yl && p.yl.k === "19" && !out.has(p.id)) { out.add(p.id); rep.exit.push(E.ovr(p)); }
     for (const f of st.mkt.feed) if (f.k === "venda" && saleTxt.test(f.txt) && !seen.has(f.y + f.txt)) { seen.add(f.y + f.txt); rep.vendas++; }
   };
   let sem = st.sem, n = 0;
@@ -96,7 +97,7 @@ const run = (seed, sems, opts) => new Promise(res => {
 
 let fail = 0; const ok = (c, m) => { if (!c) { console.log("  FALHOU: " + m); fail++; } };
 const step = (name, f) => { try { f(); } catch (e) { ok(false, `${name}: ${e.stack.split("\n").slice(0, 3).join(" ")}`); } };
-const anos = run(3, 8), semAcad = run(3, 4, { acad: false });
+const anos = run(3, 8), semAcad = run(3, 4, { acad: false }), cal = [run(3, 10), run(7, 10)];
 
 // Avança até a semana 1 (ou a semana pedida) do semestre atual.
 const to = (st, w) => { while (st.week !== w) S.advanceWeek(st, st.db); };
@@ -410,7 +411,47 @@ step("save antigo de academia", () => {
   for (const id of young) { const p = db.players[id]; if (p && !p.ret && !p.team) ok(!p.acad && !p.yl && MK.isFree(st, p), `${id} segue livre`); }
 });
 
-Promise.all([anos, semAcad]).then(([r, r0]) => {
+step("liga de academia em segundo plano", () => {
+  const st = fran(3), db = st.db, key = `${st.year}-${st.sem}`, on = LG.lgs(st);
+  const C = st.fr.acl;
+  ok(C && C.key === key && on.every(lg => C.lg[lg]) && Object.keys(C.lg).length === on.length, `uma liga por liga ativa (${C && Object.keys(C.lg)})`);
+  for (const lg of on) {
+    const L = C.lg[lg], n = L.teams.length, want = st.fr.lg[lg].slots.filter(id => db.teams[id].acad).map(AC.id);
+    ok(L.name === `${LG.LEAGUES[lg].name} Academy ${st.year}.${st.sem}`, `nome ${L.name}`);
+    ok(JSON.stringify([...L.teams].sort()) === JSON.stringify(want.sort()), `${lg}: academias das equipes com vaga`);
+    const half = L.sched.length / 2, pairs = L.sched.flatMap(l => l.map(([a, b]) => a + "|" + b));
+    ok(pairs.length === n * (n - 1) && new Set(pairs).size === pairs.length, `${lg}: turno e returno (${pairs.length} de ${n})`);
+    ok(L.wk.every((w, i) => i < half ? w >= 1 && w <= 9 : w >= 13 && w <= 21), `${lg}: semanas ${L.wk}`);
+  }
+  to(st, 22);
+  for (const lg of on) {
+    const L = st.fr.acl.lg[lg], n = L.teams.length, T = AC.table(st, lg);
+    ok(L.res.length === n * (n - 1), `${lg}: ${L.res.length} séries jogadas`);
+    ok(L.res.every(s => s.length === 5 && Math.max(s[2], s[3]) === 13 && Math.min(s[2], s[3]) < 12), `${lg}: placares MD1`);
+    ok(T.length === n && T.every((x, i) => x.j === 2 * (n - 1) && x.pts === 3 * x.w && (!i || T[i - 1].pts > x.pts || (T[i - 1].pts === x.pts && T[i - 1].md >= x.md))), `${lg}: tabela ordenada`);
+    const h = st.fr.acl.hist.find(x => x.lg === lg && x.key === key);
+    ok(h && h.champ === T[0].id && h.vice === T[1].id, `${lg}: campeão no histórico`);
+  }
+  for (const t of slotTeams(st)) for (const id of t.acad.ids) {
+    const x = st.fr.acl.pl[id];
+    ok(x && x.length === 2 && x[0] === AC.maps(st, id) && x[0] > 0 && x[1] / x[0] >= 0.2 && x[1] / x[0] <= 2.2, `${id}: mapas e rating ${JSON.stringify(x)}`);
+  }
+  ok(!JSON.stringify(st.events).includes("~ac"), "nada em st.events com academia");
+  for (const [k, v] of [["elo", st.elo], ["vrs", st.vrs && st.vrs.pts], ["pstats", st.pstats], ["titles", st.titles]]) ok(!JSON.stringify(v || {}).includes("~ac"), `sem academia em ${k}`);
+  const news = JSON.stringify([st.news, st.mkt.feed]);
+  ok(!/Academy (EPL|20\d\d)|(EPL|VLCS|SPL|NMCS|CBCS|CSPL|PPL) Academy|~ac/.test(news), "nenhuma notícia da academia");
+});
+
+Promise.all([anos, semAcad, ...cal]).then(([r, r0, c3, c7]) => {
+  // saída aos 19 perto do OVR de quem hoje surge com 17
+  const st = fran(3), K = Y.cohort(st, st.db, MK.countries(), "calibra", { sizes: { "Europa": 200 }, age: 17 }), avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+  const B = avg(K.map(p => E.ovr(p)));
+  for (const c of [c3, c7]) {
+    const m = avg(c.exit || []);
+    console.log(`  saída aos 19 (seed ${c.seed}): ${m.toFixed(1)} em ${(c.exit || []).length}; B = ${B.toFixed(1)}`);
+    ok((c.exit || []).length && m >= B - 2 && m <= B + 3, `calibração seed ${c.seed}: ${m.toFixed(1)} fora de ${B.toFixed(1)} -2/+3`);
+    ok(!c.bad.length, `10 semestres (seed ${c.seed}): ${c.bad.join("; ")}`);
+  }
   ok(!r.bad.length, `8 semestres (seed 3): ${r.bad.join("; ")}`);
   ok(r.vendas >= 1, `ao menos uma venda de jogador posto à venda (${r.vendas})`);
   ok(!r0.bad.length, `4 semestres sem academias (seed 3): ${r0.bad.join("; ")}`);

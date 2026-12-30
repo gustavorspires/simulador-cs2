@@ -2214,9 +2214,15 @@ const CSMarket = (() => {
     delete d.ceil;
     return d;
   }
+  // Jogador de academia: ambiente pelos mapas jogados na liga de academia (calibrado em tools/academia.test.js).
+  const ACAD_ENV = { base: 0.18, k: 0.12, full: 22 };
   // Ambiente do jogador no semestre (0,1 a 1,2): mapas ponderados pelo nível, treino, momento da equipe e forma.
   function envOf(st, p, wm, weeks, ctxR) {
     const d = p.dev, age = ageOf(st, p);
+    if (p.acad) {                                                 // academia: mapas da liga de academia
+      const k = ACAD_ENV, m = ACm().maps(st, p.id);
+      return clamp(k.base + k.k * Math.min(1.1, m / (k.full * Math.max(4, weeks) / SEM)), 0.25, 0.6);
+    }
     if (!p.team) return age <= 20 ? 0.22 : 0.12;                 // sem equipe: academia, pugs e treino por conta
     const t = p.team;
     // minutos (quanto joga) vezes qualidade (em que nível: Major 1,2, tier 1 1, tier 2 0,8, tier 3 0,6, tier 4 0,45)

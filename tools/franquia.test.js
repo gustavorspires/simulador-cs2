@@ -1420,7 +1420,7 @@ const promoted = w => new Set(Object.values((w.fr.promo && w.fr.promo.res[`${w.y
   const R2 = MK.loanRes(st, db, t);
   ok(R2.v === max && R2.dp && R2.pid === q.id, `vaga de designado livre: o emprestado a reserva e conta o máximo (${R2.v})`);
   MK.GM.setTeam(st, db, t.id, "teste", true); t.budget = 9e9;
-  const fa = Object.values(db.players).find(p => !p.team && !p.ret && LG.resident(p, t.lg)) || Object.values(db.players).find(p => !p.team && !p.ret);
+  const fa = Object.values(db.players).find(p => MK.isFree(st, p) && LG.resident(p, t.lg)) || Object.values(db.players).find(p => MK.isFree(st, p));
   const r = MK.GM.offer(st, db, t.id, fa.id, { sal: max + 1000, len: 2 }, S.CTX);
   ok(!r.ok && r.msg.includes(q.nick) && /reservada/.test(r.msg), `mensagem do teto cita o designado emprestado (${r.msg})`);
 }

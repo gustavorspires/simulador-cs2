@@ -342,6 +342,7 @@ const CSSeason = (() => {
     // Franquia: o calendário é o das ligas (ver CSLeague.plan); sem organizadoras, classificatórios nem RMR.
     if (st.fr) {
       st.events = LG.plan(st, db);
+      AC.plan(st, db);   // liga de academia, em segundo plano (fora de st.events)
       // Quem tem menos de 5 não é completado aqui: o mercado livre da semana 0 (MK.preseason) vem antes, em todo semestre.
       // A emergência (fillTeam) só entra depois dele, ou na 1ª rodada (runPhase).
       news(st, 1, `Começa o ${sem}º semestre de ${year}: ligas em duas metades (cada uma um todos contra todos), copa do turno, Valve Premier Cup, Finals das ligas e o Valve Major no fim.`);
@@ -1525,6 +1526,7 @@ const CSSeason = (() => {
     if (st.gm && st.gm.teams) for (const id of Object.keys(st.gm.teams)) { const t = db.teams[id]; if (t && t.players.length < 5) MK.GM.ensure(st, db, t, CTX); }
     for (const e of st.events) if (e.block && TP(e).busy && firstWeek(e) === w) fillBlock(st, db, e);
     for (const e of st.events) for (const ph of e.phases) if (ph.week === w && e.status !== "done") { if (e.status === "invited") e.status = "live"; yield* runPhase(st, db, e, ph); }
+    if (st.fr) AC.week(st, db, w);
     const fatOn = R(st).world.fatigue;
     for (const id of st.teams) {
       // Desgaste: sobe com a carga da semana (até 2) menos 0,3 de recuperação; semana parada recupera 1.

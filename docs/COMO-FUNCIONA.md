@@ -524,6 +524,11 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   `MK.isFree` (sem equipe, sem academia e, na lista, com 16 ou mais) filtra os livres do mercado e do stand-in. Jovem
   da lista que cai na regra de aposentadoria sem `p.pro` (marcado em `playSeries` nos 10 escalados de toda série da
   franquia) sai do save (`AC.purge`). `residency` soma os ids da academia; `weekly` desconta `AC.payroll`.
+- Liga de academia (`st.fr.acl = { key, lg, pl, hist }`, fora de `st.events`): `setupSemester` chama `AC.plan` (turno e
+  returno em MD1, semanas 1 a 9 e 13 a 21) e `weekGen` chama `AC.week`. Simulação rápida, sem o motor de rounds: vence A
+  com probabilidade `1 / (1 + exp(-(sA - sB) / 4))` (`s` = OVR médio), placar 13 x 0 a 11, e o rating de cada um é
+  `1 + (OVR - média) × 0,015 ± 0,1 (vitória ou derrota) + ruído de ±0,2`, entre 0,2 e 2,2. `pl[pid] = [mapas, soma do
+  rating]`; `hist` guarda campeão e vice (28 linhas).
 
 ### Convites e vagas
 
@@ -1081,6 +1086,8 @@ Cada jogador tem um **talento** escondido (`dev.tal`, até 95), uma **folga pess
 - Nível: média de peso dos mapas (Major 1,2; tier 1 e RMR 1; tier 2 0,8; tier 3 0,6; tier 4 0,45; classificatórios e ligas 0,5).
 - `0,2 + 0,8 × minutos × nível` (0,25 de base no banco), mais o momento da equipe (variação da força em jogo no semestre, até ±0,1) e a forma diante do esperado para o OVR (rating da temporada já descontada a força dos adversários, até ±0,12, recalculada a cada 4 semanas).
 - Sem equipe: 0,22 até 20 anos (academia e pugs) e 0,12 depois.
+- Academia da franquia: `0,18 + 0,12 × mapas da liga de academia / 22 no semestre` (a fração vai até 1,1), entre 0,25 e
+  0,6. Calibrado para quem sai aos 19 ficar perto do OVR de quem, fora da franquia, surge com 17.
 - Nas quatro primeiras semanas do semestre o ambiente é misturado com o do semestre anterior.
 
 **Crescimento.** Abaixo do alvo, o jogador anda por semestre `(alvo − OVR) × taxa da idade × ambiente × 1,5 × trabalho`. A taxa é 0,2 aos 16 e 17, 0,18 aos 19, 0,14 aos 21, 0,1 aos 23, 0,06 aos 25, 0,03 aos 27 e zero depois. Como a fração nunca é 100%, quem joga pouco ou em nível baixo para mais longe do talento. Acima do alvo ele cede 30% da diferença por semestre (uma explosão não dura para sempre); acima do talento, 50%.

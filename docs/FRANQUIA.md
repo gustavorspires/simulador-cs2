@@ -273,6 +273,14 @@ temporada.
 - O jovem sai da academia na janela do fim do ano em que faz 19 (semana 26 do 2º semestre) e vai para a lista de jovens
   sem academia. Vaga aberta é preenchida na hora: primeiro pela lista, depois por um jovem gerado.
 
+### Liga de academia
+
+Cada liga da franquia tem a sua liga de academia, `<sigla> Academy <ano>.<semestre>`, com as academias das equipes com
+vaga: turno nas semanas 1 a 9 e returno nas semanas 13 a 21, tudo em MD1. Vitória vale 3 pontos; o empate em pontos se
+decide pelo saldo de rounds. Ela roda em segundo plano: não dá VRS, ELO nem coeficiente, não gera notícia e não guarda
+mapa a mapa (de cada jogador ficam os mapas e o rating do semestre). Os mapas jogados são o que faz o jovem evoluir na
+academia.
+
 ### Lista de jovens sem academia
 
 Cada região tem uma lista: quem saiu aos 19, quem veio de uma academia que fechou e quem sobrou. Qualquer academia da
