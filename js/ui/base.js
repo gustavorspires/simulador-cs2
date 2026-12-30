@@ -196,7 +196,7 @@ const defCrest = t => t && !t.custom && t.src !== "ficticia" && LOGO_TAGS.has(t.
 // vale para a primeira sigla da equipe.
 const crestTagOf = t => LOGOS["idtag:" + t.id] || ((t.formerly || [])[0] || t).tag;
 const ownCrest = t => t && ((t.tag ? LOGOS["tag:" + t.tag] : null) || (LOGOS[t.id] && crestTagOf(t) === t.tag ? LOGOS[t.id] : null));
-const crestOf = t => t && (ownCrest(t) || defCrest(t));
+const crestOf = t => t && (t.parent ? crestOf(t.parent) : ownCrest(t) || defCrest(t));   // academia: escudo da org dona
 function setCrest(t, url) {
   if (url) { LOGOS[t.id] = url; LOGOS["idtag:" + t.id] = t.tag; if (t.tag) LOGOS["tag:" + t.tag] = url; }
   else { delete LOGOS[t.id]; delete LOGOS["idtag:" + t.id]; if (t.tag && LOGOS["tag:" + t.tag]) delete LOGOS["tag:" + t.tag]; }

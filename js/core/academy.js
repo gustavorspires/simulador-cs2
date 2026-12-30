@@ -43,7 +43,7 @@ const CSAcademy = (() => {
     if (typeof aid !== "string" || !aid.endsWith("~ac")) return null;
     const t = ownerOf(db, aid) || db.teams[aid.slice(0, -3)];   // academia fechada: o histórico ainda mostra o nome da org
     if (!t) return null;
-    return { id: aid, name: `${t.name} Academy`, tag: `${t.tag}A`, color: t.color, region: t.region, lg: t.lg, players: t.acad ? t.acad.ids.slice() : [], maps: t.maps, acadOf: t.id };
+    return { id: aid, name: `${t.name} Academy`, tag: `${t.tag}A`, color: t.color, region: t.region, lg: t.lg, players: t.acad ? t.acad.ids.slice() : [], maps: t.maps, acadOf: t.id, parent: t };
   }
   const isImport = (db, t, pid) => { const p = db.players[pid]; return !!p && !LG().resident(p, t.lg); };
   function importsOk(db, t, ids) { return ids.filter(pid => isImport(db, t, pid)).length <= MAX_IMPORTS; }
