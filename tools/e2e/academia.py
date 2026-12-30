@@ -69,8 +69,8 @@ async def main(p, base):
     check(ids and await pg.evaluate("l=>l.every(i=>{const p=SD().players[i]; return p.yl&&!p.team&&!p.acad})", ids), f"Contratar: só jovens da lista ({len(ids)})")
 
     await go(pg, "/ligas")
-    a = await pg.evaluate("()=>{const d=document.querySelector('.lg-acad'); return d && [d.open, d.querySelectorAll('table').length, Object.keys(SS.st.fr.acl.lg).length, d.textContent.includes('Academy')]}")
-    check(a and not a[0] and a[1] == a[2] and a[3], f"seção Academias recolhida, uma tabela por liga {a}")
+    a = await pg.evaluate("()=>{const d=[...document.querySelectorAll('.lg-liga .lg-acad')]; return [d.length, d.filter(x=>x.open && x.querySelector('table tbody tr')).length, Object.keys(SS.st.fr.acl.lg).length, d.every(x=>x.textContent.includes('Academy'))]}")
+    check(a[0] == a[2] and a[1] == a[2] and a[3], f"liga de academia aberta dentro de cada liga {a}")
 
     cup = await pg.evaluate("()=>{const e=SS.st.events.find(e=>e.teams.length && e.teams.every(x=>x.endsWith('~ac'))); return e && e.id}")
     check(cup, "copa das academias nos torneios")
@@ -88,7 +88,6 @@ async def main(p, base):
     await pg.set_viewport_size({"width": 400, "height": 900})
     for path in (f"/equipe/{org}?aba=academia", f"/gestao/{org}?aba=academia", "/mercado", "/ligas", f"/jogador/{free}"):
         await go(pg, path)
-        if path == "/ligas": await pg.evaluate("()=>{document.querySelector('.lg-acad').open=true}")
         check(await pg.evaluate(WIDE), f"400 px sem rolagem lateral: {path}")
     check(not pg.errors, f"sem erros no console {pg.errors[:3]}")
 

@@ -604,7 +604,7 @@ const CSLeague = (() => {
     // Copa das academias: semana 22 (grupos) e 23 (playoffs), LAN na sede do Major. Também no fim, para não mudar ids.
     if (st.fr.acad) {
       const h = host("major", "Valve Major");
-      add({ name: `Copa das Academias ${tag}`, short: "Copa das Academias", city: h.city, cc: h.cc, venue: h.venue, kind: "acad", tier: "acad", org: "Valve", size: 8, inviteWeek: -1,
+      add({ name: `Valve Academy League ${tag}`, short: "Valve Academy League", city: h.city, cc: h.cc, venue: h.venue, kind: "acad", tier: "acad", org: "Valve", size: 8, inviteWeek: -1,
         prize: Math.round(20000 * wp), fmt: RU.clone(RU.PRESETS.evento.find(p => p.id === "gsl8").r), phases: [{ week: 22, run: "stage", k: 0 }, { week: 23, run: "po" }], src: { type: "acad" } });
     }
     return ev;

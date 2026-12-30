@@ -1174,7 +1174,7 @@ const stays = w => w.fr.lg.lat.slots.find(id => !falls(w).has(id));
   // Classificatório: sem título, sem MVP/EVPs, sem "é campeã"; o prêmio paga e a notícia fala da vaga.
   ok(liga() === titles0 && JSON.stringify(f.honors) === honors0, "Last Chance não dá título nem honrarias");
   ok(lcs.every(e => !e.winner && !e.mvp && !(e.evps || []).length), "Last Chance sem campeã, MVP nem EVPs");
-  ok(!f.news.some(n => n.w === 23 && /é campeã/.test(n.text) && !n.text.includes("Copa das Academias")), "Last Chance sem notícia de campeã");
+  ok(!f.news.some(n => n.w === 23 && /é campeã/.test(n.text) && !n.text.includes("Valve Academy League")), "Last Chance sem notícia de campeã");
   ok(lcs.every(e => f.news.some(n => n.w === 23 && n.text.includes(`para o Valve Major pelo ${e.short}`))), "notícia das vagas do Last Chance");
   ok(lcs.every(e => e.order.every(id => (f.earnings[id] || 0) > (earn0[id] || 0))), "Last Chance paga o prêmio");
   for (const e of lcs) {
