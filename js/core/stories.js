@@ -10,7 +10,7 @@ const CSStories = (() => {
   const list = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1];
   // Franquia: eventos em segundo plano (tier quiet, o VPC) não viram notícia. Equipes que só jogam esses eventos
   // ficam fora das notas que saem de resultados, VRS e estatísticas.
-  const quiet = e => !!RU.T(e).quiet;
+  const quiet = e => !!(RU.T(e).quiet || RU.T(e).acad);
   function quietTeams(st) {
     const q = new Set(), loud = new Set();
     // O playoff de acesso não tira o desafiante do VPC do segundo plano: a série aparece, mas os números do ano dele vêm do VPC.

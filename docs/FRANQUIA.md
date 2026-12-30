@@ -251,6 +251,95 @@ venda e espera o mesmo prazo.
 A venda por falta de caixa continua como antes, com 30% de desconto. Save antigo com 2 ou 3 no banco fica assim até a
 próxima janela, quando o excedente é anunciado, e termina a semana 0 com no máximo 1.
 
+## Academias
+
+Toda equipe com vaga numa liga tem uma academia de 5 jovens, sem banco. A academia é da organização: quem perde a vaga
+(playoff de acesso, venda da vaga, saída do CS) fecha a academia na virada, e quem entra na liga (compra de vaga,
+expansão, playoff de acesso) abre a sua na mesma virada. Equipe do VPC não tem academia. As da fundação nascem com a
+temporada.
+
+- No máximo 1 import por academia (quem não é residente da liga da org). O semestre na academia conta para os 6
+  semestres que fazem o jogador ser da casa na liga, desde que ele tenha chegado com até 20 anos.
+- O salário de cada jovem vai de 1% a 3% do teto da liga, pela idade e pelo OVR, revisto a cada janela; a academia
+  inteira fica em no máximo 15% do teto. Sai do caixa toda semana, junto com a folha, mas fica fora do teto, do piso e
+  da folha do time principal. Equipe em crise paga igual.
+- O jogador de academia não tem contrato, moral nem desgaste, e não joga pelo time principal.
+- A leva de jovens do jogo deixa de cair no mercado livre: não há mais leva por região nem jovem de reposição de
+  aposentado na franquia. Cada vaga aberta numa academia recebe um jovem de 14 ou 15 anos, mais cru que os de hoje
+  (o OVR começa de 21 a 29 pontos abaixo do potencial, no mínimo 45). O potencial segue o momento e a fase de ouro do país,
+  como antes.
+- O país do jovem sai 70% do perfil de contratação da org (o país dela, a língua, os países preferidos ou a região) e
+  30% dos pesos da região com o momento de cada país. Com 1 import já na academia, o jovem novo é de um país residente.
+- O jovem sai da academia na janela do fim do ano em que faz 19 (semana 26 do 2º semestre) e vai para a lista de jovens
+  sem academia. Vaga aberta é preenchida na hora: primeiro pela lista, depois por um jovem gerado.
+
+### Liga de academia
+
+Cada liga da franquia tem a sua liga de academia, `<sigla> Academy <ano>.<semestre>`, com as academias das equipes com
+vaga: turno nas semanas 1 a 9 e returno nas semanas 13 a 21, tudo em MD1. Vitória vale 3 pontos; o empate em pontos se
+decide pelo saldo de rounds. Ela roda em segundo plano: não dá VRS, ELO nem coeficiente, não gera notícia e não guarda
+mapa a mapa (de cada jogador ficam os mapas e o rating do semestre). Os mapas jogados são o que faz o jovem evoluir na
+academia.
+
+### Copa das academias
+
+Uma por semestre, em LAN na sede do Major: grupos na semana 22 e playoffs na semana 23. Jogam 8 academias, os campeões
+das ligas de academia na ordem do coeficiente e depois os vices na mesma ordem (com 7 ligas, os 7 campeões e o vice da
+primeira). São 2 grupos GSL de 4 e playoffs de 4, sorteados pela ordem de classificação. A academia usa os mapas da
+organização, sem entrosamento, desgaste, viagem nem desfalques. A premiação é simbólica (US$ 20 mil vezes o fator de
+prêmio das regras) e, como o título, vai para a organização dona. A copa guarda a estatística completa do torneio e o
+MVP, e o campeão vira notícia. Não dá VRS, ELO, coeficiente, título de carreira, honraria nem entra em pautas, lances
+ou nos números do semestre.
+
+### Geração de ouro
+
+Tem a mesma raridade e o mesmo sorteio de país de antes. Se uma org com vaga na região, fora do time gerido, está numa
+liga em que o país é residente e tem um perfil que o aceita, os cinco surgem com 15 ou 16 anos e viram a academia dela.
+A preferência é o perfil daquele país, depois língua, região e mundo; no empate, a org pior colocada. Os cinco que
+estavam na academia vão para a lista de jovens sem academia. Sem org que aceite, a geração surge como antes (cinco de
+17 a 19 anos fora do circuito). A fase de ouro do país começa nos dois casos.
+
+### Lista de jovens sem academia
+
+Cada região tem uma lista: quem saiu aos 19, quem veio de uma academia que fechou e quem sobrou. Qualquer academia da
+região pode puxar dessa lista quem tem até 18 anos, de graça, antes de gerar um jovem novo. A academia que acabou de
+abrir escolhe primeiro. A ordem é o encaixe no perfil da org e depois o potencial, sem barrar ninguém pelo perfil: o
+jovem da BIG rebaixada não fica preso porque a SK, que subiu, contrata pela região. Com 16 anos ou mais, o jovem da
+lista é um agente livre e qualquer equipe pode contratá-lo, inclusive do VPC. Com menos de 16, só vai para academia.
+
+Quem está na lista segue a regra de aposentadoria dos livres (tempo parado desde que saiu da academia, idade e OVR).
+Se nunca jogou uma série oficial da franquia, sai do save inteiro, com os registros dele. Quem jogou vira aposentado
+como os outros.
+
+### Saves antigos
+
+Save de franquia sem academias ganha uma academia gerada para cada equipe com vaga na próxima virada. Até lá, o mercado
+segue como antes, e os jovens livres de antes continuam livres, com as regras de sempre.
+
+### Subida, compra e emergência
+
+Nas janelas (semanas 26, 27 e 0) a equipe da IA compara cada jovem de 16 anos ou mais da academia com o mercado inteiro. Ele ganha um bônus pelo potencial acima do nível atual e pelo salário mais baixo (`ACAD_BONUS` em `js/core/academy.js`). Se for o primeiro da lista, sobe no lugar do titular mais fraco da mesma função, ou na vaga aberta, e a academia repõe na hora.
+
+A partir dos 16, outra equipe com vaga pode comprar um jovem de academia na janela. A taxa é o valor de mercado e vai para o dono, que repõe a vaga. O VPC não compra, e a IA não compra da academia de equipe gerida (ela faz uma proposta ao gestor).
+
+Fora da janela, quem fica com menos de 5 e não tem ninguém no banco chama de graça o melhor da academia com 16 ou mais que cabe no teto e no limite de imports. Sem ninguém, contrata um agente livre como antes.
+
+### Academia do time gerido
+
+O gestor pode subir um jovem (janelas, 16 anos ou mais), dispensar (a vaga é reposta na hora), puxar alguém da lista da região no lugar de um da academia (máximo de 1 import) e aceitar ou recusar propostas pelos seus jovens. Também pode comprar jovens de outras academias na janela, pagando o valor de mercado.
+
+### A tela
+
+- Página da equipe: a aba "Academia" mostra os cinco jovens (função, idade, OVR, potencial estimado e import). Só quem
+  tem vaga numa liga tem a aba; o link da "<org> Academy" abre essa mesma aba.
+- Equipe gerida: na aba "Academia" da equipe ou da Gestão dá para "Subir para o time principal" (16 anos ou mais, nas
+  janelas), "Dispensar da academia" (a vaga é reposta na hora) e "Puxar da lista". Jovem de outra academia se compra em
+  Gestão → Contratar.
+- Página do jogador: selo "Academia" com a org dona, ou "Sem academia".
+- Mercado: painel "Jovens sem academia", com filtro de região. Em Gestão → Contratar há a situação "Jovens sem
+  academia".
+- Mundo → Ligas: seção recolhida "Academias" com a tabela de cada liga. A copa das academias aparece em Torneios.
+
 ## Vagas que mudam de dono
 
 Uma franquia em crise ou com caixa negativo na janela põe a vaga à venda. O preço é 1,5 vez o teto da liga. A primeira

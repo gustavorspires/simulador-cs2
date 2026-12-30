@@ -61,7 +61,8 @@ const CSAwards = (() => {
     e.evps = evps.map(c => ({ pid: c.pid, nick: c.nick, team: c.team, rating: c.rating }));
     // Honrarias do jogador (ficam na temporada inteira).
     const hon = (pid, k) => (st.honors[pid] = st.honors[pid] || []).push({ y: st.year, s: st.sem, k, ev: e.name, eid: e.id, tier: e.tier, team: e.pstats[pid] && e.pstats[pid].team });
-    if (e.mvp) hon(e.mvp.pid, "mvp");
+    const acad = e.tier === "acad";   // copa das academias: MVP do torneio, sem honraria nem Top 20
+    if (e.mvp && !acad) hon(e.mvp.pid, "mvp");
     for (const c of e.evps) hon(c.pid, "evp");
     // Registro compacto do evento para o Top 20: mapas, rating, colocação (só conta para quem jogou de verdade).
     const pl = {};
@@ -69,7 +70,7 @@ const CSAwards = (() => {
       const share = p.maps / Math.max(1, teamMaps[p.team] || 1);
       pl[pid] = [p.maps, +E.derive(p.s).rating.toFixed(3), p.team, share >= 0.5 ? (posOf[p.team] ?? 4) : 4];
     }
-    st.yrEv.push({ y: st.year, s: st.sem, id: e.id, n: e.name, t: e.tier, mvp: e.mvp && e.mvp.pid, evp: e.evps.map(c => c.pid), pl });
+    if (!acad) st.yrEv.push({ y: st.year, s: st.sem, id: e.id, n: e.name, t: e.tier, mvp: e.mvp && e.mvp.pid, evp: e.evps.map(c => c.pid), pl });
     // Histórico de torneios de cada jogador, para a página dele (o yrEv zera no fim do ano). Os 16 últimos:
     // [ano, semestre, id, nome, tier, equipe, mapas, rating, colocação da equipe (0 campeã ... 4 fora do top 8), nome curto].
     for (const [pid, x] of Object.entries(pl)) {

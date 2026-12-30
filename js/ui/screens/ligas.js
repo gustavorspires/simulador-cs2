@@ -30,6 +30,13 @@ function promoLine(st, lg) {
     : c ? `${nm(c.a)} ${c.w[0]}-${c.w[1]} ${nm(c.b)}` : e.teams.length ? `${nm(e.teams[0])} x ${nm(e.teams[1])}` : "semana 26, depois do Major";
   return `<p class="small lg-promo"><a href="#/torneios/${esc(e.id)}">${esc(e.name)}</a>: ${what}</p>`;
 }
+// Liga das academias (segundo plano): uma tabela por liga, numa seção recolhida.
+function acadLigas(st) {
+  const C = CSAcademy.on(st) && st.fr.acl;
+  if (!C) return "";
+  const body = Object.keys(C.lg).map(k => `<h3>${esc(C.lg[k].name)}</h3><div class="scroll"><table class="table compact"><thead><tr><th class="n">#</th><th>Academia</th><th class="n">J</th><th class="n">V</th><th class="n">D</th><th class="n">Pts</th><th class="n">Saldo</th></tr></thead><tbody>${CSAcademy.table(st, k).map((x, i) => `<tr><td class="n">${i + 1}</td><td>${K.team(x.id)}</td><td class="n">${x.j}</td><td class="n">${x.w}</td><td class="n">${x.l}</td><td class="n">${x.pts}</td><td class="n">${x.md > 0 ? "+" : ""}${x.md}</td></tr>`).join("")}</tbody></table></div>`).join("");
+  return `<details class="cen-sec lg-acad"><summary><b>Academias</b></summary>${body}</details>`;
+}
 function renderLigas(el) {
   showSection("v-page"); const st = SS.st;
   if (!st || !st.fr) {
@@ -58,7 +65,7 @@ function renderLigas(el) {
       ${list.length ? ligaTableHtml(list, { turno: false, pr: e ? CSFormats.prText(e, st) : "" }) : `<p class="mute">Sem equipes neste semestre.</p>`}</section>`;
   }).join("");
   el.innerHTML = `<div class="page-h"><h1>Ligas</h1><p class="mute">Temporada ${st.year} · ${st.sem}º semestre · ${L.lgs(st).length} ligas com vagas fixas e o VPC (Valve Professional Circuit) de cada ${st.fr.wait ? "liga, com a fila de orgs em espera" : "região"}.</p></div>
-    ${ligas}${coef}<h2 style="margin-top:32px">VPC</h2>${asc}`;
+    ${ligas}${acadLigas(st)}${coef}<h2 style="margin-top:32px">VPC</h2>${asc}`;
 }
 defineView("/ligas", renderLigas, { title: "Ligas", section: "mundo" });
 })();

@@ -47,7 +47,7 @@ O core não toca no DOM. Cada módulo do core é uma função que devolve um obj
 `index.html` carrega `js/app/theme.js` no `<head>` (aplica o tema antes da primeira pintura) e depois `js/boot.js`. O boot faz duas coisas:
 
 1. Lê os nove JSON de `data/` em paralelo e monta `window.CS_DATA`.
-2. Carrega os scripts, um de cada vez, nesta ordem: `lz`, `engine`, `youth`, `chem`, `market`, `awards`, `press`, `stories`, `hltv`, `nations`, `season`, `router`, `persist`, `sim`, depois `base`, `temporada`, `kit`, `formats`, `bracket`, `shell`, as telas e, por último, `main`, que desenha a primeira tela.
+2. Carrega os scripts, um de cada vez, nesta ordem: `lz`, `engine`, `rules`, `youth`, `meta`, `orgs`, `scene`, `chem`, `market`, `league`, `academy`, `coach`, `awards`, `press`, `stories`, `hltv`, `nations`, `vrs`, `season`, `ovrcalc`, `router`, `persist`, `sim`, depois `base`, `temporada`, `kit`, `formats`, `bracket`, `shell`, as telas e, por último, `main`, que desenha a primeira tela.
 
 Todo endereço leva `?v=VERSION` (constante em `js/boot.js`, também exposta como `window.CS_VERSION`). A versão muda a cada publicação para o navegador não misturar arquivos novos com velhos do cache. Os workers recebem a mesma versão e a repassam aos scripts que importam.
 
@@ -63,6 +63,7 @@ Aberto direto do disco (`file://`), o navegador bloqueia a leitura dos JSON, e o
 | `chem.js` | `CSChem` | Idioma, entrosamento, crise, rating de mapa, estilos e mapa novo |
 | `orgs.js` | `CSOrgs` | Organizações do cenário do zero: país e época em que cada uma surge |
 | `league.js` | `CSLeague` | Cenário franquia: ligas, VPC (segunda divisão), calendário do semestre, coeficiente e vagas do Major, imports e residência, teto e piso salarial, venda de vagas e expansão (ver [FRANQUIA.md](FRANQUIA.md)) |
+| `academy.js` | `CSAcademy` | Cenário franquia: academias das equipes com vaga, geração de jovens por demanda, saída aos 19, lista de jovens sem academia e exclusão do save de quem nunca jogou (ver [FRANQUIA.md](FRANQUIA.md)) |
 | `meta.js` | `CSMeta` | Meta do jogo: o que está forte e como muda (ver [META.md](META.md)) |
 | `coach.js` | `CSCoach` | Técnicos: geração, contratação, efeito nas partidas, mercado e a aba da Gestão (ver [TECNICOS.md](TECNICOS.md)) |
 | `youth.js` | `CSYouth` | Geração de jovens, nicks, geração de ouro, jogadores do cenário local |
@@ -514,6 +515,20 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   está à venda na IA entra na busca mesmo durante o semestre. `windowOpen` chama `benchExcess` (anuncia o excedente da
   IA, avisa o gestor), `GM.sell` na janela e a virada chamam `saleOffers` (propostas pelos anunciados das geridas), `semesterEnd` e `preseason` chamam `saleWindow` (comprador pela mesma regra da venda forçada,
   `findBuyer`) e `preseason` termina em `saleDeadline` (dispensa o que passou do limite).
+- Academias (`academy.js`, `CSAcademy`, só com `st.fr.acad = { v: 1 }`; `false` desliga, `undefined` é save antigo e
+  liga na próxima virada): `t.acad = { id: "<org>~ac", ids, since }` em cada org com vaga, e `p.acad = orgId` no
+  jogador (sem `ct`, `p.team` null, salário em `p.asal`). `AC.turn` roda no fim de `initState` e de `semesterEnd`
+  (depois do `pyramidTurn`): fecha quem perdeu a vaga, abre para quem entrou e completa todas (`fill`: lista da região,
+  depois `Y.kid`). `windowOpen` troca a leva (`newGeneration`) e a reposição de aposentados por `AC.windowOpen` (saída
+  aos 19 no 2º semestre e vagas repostas), e `betOnYouth` não roda. Lista de jovens sem academia: `p.yl = { reg, si }`.
+  `MK.isFree` (sem equipe, sem academia e, na lista, com 16 ou mais) filtra os livres do mercado e do stand-in. Jovem
+  da lista que cai na regra de aposentadoria sem `p.pro` (marcado em `playSeries` nos 10 escalados de toda série da
+  franquia) sai do save (`AC.purge`). `residency` soma os ids da academia; `weekly` desconta `AC.payroll`.
+- Liga de academia (`st.fr.acl = { key, lg, pl, hist }`, fora de `st.events`): `setupSemester` chama `AC.plan` (turno e
+  returno em MD1, semanas 1 a 9 e 13 a 21) e `weekGen` chama `AC.week`. Simulação rápida, sem o motor de rounds: vence A
+  com probabilidade `1 / (1 + exp(-(sA - sB) / 4))` (`s` = OVR médio), placar 13 x 0 a 11, e o rating de cada um é
+  `1 + (OVR - média) × 0,015 ± 0,1 (vitória ou derrota) + ruído de ±0,2`, entre 0,2 e 2,2. `pl[pid] = [mapas, soma do
+  rating]`; `hist` guarda campeão e vice (28 linhas).
 
 ### Convites e vagas
 
@@ -531,7 +546,8 @@ O que cada tipo de evento é fica numa tabela só (`TIERS` em `js/core/rules.js`
 vez de comparar o nome do tier: importância (`rank`), título grande (`elite`), destaque na imprensa (`spotlight`),
 presencial (`inPerson`), se ocupa a semana (`busy`), se só dá vaga (`feeder`), se completa vaga pelo ranking (`fill`),
 se convida (`invites`), se trava o elenco desde o convite (`lock`), se a equipe cansada pode recusar (`skippable`),
-custo de viagem, pesos nos prêmios do ano e nos lances da semana, e o nome da chave na tela. O calendário do
+rodar sem notícia (`quiet`, o VPC), ser a copa das academias (`acad`, o tier `acad`: `k` e `w` zero, `rank` 0,5, sem convite nem
+semana ocupada; a série roda sem ELO, VRS nem `st.pstats`, e só o campeão vira notícia), custo de viagem, pesos nos prêmios do ano e nos lances da semana, e o nome da chave na tela. O calendário do
 semestre (fim dos blocos, RMRs, começo e fim do Major) também é calculado dos próprios eventos (`calendar` em
 `rules.js`), e as notícias marcadas para "a semana antes do Major" ou "o fim do bloco" seguem esse calendário.
 
@@ -1071,6 +1087,8 @@ Cada jogador tem um **talento** escondido (`dev.tal`, até 95), uma **folga pess
 - Nível: média de peso dos mapas (Major 1,2; tier 1 e RMR 1; tier 2 0,8; tier 3 0,6; tier 4 0,45; classificatórios e ligas 0,5).
 - `0,2 + 0,8 × minutos × nível` (0,25 de base no banco), mais o momento da equipe (variação da força em jogo no semestre, até ±0,1) e a forma diante do esperado para o OVR (rating da temporada já descontada a força dos adversários, até ±0,12, recalculada a cada 4 semanas).
 - Sem equipe: 0,22 até 20 anos (academia e pugs) e 0,12 depois.
+- Academia da franquia: `0,18 + 0,12 × mapas da liga de academia / 22 no semestre` (a fração vai até 1,1), entre 0,25 e
+  0,6. Calibrado para quem sai aos 19 ficar perto do OVR de quem, fora da franquia, surge com 17.
 - Nas quatro primeiras semanas do semestre o ambiente é misturado com o do semestre anterior.
 
 **Crescimento.** Abaixo do alvo, o jogador anda por semestre `(alvo − OVR) × taxa da idade × ambiente × 1,5 × trabalho`. A taxa é 0,2 aos 16 e 17, 0,18 aos 19, 0,14 aos 21, 0,1 aos 23, 0,06 aos 25, 0,03 aos 27 e zero depois. Como a fração nunca é 100%, quem joga pouco ou em nível baixo para mais longe do talento. Acima do alvo ele cede 30% da diferença por semestre (uma explosão não dura para sempre); acima do talento, 50%.

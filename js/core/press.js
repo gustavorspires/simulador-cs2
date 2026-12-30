@@ -54,7 +54,7 @@ const CSPress = (() => {
       if (gap >= 80 && (!upset || gap > upset.gap)) upset = { w: wi ? c.b : c.a, l: wi ? c.a : c.b, gap, sc: `${Math.max(...c.w)}–${Math.min(...c.w)}` };
     }
     const yt = (st.titles[W] || []).filter(x => x.y === st.year && RU0.T(x.tier).elite).length;
-    const allT = (st.titles[W] || []).length;
+    const allT = (st.titles[W] || []).filter(x => !RU0.T(x.tier).acad).length;
     return { e, W, R, fin, fmaps, lostFirst, decider, sweep, mapsLost, seriesLost, seed, fromQual, groupTxt, upset, ko, yt, allT, prize: Math.round(e.prize * SHARE0) };
   }
   const score = a => a.fin ? `${a.fin.my}–${a.fin.their}` : "";
@@ -221,7 +221,7 @@ const CSPress = (() => {
   const E = (typeof CSEngine !== "undefined") ? CSEngine : require("./engine.js");
   const ovrOf = p => E.ovr(p);
   // Franquia: o VPC (tier quiet) não entra nas pautas nem nos lances; equipes que só jogam ele ficam fora das pautas.
-  const quietEv = e => !!RU0.T(e).quiet;
+  const quietEv = e => !!(RU0.T(e).quiet || RU0.T(e).acad);
   function quietTeams(st) {
     const q = new Set(), loud = new Set();
     // O playoff de acesso não tira o desafiante do VPC do segundo plano: a série aparece, mas os números do ano dele vêm do VPC.
