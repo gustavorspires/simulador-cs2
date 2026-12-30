@@ -132,7 +132,7 @@ function loadDb() {
 }
 // Equipes que a base salva ainda não conhece entram uma vez (depois o editor manda nelas; excluir é para sempre):
 // equipes novas dos dados (sem elenco: os jogadores continuam onde você deixou), as orgs da franquia (ativas, sem
-// elenco: a temporada monta) e as reservas (inativas).
+// elenco: a temporada monta), as reservas (inativas) e as orgs que só a franquia cria (inativas).
 function ensureReserves(d) {
   const known = new Set(d.knownTeams || []), had = Object.values(d.teams), before = JSON.stringify(d.knownTeams || []);
   const has = (name, tag) => had.some(t => t.name.toLowerCase() === name.toLowerCase() || t.tag === tag) || known.has(tag);
@@ -153,6 +153,7 @@ function ensureReserves(d) {
     d.recruitFix = 1; store.set("cssim-db-v1", d);
   }
   if (!d.reserves) { for (const t of CSMarket.reserveTeams(d)) if (!has(t.name, t.tag)) add(t); d.reserves = 1; }
+  if (!d.pyr) { for (const t of CSLeague.editorOrgs(d, new Set(CS_DATA.teams.map(t => t.tag)))) if (!has(t.name, t.tag)) add(t); d.pyr = 1; store.set("cssim-db-v1", d); }
   d.knownTeams = [...new Set([...known, ...Object.values(d.teams).map(t => t.tag)])];
   if (JSON.stringify(d.knownTeams) !== before) store.set("cssim-db-v1", d);
   return d;
@@ -189,7 +190,7 @@ const LOGO_PLATE = new Set("100T B8 BIG BST DEPO ERU FG.A FLX forZe FUT GHO HOTU
 // Os de LIGHT são pretos ou muito escuros: no tema escuro ganham uma placa clara ("#l").
 const LOGO_LIGHT = new Set("3D ANX BEG CG EPS JMC LDLC LH OpTic PGS TTAN TTS K23 CYBE LAG 5STA BBL AMKA MASO FURI NOCT MARS BA BAKS DONS BB2 OPTI BCG OMEG VOCA".split(" "));
 // No arquivo único (dist/simulador.html) os escudos vêm embutidos em window.CS_LOGOS.
-const defCrest = t => t && !t.custom && t.src !== "ficticia" && LOGO_TAGS.has(t.tag) ? (window.CS_LOGOS ? window.CS_LOGOS[t.tag] : `assets/logos/${encodeURIComponent(t.tag)}.webp?v=${window.CS_VERSION || ""}`) + (LOGO_PLATE.has(t.tag) ? "#p" : LOGO_LIGHT.has(t.tag) ? "#l" : "") : null;
+const defCrest = t => t && (!t.custom || (t.own && t.name === t.pyr)) && t.src !== "ficticia" && LOGO_TAGS.has(t.tag) ? (window.CS_LOGOS ? window.CS_LOGOS[t.tag] : `assets/logos/${encodeURIComponent(t.tag)}.webp?v=${window.CS_VERSION || ""}`) + (LOGO_PLATE.has(t.tag) ? "#p" : LOGO_LIGHT.has(t.tag) ? "#l" : "") : null;
 // Escudo enviado pelo usuário: vale pela sigla e, guardado pela equipe, só enquanto ela tiver a sigla de quando foi
 // enviado. A equipe que muda de organização (compra da vaga, elenco sem organização contratado, compra do core) guarda o
 // mesmo id, e sem essa trava a organização nova aparecia com o escudo da antiga. Escudo antigo, sem a sigla guardada,
@@ -777,7 +778,7 @@ function renderCriar() {
     <div class="grid2" style="gap:10px"><label>Região<select id="t-region">${[...REGIONS, ""].map(r => `<option value="${r}" ${t.region === r ? "selected" : ""}>${r || "Outra"}</option>`).join("")}</select></label><label>Cor<input type="color" id="t-color" value="${esc(t.color)}" style="height:44px;width:100%;background:none;border:1px solid var(--line);border-radius:4px"></label></div>
     <h3>Situação</h3>
     <label class="chk"><input type="checkbox" id="t-active" ${t.active !== false ? "checked" : ""}>Ativa: joga desde o começo de cada temporada nova</label>
-    ${t.active === false ? `<label>Ordem de entrada na região<input type="number" id="t-order" min="-99" max="999" value="${t.order ?? 0}"></label><p class="mute small" style="margin:-8px 0 0">Inativa fica na reserva. Quando uma equipe da região fecha ou vende a vaga, entra a inativa de menor ordem.</p>` : ""}
+    ${t.active === false ? `<label>Ordem de entrada na região<input type="number" id="t-order" min="-99" max="999" value="${t.order ?? 0}"></label><p class="mute small" style="margin:-8px 0 0">Inativa fica na reserva. Quando uma equipe da região fecha ou vende a vaga, entra a inativa de menor ordem.${t.franq ? " Org da franquia: fora dela não entra no mundo; na temporada de franquia vale o que você salvar aqui." : ""}</p>` : ""}
     <h3>Padrão de contratação</h3>
     ${recruitFields(t)}
     <h3>Elenco</h3><p class="note" style="margin:-8px 0 0">Até 5 jogadores. Uma equipe ativa com menos de 5 completa com agentes livres no começo da temporada; uma inativa completa quando entrar. Escolher um jogador de outra equipe faz a transferência.</p>

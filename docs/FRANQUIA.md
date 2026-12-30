@@ -530,3 +530,10 @@ No 1º semestre, 5 equipes com vaga têm 3 imports (regra de transição). Depoi
 - O dinheiro só cresce. O caixa mediano das equipes vai de cerca de 0,8 milhão no 1º semestre para 4,4 a 5 milhões no
   10º ano, e o maior caixa fica entre 14 e 18 milhões.
 - EPL e VLCS ganham quase todos os Majors e Premier Cups. O teto alto delas e o fator de 0,6 das outras reforçam isso.
+
+## Orgs da franquia no editor
+
+As orgs da pirâmide que não estão na base entram no editor como equipes inativas, sem elenco (uma vez; excluir é para sempre
+no editor, mas a franquia as cria de novo). Fora da franquia elas não entram no mundo, a não ser que você as marque como
+ativas. Na temporada de franquia valem nome, sigla, cor, escudo, país de contratação, mapas e elenco salvos; a região e a
+parte (liga, VPC, fila) continuam as da lista, e o desmonte da fundação vale para elas como para as outras.
