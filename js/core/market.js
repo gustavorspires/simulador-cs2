@@ -3464,13 +3464,23 @@ const CSMarket = (() => {
   // ELO de partida; o mercado da semana 0 (preMarket) monta o elenco.
   function enlist(st, db, t, ctx) {
     const reg = t.region;
-    for (const p of [...(t.players || []), ...(t.bench || [])].map(id => db.players[id]).filter(Boolean)) if (p.team === t.id) release(st, db, p, "fechou");   // sobra de elenco: fica livre
+    // Org editada (own e custom): o elenco salvo no editor esperou com ela e assina agora, dentro do teto e do limite de
+    // imports (como em activate). Nas outras, sobra de elenco fica livre.
+    const mine = t.own && t.custom, left = [...(t.players || []), ...(t.bench || [])].map(id => db.players[id]).filter(p => p && p.team === t.id);
+    for (const p of left) if (mine) p.team = null; else release(st, db, p, "fechou");
     Object.assign(t, { active: true, home: reg, pairs: {}, players: [], bench: [], budget: round(targetBudget(0.3, st, { region: reg })), ledger: [], spon: null, core: [] });
     delete t.disbanded; delete t.orgless; delete t.crisis;
     recruitOf(db, t);
     if (!st.teams.includes(t.id)) st.teams.push(t.id);
     st.elo[t.id] = RESET_ELO; st.eloHist[t.id] = [RESET_ELO]; st.fatigue[t.id] = 0; st.earnings[t.id] = st.earnings[t.id] || 0; st.titles[t.id] = st.titles[t.id] || [];
     if (ctx && ctx.provisional) ctx.provisional(st, t.id, 16);
+    if (!mine || !left.length) return;
+    const ownR = !st._r; if (ownR) st._r = E.rngFrom(hash(st.seedBase, si(st), t.id, "fila"));
+    const pct = st._pct || rankPct(st, db, ctx);
+    for (const p of left.filter(p => !p.ret).sort((a, b) => E.ovr(b) - E.ovr(a) || (a.id < b.id ? -1 : 1)))
+      if (t.players.length < 5 && regionOk(db, t, [...t.players, p.id], st) && capFits(st, db, t, p, pct)) sign(st, db, t, p, 0, "livre", pct);
+    t.core = [...t.players];
+    if (ownR) delete st._r;
   }
   // Pirâmide: org vai para a fila. O elenco (titulares e banco) fica livre, sem multa; ela fica inativa e sai do circuito.
   // Quem ela emprestou a outra equipe também: o empréstimo acaba e o jogador fica livre, sem contrato. Quem ela pegou

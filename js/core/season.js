@@ -136,6 +136,7 @@ const CSSeason = (() => {
   function newSeason(gdb, year = 2027, seedBase, rules, opts = {}) {
     const zero = opts.cenario === "zero", fran = opts.cenario === "franquia";
     seedBase = seedBase ?? Math.floor(Math.random() * 1e9);
+    if (!fran) gdb = LG.noFranchiseOnly(gdb);
     const auto = zero && !rules;   // sem regras escolhidas, a "Valve" do cenário do zero muda as regras com o tempo
     if (zero) { gdb = SC.buildZero(gdb, D.countries || {}, seedBase, year); if (!rules) rules = SC.startRules(); }
     // Franquia: temporada nova na pirâmide (7 ligas, VPC por liga e fila); opts.layout = "classico" (opção interna, para os

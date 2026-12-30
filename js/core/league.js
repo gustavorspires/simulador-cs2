@@ -189,13 +189,13 @@ const CSLeague = (() => {
   // Ids das orgs da lista, por liga e parte (franquia, vpc, fila): pelo nome (sem acento nem caixa) e pelos apelidos.
   // create: quem não existe na base é criada (newOrg). Cada equipe da base casa com uma só org da lista.
   function matchList(db, create) {
-    const byName = {}, used = new Set(), out = {};
-    for (const t of Object.values(db.teams)) if (!(norm(t.name) in byName)) byName[norm(t.name)] = t.id;
+    const byName = {}, byPyr = {}, used = new Set(), out = {};
+    for (const t of Object.values(db.teams)) { if (!(norm(t.name) in byName)) byName[norm(t.name)] = t.id; if (t.pyr) byPyr[t.pyr] = t.id; }   // pyr: vale mesmo renomeada no editor
     for (const lg of LAYOUTS.piramide) {
       out[lg] = {};
       for (const part of ["franquia", "vpc", "fila"]) out[lg][part] = PYRAMID[lg][part].map(([name, cc]) => {
-        let id = ALIAS[name] && db.teams[ALIAS[name]] && !used.has(ALIAS[name]) ? ALIAS[name] : byName[norm(name)];
-        if (id && used.has(id)) id = null;
+        let id = byPyr[name] || (ALIAS[name] && db.teams[ALIAS[name]] && !used.has(ALIAS[name]) ? ALIAS[name] : byName[norm(name)]);
+        if (id && (used.has(id) || (db.teams[id].pyr && db.teams[id].pyr !== name))) id = null;
         if (!id && create) id = newOrg(db, name, cc, lg).id;
         if (id) used.add(id);
         return id || null;
@@ -212,13 +212,36 @@ const CSLeague = (() => {
     for (const lg of LAYOUTS.piramide) for (const part of ["franquia", "vpc", "fila"]) M[lg][part].forEach((id, i) => {
       const t = db.teams[id], name = PYRAMID[lg][part][i][0];
       seen.add(id);
-      Object.assign(t, { name, region: LEAGUES[lg].region, lg, slot: part === "franquia", active: part !== "fila" });
-      if (part === "fila") drop(t);
+      const mine = t.own && t.custom, keep = mine && t.players.length;   // org fora dos dados reais, editada no editor
+      Object.assign(t, { name: mine ? t.name : name, region: LEAGUES[lg].region, lg, slot: part === "franquia", active: part !== "fila" });
+      if (part === "fila" && !keep) drop(t);
       // Dispensa o elenco e passa a contratar no país da org (o da lista): a semana 0 monta o elenco pela regra da liga.
-      if (DISMISS.includes(name)) { drop(t); t.recruit = { scope: "country", pref: [PYRAMID[lg][part][i][1] || homeCC(lg)], fixed: 1 }; }
+      if (DISMISS.includes(name) && !mine) { drop(t); t.recruit = { scope: "country", pref: [PYRAMID[lg][part][i][1] || homeCC(lg)], fixed: 1 }; }
     });
     for (const t of Object.values(db.teams)) if (!seen.has(t.id)) { t.active = false; delete t.lg; delete t.slot; drop(t); }
     return db;
+  }
+
+  // Base do editor: as orgs da pirâmide que faltam, inativas e sem elenco (franq: só existem na franquia). Toda equipe da
+  // lista ganha pyr (o nome na lista); fora dos dados reais (real: siglas dos dados), ganha own: a edição dela vale na franquia.
+  function editorOrgs(db, real) {
+    const built = buildFranchise(db, "piramide"), M = matchList(built, false), out = [];
+    for (const lg of LAYOUTS.piramide) for (const part of ["franquia", "vpc", "fila"]) M[lg][part].forEach((id, i) => {
+      if (!id) return;
+      const old = db.teams[id], t = old || built.teams[id];
+      t.pyr = PYRAMID[lg][part][i][0];
+      if (!old) { Object.assign(t, { franq: 1, active: false, players: [], bench: [] }); delete t.lg; delete t.slot; out.push(t); }
+      if (!old || !real.has(t.tag)) t.own = 1;
+    });
+    return out;
+  }
+  // Fora da franquia, as orgs que só ela cria não entram no mundo (quem estiver nelas fica livre).
+  function noFranchiseOnly(gdb) {
+    const out = Object.values(gdb.teams).filter(t => t.franq && t.active === false);
+    if (!out.length) return gdb;
+    const teams = { ...gdb.teams }, players = { ...gdb.players };
+    for (const t of out) { delete teams[t.id]; for (const id of t.players) if (players[id]) players[id] = { ...players[id], team: null }; }
+    return { ...gdb, teams, players };
   }
 
   // Cópia da base com renomes, regiões, orgs de volta e orgs novas. Cada equipe ativa ganha a liga (lg) e
@@ -1070,7 +1093,7 @@ const CSLeague = (() => {
     ACm().turn(st, db, ctx);   // academias: fecha as de quem perdeu a vaga, abre as de quem entrou e completa todas
   }
 
-  return { LEAGUES, POOLS, LAYOUTS, POOL_KEYS, PYRAMID, FICT, lgs, pools, drawWait, waiting, matchList, MAJOR_SLOTS, MAJOR_SLOTS_7, VPC_N, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
+  return { LEAGUES, POOLS, LAYOUTS, POOL_KEYS, PYRAMID, FICT, editorOrgs, noFranchiseOnly, lgs, pools, drawWait, waiting, matchList, MAJOR_SLOTS, MAJOR_SLOTS_7, VPC_N, CUP_NAME, HOSTS, LG_HOME, FOUNDING, ASCEND, buildFranchise, homeLeague, leagueOfCountry, initState, resident, importCount, importsOk, homeCC, residency,
     plan, entrants, majorSlots, lcSplit, lcOf, lastChance, majorPicks, lcLegend, majorField, leagueOrder, ligaWeeks, legsPerHalf, coefSeed, coefAdd, coefTable, coefBreak, capOf, floorOf, capOk, money, RES_AGE, RES_SEM, queue,
     capMin, capMean, BAND, HOME, poolCap, maxSal, dpOf, capLoad, dpMark, dpRefresh, teardown, POOL_SHARE, DP_SHARE, VPC_MAX, poolOf, semesterEnd, adopt, stateErrors, stateError, promoPair, promoRecord, promoMarks, promoOn, promoTurn, ensure, PROMO };
 })();
