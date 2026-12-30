@@ -50,8 +50,9 @@ const CHECKS = [
       if (SEEN.has(id)) continue;
       const p = db.players[id], a = ageOf(st, p), h = (p.hist || [])[0];
       if ((a === 16 || a === 17) && h && h.k === "surge" && !p.acad && !p.gold) rep.bad.push(`${tag} jovem novo fora de academia: ${id} (${a} anos)`);
-      const g = p.acad && h && h.k === "surge" ? (h.s === 2 && h.w >= 26 ? h.y + 1 : h.y) - p.born : 14;   // idade na estreia
-      if (g !== 14 && g !== 15) rep.bad.push(`${tag} jovem gerado para academia com ${g} anos: ${id}`);
+      if (!p.acad || !h || h.k !== "surge") continue;
+      const g = (h.s === 2 && h.w >= 26 ? h.y + 1 : h.y) - p.born;   // idade na estreia
+      if (p.gold ? g !== 15 && g !== 16 : g !== 14 && g !== 15) rep.bad.push(`${tag} jovem gerado para academia com ${g} anos: ${id}`);
     }
     SEEN = new Set(ids);
   }
@@ -104,6 +105,7 @@ if (process.argv[2] === "--anos") {
   }
   rep.share = { chegou, subiu, antes, compras: [...kids.values()].filter(p => (p.hist || []).some(h => h.k === "compra-academia")).length };
   rep.bad = rep.bad.slice(0, 20);
+  rep.gold = (st.mkt.gold || []).length;
   console.log(JSON.stringify(rep));
   process.exit(0);
 }
@@ -116,7 +118,7 @@ const run = (seed, sems, opts) => new Promise(res => {
 
 let fail = 0; const ok = (c, m) => { if (!c) { console.log("  FALHOU: " + m); fail++; } };
 const step = (name, f) => { try { f(); } catch (e) { ok(false, `${name}: ${e.stack.split("\n").slice(0, 3).join(" ")}`); } };
-const anos = run(3, 8), semAcad = run(3, 4, { acad: false }), cal = [run(3, 10, { semSubida: 1 }), run(7, 10, { semSubida: 1 })], subida = [run(3, 10), run(7, 10)];
+const anos = run(3, 8), semAcad = run(3, 4, { acad: false }), cal = [run(3, 10, { semSubida: 1 }), run(7, 10, { semSubida: 1 })], subida = [run(3, 10), run(7, 10)], longo = run(3, 20);
 
 // Avança até a semana 1 (ou a semana pedida) do semestre atual.
 const to = (st, w) => { while (st.week !== w) S.advanceWeek(st, st.db); };
@@ -559,7 +561,40 @@ step("proposta velha e proposta por jovem", () => {
   ok(r.ok && d2.players[o2.pid].team === o2.from && t2.ledger.slice(led).some(l => l.amt === o2.fee) && t2.acad.ids.length === 5, `venda de jovem: ${r.msg}`);
 });
 
-Promise.all([anos, semAcad, ...cal, ...subida]).then(([r, r0, c3, c7, s3, s7]) => {
+step("geração de ouro na academia", () => {
+  const st = fran(3); to(st, 2);
+  const db = st.db, ctx = S.CTX, before = new Map(slotTeams(st).map(t => [t.id, t.acad.ids.slice()]));
+  st.rules = { ...st.rules, world: { ...st.rules.world, booms: true } };
+  MK.goldenGeneration(st, db, MK.gmPct(st, db), ctx, { force: true, cc: "DK" });
+  const five = Object.values(db.players).filter(p => p.gold);
+  const t = five[0] && db.teams[five[0].acad];
+  ok(five.length === 5 && t && t.lg === "nor" && five.every(p => p.acad === t.id && p.country === "DK") && t.acad.ids.length === 5 && five.every(p => t.acad.ids.includes(p.id)), `geração na academia (${five.length}, ${t && t.id} ${t && t.lg})`);
+  if (!t) return;
+  ok(five.every(p => [15, 16].includes(ageOf(st, p))), `idades ${five.map(p => ageOf(st, p))}`);
+  ok(before.get(t.id).every(id => db.players[id].yl && !db.players[id].acad), "os 5 de antes na lista");
+  ok(st.news.some(n => n.text.includes(`A academia da ${t.name} tirou a sorte grande`)) || JSON.stringify(st).includes(`A academia da ${t.name} tirou a sorte grande`), "notícia");
+  ok(st.booms && st.booms.DK, "fase de ouro");
+  ok(AC.goldTarget(st, db, "DK", "Europa"), "há alvo");
+  st.gm = st.gm || {}; st.gm.teams = st.gm.teams || {};
+  const geridas = [];
+  for (let c; (c = AC.goldTarget(st, db, "DK", "Europa"));) { st.gm.teams[c.id] = {}; geridas.push(c.id); }
+  ok(geridas.includes(t.id) && geridas.every(id => st.gm.teams[id]), "gerida nunca é alvo");
+});
+step("geração de ouro sem org que aceite", () => {
+  const st = fran(3); to(st, 2);
+  const db = st.db, mine = slotTeams(st);
+  for (const t of mine) t.recruit = { scope: "country", pref: ["FI"], fixed: 1 };
+  for (const t of Object.values(db.teams)) t.budget = 0;
+  const before = JSON.stringify(mine.map(t => t.acad.ids));
+  MK.goldenGeneration(st, db, MK.gmPct(st, db), S.CTX, { force: true, cc: "BR" });
+  const five = Object.values(db.players).filter(p => p.gold);
+  ok(five.length === 5 && five.every(p => !p.acad && !p.team && ageOf(st, p) >= 17 && ageOf(st, p) <= 19), `5 livres ${five.map(p => ageOf(st, p))}`);
+  ok(JSON.stringify(mine.map(t => t.acad.ids)) === before, "nenhuma academia mudou");
+});
+
+Promise.all([anos, semAcad, ...cal, ...subida, longo]).then(([r, r0, c3, c7, s3, s7, l]) => {
+  ok(l.gold >= 2 && l.gold <= 9, `raridade da geração de ouro em 20 semestres: ${l.gold}`);
+  ok(!l.bad.length, `20 semestres (seed 3): ${l.bad.join("; ")}`);
   // saída aos 19 perto do OVR de quem hoje surge com 17
   const st = fran(3), K = Y.cohort(st, st.db, MK.countries(), "calibra", { sizes: { "Europa": 200 }, age: 17 }), avg = a => a.reduce((s, x) => s + x, 0) / a.length;
   const B = avg(K.map(p => E.ovr(p)));

@@ -166,6 +166,26 @@ const CSAcademy = (() => {
     return n;
   }
 
+  // ---------- Geração de ouro ----------
+  // Org que recebe a geração: com vaga na região, da IA, liga em que o país é residente e perfil que o aceita. Preferência:
+  // perfil do país, depois língua, região e mundo; empate pela pior posição.
+  function goldTarget(st, db, cc, reg) {
+    const M = MK(), pct = M.gmPct(st, db), S = M.si(st), tier = r => r.pref && r.pref[0] === cc ? 0 : r.scope === "region" ? 2 : r.scope === "world" ? 3 : 1;
+    return owners(st, db).filter(t => t.acad && regOf(t) === reg && !M.GM.isManaged(st, t.id) && LG().resident({ country: cc }, t.lg) && M.recruitFit(db, { ...t }, { country: cc }) >= 0)
+      .map(t => ({ t, k: tier(M.recruitOf(db, { ...t })), p: pct[t.id] ?? 0, h: E().hashStr(`${st.seedBase}|${S}|ouro|${t.id}`) }))
+      .sort((a, b) => a.k - b.k || a.p - b.p || a.h - b.h).map(x => x.t)[0] || null;
+  }
+  // Os cinco da academia vão para a lista e a geração entra no lugar (idade contada no semestre de estreia).
+  function goldIn(st, db, t, five, ctx) {
+    for (const pid of t.acad.ids.slice()) { const p = db.players[pid]; if (p) toList(st, db, p, "ouro"); }
+    const S = MK().si(st), shift = debutYear(st) - st.year;
+    for (const p of five) {
+      p.born += shift; p.gold = S;
+      p.hist = [{ y: st.year, s: st.sem, w: Math.min(st.week, SEM), k: "surge", from: null, to: null, fee: 0 }];
+      join(st, db, t, p);
+    }
+  }
+
   // ---------- Subida, compra e emergência ----------
   // Bônus do jovem na comparação com o mercado: o potencial acima do nível atual e o salário mais baixo.
   const ACAD_BONUS = { pot: 1, sal: 0.05 };
@@ -402,7 +422,7 @@ const CSAcademy = (() => {
     if (st.fr && st.fr.acl && st.fr.acl.pl) delete st.fr.acl.pl[pid];
   }
 
-  return { bonus, promote, price, buy, emergency, windowPass, acadUp, acadRelease, acadPull, ACAD_BONUS, on, id, ownerOf, team, open, close, fill, turn, windowOpen, exits, toList, retire, purge, kid, salOf, payroll, importsOk, owners, lists, plan, week, table, maps,
+  return { goldTarget, goldIn, bonus, promote, price, buy, emergency, windowPass, acadUp, acadRelease, acadPull, ACAD_BONUS, on, id, ownerOf, team, open, close, fill, turn, windowOpen, exits, toList, retire, purge, kid, salOf, payroll, importsOk, owners, lists, plan, week, table, maps,
     SIZE, MAX_IMPORTS, LIST_AGE, FREE_AGE, EXIT_AGE, PROFILE, FLOOR };
 })();
 if (typeof module !== "undefined") module.exports = CSAcademy;

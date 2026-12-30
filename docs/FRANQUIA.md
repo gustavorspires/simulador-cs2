@@ -281,6 +281,14 @@ decide pelo saldo de rounds. Ela roda em segundo plano: não dá VRS, ELO nem co
 mapa a mapa (de cada jogador ficam os mapas e o rating do semestre). Os mapas jogados são o que faz o jovem evoluir na
 academia.
 
+### Geração de ouro
+
+Tem a mesma raridade e o mesmo sorteio de país de antes. Se uma org com vaga na região, fora do time gerido, está numa
+liga em que o país é residente e tem um perfil que o aceita, os cinco surgem com 15 ou 16 anos e viram a academia dela.
+A preferência é o perfil daquele país, depois língua, região e mundo; no empate, a org pior colocada. Os cinco que
+estavam na academia vão para a lista de jovens sem academia. Sem org que aceite, a geração surge como antes (cinco de
+17 a 19 anos fora do circuito). A fase de ouro do país começa nos dois casos.
+
 ### Lista de jovens sem academia
 
 Cada região tem uma lista: quem saiu aos 19, quem veio de uma academia que fechou e quem sobrou. Qualquer academia da

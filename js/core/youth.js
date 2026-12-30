@@ -119,7 +119,7 @@ const CSYouth = (() => {
     const r = E.rngFrom(E.hashStr(seedKey)), used = new Set(Object.values(db.players).map(p => p.nick.toLowerCase())), out = [];
     const roles = ["AWPer", "Entry", "Lurker", "Suporte", "Rifler"];
     for (let i = 0; i < 5; i++) {
-      const p = makeOne(st, db, countries, reg, r, seedKey + "|" + i, used, { ...opts, country: cc, paAdd: 7, sd: 3, age: 17 + Math.floor(r() * 3), gap: 7 });
+      const p = makeOne(st, db, countries, reg, r, seedKey + "|" + i, used, { ...opts, country: cc, paAdd: 7, sd: 3, age: (opts.ageMin ?? 17) + Math.floor(r() * (opts.ageSpan ?? 3)), gap: 7 });
       if (p.role !== roles[i]) { p.role = roles[i]; }
       if (i === 3 && !out.some(x => x.igl)) p.igl = true;
       out.push(p);

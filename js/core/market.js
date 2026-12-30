@@ -2889,15 +2889,29 @@ const CSMarket = (() => {
   }
   // Geração de ouro: rara (cerca de uma a cada quatro janelas). Cinco jovens fortes do mesmo país surgem jogando juntos
   // fora do circuito; uma org fraca da mesma região pode dispensar a line inteira para contratar os cinco.
-  function goldenGeneration(st, db, pct, ctx) {
+  // o.force (pula o sorteio) e o.cc (país): só para testes.
+  function goldenGeneration(st, db, pct, ctx, o = {}) {
     const S = si(st), r = E.rngFrom(hash(st.seedBase, S, "ouro"));
-    if (r() > 0.25) return;
+    if (r() > 0.25 && !o.force) return;
     const mom = momentum(st), regs = Object.keys(Y.ORIGINS), bm = booms(st);
     const pool = {}; for (const reg of regs) for (const [cc, w] of Object.entries(Y.ORIGINS[reg])) if (w >= 1 || bm[cc]) pool[cc] = Math.max(w, 1) * Math.max(0.3, 1 + (mom[cc] || 0) / 4) * (1 + 3 * (bm[cc] || 0));
     let x = r() * Object.values(pool).reduce((a, b) => a + b, 0), cc = Object.keys(pool)[0];
     for (const [k, w] of Object.entries(pool)) { x -= w; if (x <= 0) { cc = k; break; } }
+    if (o.cc) cc = o.cc;
     const reg = regs.find(g => Y.ORIGINS[g][cc]), cn = (COUNTRIES[cc] || [cc])[0];
-    const five = scouted(st, Y.golden(st, db, COUNTRIES, cc, reg, `${st.seedBase}|${S}|ouro|${cc}`, { means: regionMeans(st, db) }));
+    // Franquia: se uma org com vaga aceita o país, a geração vira a academia dela.
+    const home = ACm().on(st) ? ACm().goldTarget(st, db, cc, reg) : null;
+    const five = Y.golden(st, db, COUNTRIES, cc, reg, `${st.seedBase}|${S}|ouro|${cc}`, { means: regionMeans(st, db), ...(home ? { ageMin: 15, ageSpan: 2 } : {}) });
+    if (home) ACm().goldIn(st, db, home, five, ctx);
+    scouted(st, five);
+    if (home) {
+      const names = five.map(p => p.nick).join(", ");
+      st.mkt.gold = (st.mkt.gold || []).concat([{ si: S, cc, pids: five.map(p => p.id) }]).slice(-12);
+      ctx.news(st, Math.min(st.week, SEM), `A academia da ${home.name} tirou a sorte grande: ${names}, de ${cn}, jogam juntos há anos (potencial ${Math.min(...five.map(p => p.pa))} a ${Math.max(...five.map(p => p.pa))}).`, "jovens");
+      feed(st, "geracao", `A academia da ${home.name} tirou a sorte grande: ${names}.`, { teams: [home.id], pids: five.map(p => p.id) });
+      startBoom(st, cc, `a geração de ouro de ${names} enche os cybercafés de garotos querendo jogar CS`, ctx);
+      return;
+    }
     for (const p of five) { p.faSince = S; p.prospect = true; p.gold = S; p.hist = [{ y: st.year, s: st.sem, w: 26, k: "surge", from: null, to: null, fee: 0 }]; }
     st.mkt.gold = (st.mkt.gold || []).concat([{ si: S, cc, pids: five.map(p => p.id) }]).slice(-12);
     const names = five.map(p => p.nick).join(", ");
@@ -3510,6 +3524,6 @@ const CSMarket = (() => {
   }
 
   const countryName = cc => (COUNTRIES[cc] || [cc])[0];
-  return { isFree, sign, feed, capFits, capMsg, evalFor, projScore, gmPlace, gmPct, gmLog, fillGap, toBench, regionMeans, countries: () => COUNTRIES, benchMax, listSale, unlist, saleWindow, saleDeadline, benchExcess, toBench, sign, enlist, shelve, capAudit, capAuditFlush, rosterFix, loansDirty, loanRes, capLoadR, capOkR, goldFits, fairSal, acceptP, preMarket, boardPct, eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
+  return { isFree, sign, feed, capFits, capMsg, evalFor, projScore, gmPlace, gmPct, gmLog, fillGap, toBench, regionMeans, countries: () => COUNTRIES, benchMax, listSale, unlist, saleWindow, saleDeadline, benchExcess, toBench, sign, enlist, shelve, capAudit, capAuditFlush, rosterFix, loansDirty, loanRes, capLoadR, capOkR, goldFits, goldenGeneration, fairSal, acceptP, preMarket, boardPct, eraCap, zMoney, orgWear, slimRetired, orgLeave, goOrgless, leaveCS: leave, satOf, buyCores, coreSale, takeOver, jobQuit, isStar, eraHiring, eraRecruit, hireScope, homeCountry, SCOPES, nextInactive, cycles, endCycle, askOut, cycleGroup, burnoutEnd, scrimMap, booms, GM, renewP, hotOf, markHot, preseason, reserveTeams, franchiseTeams, recruitFit, recruitAuto, ambOf, youthOf, LANG_NAME, fillStart, fillTeam, createOrgFor: createOrg, capPotential, scoutEstimate, devStep, envOf, countryName, momentum, travel, freeCash, ledger, spendable, renewOk, renewalTalk, reserveOf, moraleDelta, deltaView, viewAt, regionOk, loanReturns, applyPotential, ROLES, STYLES, styleOf, ensureStyles, balanceRoles, potStars, developWeek, windowOpen, moraleShift, moraleWeek, moraleView, askPrice, addFranchise, FRANCHISE_NEW, CH, search, MIN_STAY, tenure, recruitLabel, recruitOf, scoutOf, youthOf, projOvr, pressOf, culture, langOf, develop, devProfile, setCountries, init, weekly, semesterEnd, prize, stickers, value, salaryFor, clause, semLeft, payroll, rankPct, score, bigOf, subOf, si, semLabel, sponsorOf, opsOf, retireChance, BENCH_MAX, ORG_PRIZE_SHARE };
 })();
 if (typeof module !== "undefined") module.exports = CSMarket;
