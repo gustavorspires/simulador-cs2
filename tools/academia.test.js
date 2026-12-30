@@ -277,6 +277,11 @@ step("gerida não contrata jovem de academia como livre", () => {
   ok(r && !r.ok && other.acad.ids.length === n0 && !gm.players.includes(kid.id), `proposta por jovem de academia recusada (${r && r.msg})`);
 });
 
+step("academia fechada mantém o nome no histórico", () => {
+  const db = { teams: { big: { id: "big", name: "BIG", tag: "BIG" } } };
+  ok((AC.team(db, "big~ac") || {}).name === "BIG Academy", "visão de academia fechada usa o nome da org");
+});
+
 step("save antigo de banco", () => {
   const st = fran(3); to(st, 10);
   const db = st.db, ai = aiTeam(st), gm = aiTeam(st, [ai.id]);
