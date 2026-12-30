@@ -72,12 +72,13 @@ if (process.argv[2] === "--anos") {
   if (opts.semSubida) AC.ACAD_BONUS.pot = AC.ACAD_BONUS.sal = -99;
   const rep = { seed, bad: [], vendas: 0, exit: [] }, seen = new Set(), out = new Set(), kids = new Map();
   let lastExit = 0;
+  const founders = new Set(Object.keys(db.players));   // a calibração da saída mede só quem entrou depois da fundação
   const week = () => {
     S.advanceWeek(st, db);
     for (const c of WEEK_CHECKS) c(st, db, rep);
     for (const p of Object.values(db.players)) if (p.acad) kids.set(p.id, p);
     if (st.sem === 2 && st.week === 27) lastExit = st.year;
-    for (const p of Object.values(db.players)) if (p.yl && p.yl.k === "19" && !out.has(p.id)) { out.add(p.id); rep.exit.push(E.ovr(p)); }
+    for (const p of Object.values(db.players)) if (p.yl && p.yl.k === "19" && !out.has(p.id)) { out.add(p.id); if (!founders.has(p.id) && !p.gold && p.gen) rep.exit.push(E.ovr(p)); }
     for (const f of st.mkt.feed) if (f.k === "venda" && saleTxt.test(f.txt) && !seen.has(f.y + f.txt)) { seen.add(f.y + f.txt); rep.vendas++; }
   };
   let sem = st.sem, n = 0;
@@ -118,7 +119,7 @@ const run = (seed, sems, opts) => new Promise(res => {
 
 let fail = 0; const ok = (c, m) => { if (!c) { console.log("  FALHOU: " + m); fail++; } };
 const step = (name, f) => { try { f(); } catch (e) { ok(false, `${name}: ${e.stack.split("\n").slice(0, 3).join(" ")}`); } };
-const anos = run(3, 8), semAcad = run(3, 4, { acad: false }), cal = [run(3, 10, { semSubida: 1 }), run(7, 10, { semSubida: 1 })], subida = [run(3, 10), run(7, 10)], longo = run(3, 20);
+const anos = run(3, 8), semAcad = run(3, 4, { acad: false }), cal = [run(3, 16, { semSubida: 1 }), run(7, 16, { semSubida: 1 })], subida = [run(3, 10), run(7, 10)], longo = run(3, 20);
 
 // Avança até a semana 1 (ou a semana pedida) do semestre atual.
 const to = (st, w) => { while (st.week !== w) S.advanceWeek(st, st.db); };
@@ -439,6 +440,45 @@ step("save antigo de academia", () => {
   for (const id of young) { const p = db.players[id]; if (p && !p.ret && !p.team) ok(!p.acad && !p.yl && MK.isFree(st, p), `${id} segue livre`); }
 });
 
+step("save antigo completo", () => {
+  const st0 = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia", acad: false });
+  for (let i = 0; i < 3; i++) nextSem(st0);
+  to(st0, 10);
+  const d0 = st0.db, ai = aiTeam(st0), gm = aiTeam(st0, [ai.id]);
+  GM.setTeam(st0, d0, gm.id, "teste", true);
+  delete st0.rules; gm.budget = 5e8; gm.bench = [];
+  const fa = frees(st0);
+  for (const i of [0, 1, 2]) addBench(st0, gm, fa[i * 12]);
+  MK.goldenGeneration(st0, d0, MK.gmPct(st0, d0), S.CTX, { force: true, cc: "BR" });
+  const gold = Object.values(d0.players).filter(p => p.gold && !p.team);
+  ok(gold.length >= 5, `geração de ouro livre (${gold.length})`);
+  const kids = fa.slice(40, 44); kids.forEach((p, i) => { p.born = st0.year - 16 - i % 2; });
+  ok(kids.every(p => !p.team && !p.ret), "jovens livres de 16 e 17");
+  delete st0.fr.acad;
+  for (const p of Object.values(d0.players)) { delete p.pro; delete p.sale; }
+  const st = JSON.parse(JSON.stringify(st0)); S.ensureWorld(st, base);
+  const db = st.db, before = Object.keys(db.players), listed = new Set(), bad = [];
+  let opened = 0;
+  for (let sem = 1; sem <= 4; sem++) {
+    const k = `${st.year}.${st.sem}`;
+    while (`${st.year}.${st.sem}` === k) {
+      S.advanceWeek(st, db);
+      for (const p of Object.values(db.players)) if (p.yl) listed.add(p.id);
+    }
+    to(st, 1);
+    if (AC.on(st) && !opened) opened = sem;
+    for (const id of st.teams) { const t = db.teams[id]; if (t && t.lg && !t.disbanded && (t.bench || []).length > 1) bad.push(`${st.year}.${st.sem} ${id}: ${t.bench.length} no banco`); }
+    if (sem > 1) continue;
+    for (const t of slotTeams(st)) ok(t.acad && t.acad.ids.length === 5, `${t.id}: academia de 5 na 1ª virada`);
+    ok(st.fr.acl && st.fr.acl.key === `${st.year}-${st.sem}` && Object.keys(st.fr.acl.lg).length === LG.lgs(st).length, "liga de academia no semestre seguinte");
+    ok(st.events.some(e => e.tier === "acad"), "copa das academias no semestre seguinte");
+  }
+  ok(opened === 1, `academias abertas na 1ª virada (${opened})`);
+  ok(!bad.length, bad.slice(0, 5).join("; "));
+  const gone = before.filter(id => !db.players[id] && !listed.has(id));
+  ok(!gone.length, `jogadores de antes apagados sem passar pela lista: ${gone.slice(0, 5)}`);
+});
+
 step("liga de academia em segundo plano", () => {
   const st = fran(3), db = st.db, key = `${st.year}-${st.sem}`, on = LG.lgs(st);
   const C = st.fr.acl;
@@ -635,13 +675,13 @@ step("geração de ouro sem org que aceite", () => {
 Promise.all([anos, semAcad, ...cal, ...subida, longo]).then(([r, r0, c3, c7, s3, s7, l]) => {
   ok(l.gold >= 2 && l.gold <= 9, `raridade da geração de ouro em 20 semestres: ${l.gold}`);
   ok(!l.bad.length, `20 semestres (seed 3): ${l.bad.join("; ")}`);
-  // saída aos 19 perto do OVR de quem hoje surge com 17
+  // saída aos 19 (só quem entrou com 14 ou 15 depois da fundação) perto do OVR de quem hoje surge com 17
   const st = fran(3), K = Y.cohort(st, st.db, MK.countries(), "calibra", { sizes: { "Europa": 200 }, age: 17 }), avg = a => a.reduce((s, x) => s + x, 0) / a.length;
   const B = avg(K.map(p => E.ovr(p)));
   for (const c of [c3, c7]) {
     const m = avg(c.exit || []);
     console.log(`  saída aos 19 (seed ${c.seed}): ${m.toFixed(1)} em ${(c.exit || []).length}; B = ${B.toFixed(1)}`);
-    ok((c.exit || []).length && m >= B - 2 && m <= B + 3, `calibração seed ${c.seed}: ${m.toFixed(1)} fora de ${B.toFixed(1)} -2/+3`);
+    ok((c.exit || []).length && m >= B && m <= B + 3, `calibração seed ${c.seed}: ${m.toFixed(1)} fora de ${B.toFixed(1)} +3`);
     ok(!c.bad.length, `semestres (seed ${c.seed}): ${c.bad.join("; ")}`);
   }
   for (const c of [s3, s7]) {
