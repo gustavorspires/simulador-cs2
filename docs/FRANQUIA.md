@@ -298,6 +298,19 @@ como os outros.
 Save de franquia sem academias ganha uma academia gerada para cada equipe com vaga na próxima virada. Até lá, o mercado
 segue como antes, e os jovens livres de antes continuam livres, com as regras de sempre.
 
+### Subida, compra e emergência
+
+Nas janelas (semanas 26, 27 e 0) a equipe da IA compara cada jovem de 16 anos ou mais da academia com o mercado inteiro. Ele ganha um bônus pelo potencial acima do nível atual e pelo salário mais baixo (`ACAD_BONUS` em `js/core/academy.js`). Se for o primeiro da lista, sobe no lugar do titular mais fraco da mesma função, ou na vaga aberta, e a academia repõe na hora.
+
+A partir dos 16, outra equipe com vaga pode comprar um jovem de academia na janela. A taxa é o valor de mercado e vai para o dono, que repõe a vaga. O VPC não compra, e a IA não compra da academia de equipe gerida (ela faz uma proposta ao gestor).
+
+Fora da janela, quem fica com menos de 5 e não tem ninguém no banco chama de graça o melhor da academia com 16 ou mais que cabe no teto e no limite de imports. Sem ninguém, contrata um agente livre como antes.
+
+### Academia do time gerido
+
+O gestor pode subir um jovem (janelas, 16 anos ou mais), dispensar (a vaga é reposta na hora), puxar alguém da lista da região no lugar de um da academia (máximo de 1 import) e aceitar ou recusar propostas pelos seus jovens. Também pode comprar jovens de outras academias na janela, pagando o valor de mercado.
+
+
 ## Vagas que mudam de dono
 
 Uma franquia em crise ou com caixa negativo na janela põe a vaga à venda. O preço é 1,5 vez o teto da liga. A primeira

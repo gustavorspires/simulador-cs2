@@ -728,6 +728,9 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
 }
 // Vencedores do playoff de acesso do semestre (a vaga é aplicada na virada).
 const promoted = w => new Set(Object.values((w.fr.promo && w.fr.promo.res[`${w.year}-${w.sem}`]) || {}).filter(x => x.win === x.up).map(x => x.up));
+// Quem cai no playoff de acesso perde a vaga na própria virada: não serve de org que fecha.
+const falls = w => new Set(Object.values((w.fr.promo && w.fr.promo.res[`${w.year}-${w.sem}`]) || {}).filter(x => x.win === x.up).map(x => x.down));
+const stays = w => w.fr.lg.lat.slots.find(id => !falls(w).has(id));
 // Liga encolhendo: fila do Ascend vazia quando a vaga reabre. A vaga vai para a org sem vaga mais bem ranqueada (VRS)
 // da mesma região; sem ninguém, fica aberta (L.open) e entra na virada seguinte.
 {
@@ -736,19 +739,19 @@ const promoted = w => new Set(Object.values((w.fr.promo && w.fr.promo.res[`${w.y
   while (w.week <= 26) S.advanceWeek(w, wb);
   for (const id of w.teams) { const t = wb.teams[id]; if (t.lg === "lat" && !t.slot) t.lg = "br"; }
   ok(!LG.queue(w, "lat").length, "lat sem fila no Ascend");
-  const n0 = w.fr.lg.lat.slots.length, dead = w.fr.lg.lat.slots[1];
+  const n0 = w.fr.lg.lat.slots.length, dead = stays(w);
   const up = promoted(w);   // quem sobe pelo playoff de acesso nesta virada já tem vaga
   const best = w.teams.filter(id => { const t = wb.teams[id]; return !t.slot && !t.orgless && t.region === "Américas" && t.players.length && !up.has(id); }).sort((a, b) => V.pts(w, b) - V.pts(w, a))[0];
   S.MK.leaveCS(w, wb, wb.teams[dead], S.CTX, "teste");
   LG.semesterEnd(w, wb, S.CTX);   // só a virada da liga: o mercado da virada pode criar uma org nova na fila da lat
-  ok(w.fr.lg.lat.slots.length === n0 && w.fr.lg.lat.slots[1] === best && wb.teams[best].lg === "lat", `fila vazia: a vaga vai para a melhor org sem vaga da região (${w.fr.lg.lat.slots[1]} / ${best})`);
+  ok(w.fr.lg.lat.slots.length === n0 && w.fr.lg.lat.slots.includes(best) && wb.teams[best].lg === "lat", `fila vazia: a vaga vai para a melhor org sem vaga da região (${w.fr.lg.lat.slots[1]} / ${best})`);
   ok(!Object.values(w.fr.pools).some(P => P.includes(best)), "quem entra sai de todos os pools");
   // Ninguém na região: a vaga fica aberta e não some.
   const w2 = S.newSeason(base, 2027, 7, undefined, { cenario: "franquia", layout: "classico" }), wb2 = w2.db;
   while (w2.week <= 26) S.advanceWeek(w2, wb2);
   const am = w2.teams.filter(id => { const t = wb2.teams[id]; return !t.slot && t.region === "Américas"; });
   for (const id of am) { wb2.teams[id].region = "Ásia"; if (wb2.teams[id].lg === "lat") wb2.teams[id].lg = "br"; }
-  const d2 = w2.fr.lg.lat.slots[1], n2 = w2.fr.lg.lat.slots.length;
+  const d2 = stays(w2), n2 = w2.fr.lg.lat.slots.length;
   S.MK.leaveCS(w2, wb2, wb2.teams[d2], S.CTX, "teste");
   LG.semesterEnd(w2, wb2, S.CTX);
   ok(w2.fr.lg.lat.slots.length === n2 - 1 && w2.fr.lg.lat.open === 1, "sem ninguém na região: a vaga fica aberta");
@@ -769,22 +772,22 @@ const promoted = w => new Set(Object.values((w.fr.promo && w.fr.promo.res[`${w.y
   // A-I1: sem fila, a vaga é da mais bem ranqueada da região, mesmo sem caixa (entra o investidor e o feed avisa).
   {
     const w = turn(), wb = w.db; emptyLat(w, wb);
-    const [best, second] = cands(w, wb), dead = w.fr.lg.lat.slots[1];
+    const [best, second] = cands(w, wb), dead = stays(w);
     wb.teams[best].budget = 0; wb.teams[second].budget = 5e7;
     S.MK.leaveCS(w, wb, wb.teams[dead], S.CTX, "teste");
     LG.semesterEnd(w, wb, S.CTX);
     const e = w.fr.sale[`${w.year}-${w.sem}`].find(x => x.from === dead);
-    ok(w.fr.lg.lat.slots[1] === best && e && e.to === best && e.inv && e.fee === 0, `A-I1: vaga para a mais bem ranqueada sem caixa (${e && e.to} / ${best}), com investidor`);
+    ok(w.fr.lg.lat.slots.includes(best) && e && e.to === best && e.inv && e.fee === 0, `A-I1: vaga para a mais bem ranqueada sem caixa (${e && e.to} / ${best}), com investidor`);
     ok(w.news.some(n => n.y === w.year && n.s === w.sem && n.text.includes(wb.teams[best].name) && /não tem caixa/.test(n.text)), "A-I1: o feed diz que ela não tinha caixa");
   }
   // A-I3: org em crise ou com caixa negativo não herda a vaga.
   {
     const w = turn(), wb = w.db; emptyLat(w, wb);
-    const [a, b, c] = cands(w, wb), dead = w.fr.lg.lat.slots[1];
+    const [a, b, c] = cands(w, wb), dead = stays(w);
     wb.teams[a].crisis = { si: Si(w), until: Si(w) + 2, k: "teste" }; wb.teams[b].budget = -1000;
     S.MK.leaveCS(w, wb, wb.teams[dead], S.CTX, "teste");
     LG.semesterEnd(w, wb, S.CTX);
-    ok(w.fr.lg.lat.slots[1] === c, `A-I3: crise (${a}) e caixa negativo (${b}) ficam fora; entra ${c} (${w.fr.lg.lat.slots[1]})`);
+    ok(w.fr.lg.lat.slots.includes(c), `A-I3: crise (${a}) e caixa negativo (${b}) ficam fora; entra ${c} (${w.fr.lg.lat.slots[1]})`);
   }
   // A-I2 / B-I3: checagem de import numa equipe sem liga com st.fr vira erro de estado.
   {

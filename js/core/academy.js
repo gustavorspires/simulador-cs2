@@ -166,6 +166,113 @@ const CSAcademy = (() => {
     return n;
   }
 
+  // ---------- Subida, compra e emergência ----------
+  // Bônus do jovem na comparação com o mercado: o potencial acima do nível atual e o salário mais baixo.
+  const ACAD_BONUS = { pot: 1, sal: 0.05 };
+  const bonus = (st, t, p) => ACAD_BONUS.pot * Math.max(0, MK().projScore(st, p) - MK().evalFor(st, t, p)) + ACAD_BONUS.sal;
+  const ready = (st, p) => !!p && !p.ret && ageOf(st, p) >= FREE_AGE;
+  const newsTop = (st, pct, ctx, t, txt) => { if (ctx && ((pct || {})[t.id] ?? 0) >= 0.67) ctx.news(st, Math.min(st.week, SEM), txt, "transfer"); };
+  // Sobe o jovem da própria academia, sem taxa, pelo salário do mercado; out (se vier) e o sexto titular vão ao banco, e a
+  // vaga na academia é reposta na hora. why "emergencia": fora da janela (marca no histórico).
+  function promote(st, db, t, p, out, pct, ctx, why) {
+    const M = MK();
+    if (!t.acad || p.acad !== t.id || !ready(st, p) || !M.capFits(st, db, t, p, pct)) return false;
+    M.sign(st, db, t, p, 0, "academia", pct);
+    if (why === "emergencia") p.hist[p.hist.length - 1].em = 1;
+    if (out && t.players.includes(out.id) && t.players.includes(p.id)) M.toBench(st, db, t, out);
+    else if (t.players.length > 5) M.toBench(st, db, t, p);
+    fill(st, db, t, ctx);
+    const txt = `${t.name} sobe ${p.nick} (${ageOf(st, p)} anos) da academia para o time principal${out ? ` no lugar de ${out.nick}` : ""}.`;
+    M.feed(st, "academia", txt, { teams: [t.id], pid: p.id });
+    newsTop(st, pct, ctx, t, txt);
+    return true;
+  }
+  const price = (st, db, p, pct) => MK().value(st, db, p, pct);
+  // Compra de um jovem de academia por outra equipe com vaga: o dono recebe a taxa e repõe a vaga na hora. how: como o
+  // comprador assina (o gestor passa o próprio salário e contrato); sem ele, o contrato da IA.
+  function buy(st, db, b, p, fee, pct, ctx, how) {
+    const M = MK(), o = ownerOf(db, p.id);
+    if (!o || o === b || !b.acad || !ready(st, p)) return false;
+    if (how) how(); else M.sign(st, db, b, p, fee, "compra-academia", pct, o.id);
+    if (fee > 0) { M.ledger(st, o, fee, `Venda de ${p.nick}`); if (o.tb != null) o.tb += Math.round(fee * 0.5); }
+    fill(st, db, o, ctx);
+    return true;
+  }
+  // Elenco incompleto fora da janela: chama de graça o melhor da academia que cabe no teto e no limite de imports.
+  function emergency(st, db, t, pct, ctx) {
+    if (!on(st) || !t.acad || t.players.length >= 5) return false;
+    const M = MK(), awp = t.players.some(id => db.players[id] && db.players[id].role === "AWPer");
+    const c = t.acad.ids.map(id => db.players[id])
+      .filter(p => ready(st, p) && M.regionOk(db, t, [...t.players, p.id], st) && M.capFits(st, db, t, p, pct))
+      .sort((a, b) => (awp && a.role === "AWPer") - (awp && b.role === "AWPer") || M.evalFor(st, t, b) - M.evalFor(st, t, a))[0];
+    return !!c && promote(st, db, t, c, null, pct, ctx, "emergencia");
+  }
+  // Passada da janela: cada jovem pronto (do melhor ao pior) contra o titular mais fraco da mesma função. Só sobe se,
+  // comparado com o mercado inteiro, ele for o primeiro da lista.
+  function windowPass(st, db, pct, locked, ctx, r) {
+    if (!on(st)) return 0;
+    const M = MK(); let n = 0;
+    for (const t of owners(st, db)) {
+      if (!t.acad || M.GM.isManaged(st, t.id)) continue;
+      const val = p => M.evalFor(st, t, p);
+      for (const c of t.acad.ids.map(id => db.players[id]).filter(p => ready(st, p)).sort((a, b) => val(b) - val(a))) {
+        if (c.acad !== t.id || t.players.length < 5) continue;
+        const out = t.players.map(id => db.players[id]).filter(p => p && p.role === c.role).sort((a, b) => val(a) - val(b))[0];
+        if (out && M.search(st, db, t, pct, locked, ctx, r, { outId: out.id, acadOnly: true, offseason: true })) n++;
+      }
+    }
+    return n;
+  }
+
+  // ---------- Academia do time gerido ----------
+  const gmNo = msg => ({ ok: false, msg });
+  function gmFind(st, db, tid, pid) {
+    const t = db.teams[tid], p = db.players[pid];
+    if (!on(st) || !t || !t.acad || !MK().GM.isManaged(st, tid)) return { err: "Essa equipe gerida não tem academia." };
+    return { t, p };
+  }
+  function acadUp(st, db, tid, pid, ctx) {
+    const { t, p, err } = gmFind(st, db, tid, pid), M = MK();
+    if (err) return gmNo(err);
+    if (!p || p.acad !== tid) return gmNo("O jogador não está mais na academia.");
+    if (!M.GM.inWindow(st)) return gmNo("Subida só nas janelas: semana 27 e semana 0.");
+    if (ageOf(st, p) < FREE_AGE) return gmNo(`${p.nick} tem ${ageOf(st, p)} anos: só sobe a partir dos ${FREE_AGE}.`);
+    if (!M.gmPlace(st, db, t, p)) return gmNo(`Sem lugar no elenco da ${t.name}.`);
+    const pct = M.gmPct(st, db), prev = st._win; st._win = true;
+    const done = promote(st, db, t, p, null, pct, ctx);
+    st._win = prev;
+    if (!done) return gmNo(M.capMsg(st, t, p));
+    const txt = `${p.nick} sobe da academia para ${p.bench ? "o banco" : "os titulares"} da ${t.name}.`;
+    M.gmLog(st, t, txt, { pid });
+    return { ok: true, msg: txt };
+  }
+  function acadRelease(st, db, tid, pid, ctx) {
+    const { t, p, err } = gmFind(st, db, tid, pid);
+    if (err) return gmNo(err);
+    if (!p || p.acad !== tid) return gmNo("O jogador não está mais na academia.");
+    toList(st, db, p, "dispensa");
+    const pool = lists(st, db);
+    for (const k of Object.keys(pool)) pool[k] = pool[k].filter(x => x !== p);   // o dispensado não volta na reposição
+    fill(st, db, t, ctx, pool);
+    const txt = `${t.name} dispensa ${p.nick} da academia.`;
+    MK().gmLog(st, t, txt, { pid });
+    return { ok: true, msg: txt };
+  }
+  function acadPull(st, db, tid, pid, outPid, ctx) {
+    const { t, p, err } = gmFind(st, db, tid, pid);
+    if (err) return gmNo(err);
+    if (!p || !listable(st, p) || p.yl.reg !== regOf(t)) return gmNo("Esse jogador não está na lista de jovens sem academia da região.");
+    const out = db.players[outPid];
+    if (outPid && (!out || out.acad !== tid)) return gmNo("Esse jogador não está mais na academia.");
+    if (!out && t.acad.ids.length >= SIZE) return gmNo("A academia está cheia: escolha quem sai.");
+    if (!importsOk(db, t, [...t.acad.ids.filter(x => x !== outPid), pid])) return gmNo(`Limite de ${MAX_IMPORTS} import na academia: ${p.nick} não é residente.`);
+    if (out) toList(st, db, out, "dispensa");
+    join(st, db, t, p);
+    const txt = `${t.name} puxa ${p.nick} para a academia${out ? ` no lugar de ${out.nick}` : ""}.`;
+    MK().gmLog(st, t, txt, { pid });
+    return { ok: true, msg: txt };
+  }
+
   // ---------- Janela, virada e saída aos 19 ----------
   // Janela do 2º semestre (semana 26): quem faz 19 no ano vai para a lista. Devolve quantos saíram.
   function exits(st, db) {
@@ -295,7 +402,7 @@ const CSAcademy = (() => {
     if (st.fr && st.fr.acl && st.fr.acl.pl) delete st.fr.acl.pl[pid];
   }
 
-  return { on, id, ownerOf, team, open, close, fill, turn, windowOpen, exits, toList, retire, purge, kid, salOf, payroll, importsOk, owners, lists, plan, week, table, maps,
+  return { bonus, promote, price, buy, emergency, windowPass, acadUp, acadRelease, acadPull, ACAD_BONUS, on, id, ownerOf, team, open, close, fill, turn, windowOpen, exits, toList, retire, purge, kid, salOf, payroll, importsOk, owners, lists, plan, week, table, maps,
     SIZE, MAX_IMPORTS, LIST_AGE, FREE_AGE, EXIT_AGE, PROFILE, FLOOR };
 })();
 if (typeof module !== "undefined") module.exports = CSAcademy;
