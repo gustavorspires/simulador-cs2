@@ -22,5 +22,23 @@ ids.forEach((id, i) => {
   check(Object.values(st.db.teams).filter(x => x.pyr === t.pyr).length === 1, `sem duplicata de ${id}`);
 });
 check(!open(d)[ids[0]], "editada e inativa continua fora do cenário atual");
+// Elenco salvo numa org da fila: espera com ela e assina quando ela é sorteada para o VPC.
+{
+  const q = M.eu.fila.find(id => d.teams[id].franq), five = free.slice(3).filter(p => LG.leagueOfCountry(p.country, "piramide") === "eu").slice(0, 5);   // residentes: sem estourar imports
+  for (const p of five) p.team = null;
+  const t0 = d.teams[q];
+  for (const p of five) p.team = q;
+  Object.assign(t0, { custom: true, players: five.map(p => p.id) });
+  const s = S.newSeason(d, 2027, 7, undefined, { cenario: "franquia" }), db = s.db, mine = () => five.filter(p => db.players[p.id].team === q && !db.players[p.id].ret);
+  for (let i = 0; i < 60 && s.sem === 1; i++) S.advanceWeek(s, db);
+  const inWait = s.fr.wait.eu.includes(q), n = mine().length;
+  if (inWait) {
+    check(n === 5 && !db.teams[q].active, `elenco espera com a org na fila (${n}/5)`);
+    s.fr.wait.eu = [q];
+    LG.drawWait(s, db, "eu", { rankList: S.rankList, provisional: () => {}, news: () => {} });
+  }
+  const t = db.teams[q];
+  check(t.active && five.every(p => t.players.includes(p.id) && db.players[p.id].ct), `entra no VPC com o elenco e contratos (${mine().length}/5)`);
+}
 console.log(fail ? `franquia-editor: ${fail} falha(s)` : "franquia-editor: ok");
 process.exit(fail ? 1 : 0);

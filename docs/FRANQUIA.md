@@ -537,3 +537,4 @@ As orgs da pirâmide que não estão na base entram no editor como equipes inati
 no editor, mas a franquia as cria de novo). Fora da franquia elas não entram no mundo, a não ser que você as marque como
 ativas. Na temporada de franquia valem nome, sigla, cor, escudo, país de contratação, mapas e elenco salvos; a região e a
 parte (liga, VPC, fila) continuam as da lista, e o desmonte da fundação vale para elas como para as outras.
+Na fila, o elenco salvo fica com a org e assina quando ela é sorteada (respeitando o teto e o limite de imports).
