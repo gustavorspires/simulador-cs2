@@ -521,6 +521,7 @@ const CSMarket = (() => {
       if (p.ret || p.team === tid || (!p.team && !ay && !isFree(st, p))) continue;   // resto da academia e menor de 16 da lista: fora do mercado
       if (f.status === "livre" && (p.team || ay)) continue;
       if (f.status === "contratado" && !p.team && !ay) continue;
+      if (f.status === "semacad" && !(p.yl && !p.team)) continue;
       if (f.role && p.role !== f.role) continue;
       if (f.igl && !p.igl) continue;
       if (f.region && bigOf(p.country) !== f.region) continue;

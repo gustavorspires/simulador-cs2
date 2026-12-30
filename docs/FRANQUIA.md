@@ -328,6 +328,17 @@ Fora da janela, quem fica com menos de 5 e não tem ninguém no banco chama de g
 
 O gestor pode subir um jovem (janelas, 16 anos ou mais), dispensar (a vaga é reposta na hora), puxar alguém da lista da região no lugar de um da academia (máximo de 1 import) e aceitar ou recusar propostas pelos seus jovens. Também pode comprar jovens de outras academias na janela, pagando o valor de mercado.
 
+### A tela
+
+- Página da equipe: a aba "Academia" mostra os cinco jovens (função, idade, OVR, potencial estimado e import). Só quem
+  tem vaga numa liga tem a aba; o link da "<org> Academy" abre essa mesma aba.
+- Equipe gerida: na aba "Academia" da equipe ou da Gestão dá para "Subir para o time principal" (16 anos ou mais, nas
+  janelas), "Dispensar da academia" (a vaga é reposta na hora) e "Puxar da lista". Jovem de outra academia se compra em
+  Gestão → Contratar.
+- Página do jogador: selo "Academia" com a org dona, ou "Sem academia".
+- Mercado: painel "Jovens sem academia", com filtro de região. Em Gestão → Contratar há a situação "Jovens sem
+  academia".
+- Mundo → Ligas: seção recolhida "Academias" com a tabela de cada liga. A copa das academias aparece em Torneios.
 
 ## Vagas que mudam de dono
 

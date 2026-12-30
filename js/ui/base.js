@@ -658,7 +658,7 @@ function attrBars(p) {
 function renderJogadores() {
   const el = $("#v-jogadores");
   const sortOpts = [["ovr", "OVR"], ["pa", "Potencial"], ["age", "Mais jovens"], ...E.ATTR_KEYS.map(k => [k, E.ATTR_LABEL[k]])];
-  let list = Object.values(db.players).filter(p => (!J.q || p.nick.toLowerCase().includes(J.q.toLowerCase())) && (!J.team || (J.team === "_free" ? !p.team : p.team === J.team)) && (!J.role || p.role === J.role) && (!J.region || (p.team && Tm(p.team) && regionOf(Tm(p.team)) === J.region)));
+  let list = Object.values(db.players).filter(p => (!J.q || p.nick.toLowerCase().includes(J.q.toLowerCase())) && (!J.team || (J.team === "_free" ? !p.team && !p.acad : p.team === J.team)) && (!J.role || p.role === J.role) && (!J.region || (p.team && Tm(p.team) && regionOf(Tm(p.team)) === J.region)));
   const val = p => J.sort === "ovr" ? E.ovr(p) : J.sort === "pa" ? (p.pa || 0) * 100 + E.ovr(p) : J.sort === "age" ? -(ageOf(p) || 99) * 100 + E.ovr(p) : p.attrs[J.sort];
   list.sort((a, b) => val(b) - val(a));
   const op = J.open && P(J.open);

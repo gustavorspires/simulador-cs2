@@ -374,8 +374,36 @@ function eloChart(h) {
     <circle cx="${x(h.length - 1)}" cy="${y(h[h.length - 1])}" r="4" fill="var(--ct)"/>
     <text x="${P}" y="${H - 2}" font-size="10" fill="var(--mute)">início do semestre</text><text x="${W - 8}" y="${H - 2}" font-size="10" fill="var(--mute)" text-anchor="end">semana ${h.length - 1}</text></svg>`;
 }
+// ---------- Academia ----------
+let ACAD_SURE = null;   // dispensa pede um segundo clique
+// Elenco da academia da org t. actions: botões do gestor (subir a partir dos 16 nas janelas, dispensar, puxar da lista).
+function acadTable(st, W, t, { actions } = {}) {
+  const A = CSAcademy, ids = (t.acad && t.acad.ids) || [], win = MK.GM.inWindow(st), idle = gmIdle(), dis = idle ? "" : "disabled";
+  const list = ids.map(pid => W.players[pid]).filter(Boolean);
+  const rows = list.map(p => `<tr data-ac-row="${esc(p.id)}"><td>${ccChip(p.country)} <b>${plink(p.id)}</b>${CSLeague.resident(p, t.lg) ? "" : ' <span class="chip">Import</span>'}</td><td>${roleChip(p)}</td><td class="n">${ageOf(p) ?? ""}</td><td class="n ovr">${E.ovr(p)}</td><td>${starsHtml(p)}</td>${actions ? `<td>${ageOf(p) >= 16 ? `<button type="button" class="btn sm primary" data-ac-up="${esc(p.id)}" ${idle && win ? "" : "disabled"}>Subir para o time principal</button> ` : ""}<button type="button" class="btn sm" data-ac-rel="${esc(p.id)}" ${dis}>${ACAD_SURE === p.id ? "Confirmar dispensa" : "Dispensar da academia"}</button></td>` : ""}</tr>`).join("");
+  let pull = "";
+  if (actions) {
+    const pool = (A.lists(st, W)[t.home || t.region] || []).slice().sort((a, b) => (b.pa || 0) - (a.pa || 0)).slice(0, 60);
+    pull = pool.length ? `<div class="row ac-pull"><label>Puxar da lista<select id="ac-pull-in">${pool.map(p => `<option value="${esc(p.id)}">${esc(p.nick)} (${ageOf(p)} anos, ${esc(p.role)}, OVR ${E.ovr(p)})</option>`).join("")}</select></label>
+      <label>Sai<select id="ac-pull-out">${list.length < 5 ? '<option value="">ninguém (vaga aberta)</option>' : ""}${list.map(p => `<option value="${esc(p.id)}">${esc(p.nick)}</option>`).join("")}</select></label>
+      <button type="button" class="btn" data-ac-pull ${dis}>Puxar da lista</button></div>` : '<p class="mute small">A lista de jovens sem academia da região está vazia.</p>';
+  }
+  return `<div class="panel ac-panel"><h3 style="margin-bottom:8px">Academia</h3><div class="scroll"><table class="table compact"><thead><tr><th>Jogador</th><th>Função</th><th class="n">Idade</th><th class="n">OVR</th><th>Potencial</th>${actions ? "<th></th>" : ""}</tr></thead><tbody>${rows || `<tr><td colspan="6" class="mute">Sem jogadores.</td></tr>`}</tbody></table></div>
+    ${pull}${actions && !win ? '<p class="mute small">Subida só nas janelas: semana 27 e semana 0.</p>' : ""}</div>`;
+}
+function acadClick(b, tid) {
+  const d = b.dataset;
+  if (d.acRel != null) { if (ACAD_SURE !== d.acRel) { ACAD_SURE = d.acRel; return rerender(); } }
+  ACAD_SURE = null;
+  if (d.acUp != null) return GM_ACT((st, W, ctx) => MK.GM.acadUp(st, W, tid, d.acUp, ctx));
+  if (d.acRel != null) return GM_ACT((st, W, ctx) => MK.GM.acadRelease(st, W, tid, d.acRel, ctx));
+  const box = b.closest(".ac-panel"), inn = box.querySelector("#ac-pull-in").value, out = box.querySelector("#ac-pull-out").value || null;   // a outra tela fica escondida no DOM
+  return GM_ACT((st, W, ctx) => MK.GM.acadPull(st, W, tid, inn, out, ctx));
+}
 function renderEquipeTemp() {
-  const el = $("#v-temporada"), st = SS.st, id = SS.team, t = ST(id);
+  const el = $("#v-temporada"), st = SS.st;
+  if (String(SS.team).endsWith("~ac")) { SS.team = SS.team.slice(0, -3); SS.teamTab = "academia"; }   // link da academia: aba da org
+  const id = SS.team, t = ST(id);
   if (!t) { SS.team = null; return renderTemporada(); }
   const gl = S.rankBoard(st, SD()).indexOf(id) + 1, reg = S.regionOf(t), rl = S.rankBoard(st, SD(), reg).indexOf(id) + 1;
   const h = vrsHist(st, id), d0 = h.length ? vrsPts(st, id) - h[0] : 0;
@@ -407,12 +435,14 @@ function renderEquipeTemp() {
   }).join("");
   const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
   const tabs = [["visao", "Visão geral"], ["elenco", "Elenco e mapas"], ["mercado", "Mercado e finanças"], ["historia", "História"]];
+  if (CSAcademy.on(st) && t.acad) tabs.splice(2, 0, ["academia", "Academia"]);
   const aba = tabs.some(x => x[0] === SS.teamTab) ? SS.teamTab : "visao";
   const head = `<div class="page-h tm-head"><a class="crumb" href="#/equipes">Equipes</a>
     <div class="tm-top"><label class="tm-crest" title="${crestOf(t) ? "Trocar o escudo" : "Enviar o escudo"}">${badge(t, "lg")}<input type="file" accept="image/*" id="tm-crest" style="display:none"></label><div><h1>${esc(t.name)}</h1><p class="mute">${esc(reg)} · ${t.players.length} jogadores${coachLink(t)}${t.orgless ? ` · <span class="chip" title="Joga sem organização${t.orgless.from ? ` desde que a ${esc(t.orgless.from)} saiu do CS` : ""}: quase sem patrocínio, sem técnico e com jogadores fáceis de tirar. Uma organização costuma contratar o elenco logo.">sem organização</span>` : ""}${titles.length ? ` · ${titles.length} título${titles.length > 1 ? "s" : ""} na temporada` : ""}</p></div></div></div>
     ${K.tabs(tabs, aba, "data-tmtab")}`;
   const kpis = `<div class="kpis">${kpi(vrsPts(st, id), `VRS (${d0 >= 0 ? "+" : ""}${d0} no semestre)`)}${kpi(gl ? gl + "º" : "—", "ranking global")}${kpi(rl ? rl + "º" : "—", "ranking " + esc(reg))}${(() => { const rk = (st.hl && st.hl.rk) || [], i = rk.findIndex(r => r.id === id); return i < 0 ? kpi("—", "ranking CSTV") : kpi(`${i + 1}º`, `ranking CSTV (${rk[i].p} pts)`); })()}${kpi(`${sw}-${sd ? sd + "-" : ""}${sl}`, `séries (V-${sd ? "E-" : ""}D)`)}${kpi(`${mw}-${ml}`, "mapas")}${kpi(fmt$(st.earnings[id] || 0), "prêmios no ano")}${kpi("●".repeat(Math.round(st.fatigue[id] || 0)) || "0", "desgaste")}${kpi(Math.round(CSChem.chem(SD(), t)), "entrosamento")}</div>`;
-  const body = aba === "elenco" ? `<div class="panel scroll"><h3 style="margin-bottom:8px">Elenco e números no ano</h3><table class="sticky1"><thead><tr><th>Jogador</th><th>Função</th><th class="n">OVR</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${roster || `<tr><td colspan="8" class="mute">Sem elenco.${st.fr && st.week === 0 ? " A equipe vai ao mercado na semana 0 (pré-temporada)." : ""}</td></tr>`}</tbody></table></div>
+  const body = aba === "academia" ? acadTable(st, SD(), t, { actions: MK.GM.isManaged(st, id) })
+    : aba === "elenco" ? `<div class="panel scroll"><h3 style="margin-bottom:8px">Elenco e números no ano</h3><table class="sticky1"><thead><tr><th>Jogador</th><th>Função</th><th class="n">OVR</th><th class="n">Mapas</th><th class="n">K–D</th><th class="n">ADR</th><th class="n">KAST</th><th class="n">Rating</th></tr></thead><tbody>${roster || `<tr><td colspan="8" class="mute">Sem elenco.${st.fr && st.week === 0 ? " A equipe vai ao mercado na semana 0 (pré-temporada)." : ""}</td></tr>`}</tbody></table></div>
     ${chemPanel(st, id)}${teamMapsPanel(st, id)}`
     : aba === "mercado" ? `${teamMoney(st, id)}${searchPanel(st, id)}`
     : aba === "historia" ? `${teamHistory(st, id)}${titles.length ? `<div class="panel"><h3 style="margin-bottom:6px">Títulos na temporada</h3><ul style="margin:0;padding-left:18px">${titles.map(x => `<li>${esc(x.name)} <span class="mute small">${x.y} · ${x.s}º sem.</span></li>`).join("")}</ul></div>` : ""}`
@@ -426,6 +456,7 @@ function renderEquipeTemp() {
   const tf = el.querySelector("#tm-feed"); if (tf) tf.onclick = () => { SS.team = null; SS.teamBack = null; SS.tab = "mercado"; SS.mq = id; SS.mf = "all"; renderTemporada(); };
   const crIn = el.querySelector("#tm-crest"); if (crIn) crIn.onchange = async () => { const f = crIn.files && crIn.files[0]; if (!f) return; try { setCrest(t, await readCrest(f)); toast(`Escudo da ${t.name} salvo.`); renderTemporada(); } catch (e) { toast(e.message); } };
   el.querySelectorAll("[data-mser]").forEach(b => b.onclick = () => { const [ev, i] = b.dataset.mser.split("|"); openSeries(ev, +i, false); });
+  el.querySelectorAll("[data-ac-up],[data-ac-rel],[data-ac-pull]").forEach(b => b.onclick = () => acadClick(b, id));
 }
 
 // Técnico da equipe na linha do cabeçalho.

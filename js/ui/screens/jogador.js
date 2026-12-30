@@ -157,14 +157,15 @@ function plCareer(st, W, p) {
 function plHero(p, W, st) {
   const t = p.team && W.teams[p.team];
   const crest = t && typeof crestOf === "function" && crestOf(t);
-  const mark = crest ? `<img class="pl-crest" src="${esc(crest)}" alt="${esc(t.name)}">` : t ? `<span class="pl-crest tag" style="background:${esc(t.color)};color:${K.inkOn(t.color)}">${esc(t.tag)}</span>` : `<span class="pl-crest tag none">${p.ret ? "APO" : "LIVRE"}</span>`;
+  const mark = crest ? `<img class="pl-crest" src="${esc(crest)}" alt="${esc(t.name)}">` : t ? `<span class="pl-crest tag" style="background:${esc(t.color)};color:${K.inkOn(t.color)}">${esc(t.tag)}</span>` : `<span class="pl-crest tag none">${p.ret ? "APO" : SS.st && p.acad ? "ACAD" : "LIVRE"}</span>`;
+  const ac = SS.st && p.acad && W.teams[p.acad];
   const sit = p.ret ? `Aposentado em ${p.ret.y}, aos ${p.ret.age} anos` : !t ? "Agente livre" : p.bench ? "no banco" : "titular";
   return `<div class="page-h pl-head"><a class="crumb" href="#/jogadores">Jogadores</a>
     <div class="pl-top">
       ${mark}
       <div class="pl-who"><h1 class="pl-nick">${esc(p.nick)}</h1>
         <p class="pl-bio">${bioLine(p)} · ${roleChip(p)}${p.style ? ` <span class="mute">estilo ${esc(p.style.toLowerCase())}</span>` : ""}</p>
-        <p class="pl-team">${t ? `${K.team(t.id)} <span class="mute">${sit}</span>` : `<span class="mute">${esc(sit)}</span>`}${p.gen ? ` <span class="mute">· jovem fictício da geração de ${p.gen.y}</span>` : ""}</p></div>
+        <p class="pl-team">${ac ? `<span class="chip">Academia</span> <a href="#/equipe/${encodeURIComponent(ac.id)}?aba=academia">${esc(ac.name)}</a>` : p.yl && !t && !p.ret ? '<span class="chip">Sem academia</span>' : t ? `${K.team(t.id)} <span class="mute">${sit}</span>` : `<span class="mute">${esc(sit)}</span>`}${p.gen ? ` <span class="mute">· jovem fictício da geração de ${p.gen.y}</span>` : ""}</p></div>
       <div class="pl-ovr" title="Habilidade atual (OVR) e potencial"><b>${E.ovr(p)}</b><span>OVR</span>${starsHtml(p)}</div>
     </div></div>`;
 }
