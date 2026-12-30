@@ -97,7 +97,7 @@ if (process.argv[2] === "--anos") {
     for (const h of H) {
       if (h.y - p.born < 16) rep.bad.push(`${p.id} subiu com ${h.y - p.born} anos`);
       if (!h.em && h.w !== 26 && h.w !== 0) rep.bad.push(`${p.id} ${h.k} na semana ${h.w}`);
-      const t = db.teams[h.to]; if (h.k === "compra-academia" && t && !t.lg) rep.bad.push(`${p.id} comprado pelo VPC`);
+      if (h.k === "compra-academia" && h.y === st.year && h.s === st.sem && !slot.has(h.to)) rep.bad.push(`${p.id} comprado por ${h.to}, sem vaga na franquia`);   // compra deste semestre: o comprador ainda tem vaga
     }
     if (p.born + 19 > lastExit) continue;
     chegou++; if (H.length) subiu++; if (H.some(h => h.y - p.born < 19)) antes++;
