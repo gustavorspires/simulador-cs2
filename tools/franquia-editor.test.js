@@ -29,7 +29,7 @@ check(!open(d)[ids[0]], "editada e inativa continua fora do cenário atual");
   const t0 = d.teams[q];
   for (const p of five) p.team = q;
   Object.assign(t0, { custom: true, players: five.map(p => p.id) });
-  const s = S.newSeason(d, 2027, 9, undefined, { cenario: "franquia" }), db = s.db, mine = () => five.filter(p => db.players[p.id].team === q && !db.players[p.id].ret);
+  const s = S.newSeason(d, 2027, 8, undefined, { cenario: "franquia" }), db = s.db, mine = () => five.filter(p => db.players[p.id].team === q && !db.players[p.id].ret);
   for (let i = 0; i < 60 && s.sem === 1; i++) S.advanceWeek(s, db);
   const inWait = s.fr.wait.eu.includes(q), n = mine().length;
   if (inWait) {

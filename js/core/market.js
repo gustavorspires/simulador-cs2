@@ -970,7 +970,7 @@ const CSMarket = (() => {
     const pct = gmPct(st, db), S = si(st);
     const r = E.rngFrom(hash(st.seedBase, st.year, st.sem, "gm-in"));
     st.gm.inbox = (st.gm.inbox || []).filter(o => o.status !== "pendente" || o.si === S);
-    const targets = Object.keys(st.gm.teams).flatMap(tid => { const t = db.teams[tid]; return t ? [...t.players, ...(t.bench || []), ...(acOn(st) && t.acad ? t.acad.ids.filter(pid => db.players[pid] && isYouth(st, db.players[pid])) : [])].map(pid => db.players[pid]).filter(Boolean) : []; });
+    const targets = Object.keys(st.gm.teams).flatMap(tid => { const t = db.teams[tid]; return t && t.active !== false ? [...t.players, ...(t.bench || []), ...(acOn(st) && t.acad ? t.acad.ids.filter(pid => db.players[pid] && isYouth(st, db.players[pid])) : [])].map(pid => db.players[pid]).filter(Boolean) : []; });
     const perTeam = {};
     const buyers = st.teams.filter(id => !isManaged(st, id) && db.teams[id] && !db.teams[id].disbanded).sort((a, b) => hash(st.seedBase, S, "gmb", a) - hash(st.seedBase, S, "gmb", b));
     for (const bid of buyers) {
@@ -1516,7 +1516,7 @@ const CSMarket = (() => {
   // assume a call e a equipe contrata pela habilidade.
   function iglCheck(st, db, t, pct, locked) {
     const cap = spendable(st, db, t), S = si(st);
-    const ok = c => !c.ret && c.team !== t.id && (!c.team ? isFree(st, c) : (st._win && !isManaged(st, c.team) && (c.bench || !locked.has(c.team)) && tenure(st, c) >= MIN_STAY && askPrice(st, db, c, pct) <= cap));
+    const ok = c => !c.ret && c.team !== t.id && (!c.team ? isFree(st, c) : (st._win && !isManaged(st, c.team) && (db.teams[c.team] || {}).active !== false && (c.bench || !locked.has(c.team)) && tenure(st, c) >= MIN_STAY && askPrice(st, db, c, pct) <= cap));
     const u = c => evalFor(st, t, c) + recruitFit(db, t, c);
     let bi = -9, bo = -9;
     for (const c of Object.values(db.players)) { if (!ok(c)) continue; const v = u(c); if (c.igl) bi = Math.max(bi, v); else bo = Math.max(bo, v); }
@@ -1650,6 +1650,7 @@ const CSMarket = (() => {
       const ay = acW && isYouth(st, c), home = ay && c.acad === t.id;
       if (ay && !home && isManaged(st, c.acad)) return null;
       if (c.ret || (c.team === t.id && !c.bench) || (!c.team && !ay && !isFree(st, c))) return null;
+      if (c.team && (db.teams[c.team] || {}).active === false) return null;   // elenco de org parada (fila) não se vende
       const own = home || c.team === t.id, contracted = !!c.team && !own;
       const forSale = contracted && (!!c.sale || (db.teams[c.team].forSale && db.teams[c.team].forSale.pid === c.id));
       if (contracted && !st._win && !forSale) return null;           // durante o semestre: só livres, banco e quem está à venda; compras só na troca de semestre
@@ -2001,7 +2002,7 @@ const CSMarket = (() => {
       const weak = [...t.players].map(id => db.players[id]).filter(Boolean).sort((a, b) => evalFor(st, t, a) - evalFor(st, t, b))[0];
       if (!weak) continue;
       const cap = spendable(st, db, t);
-      const cands = Object.values(db.players).filter(c => c.team && c.team !== t.id && !c.ret && !c.loan && db.teams[c.team] && !db.teams[c.team].disbanded
+      const cands = Object.values(db.players).filter(c => c.team && c.team !== t.id && !c.ret && !c.loan && db.teams[c.team] && !db.teams[c.team].disbanded && db.teams[c.team].active !== false
         && c.role === weak.role && E.ovr(c) >= E.ovr(weak) + 3 && askPrice(st, db, c, pct) <= cap && regionOk(db, t, [...t.players.filter(x => x !== weak.id), c.id], st) && capFits(st, db, t, c, pct)
         && !offProfile(db, t, c) && !M.rum.some(x => x.pid === c.id && x.si === S)
         && (pct[c.team] ?? 0) <= (pct[t.id] ?? 0) + 0.1 && acceptP(st, db, c, t, pct) >= 0.5 && tenure(st, c) + 1 >= MIN_STAY);   // alvo plausível: quer vir e o clube não é mais forte
