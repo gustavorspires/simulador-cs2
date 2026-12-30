@@ -527,16 +527,16 @@ step("copa das academias", () => {
   ok(JSON.stringify(LG.coefTable(st)) === coef, "coeficiente igual antes e depois");
   for (const [k, v] of [["elo", st.elo], ["vrs", st.vrs.pts], ["pstats", st.pstats], ["titles", st.titles], ["earnings", st.earnings]]) ok(!JSON.stringify(v).includes("~ac"), `sem academia em ${k}`);
   const own = AC.ownerOf(db, e.winner);
-  ok(own.ledger.some(x => JSON.stringify(x).includes("Copa das Academias")), "prêmio no caixa da dona");
+  ok(own.ledger.some(x => JSON.stringify(x).includes("Valve Academy League")), "prêmio no caixa da dona");
   ok((st.titles[own.id] || []).some(x => x.tier === "acad"), "título na dona");
   for (const pid of Object.keys(e.pstats)) {
     ok(db.players[pid].pro, `${pid} sem p.pro`);
     ok(!(st.career[pid] || {}).titles && !(st.honors[pid] || []).some(h => h.tier === "acad"), `${pid} ganhou título de carreira ou honraria`);
   }
   const name = AC.team(db, e.winner).name, feed = JSON.stringify([st.news, st.mkt.feed]);
-  ok(feed.includes(`${name} é campeã de Copa das Academias`), "notícia do campeão da copa");
+  ok(feed.includes(`${name} é campeã de Valve Academy League`), "notícia do campeão da copa");
   const rest = JSON.stringify([st.press, st.story, st.hl.log, st.hl.ser]);
-  ok(!rest.includes("~ac") && !rest.includes("Copa das Academias"), "sem pauta, lance ou sequência da copa");
+  ok(!rest.includes("~ac") && !rest.includes("Valve Academy League"), "sem pauta, lance ou sequência da copa");
   ok(e.series.every(c => !c.hl && S.rebuildSeries(st, db, c).matchesStored), "séries da copa reconstruídas");
 });
 step("copa das academias no clássico", () => {
