@@ -26,13 +26,43 @@ for (const g of ["Europa", "Américas", "Ásia"]) for (let o = 0; o <= 1.0001; o
   for (const id of z.teams) {
     const t = z.db.teams[id]; if (!t.recruit || !t.recruit.era) continue;
     const k = MK.hireScope(z, t);
-    if (MK.homeCountry(z.db, t)) assert.strictEqual(t.recruit.scope, MK.SCOPES[k]);
+    const cc = MK.homeCountry(z.db, t);
+    if (cc) assert.strictEqual(t.recruit.scope, MK.SCOPES[k === 1 && MK.langOf(cc) === "en" ? 2 : k]);   // inglês pula o nível da língua
     assert.strictEqual(t.maxf, k < 4 ? 0 : undefined);
     seen.set(k, t.recruit);
   }
 }
 assert.deepStrictEqual([...seen.keys()].sort(), [0, 1, 2, 3, 4]);
 assert.ok(seen.get(2).sub && seen.get(2).pref.length, "perfil de sub-região da época sem sub ou países");
+
+// O perfil é parede: fora dele o candidato não entra, mesmo como o melhor livre.
+{ const g = S.newSeason(buildWorld(), 2027, 3), db = g.db, P = (country, extra) => ({ id: "x", country, team: null, attrs: {}, ...extra });
+  const wall = (recruit, cc) => MK.langWall(g, db, { id: "t", tag: "zz", region: "Europa", players: [], recruit }, P(cc));
+  const nord = { scope: "sub", sub: "Nórdicos", pref: ["SE"] };
+  assert.ok(wall(nord, "FR") && wall(nord, "BR") && !wall(nord, "FI"));
+  assert.ok(wall({ scope: "country", pref: ["US"], lang: "en" }, "AU") && !wall({ scope: "country", pref: ["US"], lang: "en" }, "CA"));
+  assert.ok(wall({ scope: "country", pref: ["BR"], lang: "pt" }, "AR") && !wall({ scope: "country", pref: ["BR"], lang: "pt" }, "PT"));
+  assert.ok(wall({ scope: "lang", lang: "en", pref: ["US", "CA"] }, "GB") && !wall({ scope: "lang", lang: "en", pref: ["GB"] }, "IE"));
+  assert.ok(wall({ scope: "region", region: "Europa" }, "BR") && !wall({ scope: "lang", lang: "scan", soft: true, pref: ["SE"] }, "FR"));
+  assert.ok(wall({ scope: "set", pref: ["KR", "JP"], ok: ["CN"] }, "AU") && !wall({ scope: "set", pref: ["KR", "JP"], ok: ["CN"] }, "CN"));
+  const col = MK.FRANCHISE_NEW.find(o => o.tag === "COL");
+  assert.ok(wall(col.recruit, "AU") && wall(col.recruit, "GB") && !wall(col.recruit, "CA"), "Complexity toma anglófono de fora da América do Norte"); }
+
+// A parede não deixa equipe incompleta: perfil sem ninguém no mercado completa com gente gerada dentro dele.
+for (const recruit of [{ scope: "country", pref: ["GT"] }, { scope: "sub", sub: "África", pref: [] }]) {
+  const g = S.newSeason(buildWorld(), 2027, 4), db = g.db, t = db.teams[g.teams.find(id => db.teams[id].players.length === 5)];
+  t.recruit = { ...recruit, fixed: 1, user: 1 };
+  for (const id of t.players.splice(0)) db.players[id].team = null;
+  MK.fillGap(g, db, t, MK.gmPct(g, db), S.CTX, null);
+  const cs = t.players.map(id => db.players[id].country);
+  assert.ok(cs.length === 5 && cs.every(c => !MK.langWall(g, db, t, { country: c })), `incompleta ou fora do perfil: ${cs}`);
+}
+// E num semestre inteiro ninguém fica com menos de 5, em nenhum cenário.
+for (const mk of [() => S.newSeason(buildWorld(), 2027, 11), () => S.newSeason(require("../tests/fixtures/franquia-db.json"), 2027, 11, undefined, { cenario: "franquia" })]) {
+  const g = mk(); while (g.history.length < 1 || g.week !== 1) S.advanceWeek(g, g.db);
+  const short = g.teams.map(id => g.db.teams[id]).filter(t => t && !t.disbanded && t.players.length < 5).map(t => t.id);
+  assert.deepStrictEqual(short, [], "equipes incompletas");
+}
 
 // Filtro de sub-região do mercado.
 const st = S.newSeason(buildWorld(), 2027, 3), tid = st.teams[0];

@@ -48,7 +48,7 @@ const CSCoach = (() => {
     const M = MK(), cc = M.homeCountry(db, t), home = t.home || t.region;
     if (st.scene && st.scene.open) {
       const k = cc ? M.hireScope(st, t) : 3;
-      return k <= 0 ? c.country === cc : k === 1 ? M.langOf(c.country) === M.langOf(cc) : k === 2 ? M.subOf(c.country) === M.subOf(cc) : k === 3 ? M.bigOf(c.country) === home : true;
+      return k <= 0 ? c.country === cc : k === 1 ? M.langOf(c.country) === M.langOf(cc) && (M.langOf(cc) !== "en" || M.subOf(c.country) === M.subOf(cc)) : k === 2 ? M.subOf(c.country) === M.subOf(cc) : k === 3 ? M.bigOf(c.country) === home : true;
     }
     const cul = M.culture(db, t.players);
     return cul.n >= 3 ? M.langOf(c.country) === cul.lang || (cul.lang === "en" && M.bigOf(c.country) === home) : true;

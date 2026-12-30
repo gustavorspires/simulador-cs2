@@ -503,6 +503,8 @@ const CSScene = (() => {
   function openNews(st, ctx) {
     const S = st.scene; if (!S.open) return;
     const TH = [0.6, 0.8, 1, 1.2];
+    if (S.openNews && !S.openNewsV) for (const g of REGIONS) if (S.openNews[g] >= 2) S.openNews[g]++;   // save com 3 passos: entrou o da sub-região
+    S.openNewsV = 2;
     if (!S.openNews) { S.openNews = {}; if (st.year > (S.start || st.year)) for (const g of REGIONS) S.openNews[g] = TH.filter(x => (S.open[g] || 0) >= x).length; }   // save antigo: não anuncia o passado
     const ON = S.openNews;
     const TXT = ["passam a contratar jogadores de outros países que falam a mesma língua", "passam a contratar de toda a sub-região", "passam a contratar de toda a região", "passam a contratar do mundo inteiro: o inglês vira a língua de muitos elencos"];

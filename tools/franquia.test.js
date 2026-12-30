@@ -1666,7 +1666,7 @@ const stays = w => w.fr.lg.lat.slots.find(id => !falls(w).has(id));
   const late = () => { const s = st.sem; while (st.sem === s && st.week < 26) S.advanceWeek(st, db); };
   late();
   S.MK.leaveCS(st, db, db.teams[st.fr.pools.cei[0]], S.CTX, "teste");   // fecha uma org do VPC da CEI: 7 antes do sorteio
-  const t3 = mk("ed-cei", "cei", "UA"), r3 = [...t3.players], s2 = st.sem;
+  const t3 = mk("ed-cei", "cei", "UA", true), r3 = [...t3.players], s2 = st.sem;
   while (st.sem === s2) S.advanceWeek(st, db);
   ok(st.fr.pools.cei.includes(t3.id) && t3.active !== false && st.teams.includes(t3.id) && r3.every(id => t3.players.includes(id) && db.players[id].team === t3.id), `pirâmide: equipe do editor na virada entra no VPC da CEI com o elenco (${st.fr.pools.cei.join(", ")})`);
   ok(st.fr.pools.cei.length === 8, `pirâmide: o VPC da CEI termina com 8 (${st.fr.pools.cei.length})`);

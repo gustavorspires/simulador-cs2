@@ -20,7 +20,7 @@ function renderJogadoresNew(el) {
   for (const t of Object.values(W.teams)) { for (const id of t.players) team[id] = t.id; for (const id of t.bench || []) team[id] = t.id; }
   const q = PL.q.trim().toLowerCase();
   const list = Object.values(W.players).filter(p => !p.retired && (!q || p.nick.toLowerCase().includes(q)) && (!PL.role || p.role === PL.role) && (!PL.team || team[p.id] === PL.team)
-    && (!PL.region || (W.teams[team[p.id]] ? (W.teams[team[p.id]].home || regionOf(W.teams[team[p.id]])) === PL.region : CSMarket.bigOf(p.country) === PL.region)) && (!PL.sub || CSMarket.subOf(p.country) === PL.sub)).sort((a, b) => E.ovr(b) - E.ovr(a));
+    && (!PL.region || PL.sub || (W.teams[team[p.id]] ? (W.teams[team[p.id]].home || regionOf(W.teams[team[p.id]])) === PL.region : CSMarket.bigOf(p.country) === PL.region)) && (!PL.sub || CSMarket.subOf(p.country) === PL.sub)).sort((a, b) => E.ovr(b) - E.ovr(a));
   const pages = Math.max(1, Math.ceil(list.length / PL_PAGE)); PL.page = Math.min(Math.max(1, PL.page), pages);
   const teams = worldTeams().sort((a, b) => a.name.localeCompare(b.name));
   el.innerHTML = `<div class="page-h"><h1>Jogadores</h1><p class="mute">${list.length} jogadores, do maior OVR para o menor.</p></div>
