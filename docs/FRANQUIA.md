@@ -289,7 +289,7 @@ primeira). São 2 grupos GSL de 4 e playoffs de 4, sorteados pela ordem de class
 organização, sem entrosamento, desgaste, viagem nem desfalques. A premiação é simbólica (US$ 20 mil vezes o fator de
 prêmio das regras) e, como o título, vai para a organização dona. A copa guarda a estatística completa do torneio e o
 MVP, e o campeão vira notícia. Não dá VRS, ELO, coeficiente, título de carreira, honraria nem entra em pautas, lances
-ou nos números do semestre.
+ou nos números do semestre. Os mapas da liga e da copa das academias também não contam para o prêmio de revelação.
 
 ### Geração de ouro
 
@@ -400,6 +400,26 @@ mensagem do motivo. A tela Ligas mostra o teto e o piso da sua liga.
 Dez anos (20 semestres) com as sementes 3, 7 e 11, a partir de `tests/fixtures/franquia-db.json`, em 26/12/2026, no
 layout clássico (8 ligas; as medições são de antes da pirâmide). As seções de campeões a imports são
 dessas rodadas, com as regras de dinheiro antigas. A seção "Regras de dinheiro novas" compara antes e depois.
+
+### Academias
+
+Custo das academias, medido com `node tools/medir-academias.js <semente> 5` em 30/12/2026, semente 3, com as academias
+ligadas e desligadas:
+
+| Ano | Academias | Ativos | Aposentados | Total | Save (MB) |
+|---|---|---|---|---|---|
+| 0 | ligadas | 908 | 0 | 908 | 0,65 |
+| 0 | desligadas | 618 | 0 | 618 | 0,45 |
+| 1 | ligadas | 985 | 8 | 993 | 2,50 |
+| 1 | desligadas | 706 | 8 | 714 | 2,16 |
+| 3 | ligadas | 1087 | 93 | 1180 | 3,74 |
+| 3 | desligadas | 765 | 102 | 867 | 3,26 |
+| 5 | ligadas | 1202 | 173 | 1375 | 4,82 |
+| 5 | desligadas | 800 | 216 | 1016 | 4,17 |
+
+As academias acrescentam cerca de 300 jogadores e 15% de tamanho ao save no 3º ano, e o semestre fica 7% mais lento
+(4,82 s contra 4,52 s nesta máquina). Do ano 3 ao 5 o total cresce 195 com academias e 149 sem na semente 3 (1,31
+vezes), 140 e 155 na 7 e 163 e 143 na 11, ou 1,11 vezes na média das três.
 
 ### Pirâmide
 

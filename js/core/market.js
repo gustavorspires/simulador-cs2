@@ -1603,28 +1603,28 @@ const CSMarket = (() => {
     const thr = 0.05 - 0.012 * Math.min(press, 1.5) + (o.thrAdd || 0);
     const cap = spendable(st, db, t);
     const cands = [], acW = acOn(st) && !!t.acad && acWin(st);
-    for (const c of Object.values(db.players)) {
+    const consider = c => {
       // Academia (só na janela e para equipe com vaga): o jovem da casa sem taxa; o de outra academia da IA, pagando.
       const ay = acW && isYouth(st, c), home = ay && c.acad === t.id;
-      if (ay && !home && isManaged(st, c.acad)) continue;
-      if (c.ret || (c.team === t.id && !c.bench) || (!c.team && !ay && !isFree(st, c))) continue;
+      if (ay && !home && isManaged(st, c.acad)) return null;
+      if (c.ret || (c.team === t.id && !c.bench) || (!c.team && !ay && !isFree(st, c))) return null;
       const own = home || c.team === t.id, contracted = !!c.team && !own;
       const forSale = contracted && (!!c.sale || (db.teams[c.team].forSale && db.teams[c.team].forSale.pid === c.id));
-      if (contracted && !st._win && !forSale) continue;           // durante o semestre: só livres, banco e quem está à venda; compras só na troca de semestre
-      if (t.rebuild && S <= t.rebuild.until && !own && E.ovr(c) > t.rebuild.max && ageOf(st, c) > 20) continue;   // em reconstrução: elenco mais barato
-      if (contracted && (c.loan || isManaged(st, c.team))) continue;   // emprestado não se compra; a IA não mexe em jogadores das equipes geridas
-      if (contracted && (depth >= 2 || (depth === 1 && (pct[t.id] ?? 0) < 0.67) || (!c.bench && locked.has(c.team)))) continue;   // efeito dominó limitado: quem vendeu só compra se for equipe grande; o próximo da cadeia usa banco e livres
-      if (contracted && c.ct && c.ct.since >= S) continue;      // acabou de assinar
-      if (gap ? !okGap(c) : !fits(db, t, o.outId, c)) continue;
-      if (!S0(c)) continue;                                      // acabou de sair daqui
+      if (contracted && !st._win && !forSale) return null;           // durante o semestre: só livres, banco e quem está à venda; compras só na troca de semestre
+      if (t.rebuild && S <= t.rebuild.until && !own && E.ovr(c) > t.rebuild.max && ageOf(st, c) > 20) return null;   // em reconstrução: elenco mais barato
+      if (contracted && (c.loan || isManaged(st, c.team))) return null;   // emprestado não se compra; a IA não mexe em jogadores das equipes geridas
+      if (contracted && (depth >= 2 || (depth === 1 && (pct[t.id] ?? 0) < 0.67) || (!c.bench && locked.has(c.team)))) return null;   // efeito dominó limitado: quem vendeu só compra se for equipe grande; o próximo da cadeia usa banco e livres
+      if (contracted && c.ct && c.ct.since >= S) return null;      // acabou de assinar
+      if (gap ? !okGap(c) : !fits(db, t, o.outId, c)) return null;
+      if (!S0(c)) return null;                                      // acabou de sair daqui
       const afterIds = gap ? [...t.players, c.id] : [...t.players.filter(x => x !== o.outId), c.id];
       const star = starMove(st, db, t, c, pct);
-      if (!star && langWall(st, db, t, c)) continue;   // cenário do zero: mercado da equipe ainda fechado para outra língua
-      if (!regionOk(db, t, afterIds, st) && !(star && t.maxf === 0 && foreignCount(db, t, afterIds) <= 1)) continue;   // trava de região (estrela: até 1 de fora)
-      if (!capFits(st, db, t, c, pct)) continue;   // franquia: teto salarial da liga
-      if (o.fix && foreignCount(db, t, afterIds) >= foreignCount(db, t)) continue;   // regularização: precisa tirar um estrangeiro
+      if (!star && langWall(st, db, t, c)) return null;   // cenário do zero: mercado da equipe ainda fechado para outra língua
+      if (!regionOk(db, t, afterIds, st) && !(star && t.maxf === 0 && foreignCount(db, t, afterIds) <= 1)) return null;   // trava de região (estrela: até 1 de fora)
+      if (!capFits(st, db, t, c, pct)) return null;   // franquia: teto salarial da liga
+      if (o.fix && foreignCount(db, t, afterIds) >= foreignCount(db, t)) return null;   // regularização: precisa tirar um estrangeiro
       let irr = null;
-      if (contracted && !c.bench && tenure(st, c) < MIN_STAY) { irr = irresistible(st, db, t, c, pct); if (!irr) continue; }
+      if (contracted && !c.bench && tenure(st, c) < MIN_STAY) { irr = irresistible(st, db, t, c, pct); if (!irr) return null; }
       const now = evalFor(st, t, c) - refSc, fut = projScore(st, c) - refFut;
       const bn = home ? ACm().bonus(st, t, c) : 0;
       let gain = (1 - fw) * now + fw * fut + bn, pot = false;
@@ -1634,16 +1634,16 @@ const CSMarket = (() => {
         const young = ageOf(st, c) <= 21 && projOvr(st, c) - E.ovr(c) >= 3;
         const wantsChange = y >= 0.55 || press >= 0.6 || ageOf(st, out) >= 29;
         if (young && wantsChange && fut >= 0.04 && now >= -(0.04 + 0.08 * y)) { pot = true; gain = fw * fut + (1 - fw) * now + 0.05 * y; }
-        else continue;
+        else return null;
       }
       let fee = contracted ? askPrice(st, db, c, pct) : ay && !home ? ACm().price(st, db, c, pct) : 0;
       if (irr) fee = round(fee * 2);                           // o clube não quer vender quem acabou de chegar
       const sal = salaryFor(st, db, c, t, pct);
-      if (fee > cap) continue;
-      if (!gap && fee + sal * weeksLeft(st) / 26 > cap) continue;   // transferência e salário até o fim do semestre cabem no orçamento
+      if (fee > cap) return null;
+      if (!gap && fee + sal * weeksLeft(st) / 26 > cap) return null;   // transferência e salário até o fim do semestre cabem no orçamento
       // Quem quase certamente diria não nem entra na lista; a chance de topar pesa na ordem.
       const ap = acceptP(st, db, c, t, pct, (irr ? 0.2 : 0) + (star ? 0.15 : 0));
-      if (ap < 0.18 && !own) continue;
+      if (ap < 0.18 && !own) return null;
       let u = gain + 0.06 * (ap - 0.5);
       if (!gap) {
         const after = { ...t, players: [...t.players.filter(x => x !== o.outId), c.id] };
@@ -1664,11 +1664,19 @@ const CSMarket = (() => {
       if (pot && own) u += 0.02 * y;                             // garoto da própria base
       const rc = seasonRating(st, c.id), ro = out && seasonRating(st, out.id);
       const eye = !pot && out && rc && ro && rc.maps >= 15 && ro.maps >= 15 && rc.r < ro.r - 0.03;
-      cands.push({ c, u, fee, gain, pot, eye, irr, star });
-    }
+      return { c, u, fee, gain, pot, eye, irr, star };
+    };
+    if (o.acadOnly) {
+      // Passada da academia: só interessa se o primeiro da lista for da casa. Avalia primeiro os jovens da casa e para no
+      // primeiro nome do mercado que passa na frente (varrer o mercado inteiro custava quase o dobro do semestre).
+      let best = null;
+      for (const id of (t.acad ? t.acad.ids : [])) { const x = db.players[id] && consider(db.players[id]); if (x && x.u > 0.02 && (!best || x.u > best.u)) best = x; }
+      if (!best) return false;
+      for (const c of Object.values(db.players)) { if (c.acad === t.id) continue; const x = consider(c); if (x && x.u > best.u) return false; }
+      cands.push(best);
+    } else for (const c of Object.values(db.players)) { const x = consider(c); if (x) cands.push(x); }
     cands.sort((a, b) => b.u - a.u);
     const list = cands.filter(x => gap || x.u > 0.02).slice(0, 12);
-    if (o.acadOnly) { if (!(list[0] && list[0].c.acad === t.id)) return false; list.length = 1; }   // passada da academia: só o jovem
     const n = Math.min(6, 3 + Math.round(scoutOf(t) * 2) + (cap > targetBudget(pct[t.id] ?? 0.3, st, t) * 0.6 ? 1 : 0));
     const log = { y: st.year, s: st.sem, w: Math.min(st.week, SEM), gap, out: out ? out.id : null, role: gap ? (o.role || null) : out.role, n, tries: 0,
       filter: { scope: recruitLabel(db, t), maxFee: round(cap), igl: needIgl, awp: needAwp },
