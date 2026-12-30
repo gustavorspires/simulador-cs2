@@ -128,7 +128,7 @@ test("janela: jovens e aposentadorias aparecem quando a janela abre", () => {
   S.advanceWeek(st, W);   // virada
   const kids2 = Object.values(W.players).filter(p => p.hist && p.hist[0] && p.hist[0].k === "surge" && p.hist[0].w === 26 && p.hist[0].y === y && p.hist[0].s === s0);
   const ret2 = Object.values(W.players).filter(p => p.ret && p.ret.y === y && p.ret.s === s0);
-  assert.strictEqual(kids2.length, nk, "a virada criou outra geração");
+  assert.strictEqual(kids2.filter(k => kids.includes(k) || !k.team).length, nk, "a virada criou outra geração");   // jogador local de último recurso assina na hora e não conta
   assert.strictEqual(ret2.length, nr, "a virada aposentou mais gente");
 });
 

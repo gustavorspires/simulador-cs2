@@ -268,7 +268,7 @@ temporada.
   aposentado na franquia. Cada vaga aberta numa academia recebe um jovem de 14 ou 15 anos, mais cru que os de hoje
   (o OVR começa de 21 a 29 pontos abaixo do potencial, no mínimo 45). O potencial segue o momento e a fase de ouro do país,
   como antes.
-- O país do jovem sai 70% do perfil de contratação da org (o país dela, a língua, os países preferidos ou a região) e
+- O país do jovem sai 70% do perfil de contratação da org (o país dela, a língua, os países preferidos, a sub-região ou a região) e
   30% dos pesos da região com o momento de cada país. Com 1 import já na academia, o jovem novo é de um país residente.
 - O jovem sai da academia na janela do fim do ano em que faz 19 (semana 26 do 2º semestre) e vai para a lista de jovens
   sem academia. Vaga aberta é preenchida na hora: primeiro pela lista, depois por um jovem gerado.
@@ -295,7 +295,7 @@ ou nos números do semestre. Os mapas da liga e da copa das academias também n�
 
 Tem a mesma raridade e o mesmo sorteio de país de antes. Se uma org com vaga na região, fora do time gerido, está numa
 liga em que o país é residente e tem um perfil que o aceita, os cinco surgem com 15 ou 16 anos e viram a academia dela.
-A preferência é o perfil daquele país, depois língua, região e mundo; no empate, a org pior colocada. Os cinco que
+A preferência é o perfil daquele país, depois língua, sub-região, região e mundo; no empate, a org pior colocada. Os cinco que
 estavam na academia vão para a lista de jovens sem academia. Sem org que aceite, a geração surge como antes (cinco de
 17 a 19 anos fora do circuito). A fase de ouro do país começa nos dois casos.
 

@@ -185,12 +185,14 @@ const LOGO_KEY = "cssim-logos-v1";
 const LOGOS = (() => { const o = store.get(LOGO_KEY, {}); return o && typeof o === "object" ? o : {}; })();
 // Escudos que vêm com o site (assets/logos/TAG.webp). Um escudo enviado pelo navegador tem prioridade. Os de PLATE são
 // brancos: no tema claro ganham uma placa escura (o "#p" no endereço só marca isso para o CSS).
-const LOGO_TAGS = new Set("100T 2GAME 3D 4K 9Z A51 aAa AE aL ALL ANX APEKS AST ATK ATOX ATX AUR AVG B8 BEG BH BIG BLEED BLT BNE BST BTRG C6 C9 CASE CG CHF CLG CNB COL CPHW CRS CW CZN DDL DEPO DEX DIG DLT DNL DR DTS ECLOT ECS EF EG ELV emu ENCE END eoL EPS ERU ESC EXE EYE F3 FaZe FF FG FG.A FKS FLA FLC FLX FLY FNC forZe FUR FUT FX G2 g3x GAL GG GHO GL GMB GODS GR GRAY H2k HAVU HER HOO HOTU HR HUNS iBP IC IHC ILL iM IMP IMT INTZ ISU ITB JJH JMC JS k23 K27 KBM KLG KN KOI KRU LDLC LEV LG LGC LH LLL LOUD LVG M19 M5 M80 MF MGC MGLZ MIBR MIBRA MIL MONTE MOUZ mTw MTZ MYM n! NAVI NHL NIP NMG NMS NoA NORTH NOUNS NRG NT NV NXL OCR ODDIK OG OpTic PA paiN PDC PERM PGS PHN PLRS PRTZ PRX PTD PUA QTC RA RBLS RED RNG ROC ROOST RVL SASHI SAW Secret SG SGL SH SHD SHK SIN SJ SK SoA SPR SPRT SSO sX T1 TF TH TL TLN TS TSM TTAN TTS TYL U5 UNT VeG VG VIT VKS VOX VP WC WIN WU WW X6 XCN zEx BCG BB 1WIN PARI K23 CYBE QUAZ WBT BJ SBE LAG NEXV 5STA BBL BA NEXU 9INE GENO BH2 LC BAKS DONS AMKA BB2 MASO 00N JANO TRIC W7M BD FURI RP NOCT MARS DETO BLUE OPTI GZ KALE RAIN ZOTI LUNA GH ALTA OMEG INFI VOCA".split(" "));
-const LOGO_PLATE = new Set("100T B8 BIG BST DEPO ERU FG.A FLX forZe FUT GHO HOTU k23 MIBR MIBRA MIL mTw NORTH NV paiN PERM PHN PRX PUA SAW Secret SPR SPRT TSM WU ZOTI".split(" "));
+const LOGO_TAGS = new Set("100T 2GAME 3D 4K 9Z A51 aAa AE aL ALL ANX APEKS AST ATK ATOX ATX AUR AVG B8 BEG BH BIG BLEED BLT BNE BST BTRG C6 C9 CASE CG CHF CLG CNB COL CPHW CRS CW CZN DDL DEPO DEX DIG DLT DNL DR DTS ECLOT ECS EF EG ELV emu ENCE END eoL EPS ERU ESC EXE EYE F3 FaZe FF FG FG.A FKS FLA FLC FLX FLY FNC forZe FUR FUT FX G2 g3x GAL GG GHO GL GMB GODS GR GRAY H2k HAVU HER HOO HOTU HR HUNS iBP IC IHC ILL iM IMP IMT INTZ ISU ITB JJH JMC JS k23 K27 KBM KLG KN KOI KRU LDLC LEV LG LGC LH LLL LOUD LVG M19 M5 M80 MF MGC MGLZ MIBR MIBRA MIL MONTE MOUZ mTw MTZ MYM n! NAVI NHL NIP NMG NMS NoA NORTH NOUNS NRG NT NV NXL OCR ODDIK OG OpTic PA paiN PDC PERM PGS PHN PLRS PRTZ PRX PTD PUA QTC RA RBLS RED RNG ROC ROOST RVL SASHI SAW Secret SG SGL SH SHD SHK SIN SJ SK SoA SPR SPRT SSO sX T1 TF TH TL TLN TS TSM TTAN TTS TYL U5 UNT VeG VG VIT VKS VOX VP WC WIN WU WW X6 XCN zEx BCG BB 1WIN PARI CYBE QUAZ WBT BJ SBE LAG NEXV 5STA BBL BA NEXU 9INE GENO BH2 LC BAKS DONS AMKA BB2 MASO 00N JANO TRIC W7M BD FURI RP NOCT MARS DETO BLUE OPTI GZ KALE RAIN ZOTI LUNA GH ALTA OMEG INFI VOCA".split(" "));
+const LOGO_PLATE = new Set("100T B8 BIG BST DEPO ERU FG.A FLX forZe FUT GHO HOTU MIBR MIBRA MIL mTw NORTH NV paiN PERM PHN PRX PUA SAW Secret SPR SPRT TSM WU ZOTI".split(" "));
 // Os de LIGHT são pretos ou muito escuros: no tema escuro ganham uma placa clara ("#l").
-const LOGO_LIGHT = new Set("3D ANX BEG CG EPS JMC LDLC LH OpTic PGS TTAN TTS K23 CYBE LAG 5STA BBL AMKA MASO FURI NOCT MARS BA BAKS DONS BB2 OPTI BCG OMEG VOCA".split(" "));
+const LOGO_LIGHT = new Set("3D ANX BEG CG EPS JMC LDLC LH OpTic PGS TTAN TTS k23 CYBE LAG 5STA BBL AMKA MASO FURI NOCT MARS BA BAKS DONS BB2 OPTI BCG OMEG VOCA".split(" "));
 // No arquivo único (dist/simulador.html) os escudos vêm embutidos em window.CS_LOGOS.
-const defCrest = t => t && (!t.custom || (t.own && t.name === t.pyr)) && t.src !== "ficticia" && LOGO_TAGS.has(t.tag) ? (window.CS_LOGOS ? window.CS_LOGOS[t.tag] : `assets/logos/${encodeURIComponent(t.tag)}.webp?v=${window.CS_VERSION || ""}`) + (LOGO_PLATE.has(t.tag) ? "#p" : LOGO_LIGHT.has(t.tag) ? "#l" : "") : null;
+// Mesma organização com sigla de época diferente (só maiúsculas): um arquivo só, para não quebrar em disco sem distinção.
+const LOGO_ALIAS = { K23: "k23" };
+const defCrest = t => { const g = t && (LOGO_ALIAS[t.tag] || t.tag); return t && (!t.custom || (t.own && t.name === t.pyr)) && t.src !== "ficticia" && LOGO_TAGS.has(g) ? (window.CS_LOGOS ? window.CS_LOGOS[g] : `assets/logos/${encodeURIComponent(g)}.webp?v=${window.CS_VERSION || ""}`) + (LOGO_PLATE.has(g) ? "#p" : LOGO_LIGHT.has(g) ? "#l" : "") : null; };
 // Escudo enviado pelo usuário: vale pela sigla e, guardado pela equipe, só enquanto ela tiver a sigla de quando foi
 // enviado. A equipe que muda de organização (compra da vaga, elenco sem organização contratado, compra do core) guarda o
 // mesmo id, e sem essa trava a organização nova aparecia com o escudo da antiga. Escudo antigo, sem a sigla guardada,
@@ -727,7 +729,7 @@ function teamPickOpts(sel) {
   const ina = ts.filter(x => x.active === false).sort((a, b) => regionOf(a).localeCompare(regionOf(b)) || (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name));
   return `<optgroup label="Ativas">${act.map(o).join("")}</optgroup>${[...REGIONS, "Outras"].filter(g => ina.some(x => regionOf(x) === g)).map(g => `<optgroup label="Inativas · ${g}">${ina.filter(x => regionOf(x) === g).map(o).join("")}</optgroup>`).join("")}`;
 }
-const REC_SCOPES = [["", "Automático"], ["country", "Só um país"], ["lang", "Um idioma"], ["region", "Uma região"], ["set", "Lista de países"], ["world", "Mundo todo"]];
+const REC_SCOPES = [["", "Automático"], ["country", "Só um país"], ["lang", "Um idioma"], ["sub", "Uma sub-região"], ["region", "Uma região"], ["set", "Lista de países"], ["world", "Mundo todo"]];
 const AMB_OPTS = [["", "Automática"], ["0.35", "Contida (35% do caixa livre)"], ["0.55", "Média (55%)"], ["0.75", "Alta (75%)"], ["0.9", "Agressiva (90%)"]];
 const YOUTH_OPTS = [["", "Automática"], ["0.1", "Prefere prontos"], ["0.4", "Equilibrada"], ["0.75", "Gosta de jovens"], ["1", "Aposta forte na base"]];
 function recruitFields(t) {
@@ -737,6 +739,7 @@ function recruitFields(t) {
   return `<label>Nacionalidade<select id="t-rscope">${REC_SCOPES.map(([v, l]) => `<option value="${v}" ${sc === v ? "selected" : ""}>${l}${!v && auto ? ` (${esc(auto)})` : ""}</option>`).join("")}</select></label>
     ${sc === "country" ? `<label>País<select id="t-rcc">${cOpt((r.pref || [])[0])}</select></label>` : ""}
     ${sc === "lang" ? `<div class="grid2" style="gap:10px"><label>Idioma<select id="t-rlang">${Object.entries(CSMarket.LANG_NAME).map(([k, l]) => `<option value="${k}" ${r.lang === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label><label class="chk" style="align-self:end"><input type="checkbox" id="t-rsoft" ${r.soft ? "checked" : ""}>Flexível (aceita outros com menos vontade)</label></div>` : ""}
+    ${sc === "sub" ? `<label>Sub-região<select id="t-rsub">${CSMarket.subsOf().map(g => `<option ${r.sub === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></label>` : ""}
     ${sc === "region" ? `<label>Região<select id="t-rreg">${REGIONS.map(g => `<option ${r.region === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>` : ""}
     ${sc === "set" ? `<label>Países (segure Ctrl ou Cmd para escolher vários)<select id="t-rset" multiple size="6">${cOpt(r.pref, true)}</select></label>` : ""}
     <div class="grid2" style="gap:10px"><label>Ambição de gasto na janela<select id="t-amb">${AMB_OPTS.map(([v, l]) => `<option value="${v}" ${String(t.amb ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -838,10 +841,11 @@ function renderCriar() {
   ft.querySelector("#t-active").onchange = e => { t.active = e.target.checked; if (!t.active && t.order == null) t.order = 99; renderCriar(); };
   const q = s => ft.querySelector(s);
   if (q("#t-order")) q("#t-order").oninput = e => t.order = +e.target.value;
-  q("#t-rscope").onchange = e => { const v = e.target.value; t.recruit = v ? { scope: v, pref: [], fixed: 1, user: 1, ...(v === "lang" ? { lang: "en" } : v === "region" ? { region: t.region || "Europa" } : {}) } : null; if (v === "country") { t.recruit.pref = ["BR"]; t.recruit.lang = "pt"; } renderCriar(); };
+  q("#t-rscope").onchange = e => { const v = e.target.value; t.recruit = v ? { scope: v, pref: [], fixed: 1, user: 1, ...(v === "lang" ? { lang: "en" } : v === "region" ? { region: t.region || "Europa" } : v === "sub" ? { sub: (COUNTRIES[t.country] || [])[1] || CSMarket.subsOf(t.region)[0] } : {}) } : null; if (v === "country") { t.recruit.pref = ["BR"]; t.recruit.lang = "pt"; } renderCriar(); };
   if (q("#t-rcc")) q("#t-rcc").onchange = e => { t.recruit.pref = [e.target.value]; t.recruit.lang = null; };
   if (q("#t-rlang")) q("#t-rlang").onchange = e => t.recruit.lang = e.target.value;
   if (q("#t-rsoft")) q("#t-rsoft").onchange = e => t.recruit.soft = e.target.checked;
+  if (q("#t-rsub")) q("#t-rsub").onchange = e => { t.recruit.sub = e.target.value; t.recruit.pref = []; };
   if (q("#t-rreg")) q("#t-rreg").onchange = e => t.recruit.region = e.target.value;
   if (q("#t-rset")) q("#t-rset").onchange = e => t.recruit.pref = [...e.target.selectedOptions].map(o => o.value);
   q("#t-amb").onchange = e => t.amb = e.target.value === "" ? null : +e.target.value;

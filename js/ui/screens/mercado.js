@@ -11,16 +11,18 @@ function mkSummary(st, W) {
   return `<section class="mk-sum"><h2>Última janela</h2><div class="kpis"><div class="kpi"><div class="v">${buys.length}</div><div class="l">compras</div></div><div class="kpi"><div class="v">${fas.length}</div><div class="l">agentes livres</div></div>${buys[0] ? `<div class="kpi"><div class="v">${fmt$(buys[0].fee)}</div><div class="l">maior compra</div></div>` : ""}</div>
     ${buys.length ? `<ol class="mk-top">${buys.slice(0, 5).map(x => `<li>${x.pid ? K.player(x.pid) : ""} ${x.teams[1] ? K.team(x.teams[1], { short: true }) + " → " : ""}${K.team(x.teams[0])} <b>${fmt$(x.fee)}</b></li>`).join("")}</ol>` : ""}</section>`;
 }
-let MK_JREG = "";
+let MK_JREG = "", MK_JSUB = "";
 // Jovens sem academia: a lista toda (sem equipe e sem academia), com filtro de região.
 function mkYouth(st, W) {
   if (!CSAcademy.on(st)) return "";
   const all = Object.values(W.players).filter(p => p.yl && !p.acad && !p.team && !p.ret);
   const regs = [...new Set(all.map(p => p.yl.reg))].sort();
   if (MK_JREG && !regs.includes(MK_JREG)) MK_JREG = "";
-  const list = all.filter(p => !MK_JREG || p.yl.reg === MK_JREG).sort((a, b) => (b.pa || 0) - (a.pa || 0) || E.ovr(b) - E.ovr(a));
+  const subs = CSMarket.subsOf(MK_JREG);
+  if (MK_JSUB && !subs.includes(MK_JSUB)) MK_JSUB = "";
+  const list = all.filter(p => (!MK_JREG || p.yl.reg === MK_JREG) && (!MK_JSUB || CSMarket.subOf(p.country) === MK_JSUB)).sort((a, b) => (b.pa || 0) - (a.pa || 0) || E.ovr(b) - E.ovr(a));
   const rows = list.slice(0, 30).map(p => `<tr data-reg="${esc(p.yl.reg)}"><td>${ccChip(p.country)} ${K.player(p.id)} <span class="mute small">${esc(p.role)}</span></td><td>${esc(p.yl.reg)}</td><td class="n">${ageOf(p)}</td><td class="n ovr">${E.ovr(p)}</td><td>${starsHtml(p)}</td></tr>`).join("");
-  return `<section class="sec mk-youth"><h2>Jovens sem academia</h2><div class="row"><label>Região<select id="mk-jreg"><option value="">todas</option>${regs.map(r => `<option ${r === MK_JREG ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label><span class="mute small">${list.length} jove${list.length === 1 ? "m" : "ns"}${list.length > 30 ? ", os 30 de maior potencial" : ""}</span></div>
+  return `<section class="sec mk-youth"><h2>Jovens sem academia</h2><div class="row"><label>Região<select id="mk-jreg"><option value="">todas</option>${regs.map(r => `<option ${r === MK_JREG ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label><label>Sub-região<select id="mk-jsub"><option value="">todas</option>${subs.map(r => `<option ${r === MK_JSUB ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label><span class="mute small">${list.length} jove${list.length === 1 ? "m" : "ns"}${list.length > 30 ? ", os 30 de maior potencial" : ""}</span></div>
     <div class="scroll"><table class="table compact"><thead><tr><th>Jogador</th><th>Região</th><th class="n">Idade</th><th class="n">OVR</th><th>Potencial</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="mute">Ninguém na lista.</td></tr>'}</tbody></table></div></section>`;
 }
 function renderMercado(el, q) {
@@ -54,7 +56,8 @@ const MER_CLICK1 = (ev => {
 });
 const MER_CHANGE2 = (ev => {
   if (currentRoute().path !== "/mercado") return;
-  if (ev.target.id === "mk-jreg") { MK_JREG = ev.target.value; return rerender(); }
+  if (ev.target.id === "mk-jreg") { MK_JREG = ev.target.value; MK_JSUB = ""; return rerender(); }
+  if (ev.target.id === "mk-jsub") { MK_JSUB = ev.target.value; return rerender(); }
   const q = currentRoute().params;
   if (ev.target.id !== "mk-reg" && ev.target.id !== "mk-team") return;
   const p = new URLSearchParams({ tipo: q.tipo || "", regiao: ev.target.id === "mk-reg" ? ev.target.value : q.regiao || "", equipe: ev.target.id === "mk-team" ? ev.target.value : q.equipe || "" });

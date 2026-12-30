@@ -255,14 +255,14 @@ ok(V0 && V0.ver === "cs16" && V0.majors === 0 && V0.path === "convite", "começo
   ok(T().every(t => t.players.length === 5), "ninguém fica sem titular por causa da trava");
   const opened = o => { for (const g of SC.REGIONS) x.scene.open[g] = o; MK.eraHiring(x, xdb); return T().map(t => MK.hireScope(x, t)); };
   const a0 = opened(0), a5 = opened(0.5), a1 = opened(1), m = l => l.reduce((p, q) => p + q, 0) / l.length;
-  ok(m(a0) < m(a5) && m(a5) < m(a1) && a1.some(k => k === 0) && a1.some(k => k === 3), `abertura maior, contratação mais ampla; algumas nunca se abrem (${m(a0).toFixed(1)} ${m(a5).toFixed(1)} ${m(a1).toFixed(1)})`);
+  ok(m(a0) < m(a5) && m(a5) < m(a1) && a1.some(k => k === 0) && a1.some(k => k === 4), `abertura maior, contratação mais ampla; algumas nunca se abrem (${m(a0).toFixed(1)} ${m(a5).toFixed(1)} ${m(a1).toFixed(1)})`);
   const t = T().find(q => q.maxf == null), z = T().find(q => q.maxf === 0);
   ok(t && z, "com o mercado aberto há equipes dos dois tipos");
   MK.GM.setTeam(x, xdb, z.id, "teste", true); ok(z.maxf == null, "equipe gerida não tem a trava da época");
   ok(SC.openOf(1) === 0 && SC.openOf(9) === 1 && SC.openOf(4) < SC.openOf(6), "abertura cresce com a profissionalização"); }
 // Escudos: a lista da interface bate com a pasta, e toda sigla listada é de alguma organização.
 { const fs = require("fs"), path = require("path"), root = path.join(__dirname, ".."), src = fs.readFileSync(path.join(root, "js/ui/base.js"), "utf8"), list = k => new RegExp(`const ${k} = new Set\\("([^"]*)"`).exec(src)[1].split(" "), O = require("../js/core/orgs.js");
-  const tags = list("LOGO_TAGS"), files = new Set(fs.readdirSync(path.join(root, "assets/logos")).map(f => f.replace(/\.webp$/, ""))), known = new Set([...O.old.map(o => o.tag), ...Object.keys(O.base), ...Object.values(gdb.teams).map(t => t.tag)]);
+  const tags = list("LOGO_TAGS"), files = new Set(fs.readdirSync(path.join(root, "assets/logos")).map(f => f.replace(/\.webp$/, ""))), known = new Set([...O.old.map(o => o.tag), ...Object.keys(O.base), ...Object.values(gdb.teams).map(t => t.tag), ...Object.values(S.newSeason(buildWorld(), 2027, 3, undefined, { cenario: "franquia" }).db.teams).map(t => t.tag)]);   // franquia cria as orgs da pirâmide
   ok(tags.length === files.size && tags.every(t => files.has(t)), "escudos listados e arquivos batem");
   ok(new Set(tags.map(t => t.toLowerCase())).size === tags.length, "nenhum escudo difere só por maiúsculas");
   ok([...list("LOGO_PLATE"), ...list("LOGO_LIGHT")].every(t => files.has(t)) && tags.every(t => known.has(t)), "placas e siglas existem"); }

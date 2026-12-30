@@ -692,8 +692,9 @@ ok(LG.leagueOfCountry("BR") === "br" && LG.leagueOfCountry("RU") === "ru" && LG.
   const qn = LG.queue(v, "nor");
   while (v.week <= 26) S.advanceWeek(v, vb);
   for (const id of LG.queue(v, "nor")) vb.teams[id].budget = 1e8;
-  const qn2 = LG.queue(v, "nor").slice(0, 2);
+  const fq2 = LG.queue(v, "nor");
   S.endSemester(v, vb);
+  const qn2 = fq2.filter(id => !vb.teams[id].disbanded && !vb.teams[id].orgless).slice(0, 2);   // org que fecha na virada não paga a taxa
   ok(v.fr.lg.nor.slots.length === before + 2, "expansão: +2 vagas");
   ok(qn.length >= 2 && qn2.every(id => v.fr.lg.nor.slots.includes(id) && vb.teams[id].slot), "expansão: vagas para as 2 primeiras da fila");
   ok(v.fr.lg.nor.expRun === 0, "expansão: contador volta a 0");
@@ -1665,7 +1666,7 @@ const stays = w => w.fr.lg.lat.slots.find(id => !falls(w).has(id));
   const late = () => { const s = st.sem; while (st.sem === s && st.week < 26) S.advanceWeek(st, db); };
   late();
   S.MK.leaveCS(st, db, db.teams[st.fr.pools.cei[0]], S.CTX, "teste");   // fecha uma org do VPC da CEI: 7 antes do sorteio
-  const t3 = mk("ed-cei", "cei", "UA"), r3 = [...t3.players], s2 = st.sem;
+  const t3 = mk("ed-cei", "cei", "UA", true), r3 = [...t3.players], s2 = st.sem;
   while (st.sem === s2) S.advanceWeek(st, db);
   ok(st.fr.pools.cei.includes(t3.id) && t3.active !== false && st.teams.includes(t3.id) && r3.every(id => t3.players.includes(id) && db.players[id].team === t3.id), `pirâmide: equipe do editor na virada entra no VPC da CEI com o elenco (${st.fr.pools.cei.join(", ")})`);
   ok(st.fr.pools.cei.length === 8, `pirâmide: o VPC da CEI termina com 8 (${st.fr.pools.cei.length})`);

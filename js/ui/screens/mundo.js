@@ -2,7 +2,7 @@
 // Tudo desta tela fica neste escopo (estado e funções); só sai o que outras telas usam.
 (() => {
 const REG_ORDER = ["Europa", "Américas", "Ásia"];
-const PL = { q: "", region: "", role: "", team: "", page: 1 };
+const PL = { q: "", region: "", sub: "", role: "", team: "", page: 1 };
 const PL_PAGE = 50;
 function worldTeams() { const W = SD(); return SS.st ? SS.st.teams.filter(id => W.teams[id]).map(id => W.teams[id]) : Object.values(W.teams).filter(t => t.active !== false); }
 function renderEquipesNew(el) {
@@ -20,12 +20,13 @@ function renderJogadoresNew(el) {
   for (const t of Object.values(W.teams)) { for (const id of t.players) team[id] = t.id; for (const id of t.bench || []) team[id] = t.id; }
   const q = PL.q.trim().toLowerCase();
   const list = Object.values(W.players).filter(p => !p.retired && (!q || p.nick.toLowerCase().includes(q)) && (!PL.role || p.role === PL.role) && (!PL.team || team[p.id] === PL.team)
-    && (!PL.region || (W.teams[team[p.id]] ? (W.teams[team[p.id]].home || regionOf(W.teams[team[p.id]])) === PL.region : (COUNTRIES[p.country] || [])[1] === PL.region))).sort((a, b) => E.ovr(b) - E.ovr(a));
+    && (!PL.region || PL.sub || (W.teams[team[p.id]] ? (W.teams[team[p.id]].home || regionOf(W.teams[team[p.id]])) === PL.region : CSMarket.bigOf(p.country) === PL.region)) && (!PL.sub || CSMarket.subOf(p.country) === PL.sub)).sort((a, b) => E.ovr(b) - E.ovr(a));
   const pages = Math.max(1, Math.ceil(list.length / PL_PAGE)); PL.page = Math.min(Math.max(1, PL.page), pages);
   const teams = worldTeams().sort((a, b) => a.name.localeCompare(b.name));
   el.innerHTML = `<div class="page-h"><h1>Jogadores</h1><p class="mute">${list.length} jogadores, do maior OVR para o menor.</p></div>
     <div class="row pl-filters"><label>Buscar<input id="pl-q" value="${esc(PL.q)}" placeholder="nick" autocomplete="off"></label>
       <label>Região<select id="pl-region"><option value="">todas</option>${REG_ORDER.map(r => `<option ${r === PL.region ? "selected" : ""}>${r}</option>`).join("")}</select></label>
+      <label>Sub-região<select id="pl-sub"><option value="">todas</option>${CSMarket.subsOf(PL.region).map(r => `<option ${r === PL.sub ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
       <label>Função<select id="pl-role"><option value="">todas</option>${["AWPer", "Entry", "Rifler", "Lurker", "Suporte"].map(r => `<option ${r === PL.role ? "selected" : ""}>${r}</option>`).join("")}</select></label>
       <label>Equipe<select id="pl-team"><option value="">todas</option>${teams.map(t => `<option value="${esc(t.id)}" ${t.id === PL.team ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label></div>
     <div class="scroll"><table class="table pl-table"><thead><tr><th>Jogador</th><th>Equipe</th><th>Função</th><th class="n">Idade</th><th class="n">OVR</th><th>Potencial</th></tr></thead><tbody>${list.slice((PL.page - 1) * PL_PAGE, PL.page * PL_PAGE).map(p => `<tr><td>${ccChip(p.country)} ${K.player(p.id)}${p.igl ? ' <span class="chip">IGL</span>' : ""}</td><td>${team[p.id] ? K.team(team[p.id]) : '<span class="mute">livre</span>'}</td><td>${esc(p.role)}</td><td class="n">${ageOf(p) ?? ""}</td><td class="n"><b>${E.ovr(p)}</b></td><td>${starsHtml(p)}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">Ninguém com esse filtro.</td></tr>`}</tbody></table></div>
@@ -33,7 +34,7 @@ function renderJogadoresNew(el) {
 }
 let PL_T = null;
 const MUN_INPUT1 = (ev => { if (ev.target.id !== "pl-q") return; clearTimeout(PL_T); PL_T = setTimeout(() => { PL.q = ev.target.value; PL.page = 1; rerender(); const i = $("#pl-q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); });
-const MUN_CHANGE2 = (ev => { const m = { "pl-region": "region", "pl-role": "role", "pl-team": "team" }[ev.target.id]; if (!m) return; PL[m] = ev.target.value; PL.page = 1; rerender(); });
+const MUN_CHANGE2 = (ev => { const m = { "pl-region": "region", "pl-sub": "sub", "pl-role": "role", "pl-team": "team" }[ev.target.id]; if (!m) return; PL[m] = ev.target.value; if (m === "region") PL.sub = ""; PL.page = 1; rerender(); });
 const MUN_CLICK3 = (ev => { const b = ev.target.closest && ev.target.closest("[data-pl-page]"); if (!b || b.disabled) return; PL.page = +b.dataset.plPage; rerender(); window.scrollTo(0, 0); });
 // Página de equipe fora de temporada: elenco e mapas do banco.
 function renderEquipeBase(el, id) {

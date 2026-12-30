@@ -87,7 +87,7 @@ Aberto direto do disco (`file://`), o navegador bloqueia a leitura dos JSON, e o
 | `teams.json` | As 80 equipes do banco: nome, tag, região, posição e pontos no VRS, cor, nota em cada mapa e os cinco jogadores |
 | `free-agents.json` | 216 jogadores sem equipe no começo |
 | `bio.json` | País e ano de nascimento por nick, com a fonte (`k` = conferido, `e` = estimado) |
-| `countries.json` | 79 países: nome e sub-região (América do Sul, CEI, Leste Asiático...) |
+| `countries.json` | 79 países: nome e sub-região (Brasil, América do Sul hispânica, CEI, Leste Asiático...) |
 | `maps.json` | Os 13 mapas: nome, vantagem CT, cor, bombsites, estilo favorecido e se está na pool inicial |
 | `prospects.json` | Ranking de jovens promessas (sobe o potencial deles) |
 | `potential.json` | Potencial mínimo de alguns jogadores |
@@ -870,20 +870,21 @@ A equipe não decide só pelo rating:
 Cada equipe tem um perfil de onde busca jogadores, deduzido do elenco no começo da temporada:
 
 - Só do próprio país (quatro ou mais do mesmo país; FURIA, MIBR e paiN são só Brasil).
-- Do mesmo idioma, com países preferidos (três ou mais da mesma língua; 9z é espanhol com preferência por Argentina, Uruguai e Chile).
+- Da mesma sub-região, com os países do elenco como preferidos (três ou mais; 9z busca na América do Sul hispânica, NRG na América do Norte, Sashi na Oceania).
+- Do mesmo idioma, com países preferidos (três ou mais da mesma língua em sub-regiões diferentes; o inglês não conta).
 - Da mesma região (quatro ou mais da região).
 - Do mundo todo (equipes internacionais, como Falcons, FaZe, G2, Vitality, NAVI, Liquid e 100 Thieves).
-- Conjunto fixo: a Sashi busca Austrália e Nova Zelândia e aceita dinamarqueses; a T1 busca Coreia e Japão e aceita chineses.
+- Conjunto fixo: a T1 busca Coreia e Japão e aceita chineses.
 
-Com menos de 3 jogadores no elenco não dá para ler o padrão: a equipe contrata na própria região até o elenco existir. Uma equipe que começa sem ninguém só monta o elenco fora da região se o padrão escolhido mandar (uma lista de países, ou o mundo todo marcado no editor).
+Com menos de 3 jogadores no elenco não dá para ler o padrão: a equipe contrata na sub-região do país da org (sem país, na própria região) até o elenco existir. Uma equipe que começa sem ninguém só monta o elenco fora da região se o padrão escolhido mandar (uma lista de países, ou o mundo todo marcado no editor).
 
-O encaixe no perfil soma ou subtrai na nota de cada candidato.
+O perfil é uma parede para a IA: quem está fora dele (outro país e outra língua, outra língua, outra sub-região, outra região ou fora da lista, conforme o escopo) não recebe proposta nem entra na lista de alvos. Perfil flexível e "mundo todo" não barram. O inglês não junta sub-regiões: um perfil dos EUA não toma britânico ou australiano como de casa (a Complexity busca na América do Norte). Continuam valendo a estrela do cenário do zero, o grande de fora da Europa que busca estrela e a regularização de estrangeiros. Se ninguém do perfil serve, surge um jogador local dentro dele, então nenhuma equipe fica incompleta. Dentro do perfil, o encaixe soma ou subtrai na nota: na sub-região, os países preferidos valem mais. No cenário do zero o mercado abre em cinco níveis: país, língua, sub-região, região e mundo. As listas de jogadores, o mercado da gestão e os jovens sem academia têm filtro de sub-região.
 
 No editor (`#/criar`), cada equipe da base pode ter o perfil definido à mão, e ele vale desde o começo de cada temporada nova:
 
 | Campo | Opções | Guardado em |
 |---|---|---|
-| Nacionalidade | Automático (pelo elenco, como acima), um país, um idioma (rígido ou flexível), uma região, uma lista de países ou o mundo todo | `t.recruit` com `fixed: 1` |
+| Nacionalidade | Automático (pelo elenco, como acima), um país, um idioma (rígido ou flexível), uma sub-região, uma região, uma lista de países ou o mundo todo | `t.recruit` com `fixed: 1` |
 | Ambição de gasto | Automática (45% a 75% por hash) ou 35%, 55%, 75%, 90% do caixa livre na janela | `t.amb` |
 | Jovens ou prontos | Automática ou 0,1 (prontos) a 1 (aposta forte na base) | `t.youth` (o mesmo número que decide apostas em jovens e o peso do potencial) |
 
