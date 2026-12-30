@@ -95,6 +95,8 @@ const CSRules = (() => {
   TIERS.liga = { ...TIERS.t1, label: "Liga", k: 28, w: 6, rank: 4, fill: false, lock: false, invites: false, inPerson: false, travel: 0, group: "liga" };
   TIERS.msi = { ...TIERS.major, label: "Premier Cup", k: 36, w: 8, rank: 4.5, invites: false };
   TIERS.asc = { ...TIERS.t4, label: "VPC", rank: 1, invites: false, inPerson: false, travel: 0, quiet: true };
+  // Copa das academias: aparece no noticiário (só o campeão), sem VRS, ELO, coeficiente, carreira nem pautas.
+  TIERS.acad = { ...TIERS.t4, label: "Academias", k: 0, w: 0, rank: 0.5, invites: false, busy: false, aw: 0, evps: 0, mvp: 0, travel: 0, acad: true };
   // Evento a que um classificatório ou RMR dá vaga.
   const parentOf = (st, e) => e && e.parent ? ((st && st.events) || []).find(x => x.id === e.parent) || null : null;
   const isMajor = e => !!e && (e.tier || e) === "major";

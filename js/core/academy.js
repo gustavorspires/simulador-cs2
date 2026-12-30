@@ -404,6 +404,13 @@ const CSAcademy = (() => {
     if (!L) return [];
     return L.teams.map(id => ({ id, ...L.tab[id] })).sort((x, y) => y.pts - x.pts || y.md - x.md);   // sort estável: ordem de teams
   }
+  // Copa: os campeões das ligas do semestre pela ordem do coeficiente e depois os vices pela mesma ordem, até 8.
+  function cupField(st, db) {
+    const C = on(st) && st.fr.acl;
+    if (!C || C.key !== aclKey(st)) return [];
+    const h = LG().coefTable(st).map(x => C.hist.find(y => y.key === C.key && y.lg === x.lg)).filter(Boolean);
+    return [...h.map(y => y.champ), ...h.map(y => y.vice)].filter(a => ownerOf(db, a)).slice(0, 8);
+  }
   const maps = (st, pid) => { const x = st.fr && st.fr.acl && st.fr.acl.key === aclKey(st) && st.fr.acl.pl[pid]; return x ? x[0] : 0; };
 
   // ---------- Aposentadoria e exclusão ----------
@@ -422,7 +429,7 @@ const CSAcademy = (() => {
     if (st.fr && st.fr.acl && st.fr.acl.pl) delete st.fr.acl.pl[pid];
   }
 
-  return { goldTarget, goldIn, bonus, promote, price, buy, emergency, windowPass, acadUp, acadRelease, acadPull, ACAD_BONUS, on, id, ownerOf, team, open, close, fill, turn, windowOpen, exits, toList, retire, purge, kid, salOf, payroll, importsOk, owners, lists, plan, week, table, maps,
+  return { goldTarget, goldIn, bonus, promote, price, buy, emergency, windowPass, acadUp, acadRelease, acadPull, ACAD_BONUS, on, id, ownerOf, team, open, close, fill, turn, windowOpen, exits, toList, retire, purge, kid, salOf, payroll, importsOk, owners, lists, plan, week, table, cupField, maps,
     SIZE, MAX_IMPORTS, LIST_AGE, FREE_AGE, EXIT_AGE, PROFILE, FLOOR };
 })();
 if (typeof module !== "undefined") module.exports = CSAcademy;

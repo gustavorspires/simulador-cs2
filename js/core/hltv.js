@@ -107,7 +107,7 @@ const CSHltv = (() => {
     const aw = absW(st.year, st.sem, w);
     for (const e of st.events) {
       if (e.status === "done" && !e.hl) { e.hl = 1; logEvent(st, db, e, aw); }
-      for (const c of e.series || []) if (c.wk === w) logSeries(st, c, aw);
+      for (const c of e.tier === "acad" ? [] : e.series || []) if (c.wk === w) logSeries(st, c, aw);
     }
     prune(st, aw);
     return compute(st, db);

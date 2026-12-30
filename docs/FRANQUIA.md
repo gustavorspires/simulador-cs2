@@ -281,6 +281,16 @@ decide pelo saldo de rounds. Ela roda em segundo plano: não dá VRS, ELO nem co
 mapa a mapa (de cada jogador ficam os mapas e o rating do semestre). Os mapas jogados são o que faz o jovem evoluir na
 academia.
 
+### Copa das academias
+
+Uma por semestre, em LAN na sede do Major: grupos na semana 22 e playoffs na semana 23. Jogam 8 academias, os campeões
+das ligas de academia na ordem do coeficiente e depois os vices na mesma ordem (com 7 ligas, os 7 campeões e o vice da
+primeira). São 2 grupos GSL de 4 e playoffs de 4, sorteados pela ordem de classificação. A academia usa os mapas da
+organização, sem entrosamento, desgaste, viagem nem desfalques. A premiação é simbólica (US$ 20 mil vezes o fator de
+prêmio das regras) e, como o título, vai para a organização dona. A copa guarda a estatística completa do torneio e o
+MVP, e o campeão vira notícia. Não dá VRS, ELO, coeficiente, título de carreira, honraria nem entra em pautas, lances
+ou nos números do semestre.
+
 ### Geração de ouro
 
 Tem a mesma raridade e o mesmo sorteio de país de antes. Se uma org com vaga na região, fora do time gerido, está numa

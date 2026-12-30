@@ -4,7 +4,7 @@ const S = CSSeason, MK = CSMarket;
 MK.setCountries(CS_DATA.countries);
 // Mundo da temporada (elencos, contratos e dinheiro mudam com o mercado); fora da temporada vale a base global.
 const SD = () => (SS.st && SS.st.db) || db;
-const ST = id => (SS.st && SS.st.db && SS.st.db.teams[id]) || Tm(id);
+const ST = id => (SS.st && SS.st.db && (SS.st.db.teams[id] || CSAcademy.team(SS.st.db, id))) || Tm(id);
 const SP = id => (SS.st && SS.st.db && SS.st.db.players[id]) || P(id);
 const SS = { gmTeam: null, gmF: { status: "livre" }, gmOpen: null, gmMsg: null, gmSure: null, player: null, playerBack: null, mf: "all", mq: "", st: null, tab: "rodada", rEv: null, rIdx: {}, event: null, team: null, teamBack: null, hold: null, region: "Todas", rkMode: "elo", busy: false, minMaps: 15, seed: "" };
 // Semana em andamento: guardamos o estado do começo da semana e quantos jogos já foram jogados; ao recarregar, a semana é reproduzida até ali.

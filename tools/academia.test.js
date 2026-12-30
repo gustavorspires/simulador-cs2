@@ -465,6 +465,41 @@ step("liga de academia em segundo plano", () => {
   ok(!/Academy (EPL|20\d\d)|(EPL|VLCS|SPL|NMCS|CBCS|CSPL|PPL) Academy|~ac/.test(news), "nenhuma notícia da academia");
 });
 
+// Copa das academias: um semestre completo na pirâmide (seed 3) e no clássico.
+const cupOf = st => st.events.find(e => e.tier === "acad");
+step("copa das academias", () => {
+  const st = fran(3); to(st, 22);
+  const db = st.db, champs = st.fr.acl.hist.filter(h => h.key === st.fr.acl.key), lead = LG.coefTable(st)[0].lg;
+  const want = [...champs.map(h => h.champ), champs.find(h => h.lg === lead).vice];
+  S.advanceWeek(st, db);
+  const e = cupOf(st);
+  ok(e && e.teams.length === 8 && want.every(a => e.teams.includes(a)), `copa com os 7 campeões e o vice da 1ª: ${e && e.teams}`);
+  const coef = JSON.stringify(LG.coefTable(st));
+  S.advanceWeek(st, db);
+  ok(e.status === "done" && AC.ownerOf(db, e.winner) && e.mvp, `copa decidida (${e.status}, ${e.winner})`);
+  const ps = Object.values(e.pstats);
+  ok(ps.length >= 40 && ps.every(x => x.maps && x.s.rp > 0 && x.team.endsWith("~ac")), "estatística completa da copa");
+  ok(JSON.stringify(LG.coefTable(st)) === coef, "coeficiente igual antes e depois");
+  for (const [k, v] of [["elo", st.elo], ["vrs", st.vrs.pts], ["pstats", st.pstats], ["titles", st.titles], ["earnings", st.earnings]]) ok(!JSON.stringify(v).includes("~ac"), `sem academia em ${k}`);
+  const own = AC.ownerOf(db, e.winner);
+  ok(own.ledger.some(x => JSON.stringify(x).includes("Copa das Academias")), "prêmio no caixa da dona");
+  ok((st.titles[own.id] || []).some(x => x.tier === "acad"), "título na dona");
+  for (const pid of Object.keys(e.pstats)) {
+    ok(db.players[pid].pro, `${pid} sem p.pro`);
+    ok(!(st.career[pid] || {}).titles && !(st.honors[pid] || []).some(h => h.tier === "acad"), `${pid} ganhou título de carreira ou honraria`);
+  }
+  const name = AC.team(db, e.winner).name, feed = JSON.stringify([st.news, st.mkt.feed]);
+  ok(feed.includes(`${name} é campeã de Copa das Academias`), "notícia do campeão da copa");
+  const rest = JSON.stringify([st.press, st.story, st.hl.log, st.hl.ser]);
+  ok(!rest.includes("~ac") && !rest.includes("Copa das Academias"), "sem pauta, lance ou sequência da copa");
+  ok(e.series.every(c => !c.hl && S.rebuildSeries(st, db, c).matchesStored), "séries da copa reconstruídas");
+});
+step("copa das academias no clássico", () => {
+  const st = S.newSeason(base, 2027, 3, undefined, { cenario: "franquia", layout: "classico" }); to(st, 23);
+  const e = cupOf(st), champs = st.fr.acl.hist.filter(h => h.key === st.fr.acl.key).map(h => h.champ);
+  ok(champs.length === 8 && e.teams.length === 8 && champs.every(a => e.teams.includes(a)), `8 campeões (${champs.length})`);
+});
+
 // Franquia na semana 27, com uma equipe de franquia gerida (ou não).
 const win27 = seed => { const st = fran(seed); to(st, 1); to(st, 27); return st; };
 const managed = st => { const t = aiTeam(st); GM.setTeam(st, st.db, t.id, "Teste", true); return t; };

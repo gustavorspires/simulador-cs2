@@ -601,6 +601,12 @@ const CSLeague = (() => {
     // Os dois times saem na hora (CSLeague.promoPair). Sem prêmio.
     if (promoOn(st)) for (const lg of on) add({ name: `${LEAGUES[lg].name} Promotion ${tag}`, short: `${LEAGUES[lg].name} Promotion`, kind: "promo", tier: "liga", lg, org: LEAGUES[lg].name, size: 2,
       ...lanAt(lg, "copa"), inviteWeek: -1, prize: 0, fmt: { stages: [], po: { n: 2, bo: st.fr.promo.bo, final: st.fr.promo.bo } }, phases: [{ week: 26, run: "promo" }], src: { type: "promo", lg } });
+    // Copa das academias: semana 22 (grupos) e 23 (playoffs), LAN na sede do Major. Também no fim, para não mudar ids.
+    if (st.fr.acad) {
+      const h = host("major", "Valve Major");
+      add({ name: `Copa das Academias ${tag}`, short: "Copa das Academias", city: h.city, cc: h.cc, venue: h.venue, kind: "acad", tier: "acad", org: "Valve", size: 8, inviteWeek: -1,
+        prize: Math.round(20000 * wp), fmt: RU.clone(RU.PRESETS.evento.find(p => p.id === "gsl8").r), phases: [{ week: 22, run: "stage", k: 0 }, { week: 23, run: "po" }], src: { type: "acad" } });
+    }
     return ev;
   }
   // ---------- Coeficiente das ligas e vagas do Major ----------
@@ -725,6 +731,7 @@ const CSLeague = (() => {
     };
     if (src.type === "tabela") return table(src.lg, src.from).slice(0, src.n);
     if (src.type === "lc") return lastChance(st, db, src.lg).teams;
+    if (src.type === "acad") return ACm().cupField(st, db);
     if (src.type === "msi") {
       const cup = lg => { const c = evs.find(x => x.kind === "copa" && x.lg === lg); return c && c.status === "done" && c.order && c.order.length >= 2 ? c.order : table(lg, "turno"); };
       const out = lgs(st).flatMap(lg => cup(lg).slice(0, 2).filter(id => alive(db, id)));

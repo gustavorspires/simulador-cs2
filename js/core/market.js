@@ -2171,7 +2171,7 @@ const CSMarket = (() => {
     if (p.ct && p.ct.sal) { const fair = salaryFor(st, db, p, t, pct); const r = p.ct.sal / fair; m += r < 0.75 ? -12 : r < 0.9 ? -5 : r > 1.25 ? 6 : 0; }
     const sk = st.story && st.story.streak ? st.story.streak[t.id] || 0 : 0;
     m += clamp(sk * 2, -12, 10);
-    const titles = (st.titles && st.titles[t.id] || []).filter(x => x.y === st.year && x.s === st.sem).length;
+    const titles = (st.titles && st.titles[t.id] || []).filter(x => x.y === st.year && x.s === st.sem && x.tier !== "acad").length;
     m += Math.min(10, titles * 5);
     if (p.roleAdapt) m -= 4;
     return clamp(m, 5, 98);
@@ -2291,7 +2291,7 @@ const CSMarket = (() => {
   // Mapas ponderados de cada jogador no semestre, pelo nível de cada torneio.
   function weightedMaps(st) {
     const wm = {};
-    for (const e of st.events || []) { const w = TIER_W[e.tier] ?? 0.5; for (const pid in e.pstats || {}) { const o = wm[pid] = wm[pid] || { m: 0, w: 0 }, n = e.pstats[pid].maps; o.m += n; o.w += n * w; } }
+    for (const e of st.events || []) { if (e.tier === "acad") continue; const w = TIER_W[e.tier] ?? 0.5; for (const pid in e.pstats || {}) { const o = wm[pid] = wm[pid] || { m: 0, w: 0 }, n = e.pstats[pid].maps; o.m += n; o.w += n * w; } }
     return wm;
   }
   // Choque do semestre: explosão ou queda de 2 a 5,5 pontos. Jovens tendem a explodir, veteranos a cair; queda antes

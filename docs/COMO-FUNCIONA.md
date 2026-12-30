@@ -546,7 +546,8 @@ O que cada tipo de evento é fica numa tabela só (`TIERS` em `js/core/rules.js`
 vez de comparar o nome do tier: importância (`rank`), título grande (`elite`), destaque na imprensa (`spotlight`),
 presencial (`inPerson`), se ocupa a semana (`busy`), se só dá vaga (`feeder`), se completa vaga pelo ranking (`fill`),
 se convida (`invites`), se trava o elenco desde o convite (`lock`), se a equipe cansada pode recusar (`skippable`),
-custo de viagem, pesos nos prêmios do ano e nos lances da semana, e o nome da chave na tela. O calendário do
+rodar sem notícia (`quiet`, o VPC), ser a copa das academias (`acad`, o tier `acad`: `k` e `w` zero, `rank` 0,5, sem convite nem
+semana ocupada; a série roda sem ELO, VRS nem `st.pstats`, e só o campeão vira notícia), custo de viagem, pesos nos prêmios do ano e nos lances da semana, e o nome da chave na tela. O calendário do
 semestre (fim dos blocos, RMRs, começo e fim do Major) também é calculado dos próprios eventos (`calendar` em
 `rules.js`), e as notícias marcadas para "a semana antes do Major" ou "o fim do bloco" seguem esse calendário.
 
