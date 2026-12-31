@@ -26,7 +26,7 @@ function ascCap(st, k) {
 function promoLine(st, lg) {
   const e = st.events.find(x => x.kind === "promo" && x.lg === lg); if (!e) return "";
   const db = SD(), nm = id => db.teams[id] ? esc(db.teams[id].name) : esc(id), c = e.series[0];
-  const what = e.cancelled ? "suspenso ou sem desafiante" : e.wo ? `${nm(e.teams[0])} perde por W.O. para ${nm(e.teams[1])}`
+  const what = e.cancelled ? "sem desafiante" : e.wo ? `${nm(e.teams[0])} perde por W.O. para ${nm(e.teams[1])}`
     : c ? `${nm(c.a)} ${c.w[0]}-${c.w[1]} ${nm(c.b)}` : e.teams.length ? `${nm(e.teams[0])} x ${nm(e.teams[1])}` : "semana 26, depois do Major";
   return `<p class="small lg-promo"><a href="#/torneios/${esc(e.id)}">${esc(e.name)}</a>: ${what}</p>`;
 }

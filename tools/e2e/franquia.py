@@ -42,7 +42,7 @@ async def main(p, base):
     # Próximo jogo: cada clique muda a tela inicial ou fecha a semana; nunca para num jogo do Ascend.
     w0 = await pg.evaluate("()=>SS.st.week"); same, tips, clicks = 0, [], 0
     watched = None
-    while clicks < 80:
+    while clicks < 200:
         # Último jogo visível da semana: assiste ao vivo (depois dele, só o Ascend em segundo plano).
         # Semana 1 só tem rodadas das ligas (1 ou 2 por liga): cada rodada joga metade das equipes em séries.
         if await pg.evaluate("""()=>{const L=SS.st.events.filter(e=>e.kind==='liga'&&e.tier==='liga'), tot=L.reduce((a,e)=>a+Math.floor(e.teams.length/2)*e.phases.filter(p=>p.week===1).length,0),
@@ -61,7 +61,7 @@ async def main(p, base):
           f"Assistir ao vivo no último jogo visível abre esse jogo {watched and watched[4]}")
     check(watched[5], f"depois dele a semana fecha com o Ascend em segundo plano {watched}")
     await pg.wait_for_timeout(200)
-    check(clicks < 80 and same == 0, f"Próximo jogo: cada clique muda a tela ou fecha a semana ({clicks} cliques, {same} sem mudança)")
+    check(clicks < 200 and same == 0, f"Próximo jogo: cada clique muda a tela ou fecha a semana ({clicks} cliques, {same} sem mudança)")
     check(not any("VPC" in x or "Ascend" in x for x in tips), "dica do botão Torneio não cita o VPC")
     asc = await pg.evaluate("()=>SS.st.events.filter(e=>e.tier==='asc').reduce((a,e)=>a+e.series.length,0)")
     check(asc > 0, f"o Ascend jogou a semana em segundo plano ({asc} séries)")
@@ -136,18 +136,18 @@ async def main(p, base):
     tb = await pg.evaluate("""id=>{const e=SS.st.events.find(x=>x.id===id), s=document.querySelector('#v-page .fmt-liga'); if(!s) return null;
       return {ids:[...s.querySelectorAll('tbody tr')].map(r=>r.dataset.id), want:CSSeason.ligaTable(e,'total'), head:s.querySelector('thead').innerText,
         po:s.querySelectorAll('tbody tr.lg-po').length, rounds:[...document.querySelectorAll('#v-page .fmt-list h3')].map(x=>x.textContent), tab:document.querySelector('#v-page [data-evtab][aria-selected=true]').textContent}}""", ev)
-    check(tb and len(tb["ids"]) == 10 and tb["ids"] == tb["want"], f"evento de liga: tabela com 10 linhas na ordem de ligaTable {tb and len(tb['ids'])}")
+    check(tb and len(tb["ids"]) == 12 and tb["ids"] == tb["want"], f"evento de liga: tabela com 12 linhas na ordem de ligaTable {tb and len(tb['ids'])}")
     check(tb and all(x in tb["head"] for x in ["#", "Equipe", "J", "V", "D", "Rounds", "Turno"]) and "Pts" not in tb["head"], f"colunas da tabela do evento {tb and tb['head']!r}")
     check(tb and tb["po"] == 4, f"4 linhas destacadas para os playoffs {tb and tb['po']}")
-    check(tb and len(tb["rounds"]) == 36 and tb["rounds"][0] == "Rodada 1", f"rodadas abaixo da tabela {tb and tb['rounds'][:3]}")
+    check(tb and len(tb["rounds"]) == 22 and tb["rounds"][0] == "Rodada 1", f"rodadas abaixo da tabela {tb and tb['rounds'][:3]}")
     check(tb and tb["tab"] == "Tabela", f"aba da fase se chama Tabela {tb and tb['tab']}")
     await timed(pg, f"/torneios/{ev}"); await pg.wait_for_timeout(150)
-    check(await pg.evaluate("()=>document.querySelectorAll('#v-page .ev-body tbody tr[data-id]').length") == 10, "visão geral do evento de liga mostra a classificação")
+    check(await pg.evaluate("()=>document.querySelectorAll('#v-page .ev-body tbody tr[data-id]').length") == 12, "visão geral do evento de liga mostra a classificação")
     await timed(pg, "/ligas"); await pg.wait_for_timeout(150)
     n = await pg.evaluate("()=>document.querySelectorAll('#v-page .lg-liga > .scroll table, #v-page .lg-liga > table').length")
     check(n == 7, f"7 tabelas de liga ({n})")
     rows = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .lg-liga')].map(s=>[...s.querySelectorAll('tbody tr')].filter(r=>!r.closest('.lg-acad')).length)")
-    check(sum(rows) == 58, f"58 equipes nas ligas {rows}")
+    check(sum(rows) == 84, f"84 equipes nas ligas {rows}")
     head = await pg.evaluate("()=>document.querySelector('#v-page .lg-liga thead').innerText")
     check(all(x in head for x in ["J", "V", "D", "Rounds", "Turno"]) and "Pts" not in head and "Saldo" not in head, f"colunas da tabela em MD1 {head!r}")
     reg = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .lg-liga .lg-pts')].map(p=>p.innerText)")
@@ -165,7 +165,7 @@ async def main(p, base):
     t = await pg.evaluate("()=>document.querySelector('#v-page').innerText")
     check(all(x in t for x in ["EPL", "European Premier League", "VPC Europe", "VPC South America", "VPC Russia", "Valve Premier Cup"]) and "VPC LatAm" not in t, "tela das ligas com siglas, nome completo e VPC")
     wt = await pg.evaluate("()=>[...document.querySelectorAll('#v-page .lg-asc .lg-wait')].map(p=>p.innerText)")
-    check(len(wt) == 7 and all(x.startswith("Em espera: ") for x in wt) and any("RED Canids" in x for x in wt), f"fila de cada liga em espera ({wt[:1]})")
+    check(len(wt) == 7 and all(x.startswith("Em espera: ") for x in wt) and any("ODDIK" in x for x in wt), f"fila de cada liga em espera ({wt[:1]})")
     await no_old(pg, "#/ligas")
     if os.environ.get("NOMES_SHOT"): await pg.screenshot(path=os.path.join(os.environ["NOMES_SHOT"], "nomes-ligas.png"), full_page=True)
     await timed(pg, "/torneios"); await pg.wait_for_timeout(150)

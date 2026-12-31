@@ -12,7 +12,7 @@ const open = db => S.newSeason(db, 2027, 7).db.teams;
 check(JSON.stringify(Object.keys(open(d))) === JSON.stringify(Object.keys(open(base))), "cenário atual não muda");
 // Edita uma org da fila e uma da liga: nome, sigla, cor e um jogador.
 const M = LG.matchList(d, false), ids = [M.eu.fila, M.eu.franquia].map(l => l.find(id => d.teams[id].franq) || null).filter(Boolean);
-ids.push(M.cei.fila.find(id => d.teams[id].franq));
+ids.push(M.nam.fila.concat(M.apac.fila).find(id => d.teams[id].franq));   // a fila da SPL nasce vazia
 const free = Object.values(d.players).filter(p => !p.team);
 ids.forEach((id, i) => { const p = free[i]; p.team = id; Object.assign(d.teams[id], { name: "Editada " + i, tag: "ED" + i, color: "#123456", custom: true, players: [p.id] }); });
 const st = S.newSeason(d, 2027, 7, undefined, { cenario: "franquia", desmonte: false });

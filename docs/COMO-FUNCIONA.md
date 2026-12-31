@@ -62,7 +62,7 @@ Aberto direto do disco (`file://`), o navegador bloqueia a leitura dos JSON, e o
 | `market.js` | `CSMarket` | Contratos, salários, transferências, caixa, moral, evolução, aposentadoria, novas orgs, modo gestor |
 | `chem.js` | `CSChem` | Idioma, entrosamento, crise, rating de mapa, estilos e mapa novo |
 | `orgs.js` | `CSOrgs` | Organizações do cenário do zero: país e época em que cada uma surge |
-| `league.js` | `CSLeague` | Cenário franquia: ligas, VPC (segunda divisão), calendário do semestre, coeficiente e vagas do Major, imports e residência, teto e piso salarial, venda de vagas e expansão (ver [FRANQUIA.md](FRANQUIA.md)) |
+| `league.js` | `CSLeague` | Cenário franquia: ligas, VPC (segunda divisão), calendário do semestre, coeficiente e vagas do Major, imports e residência, teto e piso salarial, venda de vagas (ver [FRANQUIA.md](FRANQUIA.md)) |
 | `academy.js` | `CSAcademy` | Cenário franquia: academias das equipes com vaga, geração de jovens por demanda, saída aos 19, lista de jovens sem academia e exclusão do save de quem nunca jogou (ver [FRANQUIA.md](FRANQUIA.md)) |
 | `meta.js` | `CSMeta` | Meta do jogo: o que está forte e como muda (ver [META.md](META.md)) |
 | `coach.js` | `CSCoach` | Técnicos: geração, contratação, efeito nas partidas, mercado e a aba da Gestão (ver [TECNICOS.md](TECNICOS.md)) |
@@ -434,7 +434,7 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   lista ficam inativas e sem jogadores (quem estava nelas vira agente livre). A JiJieHao (`DISMISS`) dispensa o elenco
   e contrata na China.
 - Ligas: no clássico, 62 vagas no começo e as outras 44 orgs em 6 VPCs (CIS e LatAm alimentam duas ligas), até 12 por
-  VPC, pelo VRS. Na pirâmide, 58 vagas e um VPC por liga (`st.fr.pools` com as chaves das ligas; `POOL_KEYS`), com até 8
+  VPC, pelo VRS. Na pirâmide, 84 vagas (12 por liga, fixas) e um VPC por liga (`st.fr.pools` com as chaves das ligas; `POOL_KEYS`), com até 8
   (`VPC_N`). `poolOf(lg, st)` escolhe entre os pools do save. O VPC roda em segundo plano (fora das notícias e da tela
   inicial), e a tabela final dele é a fila de compra de vagas.
 - Fila da pirâmide (`drawWait`, `pyramidTurn`, no fim de `semesterEnd`): o VPC de cada liga sorteia na fila da liga
@@ -442,7 +442,7 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   entra no circuito sem elenco (`MK.enlist`) e monta o elenco no `preMarket` da semana 0. Fila vazia: org fictícia
   (`FICT`, `t.gen`), sem repetir nome. Acima de 8: o último da tabela final do VPC volta ao fim da fila (`MK.shelve`:
   elenco e emprestados livres, inativa). Org do VPC sem organização sai do CS
-  (`MK.leaveCS`). `adopt` manda org nova para o fim da fila (equipe do editor, `opts.user`, entra no VPC com o elenco se ele tiver menos de 8 vivos; na virada, `joinNewTeams` roda dentro do `pyramidTurn` (`ctx.joinNew`), depois de vendas, expansão e saídas e antes do sorteio, então ela pega a vaga que abrir na mesma virada; notícia na semana 27 e ELO 1400 depois da regressão à média), e `createOrg` não cria org na pirâmide; `nextInactive`
+  (`MK.leaveCS`). `adopt` manda org nova para o fim da fila (equipe do editor, `opts.user`, entra no VPC com o elenco se ele tiver menos de 8 vivos; na virada, `joinNewTeams` roda dentro do `pyramidTurn` (`ctx.joinNew`), depois de vendas e saídas e antes do sorteio, então ela pega a vaga que abrir na mesma virada; notícia na semana 27 e ELO 1400 depois da regressão à média), e `createOrg` não cria org na pirâmide; `nextInactive`
   não pega org da fila.
 - Calendário (`CSLeague.plan`, no lugar das organizadoras): metade 1 de 1 a 9, copa do turno na 10, Valve Premier Cup na 11 e na 12,
   metade 2 de 13 a 21, playoffs da liga na 22, Last Chance da liga na 23, Major de 24 equipes de 24 a 26 e janela na 27. Cada metade é um todos
@@ -472,7 +472,7 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
 - Dinheiro (`capOf`, `floorOf`, `capOk`, `money`): teto por liga sobre a folha, piso, cota de 40% do teto na janela e
   fator de ±3% por semestre entre 0,6 e 1,6. Faixa de teto (`st.fr.band`, task 28): todo teto fica entre 60% (`capMin`)
   e 130% da média dos tetos brutos das ligas (`capMean`), e o teto de partida vai até a metade do caminho para a
-  média (`capInit`). Save antigo ganha a faixa em `LG.ensure`, valendo do semestre seguinte (`band.from`), com notícia
+  média (`capInit`; na pirâmide, fundadora sem elenco fica fora da conta do teto e do piso). Save antigo ganha a faixa em `LG.ensure`, valendo do semestre seguinte (`band.from`), com notícia
   na virada. Sem faixa (`band: false`, só testes e medição): o 3º menor teto e ±5%.
 - Bônus de casa (`st.fr.home`, 15%): em `acceptP` e `renewP`, na liga em que o jogador é residente, a oferta conta 15%
   a mais contra o salário justo. Save antigo ganha o bônus em `LG.ensure`.
@@ -493,11 +493,6 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   teto (aparece assim na Gestão e na página da equipe). O gerado que não assina sai do banco de dados.
 - Vagas (`semesterEnd`, na virada): franquia em crise ou com caixa negativo vende a vaga por 1,5 vez o teto; org que
   fechou ou saiu do CS libera a vaga. A 1ª da fila com caixa compra; sem ninguém, um investidor entrega a vaga.
-- Expansão (`semesterEnd`, `expReady`): não depende do coeficiente. `L.expRun` conta as viradas seguidas em que as 2
-  melhores do VPC (VRS) alcançam 60% da mediana do VRS das franquias da liga. Com 3 (playoff de acesso ligado) a liga anuncia
-  (`L.expAt`) e no fim do semestre seguinte ganha 2 vagas, até 12; sem playoff, expande na 4ª. Cada entrante, na ordem de
-  `queue`, paga a taxa (`slotPrice`, o preço da venda de vaga), dividida entre os donos das vagas; quem não tem caixa
-  (`freeCash`) é pulado. `L.top2` de save antigo não é lido.
 - Playoff de acesso (`st.fr.promo = { bo: 5, adv: true }`, `kind: "promo"`, `src.type: "promo"`, `promoPair`,
   `promoRun` em season.js): em todo semestre, na semana 26, depois do Major, o último da tabela somada de cada liga joga
   contra o desafiante do VPC (a 1ª org de `queue` que jogou o pool e tem 5 jogadores). MD5 com a franquia começando 1-0
@@ -505,7 +500,7 @@ layout clássico (8 ligas) e não muda. `opts.layout = "classico"` monta o clás
   fica em `st.fr.promo.res` (o histórico `hist` guarda os últimos 160) e a vaga troca de dono em `CSLeague.promoTurn`,
   chamado em `endSemester` antes de `MK.semesterEnd`, para as renovações já seguirem a divisão nova: o vencedor do VPC
   herda a posição, sem custo (se ainda existir e tiver org); o rebaixado vai ao pool com os contratos e perde o designado.
-  A margem do ELO conta só os mapas jogados. Semestre de expansão da liga: suspenso. Save antigo: `LG.ensure`
+  A margem do ELO conta só os mapas jogados. Save antigo: `LG.ensure`
   (em `ensureWorld`) cria `st.fr.promo` com `from` no semestre seguinte. `opts.promo = false` em `newSeason` desliga
   (medição). Tabela: `CSLeague.promoMarks` e `CSFormats.prText`. Estudo em
   [superpowers/specs/2026-12-28-acesso-descenso-estudo.md](superpowers/specs/2026-12-28-acesso-descenso-estudo.md).

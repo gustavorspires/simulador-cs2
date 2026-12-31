@@ -13,21 +13,20 @@ O código fica em `js/core/league.js`. A pirâmide (o layout das temporadas nova
 
 ## As ligas
 
-Temporada nova começa na pirâmide: 7 ligas e 58 vagas. Cada liga tem a franquia (até 12 vagas), o seu VPC (até 8 orgs)
-e uma fila de orgs em espera, que não joga nada.
+Temporada nova começa na pirâmide: 7 ligas e 84 vagas. Cada liga começa com a franquia completa (12 vagas, fixas), o seu VPC
+(8 orgs; a SPL começa com 6, porque a fila acabou) e uma fila de orgs em espera, que não joga nada.
 
 | Sigla | Nome completo | Idioma do nome | Vagas | VPC | Fila | Quem é da casa |
 |---|---|---|---|---|---|---|
-| EPL | European Premier League | inglês | 10 | 8 | 15 | Europa fora da Rússia, da CEI e dos nórdicos |
-| VLCS | Vysshaya Liga po Counter-Strike | russo | 8 | 8 | 6 | Rússia |
-| SPL | SND Premier-liha | ucraniano | 6 | 8 | 4 | Ucrânia, Cazaquistão, Belarus e vizinhos |
-| NMCS | Nordiska Mästerskapsserien i Counter-Strike | sueco | 8 | 8 | 9 | Dinamarca, Suécia, Noruega, Finlândia e Islândia |
-| CBCS | Campeonato Brasileiro de Counter-Strike | português | 10 | 8 | 14 | Brasil, Argentina, Chile, Uruguai, Paraguai, Bolívia, Peru, Colômbia, Venezuela e Equador |
-| CSPL | Counter-Strike Professional League | inglês | 8 | 8 | 7 | Estados Unidos, Canadá, México, Guatemala, América Central e Caribe |
-| PPL | Pacific Professional League | inglês | 8 | 8 | 11 | Resto da Ásia e Oceania |
+| EPL | European Premier League | inglês | 12 | 8 | 13 | Europa fora da Rússia, da CEI e dos nórdicos |
+| VLCS | Vysshaya Liga po Counter-Strike | russo | 12 | 8 | 1 | Rússia |
+| SPL | SND Premier-liha | ucraniano | 12 | 6 | 0 | Ucrânia, Cazaquistão, Belarus e vizinhos |
+| NMCS | Nordiska Mästerskapsserien i Counter-Strike | sueco | 12 | 8 | 5 | Dinamarca, Suécia, Noruega, Finlândia e Islândia |
+| CBCS | Campeonato Brasileiro de Counter-Strike | português | 12 | 8 | 12 | Brasil, Argentina, Chile, Uruguai, Paraguai, Bolívia, Peru, Colômbia, Venezuela e Equador |
+| CSPL | Counter-Strike Professional League | inglês | 12 | 8 | 3 | Estados Unidos, Canadá, México, Guatemala, América Central e Caribe |
+| PPL | Pacific Professional League | inglês | 12 | 8 | 7 | Resto da Ásia e Oceania |
 
-A CBCS da pirâmide é a fusão da CBCS com a LLCS, com o nome CBCS: 6 orgs brasileiras e 4 argentinas na franquia, e
-KRÜ, Leviatán, LOUD e Galorys no VPC. O México e a América Central passam para a CSPL. A VLCS e a SPL continuam
+A CBCS da pirâmide é a fusão da CBCS com a LLCS, com o nome CBCS: 7 orgs brasileiras e 5 argentinas na franquia. O México e a América Central passam para a CSPL. A VLCS e a SPL continuam
 separadas. No código, a CBCS fundida é a liga `sa` e a CSPL nova é a `nam`; as chaves antigas (`br`, `lat`, `na`)
 ficam para os saves do layout clássico.
 
@@ -68,7 +67,7 @@ O VPC roda em segundo plano. Ele não aparece nas notícias nem na tela inicial.
 ou pela tela Mundo → Ligas. A tabela final do VPC define quem disputa as vagas da franquia.
 
 Na pirâmide, cada liga tem o seu VPC, com no máximo 8 orgs. Na virada do semestre, o VPC perde quem subiu (playoff de
-acesso, compra de vaga, expansão), quem fechou e quem ficou sem organização (o elenco se desfaz), e ganha quem caiu da
+acesso, compra de vaga), quem fechou e quem ficou sem organização (o elenco se desfaz), e ganha quem caiu da
 franquia. Depois sorteia orgs na fila daquela liga até ter 8.
 O sorteio usa a semente da temporada, então a mesma seed sorteia a mesma org. A sorteada fica ativa, entra no VPC e
 monta o elenco no mercado da semana 0. Com a fila vazia, nasce uma org fictícia da região, com nome no idioma dela e
@@ -255,7 +254,7 @@ próxima janela, quando o excedente é anunciado, e termina a semana 0 com no m�
 
 Toda equipe com vaga numa liga tem uma academia de 5 jovens, sem banco. A academia é da organização: quem perde a vaga
 (playoff de acesso, venda da vaga, saída do CS) fecha a academia na virada, e quem entra na liga (compra de vaga,
-expansão, playoff de acesso) abre a sua na mesma virada. Equipe do VPC não tem academia. As da fundação nascem com a
+playoff de acesso) abre a sua na mesma virada. Equipe do VPC não tem academia. As da fundação nascem com a
 temporada.
 
 - No máximo 1 import por academia (quem não é residente da liga da org). O semestre na academia conta para os 6
@@ -348,20 +347,8 @@ vende vai para o VPC com o elenco.
 
 Se uma org fecha ou sai do CS, a vaga vai para a primeira da fila, sem custo. A troca acontece na virada do semestre.
 
-A liga expande pelo próprio nível; o coeficiente não conta (ele só decide as vagas do Major e da Valve Premier Cup). Em
-toda virada, cada liga confere se as 2 melhores do VPC dela, pelo VRS, têm VRS igual ou acima de 60% da mediana do VRS das
-franquias (o VPC só joga o VPC e soma menos VRS). No clássico, o VPC da liga são as orgs do pool que a têm como liga de casa. Org que ainda não tem pontos no ranking não conta. Condição cumprida soma 1 no
-contador da liga; não cumprida, o contador volta a zero.
-
-Na 3ª virada seguida a liga anuncia a expansão com um semestre de antecedência: "A EPL terá 12 vagas a partir de 2029.1.
-As 2 vagas novas vão para a fila do VPC no fim de 2028.2". No fim desse semestre ela ganha 2 vagas, até 12, mesmo que a
-condição tenha deixado de valer. O playoff de acesso daquela liga nesse semestre fica suspenso. Sem playoff de acesso
-(opção interna), a expansão acontece direto na 4ª virada seguida.
-
-Quem entra paga a taxa de expansão, o mesmo preço da venda de vaga (1,5 vez o teto da liga), e a soma é dividida em
-partes iguais entre as donas das vagas que já existiam. A ordem é a da fila. Org sem caixa para a taxa é pulada, com
-notícia, e a seguinte é chamada. Se só uma puder pagar, entra só ela; se nenhuma puder, a liga não cresce. Nos dois
-casos o contador recomeça do zero. A equipe gerida entra como as outras, pagando.
+As ligas da pirâmide não crescem nem encolhem: nascem com 12 vagas. Save de antes continua com o tamanho que tinha, sem
+expansão.
 
 ## Playoff de acesso
 
@@ -377,7 +364,7 @@ No fim de cada semestre, na semana 26, depois do Major, cada liga tem um playoff
   renovações: o rebaixado já renova pela regra do VPC e o promovido pela da liga. Org vencedora que fechou ou ficou sem
   organização não entra.
 - Sem prêmio nem título. A série conta ELO, VRS e estatísticas como qualquer jogo oficial.
-- Liga sem desafiante possível ou com expansão na virada: sem playoff, com notícia, e a tabela não marca ninguém.
+- Liga sem desafiante possível: sem playoff, com notícia, e a tabela não marca ninguém.
 
 O rebaixado segue a regra geral do VPC. Ele perde a marca de designado, o teto vira o do VPC e o máximo por contrato vira
 20% dele. Ninguém é forçado a sair: a equipe acima do teto só não soma salário (a exceção é o jogador local de

@@ -100,7 +100,6 @@ const CSFormats = (() => {
     if (!e || !st || !st.fr || typeof LGU().promoOn !== "function" || !LGU().promoOn(st)) return "";
     const L = LGU(), P = st.fr.promo, fmt = `MD${P.bo}${P.adv ? ", com a franquia começando 1-0" : ""}`;
     if (e.tier === "liga" && e.kind === "liga") {
-      if ((st.fr.lg[e.lg] || {}).expAt === `${st.year}-${st.sem}`) return `Playoff de acesso suspenso neste semestre: a ${L.LEAGUES[e.lg].name} cresce na virada.`;
       const p = (st.events || []).find(x => x.kind === "promo" && x.lg === e.lg);
       if (p && p.cancelled) return "Sem playoff de acesso neste semestre: nenhuma equipe do VPC pôde desafiar o último.";
       return `O último joga o playoff de acesso contra o melhor da região no VPC (${fmt}), depois do Major. Quem perde fica no VPC.`;
