@@ -1479,7 +1479,6 @@ const CSSeason = (() => {
   function* promoRun(st, db, e) {
     const lg = e.lg, sig = LG.LEAGUES[lg].name, x = LG.promoPair(st, db, lg), P = st.fr.promo;
     const off = txt => { e.status = "done"; e.cancelled = true; news(st, st.week, txt, "info"); };
-    if (x && x.susp) { LG.promoRecord(st, x); return off(`${e.name}: playoff suspenso. A ${sig} cresce na virada, e as vagas novas vão para a fila do VPC.`); }
     if (!x) return off(`${e.name}: sem playoff neste semestre. Nenhuma equipe do VPC da ${sig} pode desafiar o último da liga.`);
     e.teams = [x.down, x.up]; e.status = "live";
     const D = db.teams[x.down], U = db.teams[x.up];
@@ -1738,10 +1737,10 @@ const CSSeason = (() => {
     if (sh && (sh.up.length || sh.down.length)) { const L = l => l.map(p => p.nick).join(", "); news(st, SEM, `Adaptação: com ${sh.why}, ${[sh.up.length ? `${L(sh.up)} ${sh.up.length > 1 ? "crescem" : "cresce"}` : "", sh.down.length ? `${L(sh.down)} ${sh.down.length > 1 ? "sentem" : "sente"} a mudança` : ""].filter(Boolean).join(" e ")}.`, "info"); }
     if (st.fr) LG.promoTurn(st, db, CTX);   // playoff de acesso: a vaga troca de dono antes das renovações da virada
     MK.semesterEnd(st, db, CTX);
-    // Pirâmide: a equipe do editor entra dentro do pyramidTurn (ctx.joinNew), depois de vendas, expansão e saídas e antes
+    // Pirâmide: a equipe do editor entra dentro do pyramidTurn (ctx.joinNew), depois de vendas e saídas e antes
     // do sorteio da fila, para pegar a vaga que abrir na mesma virada.
     const joined = [];
-    if (st.fr) LG.semesterEnd(st, db, { ...CTX, joinNew: (s, d) => joined.push(...joinNewTeams(s, d, 27)) });   // franquia: vendas de vaga e expansão, antes do calendário novo
+    if (st.fr) LG.semesterEnd(st, db, { ...CTX, joinNew: (s, d) => joined.push(...joinNewTeams(s, d, 27)) });   // franquia: vendas de vaga, antes do calendário novo
     if (!st.scene && !st.fr) MK.addFranchise(st, db, CTX);   // temporadas antigas recebem as organizações novas na virada (no cenário do zero, elas vêm do catálogo; na franquia, das tabelas)
     const newYear = st.sem === 2;
     // Regressão à média entre semestres: o ranking não carrega todo o passado.

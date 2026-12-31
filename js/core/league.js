@@ -11,18 +11,18 @@ const CSLeague = (() => {
   // Ligas: sigla (name, o que listas e tabelas mostram), nome completo (full), região, número de vagas e residentes
   // (lista de países; "eu" e "apac" são regras, ver leagueOfCountry).
   const LEAGUES = {
-    eu: { name: "EPL", full: "European Premier League", region: "Europa", slots: 10, res: "eu" },
-    ru: { name: "VLCS", full: "Vysshaya Liga po Counter-Strike", region: "Europa", slots: 8, res: ["RU"] },
-    cei: { name: "SPL", full: "SND Premier-liha", region: "Europa", slots: 6, res: ["UA", "KZ", "BY", "UZ", "KG", "TJ", "TM", "AM", "GE", "AZ", "MD"] },
-    nor: { name: "NMCS", full: "Nordiska Mästerskapsserien i Counter-Strike", region: "Europa", slots: 8, res: ["DK", "SE", "NO", "FI", "IS"] },
+    eu: { name: "EPL", full: "European Premier League", region: "Europa", slots: 12, res: "eu" },
+    ru: { name: "VLCS", full: "Vysshaya Liga po Counter-Strike", region: "Europa", slots: 12, res: ["RU"] },
+    cei: { name: "SPL", full: "SND Premier-liha", region: "Europa", slots: 12, res: ["UA", "KZ", "BY", "UZ", "KG", "TJ", "TM", "AM", "GE", "AZ", "MD"] },
+    nor: { name: "NMCS", full: "Nordiska Mästerskapsserien i Counter-Strike", region: "Europa", slots: 12, res: ["DK", "SE", "NO", "FI", "IS"] },
     br: { name: "CBCS", full: "Campeonato Brasileiro de Counter-Strike", region: "Américas", slots: 8, res: ["BR"] },
     lat: { name: "LLCS", full: "Liga Latinoamericana de Counter-Strike", region: "Américas", slots: 6, res: ["AR", "CL", "UY", "MX", "PE", "CO", "VE", "EC", "BO", "PY", "GT", "CR"] },
     na: { name: "CSPL", full: "Counter-Strike Professional League", region: "Américas", slots: 8, res: ["US", "CA"] },
     // Pirâmide: a CBCS fundida (CBCS + LLCS) e a CSPL com o México e a América Central. As chaves br, lat e na ficam para
     // os saves do layout clássico.
-    sa: { name: "CBCS", full: "Campeonato Brasileiro de Counter-Strike", region: "Américas", slots: 10, res: ["BR", "AR", "CL", "UY", "PY", "BO", "PE", "CO", "VE", "EC"] },
-    nam: { name: "CSPL", full: "Counter-Strike Professional League", region: "Américas", slots: 8, res: ["US", "CA", "MX", "GT", "BZ", "HN", "SV", "NI", "CR", "PA", "CU", "DO", "PR", "JM"] },
-    apac: { name: "PPL", full: "Pacific Professional League", region: "Ásia", slots: 8, res: "apac" }
+    sa: { name: "CBCS", full: "Campeonato Brasileiro de Counter-Strike", region: "Américas", slots: 12, res: ["BR", "AR", "CL", "UY", "PY", "BO", "PE", "CO", "VE", "EC"] },
+    nam: { name: "CSPL", full: "Counter-Strike Professional League", region: "Américas", slots: 12, res: ["US", "CA", "MX", "GT", "BZ", "HN", "SV", "NI", "CR", "PA", "CU", "DO", "PR", "JM"] },
+    apac: { name: "PPL", full: "Pacific Professional League", region: "Ásia", slots: 12, res: "apac" }
   };
   // Copa do turno de cada liga, no idioma da região.
   const CUP_NAME = { eu: "EPL Cup", ru: "Kubok VLCS", cei: "Kubok SPL", nor: "NMCS-cupen", br: "Copa CBCS", lat: "Copa LLCS", na: "CSPL Cup", sa: "Copa CBCS", nam: "CSPL Cup", apac: "PPL Cup" };
@@ -108,39 +108,39 @@ const CSLeague = (() => {
   // franquia, VPC e fila de cada liga, como [nome, país da org]. A ordem do VPC e da fila é a da planilha.
   const PYRAMID = {
     eu: {
-      franquia: [["MOUZ", "DE"], ["Team Vitality", "FR"], ["Aurora", "RS"], ["Falcons", "SA"], ["FUT Esports", "TR"], ["G2 Esports", "DE"], ["BIG", "DE"], ["Eternal Fire", "TR"], ["SINNERS", "CZ"], ["Luminosity", "CA"]],
-      vpc: [["Sangal", "TR"], ["Envy", "US"], ["GamerLegion", "DE"], ["SAW", "PT"], ["Phantom", null], ["UNiTY", null], ["OG", "MT"], ["KOI", "ES"]],
-      fila: [["BBL Esports", "TR"], ["Betclic Apogee", "FR"], ["Nexus Gaming", "RO"], ["Rebels Gaming", "ES"], ["9INE", "PL"], ["GenOne", "FR"], ["Fire Flux", "TR"], ["Budapest Honvéd", "HU"], ["Illuminar Gaming", "PL"], ["Partizan", "RS"], ["Sprout", "DE"], ["Into the Breach", "GB"], ["Permitta", "PL"], ["Dynamo Eclot", "CZ"], ["ATK", "ZA"]]
+      franquia: [["MOUZ", "DE"], ["Team Vitality", "FR"], ["Aurora", "RS"], ["Falcons", "SA"], ["FUT Esports", "TR"], ["G2 Esports", "DE"], ["BIG", "DE"], ["Eternal Fire", "TR"], ["SINNERS", "CZ"], ["Luminosity", "CA"], ["Envy", "US"], ["GamerLegion", "DE"]],
+      vpc: [["Sangal", "TR"], ["SAW", "PT"], ["Phantom", null], ["UNiTY", null], ["OG", "MT"], ["KOI", "ES"], ["BBL Esports", "TR"], ["Betclic Apogee", "FR"]],
+      fila: [["Nexus Gaming", "RO"], ["Rebels Gaming", "ES"], ["9INE", "PL"], ["GenOne", "FR"], ["Fire Flux", "TR"], ["Budapest Honvéd", "HU"], ["Illuminar Gaming", "PL"], ["Partizan", "RS"], ["Sprout", "DE"], ["Into the Breach", "GB"], ["Permitta", "PL"], ["Dynamo Eclot", "CZ"], ["ATK", "ZA"]]
     },
     ru: {
-      franquia: [["BetBoom Team", "RU"], ["Team Spirit", "RU"], ["Nemiga", "BY"], ["1win", "RU"], ["PARIVISION", "RU"], ["HOTU", "RU"], ["Virtus.pro", "RU"], ["K27", "RU"]],
-      vpc: [["magic", "RU"], ["Nemesis", "RU"], ["forZe", "RU"], ["Nuclear TigeRES", "RU"], ["LUNTIKI", "RU"], ["INFINITE", "RU"], ["CYBERSHOKE Esports", "RU"], ["QUAZAR", "RU"]],
-      fila: [["Lazer Cats", "RU"], ["BAKS", "RU"], ["Lunacy", "RU"], ["DONSTU", "RU"], ["AMKAL", "RU"]]
+      franquia: [["BetBoom Team", "RU"], ["Team Spirit", "RU"], ["Nemiga", "BY"], ["1win", "RU"], ["PARIVISION", "RU"], ["HOTU", "RU"], ["Virtus.pro", "RU"], ["K27", "RU"], ["magic", "RU"], ["Nemesis", "RU"], ["forZe", "RU"], ["Nuclear TigeRES", "RU"]],
+      vpc: [["LUNTIKI", "RU"], ["INFINITE", "RU"], ["CYBERSHOKE Esports", "RU"], ["QUAZAR", "RU"], ["Lazer Cats", "RU"], ["BAKS", "RU"], ["Lunacy", "RU"], ["DONSTU", "RU"]],
+      fila: [["AMKAL", "RU"]]
     },
     cei: {
-      franquia: [["Natus Vincere", "UA"], ["fnatic", "GB"], ["B8", "UA"], ["Inner Circle", "UA"], ["DEPO", "UZ"], ["Passion UA", "UA"]],
-      vpc: [["WBT", "UA"], ["Omega", "KZ"], ["ZOTIX", "UA"], ["SNITKO Esports", "UA"], ["Monte", "UA"], ["HellRaisers", "UA"], ["AVANGAR", "KZ"], ["K23", "KZ"]],
-      fila: [["BASEMENT BOYS", "UA"], ["KLG", "UA"], ["The Golden Horde", "KZ"], ["ALTAY", "KZ"]]
+      franquia: [["Natus Vincere", "UA"], ["fnatic", "GB"], ["B8", "UA"], ["Inner Circle", "UA"], ["DEPO", "UZ"], ["Passion UA", "UA"], ["WBT", "UA"], ["Monte", "UA"], ["HellRaisers", "UA"], ["AVANGAR", "KZ"], ["K23", "KZ"], ["ZOTIX", "UA"]],
+      vpc: [["Omega", "KZ"], ["SNITKO Esports", "UA"], ["BASEMENT BOYS", "UA"], ["KLG", "UA"], ["The Golden Horde", "KZ"], ["ALTAY", "KZ"]],
+      fila: []
     },
     nor: {
-      franquia: [["Ninjas in Pyjamas", "SE"], ["Astralis", "DK"], ["100 Thieves", "US"], ["HEROIC", "DK"], ["Metizport", "SE"], ["FOKUS", null], ["EYEBALLERS", "SE"], ["North", "DK"]],
-      vpc: [["Alliance", "SE"], ["BC.Game", null], ["Sashi", "DK"], ["ENCE", "FI"], ["HAVU", "FI"], ["Apeks", "NO"], ["ECSTATIC", "DK"], ["Copenhagen Wolves", "DK"]],
-      fila: [["STATE", "DK"], ["Johnny Speeds", "SE"], ["Spectre", "DK"], ["MASONIC", "DK"], ["KUUSAMO", "FI"], ["00 Nation", "NO"], ["JANO Esports", "FI"], ["Tricked Esport", "DK"], ["SK Gaming", "DE"]]
+      franquia: [["Ninjas in Pyjamas", "SE"], ["Astralis", "DK"], ["100 Thieves", "US"], ["HEROIC", "DK"], ["Metizport", "SE"], ["FOKUS", null], ["EYEBALLERS", "SE"], ["North", "DK"], ["BC.Game", null], ["Sashi", "DK"], ["ENCE", "FI"], ["Alliance", "SE"]],
+      vpc: [["HAVU", "FI"], ["Apeks", "NO"], ["ECSTATIC", "DK"], ["Copenhagen Wolves", "DK"], ["STATE", "DK"], ["Johnny Speeds", "SE"], ["Spectre", "DK"], ["MASONIC", "DK"]],
+      fila: [["KUUSAMO", "FI"], ["00 Nation", "NO"], ["JANO Esports", "FI"], ["Tricked Esport", "DK"], ["SK Gaming", "DE"]]
     },
     sa: {
-      franquia: [["FURIA", "BR"], ["Legacy", "BR"], ["MIBR", "BR"], ["DENDELE", "BR"], ["Imperial Esports", "BR"], ["paiN Gaming", "BR"], ["9z Team", "AR"], ["BESTIA", "AR"], ["ShindeN", "AR"], ["Isurus", "AR"]],
-      vpc: [["Galorys", "BR"], ["LOUD", "BR"], ["Fluxo", "BR"], ["KRÜ Esports", "AR"], ["Leviatán", "AR"], ["Bounty Hunters", null], ["Vivo Keyd Stars", "BR"], ["Boca Juniors Gaming", "AR"]],
-      fila: [["RED Canids", "BR"], ["Flamengo Esports", "BR"], ["ODDIK", "BR"], ["Sharks Esports", "BR"], ["2GAME Esports", "BR"], ["Grêmio Esports", "BR"], ["W7M Esports", "BR"], ["INTZ", "BR"], ["Black Dragons", "BR"], ["Furious Gaming", "AR"], ["Coscu Army", "AR"], ["River Plate Gaming", "AR"], ["Nocturns Gaming", "AR"], ["Dusty Roots", "AR"]]
+      franquia: [["FURIA", "BR"], ["Legacy", "BR"], ["MIBR", "BR"], ["DENDELE", "BR"], ["Imperial Esports", "BR"], ["paiN Gaming", "BR"], ["9z Team", "AR"], ["BESTIA", "AR"], ["ShindeN", "AR"], ["Isurus", "AR"], ["KRÜ Esports", "AR"], ["LOUD", "BR"]],
+      vpc: [["Galorys", "BR"], ["Fluxo", "BR"], ["Leviatán", "AR"], ["Bounty Hunters", null], ["Vivo Keyd Stars", "BR"], ["Boca Juniors Gaming", "AR"], ["RED Canids", "BR"], ["Flamengo Esports", "BR"]],
+      fila: [["ODDIK", "BR"], ["Sharks Esports", "BR"], ["2GAME Esports", "BR"], ["Grêmio Esports", "BR"], ["W7M Esports", "BR"], ["INTZ", "BR"], ["Black Dragons", "BR"], ["Furious Gaming", "AR"], ["Coscu Army", "AR"], ["River Plate Gaming", "AR"], ["Nocturns Gaming", "AR"], ["Dusty Roots", "AR"]]
     },
     nam: {
-      franquia: [["Team Liquid", "US"], ["M80", "US"], ["FaZe Clan", "US"], ["Wildcard", "US"], ["NRG", "US"], ["TSM", "US"], ["Evil Geniuses", "US"], ["Complexity", "US"]],
-      vpc: [["Voca", "US"], ["Cloud9", "US"], ["Nouns Esports", "US"], ["Party Astronauts", "US"], ["Elevate", "US"], ["Rainbow7", "MX"], ["SportsBetExpert", "US"], ["LAG", "US"]],
-      fila: [["Hacha", "MX"], ["Six Karma", "MX"], ["Estral Esports", "MX"], ["Marsborne", "US"], ["DETONATE", "US"], ["BLUEJAYS", "US"], ["OpTic Gaming", "US"]]
+      franquia: [["Team Liquid", "US"], ["M80", "US"], ["FaZe Clan", "US"], ["Wildcard", "US"], ["NRG", "US"], ["TSM", "US"], ["Evil Geniuses", "US"], ["Complexity", "US"], ["Rainbow7", "MX"], ["Voca", "US"], ["Cloud9", "US"], ["Elevate", "US"]],
+      vpc: [["Nouns Esports", "US"], ["Party Astronauts", "US"], ["SportsBetExpert", "US"], ["LAG", "US"], ["Hacha", "MX"], ["Six Karma", "MX"], ["Estral Esports", "MX"], ["Marsborne", "US"]],
+      fila: [["DETONATE", "US"], ["BLUEJAYS", "US"], ["OpTic Gaming", "US"]]
     },
     apac: {
-      franquia: [["The MongolZ", "MN"], ["FlyQuest", "US"], ["Lynn Vision", "CN"], ["Chinggis Warriors", "MN"], ["TYLOO", "CN"], ["The Huns", "MN"], ["Paper Rex", "SG"], ["JiJieHao", "CN"]],
-      vpc: [["Team Secret", null], ["NEXVOID", "MN"], ["5star", "CN"], ["Alter Ego", "ID"], ["Rare Atom", "CN"], ["Chiefs Esports Club", "AU"], ["Renegades", "AU"], ["Vici Gaming", "CN"]],
-      fila: [["T1", "KR"], ["Ground Zero", "AU"], ["Rooster", "AU"], ["Kaleido Gaming", "CN"], ["MindFreak", "AU"], ["IHC", "MN"], ["Gods Reign", "IN"], ["Grayhound", "AU"], ["Bleed Esports", "SG"], ["Talon", "HK"], ["ATOX", "SG"]]
+      franquia: [["The MongolZ", "MN"], ["FlyQuest", "US"], ["Lynn Vision", "CN"], ["Chinggis Warriors", "MN"], ["TYLOO", "CN"], ["The Huns", "MN"], ["Paper Rex", "SG"], ["JiJieHao", "CN"], ["Team Secret", null], ["NEXVOID", "MN"], ["Rare Atom", "CN"], ["Alter Ego", "ID"]],
+      vpc: [["5star", "CN"], ["Chiefs Esports Club", "AU"], ["Renegades", "AU"], ["Vici Gaming", "CN"], ["T1", "KR"], ["Ground Zero", "AU"], ["Rooster", "AU"], ["Kaleido Gaming", "CN"]],
+      fila: [["MindFreak", "AU"], ["IHC", "MN"], ["Gods Reign", "IN"], ["Grayhound", "AU"], ["Bleed Esports", "SG"], ["Talon", "HK"], ["ATOX", "SG"]]
     }
   };
   // Nome da lista que não bate com o nome da base: o id da equipe na base.
@@ -285,7 +285,7 @@ const CSLeague = (() => {
       for (const k of LAYOUTS.piramide) {
         const slots = M[k].franquia.filter(id => db.teams[id]);
         for (const id of slots) db.teams[id].slot = true;
-        lg[k] = { slots, cap0: 0, k: 1, expRun: 0 };
+        lg[k] = { slots, cap0: 0, k: 1, };
         pools[k] = M[k].vpc.filter(id => id && st.teams.includes(id));
         wait[k] = M[k].fila.filter(id => id && db.teams[id]);
       }
@@ -298,7 +298,7 @@ const CSLeague = (() => {
           if (!pick) continue;
           taken.add(pick); slots.push(pick); db.teams[pick].slot = true;
         }
-        lg[k] = { slots, cap0: 0, k: 1, expRun: 0 };
+        lg[k] = { slots, cap0: 0, k: 1, };
       }
       for (const k of POOL_KEYS.classico) pools[k] = st.teams.filter(id => { const t = db.teams[id]; return t && !t.slot && POOLS[k].feeds.includes(t.lg); });
       st.fr = { lg, pools, coef: { hist: [], seed: {} }, sale: {}, bo: opts.ligaBo === 3 ? 3 : 1 };
@@ -382,12 +382,13 @@ const CSLeague = (() => {
   // ---------- Dinheiro: teto, piso e fator ----------
   // Teto de partida (cap0) de cada liga: 1,1 vez o percentil 90 da folha das fundadoras, arredondado para cima a 1000
   // (o p90 de 8 times é a 2ª maior folha; de 6, a maior). Base do piso (med0): a mediana dessas folhas. A folha é a da
-  // base como veio (equipe vazia conta 0), antes do desmonte.
+  // base como veio, antes do desmonte. Equipe vazia conta 0 no clássico e fica fora da conta na pirâmide (com 12 por liga,
+  // são tantas que o piso iria a zero).
   const round1k = v => Math.round(v / 1000) * 1000;
   function capInit(st, db, pull) {
     if (!st.fr) return;
     for (const [lg, L] of Object.entries(st.fr.lg)) {
-      const v = L.slots.filter(id => db.teams[id]).map(id => MK.payroll(db, db.teams[id])).sort((a, b) => a - b), n = v.length;
+      const v = L.slots.filter(id => db.teams[id]).map(id => MK.payroll(db, db.teams[id])).filter(x => x > 0 || !pyr(st)).sort((a, b) => a - b), n = v.length;
       L.cap0 = n ? Math.ceil(1.1 * v[Math.round(0.9 * (n - 1))] / 1000) * 1000 : 0;
       L.med0 = n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : 0;
     }
@@ -839,7 +840,7 @@ const CSLeague = (() => {
   // de 8, o último da tabela final do VPC no semestre volta para a fila. Org ativa da liga sem vaga e fora do VPC (não deveria haver) vai para a fila.
   function pyramidTurn(st, db, ctx) {
     const prev = st.fr.vpc0 || {}, managed = id => !!(MK.GM && MK.GM.isManaged && MK.GM.isManaged(st, id));
-    if (ctx && ctx.joinNew) ctx.joinNew(st, db);   // equipe do editor: depois de vendas, expansão e saídas, antes do sorteio
+    if (ctx && ctx.joinNew) ctx.joinNew(st, db);   // equipe do editor: depois de vendas e saídas, antes do sorteio
     for (const lg of lgs(st)) {
       const k = poolOf(lg, st);
       for (const id of st.fr.pools[k] || []) { const t = db.teams[id]; if (alive(db, id) && t.orgless && !t.slot) MK.leaveCS(st, db, t, ctx, "o elenco sem organização se desfaz"); }
@@ -877,18 +878,8 @@ const CSLeague = (() => {
     const rest = [...new Set([...(st.fr.pools[k] || []), ...(st.teams || [])])].filter(id => mine(id) && !out.includes(id)).sort((a, b) => vrs(st, b) - vrs(st, a));
     return [...out, ...rest];
   }
-  // Preço de uma vaga na liga: o da venda de vaga e o da taxa de expansão.
+  // Preço de uma vaga na liga (venda de vaga).
   const slotPrice = (st, lg) => Math.round(1.5 * capOf(st, lg));
-  // Condição de expansão: as 2 melhores do VPC (cands) pelo VRS alcançam 60% da mediana do VRS das franquias da liga
-  // (EXP_RATIO; o VPC só joga o VPC e soma menos VRS). Org nunca ranqueada fica de fora: sem pontos, vrs() devolve o ELO,
-  // que é outra escala.
-  const EXP_RATIO = 0.6;
-  function expReady(st, db, lg, cands) {
-    const ranked = id => !st.vrs || st.vrs.pts[id] != null;
-    const v = st.fr.lg[lg].slots.filter(id => alive(db, id) && ranked(id)).map(id => vrs(st, id)).sort((a, b) => a - b), n = v.length;
-    const best = cands.filter(ranked).map(id => vrs(st, id)).sort((a, b) => b - a);
-    return n > 0 && best.length >= 2 && best[1] >= EXP_RATIO * (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2);
-  }
   // Org entra na liga: ganha a vaga e sai do pool do VPC.
   function enter(st, db, lg, id, at) {
     const L = st.fr.lg[lg], k = poolOf(lg, st), t = db.teams[id];
@@ -904,14 +895,14 @@ const CSLeague = (() => {
   // do semestre seguinte (from); o teto de partida não é refeito. A notícia da faixa sai na próxima virada (bandNews).
   function ensure(st) {
     if (!st || !st.fr) return;
+    for (const L of Object.values(st.fr.lg)) { delete L.expRun; delete L.expAt; }   // save da época da expansão
     if (!st.fr.promo) st.fr.promo = { ...promoState(PROMO), from: MK.si(st) + 1 };
     if (st.fr.band === undefined) { st.fr.band = { ...BAND, from: MK.si(st) + 1 }; st.fr.bandNews = true; }
     if (st.fr.home === undefined) st.fr.home = HOME;
   }
   // O playoff vale neste semestre? (formato anual: só no 2º; save antigo: só a partir de from)
   const promoOn = st => { const P = st.fr && st.fr.promo; return !!P && !(P.anual && st.sem !== 2) && !(P.from != null && MK.si(st) < P.from); };
-  // Chave do semestre seguinte (a expansão é anunciada um semestre antes).
-  const keyOf = st => st.year + "-" + st.sem, nextKey = st => st.sem === 1 ? `${st.year}-2` : `${st.year + 1}-1`;
+  const keyOf = st => st.year + "-" + st.sem;
   // Peças do confronto, as mesmas para o playoff (promoPair) e para a tabela (promoMarks):
   // lastOf: o último da tabela somada entre os vivos com vaga; challenger: a 1ª org da fila da liga (queue) que joga o pool
   // neste semestre e tem 5 titulares.
@@ -927,12 +918,10 @@ const CSLeague = (() => {
   }
   // Confronto de uma liga no fim do semestre: o último da tabela somada contra o melhor da região no VPC. "Melhor da
   // região": a 1ª org da fila da liga (queue) que jogou o pool neste semestre, com 5 titulares. No pool que alimenta duas
-  // ligas, a fila já separa pela liga de casa (t.lg): cada liga recebe o melhor dos seus. Em semestre de expansão
-  // anunciada (L.expAt), o playoff fica suspenso. Sem confronto possível: null.
+  // ligas, a fila já separa pela liga de casa (t.lg): cada liga recebe o melhor dos seus. Sem confronto possível: null.
   function promoPair(st, db, lg) {
     const P = st.fr && st.fr.promo, L = st.fr && st.fr.lg[lg];
     if (!P || !L || !promoOn(st)) return null;
-    if (L.expAt === keyOf(st)) return { lg, susp: true };
     const ev = ligaOf(st, lg);
     if (!ev || ev.status !== "done") return null;
     const down = lastOf(st, db, lg, ev), up = challenger(st, db, lg);
@@ -940,11 +929,11 @@ const CSLeague = (() => {
     return { lg, down, up, wo: db.teams[down].players.length < 5 };
   }
   // Quem está na zona do playoff agora (para a tabela): na liga, o último; no VPC, o desafiante de cada liga que o pool
-  // alimenta. Com o playoff montado, os times dele; playoff cancelado (sem desafiante ou suspenso): ninguém.
+  // alimenta. Com o playoff montado, os times dele; playoff cancelado (sem desafiante): ninguém.
   function promoMarks(st, db, e) {
     if (!st.fr || !e || !e.liga || !promoOn(st)) return [];
     const ev = lg => (st.events || []).find(x => x.kind === "promo" && x.lg === lg);
-    const zone = lg => { const L = st.fr.lg[lg], p = ev(lg); return !!L && L.expAt !== keyOf(st) && !(p && p.cancelled); };
+    const zone = lg => { const L = st.fr.lg[lg], p = ev(lg); return !!L && !(p && p.cancelled); };
     if (e.tier === "liga" && e.kind === "liga") {
       if (!zone(e.lg)) return [];
       const p = ev(e.lg); if (p && p.teams.length) return [p.teams[0]];
@@ -974,7 +963,7 @@ const CSLeague = (() => {
     P.turnAt = key;
     const R = P.res[key] || {}, done = P.done = { [key]: [] }, say = txt => ctx && ctx.news && ctx.news(st, 27, txt, "mercado");
     for (const [lg, x] of Object.entries(R)) {
-      const L = st.fr.lg[lg]; if (!L || x.susp || x.win !== x.up) continue;
+      const L = st.fr.lg[lg]; if (!L || x.win !== x.up) continue;
       const t = db.teams[x.down], at = L.slots.indexOf(x.down), u = db.teams[x.up];
       if (at < 0 || !alive(db, x.up) || u.orgless || u.slot) continue;
       if (t) { t.slot = false; dpRefresh(st, db, t); const k = poolOf(lg, st); if (alive(db, x.down) && !st.fr.pools[k].includes(x.down)) st.fr.pools[k].push(x.down); }
@@ -985,7 +974,7 @@ const CSLeague = (() => {
       say(`${u.name} vence o playoff de acesso e entra na ${LEAGUES[lg].name}. ${t ? t.name : x.down} cai para o VPC.`);
     }
   }
-  // Virada do semestre, depois do mercado e antes do calendário novo: residência, fator de dinheiro, vendas e expansão.
+  // Virada do semestre, depois do mercado e antes do calendário novo: residência, fator de dinheiro e vendas.
   // Uma vez por semestre.
   function semesterEnd(st, db, ctx) {
     if (!st.fr) return;
@@ -1003,7 +992,7 @@ const CSLeague = (() => {
     const sold = new Set(), crisis = t => !!t.crisis && typeof t.crisis === "object" && t.crisis.until >= S;
     const fit = id => { const t = db.teams[id]; return !!t && !used.has(id) && !sold.has(id) && !down.has(id) && !crisis(t) && (t.budget || 0) >= 0; };
     // Rebaixado pelo playoff de acesso nesta virada (down): não entra em liga nenhuma nesta virada, nem herdando, nem
-    // comprando, nem pela expansão.
+    // comprando.
     const down = new Set(), next = lg => queue(st, lg).filter(id => !used.has(id) && !down.has(id));
     if (st.fr.promo) {
       promoTurn(st, db, ctx);   // normalmente já aplicado antes do mercado (CSSeason.endSemester)
@@ -1055,39 +1044,6 @@ const CSLeague = (() => {
           : inv ? `A ${name} vende a vaga na ${liga}. ${how} A ${name} vai para o VPC.`
           : `A ${b.name} compra a vaga da ${name} na ${liga} por $${price.toLocaleString("pt-BR")}. A ${name} vai para o VPC.`);
       }
-    }
-    // Expansão pelo nível da própria liga (o coeficiente não conta): 2 vagas, até 12. Em cada virada a liga soma 1 em
-    // L.expRun se as 2 melhores do VPC alcançam 60% da mediana das franquias (expReady), senão volta a 0. Com o playoff de
-    // acesso (st.fr.promo), 3 seguidas anunciam a expansão, feita na virada seguinte (o playoff daquele semestre fica
-    // suspenso, ver promoPair); sem ele (opts.promo = false), a 4ª seguida já expande. Entra, na ordem da fila, quem tem
-    // caixa para a taxa (slotPrice), dividida entre os donos das vagas. (L.top2 de save antigo não é lido.)
-    for (const lg of lgs(st)) {
-      const L = st.fr.lg[lg]; if (!L) continue;
-      const room = Math.max(0, Math.min(2, 12 - L.slots.length - (L.open || 0))), liga = LEAGUES[lg].name;
-      if (L.expAt === key) delete L.expAt;
-      else {
-        if (L.expAt) continue;
-        L.expRun = expReady(st, db, lg, next(lg)) ? (L.expRun || 0) + 1 : 0;
-        if (L.expRun < (st.fr.promo ? 3 : 4) || !room) continue;
-        if (st.fr.promo) {
-          L.expAt = nextKey(st);
-          say(`A ${liga} terá ${L.slots.length + room} vagas a partir de ${MK.semLabel(S + 2)}. ${room > 1 ? "As 2 vagas novas vão" : "A vaga nova vai"} para a fila do VPC no fim de ${MK.semLabel(S + 1)}, para quem pagar a taxa de expansão, e o playoff de acesso da ${liga} desse semestre fica suspenso.`);
-          continue;
-        }
-      }
-      L.expRun = 0;
-      const fee = slotPrice(st, lg), price = `$${fee.toLocaleString("pt-BR")}`, owners = L.slots.filter(id => alive(db, id)), add = [];
-      for (const id of next(lg)) {
-        if (add.length >= room) break;
-        const t = db.teams[id];
-        if (MK.freeCash(st, db, t) < fee) { say(`A ${t.name} não tem caixa para a taxa de expansão de ${price} e fica fora da expansão da ${liga}.`); continue; }
-        MK.ledger(st, t, -fee, `Taxa de expansão da ${liga}`);
-        enter(st, db, lg, id, -1); used.add(id); add.push(t); log.push({ lg, to: id, fee, exp: true });
-      }
-      if (!add.length) continue;
-      for (const id of owners) MK.ledger(st, db.teams[id], Math.round(fee * add.length / owners.length), `Cota da expansão da ${liga}`);
-      const many = add.length > 1;
-      say(`A ${liga} cresce para ${L.slots.length} vagas: ${add.map(t => t.name).join(" e ")} ${many ? "pagam" : "paga"} a taxa de expansão de ${price}${many ? " cada" : ""} e ${many ? "entram" : "entra"} na liga.`);
     }
     if (pyr(st)) pyramidTurn(st, db, ctx);   // pirâmide: o VPC repõe quem saiu pela fila e não passa de 8
     ACm().turn(st, db, ctx);   // academias: fecha as de quem perdeu a vaga, abre as de quem entrou e completa todas
